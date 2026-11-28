@@ -239,7 +239,10 @@ async function fxVideoExportSmall(it){
       return haveFrame;
     };
     // VIDEO_DIAG: per-stage wall time across the clip, written to the desktop log at the end.
-    const vT={pick:0,upload:0,render:0,blit:0,compose:0,encode:0},vT0=performance.now();let vTa=vT0;
+    // window.__csVideoDiagSync=true adds a 1px readPixels after render so the GPU grade wait shows as
+    // "gpuwait" instead of being absorbed into compose (off by default: it serialises the pipeline).
+    const vSync=!!window.__csVideoDiagSync,vPx=new Uint8Array(4);
+    const vT={pick:0,upload:0,render:0,blit:0,gpuwait:0,compose:0,encode:0},vT0=performance.now();let vTa=vT0;
     const vLap=k=>{const n=performance.now();vT[k]+=n-vTa;vTa=n;};
     let nextPick=null;
     try{
@@ -266,6 +269,7 @@ async function fxVideoExportSmall(it){
       // the renderer's texture at the NEXT upload, after this frame has been composed and encoded.
       if(f+1<totalFrames)nextPick=pickFrame(trimStartS+(f+1)/fps);
       vLap('blit');
+      if(vSync){try{FX.gl.readPixels(0,0,1,1,FX.gl.RGBA,FX.gl.UNSIGNED_BYTE,vPx);}catch(_){}vLap('gpuwait');}
       // Compose straight from the renderer's canvas (outW×outH, preserveDrawingBuffer): the old
       // intermediate copy into a 2D "grade" canvas was a whole extra WebGL->2D readback per frame
       // before borders/matte/encode copied it again.
