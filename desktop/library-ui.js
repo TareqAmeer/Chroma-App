@@ -2178,8 +2178,8 @@
     .lib-act-history .lib-act-stage{display:grid;grid-template-columns:72px minmax(0,1fr) auto auto;align-items:baseline;column-gap:8px;padding:5px 0;border-top:1px solid var(--bdr)}
     .lib-act-history .lib-act-stage:first-of-type{border-top:0}
     .lib-act-history .lib-act-stage>span:nth-child(2){color:var(--txt);overflow-wrap:anywhere}
-    .lib-act-history .lib-act-stage .btn{height:22px;min-height:22px;padding:0 8px;font-size:var(--fs-1,11px);line-height:20px;border:1px solid var(--bdr);background:transparent;white-space:nowrap}
-    .lib-act-history .lib-act-stage .btn:hover{border-color:var(--acc2);color:var(--txt)}
+    /* Same underline ghost-button look as every other .bgh in the app, just row-sized. */
+    #sk2-act-pop .lib-act-history .lib-act-stage .btn{height:22px!important;min-height:22px!important;padding:0 6px!important;font-size:var(--fs-1,11px)!important;line-height:20px!important;white-space:nowrap}
     .lib-act-stage.active{color:var(--txt)}
     .lib-act-stage-n{margin-left:auto;font-family:var(--mono);font-size:10px;font-variant-numeric:tabular-nums}
     .lib-act-bar{height:3px;background:var(--bdr);border-radius:2px;overflow:hidden;margin:1px 0 2px 17px}
