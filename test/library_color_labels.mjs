@@ -128,13 +128,8 @@ try {
   await editorPage.waitForFunction(() => document.querySelectorAll('#lib-grid .lib-card').length >= 4, { timeout: 30000 });
   await editorPage.locator('#lib-grid .lib-card').first().dblclick();
   await editorPage.waitForFunction(() => window.chromasmithHasOpenedPhoto?.(), { timeout: 30000 });
-  const editorPicker = editorPage.locator('#btn-color-label');
-  assert.notEqual(await editorPicker.evaluate(el => getComputedStyle(el).display), 'none', 'Editor label picker appears for an open photo when enabled');
-  await editorPage.locator('#fx-settings').click();
-  await editorPage.locator('.fx-settings-cat[data-cat="library"]').click();
-  await editorPage.locator('label[for="lib-color-labels-toggle"]').click();
-  await editorPage.waitForFunction(() => localStorage.getItem('chromasmith_color_labels_enabled') === '0');
-  assert.equal(await editorPicker.evaluate(el => getComputedStyle(el).display), 'none', 'hidden preference hides the Editor label picker for an open photo');
+  // The Editor top bar no longer carries a colour-label picker (removed 2026-11-28); labels stay a Gallery feature.
+  assert.equal(await editorPage.locator('#btn-color-label').count(), 0, 'Editor top bar has no colour-label dropdown');
   await editorPage.close();
   assert.deepEqual(errors, [], `browser errors: ${errors.join('; ')}`);
   console.log('PASS: independent colour labels, Settings visibility, hidden shortcuts, persistence, undo, and cull advance');

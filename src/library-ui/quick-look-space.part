@@ -43,14 +43,15 @@
     pumpQuickLookPrefetch();
   }
   // Flag / rating / colour badges, styled like the grid's flag chips (same FLAG_SVG_* glyphs).
-  // Read-only; qlBadgesRefresh is called from every sidecar setter so P/X/U/0-5 update live.
+  // Reject / Pick / Favorite are clickable toggles (same setLabel/setFavorite the P/X/U keys and
+  // the grid's own flag icons use); rating, colour and edited stay read-only. qlBadgesRefresh is
+  // called from every sidecar setter so clicks and P/X/U/0-5 update live.
   function qlBadgesHtml(path) {
     const sc = state.sidecars.get(path) || {};
-    let h = '';
-    if (sc.label === 'Green') h += `<span class="lib-ql-b pick">${FLAG_SVG_GREEN}Pick</span>`;
-    else if (sc.label === 'Red') h += `<span class="lib-ql-b rej">${FLAG_SVG_RED}Reject</span>`;
-    else h += '<span class="lib-ql-b">Unflagged</span>';
-    if (sc.favorite) h += `<span class="lib-ql-b">${HEART_SVG}Fav</span>`;
+    const btn = (act, cls, on, svg, text, title) => `<button type="button" class="lib-ql-b lib-ql-btn ${cls}${on ? ' on' : ''}" data-ql-act="${act}" aria-pressed="${on}" title="${title}">${svg}${text}</button>`;
+    let h = btn('reject', 'rej', sc.label === 'Red', FLAG_SVG_RED, 'Reject', 'Reject (X) — click again to clear');
+    h += btn('pick', 'pick', sc.label === 'Green', FLAG_SVG_GREEN, 'Pick', 'Pick (P) — click again to clear');
+    h += btn('fav', 'fav', !!sc.favorite, HEART_SVG, 'Fav', 'Favorite');
     if (STARS_ENABLED && sc.rating) h += `<span class="lib-ql-b"><span class="on">${'★'.repeat(sc.rating)}</span></span>`;
     if (COLOR_LABELS_ENABLED && sc.color_label) h += `<span class="lib-ql-b">${colorLabelHtml(sc.color_label)}${sc.color_label}</span>`;
     if (sc.edited) h += '<span class="lib-ql-b edit">Edited</span>';
@@ -140,6 +141,17 @@
       <button id="lib-ql-peak" type="button" aria-pressed="false" title="Focus peaking (E) — red marks the sharpest edges">Focus peaking</button>`;
     document.body.appendChild(el);
     el.querySelector('#lib-ql-peak').onclick = (ev) => { ev.stopPropagation(); toggleQuickLookPeak(); };
+    el.querySelector('#lib-ql-badges').addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-ql-act]');
+      if (!b || !quicklook.active || !quicklook.path) return;
+      ev.stopPropagation();
+      const path = quicklook.path;
+      const cur = state.sidecars.get(path) || await getSidecar(path);
+      const act = b.dataset.qlAct;
+      if (act === 'fav') await setFavorite(path, !cur.favorite);
+      else { const label = act === 'pick' ? 'Green' : 'Red'; await setLabel(path, cur.label === label ? '' : label); }
+      qlBadgesRefresh(path);
+    });
     el.querySelector('#lib-ql-img').addEventListener('load', () => qlPeakSync());
     window.addEventListener('resize', () => { if (quicklook.active) qlPeakSync(); });
     return el;

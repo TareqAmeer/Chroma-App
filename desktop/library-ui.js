@@ -2121,10 +2121,18 @@
     #lib-quicklook.ql-rendered #lib-ql-img{display:none}
     #lib-ql-badges{display:flex;gap:6px;align-items:center;min-height:22px}
     #lib-ql-badges .lib-ql-b{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 8px;border-radius:5px;background:rgba(0,0,0,.55);border:1px solid rgba(255,255,255,.18);color:#e8e8e8;font-size:11px;font-family:var(--mono);letter-spacing:.04em;text-transform:uppercase}
-    #lib-ql-badges .lib-ql-b.pick{border-color:var(--green-pine)}
-    #lib-ql-badges .lib-ql-b.rej{border-color:var(--red-oxide)}
     #lib-ql-badges .lib-ql-b.edit{border-color:var(--acc2)}
     #lib-ql-badges .lib-ql-b .on{color:#f5c518}
+    #lib-ql-badges .lib-ql-btn{cursor:pointer;color:var(--mut);transition:color var(--duration-press,120ms) ease,background var(--duration-press,120ms) ease,border-color var(--duration-press,120ms) ease}
+    #lib-ql-badges .lib-ql-btn svg{width:12px;height:12px;flex:0 0 auto}
+    #lib-ql-badges .lib-ql-btn:not(.on) svg{opacity:.55;filter:grayscale(1)}
+    #lib-ql-badges .lib-ql-btn:hover svg{opacity:1;filter:none}
+    #lib-ql-badges .lib-ql-btn:hover{color:#fff;border-color:rgba(255,255,255,.4)}
+    #lib-ql-badges .lib-ql-btn:focus-visible{outline:1px solid var(--acc);outline-offset:1px}
+    #lib-ql-badges .lib-ql-btn.on{color:#fff}
+    #lib-ql-badges .lib-ql-btn.rej.on{border-color:var(--red-oxide);background:color-mix(in srgb,var(--red-oxide) 30%,rgba(0,0,0,.55))}
+    #lib-ql-badges .lib-ql-btn.pick.on{border-color:var(--green-pine);background:color-mix(in srgb,var(--green-pine) 30%,rgba(0,0,0,.55))}
+    #lib-ql-badges .lib-ql-btn.fav.on{border-color:var(--red-oxide);background:color-mix(in srgb,var(--red-oxide) 30%,rgba(0,0,0,.55))}
     #lib-ql-caption{color:var(--mut);font-size:12px;font-family:var(--mono);letter-spacing:.02em}
     #lib-ql-peak{position:absolute;top:14px;right:16px;height:28px;padding:0 12px;border:1px solid rgba(255,255,255,.35);border-radius:var(--r);background:transparent;color:#cfcfcf;font-size:12px;cursor:pointer}
     #lib-ql-peak.on{color:#fff;border-color:#ff3b1f;background:rgba(255,59,31,.25)}
@@ -12623,14 +12631,15 @@
     pumpQuickLookPrefetch();
   }
   // Flag / rating / colour badges, styled like the grid's flag chips (same FLAG_SVG_* glyphs).
-  // Read-only; qlBadgesRefresh is called from every sidecar setter so P/X/U/0-5 update live.
+  // Reject / Pick / Favorite are clickable toggles (same setLabel/setFavorite the P/X/U keys and
+  // the grid's own flag icons use); rating, colour and edited stay read-only. qlBadgesRefresh is
+  // called from every sidecar setter so clicks and P/X/U/0-5 update live.
   function qlBadgesHtml(path) {
     const sc = state.sidecars.get(path) || {};
-    let h = '';
-    if (sc.label === 'Green') h += `<span class="lib-ql-b pick">${FLAG_SVG_GREEN}Pick</span>`;
-    else if (sc.label === 'Red') h += `<span class="lib-ql-b rej">${FLAG_SVG_RED}Reject</span>`;
-    else h += '<span class="lib-ql-b">Unflagged</span>';
-    if (sc.favorite) h += `<span class="lib-ql-b">${HEART_SVG}Fav</span>`;
+    const btn = (act, cls, on, svg, text, title) => `<button type="button" class="lib-ql-b lib-ql-btn ${cls}${on ? ' on' : ''}" data-ql-act="${act}" aria-pressed="${on}" title="${title}">${svg}${text}</button>`;
+    let h = btn('reject', 'rej', sc.label === 'Red', FLAG_SVG_RED, 'Reject', 'Reject (X) — click again to clear');
+    h += btn('pick', 'pick', sc.label === 'Green', FLAG_SVG_GREEN, 'Pick', 'Pick (P) — click again to clear');
+    h += btn('fav', 'fav', !!sc.favorite, HEART_SVG, 'Fav', 'Favorite');
     if (STARS_ENABLED && sc.rating) h += `<span class="lib-ql-b"><span class="on">${'★'.repeat(sc.rating)}</span></span>`;
     if (COLOR_LABELS_ENABLED && sc.color_label) h += `<span class="lib-ql-b">${colorLabelHtml(sc.color_label)}${sc.color_label}</span>`;
     if (sc.edited) h += '<span class="lib-ql-b edit">Edited</span>';
@@ -12720,6 +12729,17 @@
       <button id="lib-ql-peak" type="button" aria-pressed="false" title="Focus peaking (E) — red marks the sharpest edges">Focus peaking</button>`;
     document.body.appendChild(el);
     el.querySelector('#lib-ql-peak').onclick = (ev) => { ev.stopPropagation(); toggleQuickLookPeak(); };
+    el.querySelector('#lib-ql-badges').addEventListener('click', async (ev) => {
+      const b = ev.target.closest('[data-ql-act]');
+      if (!b || !quicklook.active || !quicklook.path) return;
+      ev.stopPropagation();
+      const path = quicklook.path;
+      const cur = state.sidecars.get(path) || await getSidecar(path);
+      const act = b.dataset.qlAct;
+      if (act === 'fav') await setFavorite(path, !cur.favorite);
+      else { const label = act === 'pick' ? 'Green' : 'Red'; await setLabel(path, cur.label === label ? '' : label); }
+      qlBadgesRefresh(path);
+    });
     el.querySelector('#lib-ql-img').addEventListener('load', () => qlPeakSync());
     window.addEventListener('resize', () => { if (quicklook.active) qlPeakSync(); });
     return el;

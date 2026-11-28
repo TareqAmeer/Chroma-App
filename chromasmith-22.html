@@ -1488,7 +1488,6 @@ body.deskx .fx-db-icon{padding:var(--sp-1)}
 .flag-btn-green.on{color:#fff;background:var(--ok);border-color:var(--ok)}
 .flag-btn-red.on{color:#fff;background:var(--err);border-color:var(--err)}
 .flag-btn-fav.on{color:#fff;background:var(--err);border-color:var(--err)}
-body.lib-hide-color-labels #btn-color-label{display:none!important}
 .fx-db-icon{padding:8px var(--sp-2)}
 .fx-db-icon .fx-db-ic{color:var(--txt)}
 /* ══ ONE BUTTON HEIGHT IN THE TOP BAR ════════════════════════════════════════════════════════
@@ -5326,10 +5325,8 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
           <button id="btn-fx-fullres" class="zc-ic db-btn" onclick="fxFullResPreviewToggle()" title="Full resolution — renders the whole preview at full source resolution instead of the usual capped size. Costs more GPU time; drops to the capped size automatically while dragging a slider"><span class="fx-db-ic" id="ic-fullres"></span></button>
           <button id="btn-flag-red" class="flag-btn flag-btn-red" onclick="fxToggleFlag('Red')" title="Reject (Gallery)" style="margin-left:4px;display:none"></button>
           <button id="btn-flag-green" class="flag-btn flag-btn-green" onclick="fxToggleFlag('Green')" title="Green flag (Gallery)" style="display:none"></button>
-          <select id="btn-color-label" aria-label="Colour label" title="Colour label (Gallery)" onchange="fxSetColorLabel(this.value)" style="display:none">
-            <option value="">No colour</option><option value="Red">Red</option><option value="Yellow">Yellow</option>
-            <option value="Green">Green</option><option value="Blue">Blue</option><option value="Purple">Purple</option>
-          </select>
+          <!-- 2026-11-28: the "No colour" colour-label <select> was removed from the top bar at the
+               user's request — colour labels are still set from the Gallery (grid, context menu, keys). -->
           <button id="btn-favorite" class="flag-btn flag-btn-fav" onclick="fxToggleFavorite()" title="Favorite (Gallery)" style="display:none"></button>
         </div>
         <div class="btn-row fx-mini-row" id="fx-preview-tools" style="justify-content:center;margin-top:8px;display:none">
@@ -7687,7 +7684,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1115F';
+const BUILD='1.1128A';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
