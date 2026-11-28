@@ -202,9 +202,7 @@ missing). Phases V0 ("play it") → V4 ("trim + audio"), V5 opportunistic polish
     the type filter, and open into the editor via the exact same `read_file_bytes` → `File` →
     `loadFXImages` path a photo takes (video was already handled there via `VID_EXT_RE`/MIME —
     the gap was purely that the Library filtered clips out of `list_dir` before the editor ever
-    saw them). No thumbnail decoder for video (`image` crate can't read MP4; not worth an ffmpeg
-    dependency for a grid thumbnail) — `get_thumbnail` fails cleanly for it and the grid shows a
-    dark placeholder + ▶ badge instead of a broken `<img>`.
+    saw them). Library grid thumbnails for video come from native decoders (`desktop/src-tauri/src/videothumb.rs` on macOS, `winvideothumb.rs` on Windows); if one fails the grid falls back to a dark placeholder + ▶ badge.
   ⚠️ Genuinely deferred, not attempted blind: a full custom timeline-canvas widget replacing the
   two range sliders (A2 in the plan — the sliders now clamp against each other and paint a range-
   fill background instead, which covers the "can't invert the handles" bug without the bigger
