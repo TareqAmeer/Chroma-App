@@ -246,11 +246,6 @@ function _catStub(root){
     el.onclick=el.oninput=el.onchange=null;
   });
 }
-function _catLongText(el){
-  if(!el)return;
-  const t=el.matches&&el.matches('input,textarea')?null:el;
-  if(t)t.textContent='A very long label that wraps across multiple lines to stress the layout width';
-}
 // Force-hover support: a synthetic mouseover does NOT trigger real `:hover` styling (that's
 // driven by the OS pointer, not the DOM event), so a static report card can't just dispatch an
 // event. Instead, walk every same-origin stylesheet once, clone each rule whose selector uses

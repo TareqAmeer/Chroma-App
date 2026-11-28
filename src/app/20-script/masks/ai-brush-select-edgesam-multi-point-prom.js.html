@@ -182,16 +182,6 @@ function _guidedFilter(guide,input,w,h,r,eps){
   for(let i=0;i<n;i++)out[i]=meanA[i]*guide[i]+meanB[i];
   return out;
 }
-// Redraws the CURRENT photo (same source samEnsureEncoded uses) at w×h and returns its
-// grayscale luminance as a [0,1] Float32Array — the guide image for _guidedFilter.
-function _samGuideGray(w,h){
-  const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;
-  if(!img)return null;
-  const d=mskSourceData(w,h,img);if(!d)return null;
-  const g=new Float32Array(w*h);
-  for(let i=0,j=0;i<w*h;i++,j+=4)g[i]=(0.2126*d[j]+0.7152*d[j+1]+0.0722*d[j+2])/255;
-  return g;
-}
 // Refines a raw SAM mask (Uint8Array 0-255) in place against the photo's own edges. Cheap
 // enough to run on every scribble release; falls back to the raw mask on any failure (e.g. a
 // mismatched guide size) rather than blocking the result.

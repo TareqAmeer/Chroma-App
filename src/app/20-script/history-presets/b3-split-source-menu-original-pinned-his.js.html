@@ -1,13 +1,4 @@
 // ── B3: split-source menu (Original / Pinned / History / Styles / Exports) ────────────────────
-function _fxSplitSrcLabel(src){
-  if(!src||src==='orig')return 'Original';
-  if(src==='pin')return 'Pinned';
-  if(src==='prev')return 'Previous step';
-  if(src.hist!==undefined)return (fxHistory[src.hist]&&fxHistory[src.hist].label)||`Step ${src.hist}`;
-  if(src.style!==undefined)return `Style: ${src.style}`;
-  if(src.export!==undefined)return `Export v${src.export}`;
-  return 'Original';
-}
 function _fxSplitRow(text,onclick,active){
   const row=document.createElement('div');
   row.style.cssText='padding:7px 9px;font-size:11px;cursor:pointer;border-radius:5px;display:flex;justify-content:space-between;gap:8px'+(active?';background:var(--hov)':'');

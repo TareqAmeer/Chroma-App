@@ -165,16 +165,6 @@ function buildCatalogPage(){
   const FORCE_VISIBLE={
     'menu':(clone)=>{clone.classList.add('open');clone.style.position='static';},
   };
-  function resolveSel(sel){
-    // .fx-row/.fx-toggle/.fx-sub sources above are given as a descendant selector rooted at an
-    // id — walk up to the actual real component root to clone the whole real row/card, not just
-    // the input/switch inside it.
-    const el=document.querySelector(sel);
-    if(!el)return null;
-    if(sel==='#sl-heal-size')return el.closest('.fx-row');
-    if(sel==='#tg-retouch')return el; // .fx-toggle itself
-    return el;
-  }
   function renderOne(label,key,sel,state,compact){
     const src=key==='fx-row'?document.querySelector(sel)?.closest('.fx-row'):document.querySelector(sel);
     if(!src){const item=_catItem(label,key,sel,state);root.appendChild(item);return;}

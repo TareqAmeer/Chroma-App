@@ -19,11 +19,6 @@ function fxCanvasOn(type,fn,opts){
   const cv=document.getElementById('fx-canvas');if(cv)cv.addEventListener(type,fn,opts);
   const bd=document.getElementById('fx-canvas-bd');if(bd)bd.addEventListener(type,fn,opts);
 }
-// The canvas actually on screen (the composited border/matte canvas when that is showing).
-function fxVisibleCanvas(){
-  const bd=document.getElementById('fx-canvas-bd');
-  return (bd&&bd.style.display!=='none'&&bd.width)?bd:FX.cv;
-}
 function fxPointerToCanvasPx(e){
   // Same image→screen transform as every overlay (fxPhotoClientRect): pointer → photo 0..1 →
   // FX.cv's FULL-FRAME pixel grid. Reading FX.cv's own rect broke under the zoomed full-res crop,

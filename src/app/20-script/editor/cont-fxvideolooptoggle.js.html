@@ -451,13 +451,6 @@ function fxVideoSetTrimAtPlayhead(which){
   if(which==='in')trimIn.value=v;else trimOut.value=v;
   fxVideoTrimChanged();
 }
-function fxVideoClearTrim(which){
-  const it=curItem();if(!it||it.kind!=='video')return;
-  const maxFrame=Math.max(0,it.frameCount-1);
-  const trimIn=document.getElementById('vid-trim-in'),trimOut=document.getElementById('vid-trim-out');
-  if(which==='in')trimIn.value=0;else trimOut.value=maxFrame;
-  fxVideoTrimChanged();
-}
 // A2: the two trim sliders can no longer cross a handle PAST the other one — each slider's own
 // min/max is clamped to the other's current value every time either one moves, so a drag simply
 // stops at the opposite handle instead of swapping past it (Shotcut/Kdenlive convention). The

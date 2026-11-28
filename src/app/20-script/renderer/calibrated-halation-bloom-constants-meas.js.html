@@ -301,10 +301,6 @@ function fxUpdateFlagBtns(){
   }
   fxUpdateColorLabelControl();
 }
-function fxSetColorLabel(colorLabel){
-  if(typeof window.chromasmithSetColorLabel!=='function')return;
-  window.chromasmithSetColorLabel(colorLabel).then(()=>fxUpdateColorLabelControl());
-}
 function fxUpdateColorLabelControl(){
   const el=document.getElementById('btn-color-label');if(!el)return;
   const enabled=typeof window.chromasmithColorLabelsEnabled==='function'

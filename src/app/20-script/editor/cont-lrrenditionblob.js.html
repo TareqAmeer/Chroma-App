@@ -15,10 +15,6 @@ async function lrMasterBlob(assetId){
      bearer:tok.at,headers:[['X-API-Key',tok.cid]]});
   return new Blob([buf]);
 }
-async function lrRenditionUrl(assetId,type){
-  try{return URL.createObjectURL(await lrRenditionBlob(assetId,type))}
-  catch(e){return null}
-}
 // ⚠️ Rendition availability (root-caused via Adobe docs after "HTTP 404" reports): Lightroom
 // cloud PRE-generates only thumbnail2x/640/1280/2048 on upload. "2560" and "fullsize" exist
 // only AFTER an async POST …/renditions with an X-Generate-Renditions header — a plain GET

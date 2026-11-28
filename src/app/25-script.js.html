@@ -65,17 +65,6 @@
     try{fxPaintSlider(ffProxy);}catch(_){}
   }
   function ffPush(v){ffSl.value=v;ffSl.dispatchEvent(new Event('input',{bubbles:true}));setTimeout(ffSync,0);}
-  function ffOpen(sl){
-    if(!ff){ff=document.createElement('div');ff.id='fx-focus';
-      ff.innerHTML='<div class="ff-head"><span class="ff-name"></span><b class="ff-val"></b></div><input type="range" class="fx-slider"><div class="ff-hint">Swipe the photo to adjust</div><div class="ff-nav"><button type="button" class="ff-prev">‹ Prev</button><button type="button" class="ff-done">Done</button><button type="button" class="ff-next">Next ›</button></div>';
-      document.body.appendChild(ff);ffProxy=ff.querySelector('input');
-      ffProxy.addEventListener('input',function(){ffPush(ffProxy.value);});
-      ff.querySelector('.ff-done').onclick=ffClose;
-      ff.querySelector('.ff-prev').onclick=function(){var l=ffList(),i=l.indexOf(ffSl);if(i>0){ffSl=l[i-1];ffSync();}};
-      ff.querySelector('.ff-next').onclick=function(){var l=ffList(),i=l.indexOf(ffSl);if(i>=0&&i<l.length-1){ffSl=l[i+1];ffSync();}};
-    }
-    ffSl=sl;ff.classList.add('on');ffSync();
-  }
   function ffClose(){if(ff)ff.classList.remove('on');ffSl=null;}
   document.addEventListener('click',function(e){
     if(!mob())return;var lb=e.target.closest&&e.target.closest('.fx-panel .fx-row > .fx-label');if(!lb||e.target.closest('button,.fx-info-i'))return;

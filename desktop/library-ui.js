@@ -5215,13 +5215,6 @@
     return sidecarWriteSoon(path, cur, opts && opts.immediate);
   }
 
-  // ── options for a <select> populated with the distinct values present in this folder ─────
-  function populateSelect(sel, values, allLabel) {
-    const cur = sel.value;
-    const distinct = Array.from(new Set(values.filter(Boolean))).sort();
-    sel.innerHTML = `<option value="all">${allLabel}</option>` + distinct.map((v) => `<option value="${v}">${v}</option>`).join('');
-    sel.value = distinct.includes(cur) ? cur : 'all';
-  }
 
   // ── base64<->JSON helpers for the edit-recipe sidecar payload (unicode-safe) ─────────────
   function snapshotToB64(snap) { return btoa(unescape(encodeURIComponent(JSON.stringify(snap)))); }

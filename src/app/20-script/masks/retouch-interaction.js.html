@@ -141,10 +141,6 @@ function healAdd(nx,ny,src,pts){
   updateWork();renderPreview();healSyncUI();fxHistoryPush();
   if(typeof hapt==='function')hapt();
 }
-function healUndoLast(){
-  const ops=healOps();if(!ops||!ops.length){toast('No spots to undo');return;}
-  ops.pop();updateWork();renderPreview();healSyncUI();fxHistoryPush();
-}
 function healClear(){
   const ops=healOps();if(!ops||!ops.length)return;
   const it=curItem();it.heal=[];healSel=null;updateWork();renderPreview();healSyncUI();fxHistoryPush();

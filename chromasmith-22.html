@@ -7702,7 +7702,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1128M';
+const BUILD='1.1128N';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -11372,7 +11372,6 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     list.forEach(({tile,x,y})=>this.copyTarget(tile,0,0,tile.w,tile.h,null,x,y));
   }
 }
-function hexRGB(h){return[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255]}
 // ── Calibrated halation/bloom constants (measured from Dehancer halation-70 /
 //    bloom-40 targets; sigma in px at a 2400px reference width; gains given at
 //    the default Amount sliders). See tools/calib/ for the derivation harness. ──
@@ -11675,10 +11674,6 @@ function fxUpdateFlagBtns(){
     if(hasFav)f.classList.toggle('on',window.chromasmithOpenedFavorite());
   }
   fxUpdateColorLabelControl();
-}
-function fxSetColorLabel(colorLabel){
-  if(typeof window.chromasmithSetColorLabel!=='function')return;
-  window.chromasmithSetColorLabel(colorLabel).then(()=>fxUpdateColorLabelControl());
 }
 function fxUpdateColorLabelControl(){
   const el=document.getElementById('btn-color-label');if(!el)return;
@@ -14168,13 +14163,6 @@ function fxVideoSetTrimAtPlayhead(which){
   if(which==='in')trimIn.value=v;else trimOut.value=v;
   fxVideoTrimChanged();
 }
-function fxVideoClearTrim(which){
-  const it=curItem();if(!it||it.kind!=='video')return;
-  const maxFrame=Math.max(0,it.frameCount-1);
-  const trimIn=document.getElementById('vid-trim-in'),trimOut=document.getElementById('vid-trim-out');
-  if(which==='in')trimIn.value=0;else trimOut.value=maxFrame;
-  fxVideoTrimChanged();
-}
 // A2: the two trim sliders can no longer cross a handle PAST the other one — each slider's own
 // min/max is clamped to the other's current value every time either one moves, so a drag simply
 // stops at the opposite handle instead of swapping past it (Shotcut/Kdenlive convention). The
@@ -16473,11 +16461,6 @@ function fxCanvasOn(type,fn,opts){
   _fxCvListeners.push([type,fn,opts]);
   const cv=document.getElementById('fx-canvas');if(cv)cv.addEventListener(type,fn,opts);
   const bd=document.getElementById('fx-canvas-bd');if(bd)bd.addEventListener(type,fn,opts);
-}
-// The canvas actually on screen (the composited border/matte canvas when that is showing).
-function fxVisibleCanvas(){
-  const bd=document.getElementById('fx-canvas-bd');
-  return (bd&&bd.style.display!=='none'&&bd.width)?bd:FX.cv;
 }
 function fxPointerToCanvasPx(e){
   // Same image→screen transform as every overlay (fxPhotoClientRect): pointer → photo 0..1 →
@@ -18954,16 +18937,6 @@ function _guidedFilter(guide,input,w,h,r,eps){
   const out=new Float32Array(n);
   for(let i=0;i<n;i++)out[i]=meanA[i]*guide[i]+meanB[i];
   return out;
-}
-// Redraws the CURRENT photo (same source samEnsureEncoded uses) at w×h and returns its
-// grayscale luminance as a [0,1] Float32Array — the guide image for _guidedFilter.
-function _samGuideGray(w,h){
-  const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;
-  if(!img)return null;
-  const d=mskSourceData(w,h,img);if(!d)return null;
-  const g=new Float32Array(w*h);
-  for(let i=0,j=0;i<w*h;i++,j+=4)g[i]=(0.2126*d[j]+0.7152*d[j+1]+0.0722*d[j+2])/255;
-  return g;
 }
 // Refines a raw SAM mask (Uint8Array 0-255) in place against the photo's own edges. Cheap
 // enough to run on every scribble release; falls back to the raw mask on any failure (e.g. a
@@ -23238,19 +23211,6 @@ function mskToggleAdd(){
   if(m&&m.composeOp==='add'&&previous&&m.operandId===previous.id)mskClearComposition();
   else mskSetComposition('add');
 }
-function mskToggleSubtract(){
-  const A=_mskEnsureIds(fxState.masks),m=A[mskSel],previous=A[mskSel-1];
-  if(m&&m.composeOp==='subtract'&&previous&&m.operandId===previous.id)mskClearComposition();
-  else mskSetComposition('subtract');
-}
-// Lightroom-style "Intersect Mask With" — selecting the command targets the preceding row,
-// then stores that target by ID. The shader uses min (rather than subtraction) so only overlap
-// survives; reordering afterward leaves the selected operand unchanged.
-function mskToggleIntersect(){
-  const A=_mskEnsureIds(fxState.masks),m=A[mskSel],previous=A[mskSel-1];
-  if(m&&m.composeOp==='intersect'&&previous&&m.operandId===previous.id)mskClearComposition();
-  else mskSetComposition('intersect');
-}
 // ── Mask list management: order, name, mute ──────────────────────────────────────────────────
 // Composition operands are stored by stable mask ID. Reordering changes their evaluated slot,
 // while preserving the identity of the referenced mask.
@@ -25017,15 +24977,6 @@ function initSplitDrag(){
   window.addEventListener('resize',()=>{if(fxSplit)_applySplitPos();});
 }
 // ── B3: split-source menu (Original / Pinned / History / Styles / Exports) ────────────────────
-function _fxSplitSrcLabel(src){
-  if(!src||src==='orig')return 'Original';
-  if(src==='pin')return 'Pinned';
-  if(src==='prev')return 'Previous step';
-  if(src.hist!==undefined)return (fxHistory[src.hist]&&fxHistory[src.hist].label)||`Step ${src.hist}`;
-  if(src.style!==undefined)return `Style: ${src.style}`;
-  if(src.export!==undefined)return `Export v${src.export}`;
-  return 'Original';
-}
 function _fxSplitRow(text,onclick,active){
   const row=document.createElement('div');
   row.style.cssText='padding:7px 9px;font-size:11px;cursor:pointer;border-radius:5px;display:flex;justify-content:space-between;gap:8px'+(active?';background:var(--hov)':'');
@@ -30533,10 +30484,6 @@ function healAdd(nx,ny,src,pts){
   updateWork();renderPreview();healSyncUI();fxHistoryPush();
   if(typeof hapt==='function')hapt();
 }
-function healUndoLast(){
-  const ops=healOps();if(!ops||!ops.length){toast('No spots to undo');return;}
-  ops.pop();updateWork();renderPreview();healSyncUI();fxHistoryPush();
-}
 function healClear(){
   const ops=healOps();if(!ops||!ops.length)return;
   const it=curItem();it.heal=[];healSel=null;updateWork();renderPreview();healSyncUI();fxHistoryPush();
@@ -34178,10 +34125,6 @@ async function lrMasterBlob(assetId){
      bearer:tok.at,headers:[['X-API-Key',tok.cid]]});
   return new Blob([buf]);
 }
-async function lrRenditionUrl(assetId,type){
-  try{return URL.createObjectURL(await lrRenditionBlob(assetId,type))}
-  catch(e){return null}
-}
 // ⚠️ Rendition availability (root-caused via Adobe docs after "HTTP 404" reports): Lightroom
 // cloud PRE-generates only thumbnail2x/640/1280/2048 on upload. "2560" and "fullsize" exist
 // only AFTER an async POST …/renditions with an X-Generate-Renditions header — a plain GET
@@ -37596,11 +37539,6 @@ function _catStub(root){
     el.onclick=el.oninput=el.onchange=null;
   });
 }
-function _catLongText(el){
-  if(!el)return;
-  const t=el.matches&&el.matches('input,textarea')?null:el;
-  if(t)t.textContent='A very long label that wraps across multiple lines to stress the layout width';
-}
 // Force-hover support: a synthetic mouseover does NOT trigger real `:hover` styling (that's
 // driven by the OS pointer, not the DOM event), so a static report card can't just dispatch an
 // event. Instead, walk every same-origin stylesheet once, clone each rule whose selector uses
@@ -37774,16 +37712,6 @@ function buildCatalogPage(){
   const FORCE_VISIBLE={
     'menu':(clone)=>{clone.classList.add('open');clone.style.position='static';},
   };
-  function resolveSel(sel){
-    // .fx-row/.fx-toggle/.fx-sub sources above are given as a descendant selector rooted at an
-    // id — walk up to the actual real component root to clone the whole real row/card, not just
-    // the input/switch inside it.
-    const el=document.querySelector(sel);
-    if(!el)return null;
-    if(sel==='#sl-heal-size')return el.closest('.fx-row');
-    if(sel==='#tg-retouch')return el; // .fx-toggle itself
-    return el;
-  }
   function renderOne(label,key,sel,state,compact){
     const src=key==='fx-row'?document.querySelector(sel)?.closest('.fx-row'):document.querySelector(sel);
     if(!src){const item=_catItem(label,key,sel,state);root.appendChild(item);return;}
@@ -38151,17 +38079,6 @@ if(/[?&]catalog=1/.test(location.search)){
     try{fxPaintSlider(ffProxy);}catch(_){}
   }
   function ffPush(v){ffSl.value=v;ffSl.dispatchEvent(new Event('input',{bubbles:true}));setTimeout(ffSync,0);}
-  function ffOpen(sl){
-    if(!ff){ff=document.createElement('div');ff.id='fx-focus';
-      ff.innerHTML='<div class="ff-head"><span class="ff-name"></span><b class="ff-val"></b></div><input type="range" class="fx-slider"><div class="ff-hint">Swipe the photo to adjust</div><div class="ff-nav"><button type="button" class="ff-prev">‹ Prev</button><button type="button" class="ff-done">Done</button><button type="button" class="ff-next">Next ›</button></div>';
-      document.body.appendChild(ff);ffProxy=ff.querySelector('input');
-      ffProxy.addEventListener('input',function(){ffPush(ffProxy.value);});
-      ff.querySelector('.ff-done').onclick=ffClose;
-      ff.querySelector('.ff-prev').onclick=function(){var l=ffList(),i=l.indexOf(ffSl);if(i>0){ffSl=l[i-1];ffSync();}};
-      ff.querySelector('.ff-next').onclick=function(){var l=ffList(),i=l.indexOf(ffSl);if(i>=0&&i<l.length-1){ffSl=l[i+1];ffSync();}};
-    }
-    ffSl=sl;ff.classList.add('on');ffSync();
-  }
   function ffClose(){if(ff)ff.classList.remove('on');ffSl=null;}
   document.addEventListener('click',function(e){
     if(!mob())return;var lb=e.target.closest&&e.target.closest('.fx-panel .fx-row > .fx-label');if(!lb||e.target.closest('button,.fx-info-i'))return;
