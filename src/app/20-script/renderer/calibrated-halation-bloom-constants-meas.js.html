@@ -33,6 +33,45 @@ FXR.rotXf=function(deg){
   }
   return FXR._rotXfCache[k];
 };
+// Video geometry on the GPU: reproduces applyGeomTo (rotate+flip, then straighten, then crop) as ONE mat3 that maps an
+// OUTPUT uv (y-up) to the source-frame uv the lut pass samples (srcUvXf, see vidUV). sw/sh = the oriented source frame in
+// the pixel units applyGeomTo would have seen; returns {m (col-major 9), w, h (output size, same rounding as applyGeomTo)}
+// or null for an identity geometry. FXR.GEO_IDENT is what every non-geometry render must upload.
+FXR.GEO_IDENT=[1,0,0,0,1,0,0,0,1];
+// True when an early stage that runs on the RAW source texture (lens correction, noise reduction, deconvolution) is active: those
+// buffers are built in source space, so video geometry (srcUvXf, applied only in the lut pass) can't be used and the clip keeps the 2D-canvas path.
+// Same conditions render() uses to enable the stages.
+FXR.srcStagesOn=function(P){
+  const l=P&&P.lens,n=P&&P.nr;
+  return !!(l&&(l.dist||l.vig||l.ca||l.defringe||l.pv||l.ph||l.rot||l.asp||l.ox||l.oy||(l.scale!=null&&l.scale!==1)))||!!(n&&(n.luma>0||n.color>0||n.hlDesat>0))||!!(P&&P.deconv&&P.deconv.amount>0);
+};
+FXR.geomUvXf=function(g,sw,sh){
+  if(!g||!(g.rot||g.flipH||g.flipV||g.angle||g.crop))return null;
+  const mul=(A,B)=>{const R=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)R.push(A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j]);return R;};
+  const T=(x,y)=>[1,0,x,0,1,y,0,0,1],S=(x,y)=>[x,0,0,0,y,0,0,0,1],L=(a,b,c,d)=>[a,b,0,c,d,0,0,0,1];
+  const FL=[1,0,0,0,-1,1,0,0,1]; // uv y-up <-> y-down
+  let aw=sw,ah=sh,M;
+  const rot=((g.rot||0)%360+360)%360,hasRot=!!(g.rot||g.flipH||g.flipV);
+  if(hasRot&&(rot===90||rot===270)){aw=sh;ah=sw;}
+  let bw=aw,bh=ah;
+  const rad=(g.angle||0)*Math.PI/180;
+  if(g.angle){const c=Math.abs(Math.cos(rad)),s=Math.abs(Math.sin(rad));
+    const pw=Math.min(aw*aw/(aw*c+ah*s),ah*aw/(aw*s+ah*c));bw=Math.max(1,Math.round(pw));bh=Math.max(1,Math.round(pw*ah/aw));}
+  let ow=bw,oh=bh,cx=0,cy=0;
+  if(g.crop){cx=Math.max(0,Math.round(g.crop.x*bw));cy=Math.max(0,Math.round(g.crop.y*bh));
+    ow=Math.max(1,Math.round(g.crop.w*bw));oh=Math.max(1,Math.round(g.crop.h*bh));}
+  // out uv(y-up) -> y-down px of the cropped output -> px in the straightened canvas -> px in the rotated canvas -> px in the source -> uv(y-up)
+  M=mul(S(ow,oh),FL);
+  M=mul(T(cx,cy),M);
+  if(g.angle){const c=Math.cos(rad),s=Math.sin(rad);
+    M=mul(T(aw/2,ah/2),mul(L(c,s,-s,c),mul(T(-bw/2,-bh/2),M)));}
+  if(hasRot){const r=rot*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    // p_s = cS + F * R(-rot) * (p_a - cA), F = scale(flipH?-1:1, flipV?-1:1)
+    M=mul(T(sw/2,sh/2),mul(S(g.flipH?-1:1,g.flipV?-1:1),mul(L(c,s,-s,c),mul(T(-aw/2,-ah/2),M))));}
+  M=mul(FL,mul(S(1/sw,1/sh),M));
+  // L(c,s,-s,c) = R(-a) = the inverse of the canvas rotate(a) matrix, so each stage undoes what applyGeomTo drew.
+  return{m:[M[0],M[3],M[6],M[1],M[4],M[7],M[2],M[5],M[8]],w:ow,h:oh};
+};
 FXR.CAL={
   refWidth:2400,
   // Skin-tone frequency separation: blur sigma as a fraction of the reference width, so the

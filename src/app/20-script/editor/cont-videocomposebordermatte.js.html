@@ -64,6 +64,11 @@ async function fxVideoExportSmall(it){
     geomW=probed.width;geomH=probed.height;
   }
   const scale=Math.min(1,CAP_LONG_EDGE/Math.max(geomW,geomH));
+  // GPU geometry: the lut pass applies crop/rotate/flip/straighten as a source-uv transform (FXR.geomUvXf reproduces applyGeomTo), so the
+  // frame is never drawn through a 2D canvas per frame (~120 ms/frame in WKWebView) and native decode stays available. Lens/NR/deconv
+  // run on the raw source texture before the lut pass, so those clips keep the 2D-canvas geometry.
+  const srcGeo=hasGeom&&!FXR.srcStagesOn(getFXParams(it.adjustOverride||undefined))&&typeof FXR.geomUvXf==='function'?FXR.geomUvXf(it.geom,srcW,srcH):null;
+  if(srcGeo&&(srcGeo.w!==geomW||srcGeo.h!==geomH))throw new Error('video geometry size mismatch '+srcGeo.w+'x'+srcGeo.h+' vs '+geomW+'x'+geomH);
   // Even dimensions: a hard H.264/HEVC requirement (4:2:0 chroma subsampling needs whole chroma blocks).
   const outW=Math.max(2,Math.round(geomW*scale/2)*2),outH=Math.max(2,Math.round(geomH*scale/2)*2);
   const srcFps=it.fps||30;
@@ -143,7 +148,7 @@ async function fxVideoExportSmall(it){
   // Without geometry the grade renders at outW×outH anyway, so decode straight into a canvas of
   // that size: uploading a full 3840×2160 canvas to the GL texture cost ~243 ms/frame in WKWebView
   // (vs ~20 ms at 1080p); the draw() downscale is GPU-side and filtered.
-  const fW=(!hasGeom&&scale<1)?outW:srcW,fH=(!hasGeom&&scale<1)?outH:srcH;
+  const fW=(!hasGeom&&scale<1)?outW:(srcGeo&&scale<1?Math.max(2,Math.round(srcW*scale)):srcW),fH=(!hasGeom&&scale<1)?outH:(srcGeo&&scale<1?Math.max(2,Math.round(srcH*scale)):srcH);
   const frameCanvas=document.createElement('canvas');frameCanvas.width=fW;frameCanvas.height=fH;
   const frameCtx=frameCanvas.getContext('2d');
   const fadeInS=Math.max(0,parseFloat((document.getElementById('vid-fade-in')||{}).value)||0);
@@ -192,11 +197,11 @@ async function fxVideoExportSmall(it){
     // keeps the pixels) when t asks for the same/earlier sample, so fps decimation and a short tail work.
     // Desktop (macOS): frames come from the native media engine already decoded AND scaled to the
     // export size (videodecode.rs) — the WebView path's canvas draw + upload cost ~120 ms/frame in
-    // WKWebView, a raw buffer uploads in ~4 ms. SDR clips without crop/rotate/straighten only (those
-    // still need the canvas geometry pass); anything that fails to open falls back to WebCodecs.
+    // WKWebView, a raw buffer uploads in ~4 ms. SDR clips only; crop/rotate/straighten ride the GPU (srcGeo) unless lens/NR/deconv
+    // force the 2D-canvas geometry pass, which needs the WebCodecs frame; anything that fails to open falls back to WebCodecs.
     let nat=null;
     const natInvoke=window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke;
-    if(natInvoke&&it.path&&!hasGeom&&!it.isHdr&&!it.needsHlg&&!window.__csNoNativeVideoDecode){
+    if(natInvoke&&it.path&&(!hasGeom||srcGeo)&&!it.isHdr&&!it.needsHlg&&!window.__csNoNativeVideoDecode){
       const rot=((it.rotation||0)%360+360)%360,swap=rot===90||rot===270;
       try{
         const id=await natInvoke('video_dec_open',{path:it.path,startS:trimStartS,endS:trimStartS+trimDurationS,decodeW:swap?fH:fW,decodeH:swap?fW:fH,rotation:rot});
@@ -257,13 +262,13 @@ async function fxVideoExportSmall(it){
       vLap('pick');
       if(nat)FX.setVideoFrame(natPx.data,natPx.w,natPx.h,false);
       else{
-        const geomFrame=hasGeom?applyGeomTo(frameCanvas,it.geom):frameCanvas;
+        const geomFrame=hasGeom&&!srcGeo?applyGeomTo(frameCanvas,it.geom):frameCanvas;
         FX.setVideoFrame(geomFrame,geomFrame.width,geomFrame.height);
       }
       vLap('upload');
       const srcFrameApprox=Math.round(srcTimeS*srcFps); // for the grain seed only — sampling itself is time-based, see above
       const seed=(typeof fxVideoFrameSeed==='function')?fxVideoFrameSeed({...it,curFrame:srcFrameApprox}):undefined;
-      FX.render(P,outW,outH,{glowScale:1,seed,hdrIntermediate:true,dither:true});
+      FX.render(P,outW,outH,{glowScale:1,seed,hdrIntermediate:true,dither:true,srcGeo});
       vLap('render');
       // Fetch the next frame now, while the GPU is still grading this one: its pixels only reach
       // the renderer's texture at the NEXT upload, after this frame has been composed and encoded.

@@ -511,7 +511,7 @@ void main(){
     // Delete a stale one-shot photo texture before aliasing over it (mirrors setImage's own guard).
     if(this.imgTx&&this.imgTx!==this.vidTx)gl.deleteTexture(this.imgTx);
     this.imgTx=this.vidTx;
-    this.imgW=w;this.imgH=h;
+    this.imgW=w;this.imgH=h;this._vidBase={w,h};
     this._ensureLutTx();
   }
   // setVideoElement(v,lw,lh) — live-playback sibling of setVideoFrame: uploads the CURRENT frame of a playing
@@ -532,7 +532,7 @@ void main(){
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,v);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
     if(this.imgTx&&this.imgTx!==this.vidTx)gl.deleteTexture(this.imgTx);
-    this.imgTx=this.vidTx;this.vidW=vw;this.vidH=vh;this.imgW=lw;this.imgH=lh;
+    this.imgTx=this.vidTx;this.vidW=vw;this.vidH=vh;this.imgW=lw;this.imgH=lh;this._vidBase={w:lw,h:lh};
     this.usingSceneLinear=false;this.vidTx._csDims=null;this.vidTx._csSrc=null;
     this._ensureLutTx();
   }
@@ -701,6 +701,7 @@ void main(){
     } else if (Array.isArray(v)) {
         if (v.length === 2) gl.uniform2f(loc, v[0], v[1]);
         else if (v.length === 3) gl.uniform3f(loc, v[0], v[1], v[2]);
+        else if (v.length === 9) gl.uniformMatrix3fv(loc, false, v); // srcUvXf (video geometry)
     } else if (SAMPLERS[k]) {
         gl.uniform1i(loc, v);
     } else {
@@ -719,7 +720,11 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   // opts.scOverride: force the sigma-scale (=fullImageWidth/REF) — used by the tiled path so
   //   a tile blurs with the WHOLE image's radius, not the tile's.
   // opts.uvOff/uvScale: map this render's local uv → global image uv (grain continuity for tiles).
+  // opts.srcGeo (video only, from FXR.geomUvXf): the clip's geometry is applied by the lut pass as a source-uv transform, and the
+  // logical image size (texSize, sharpen radii...) becomes the geometry output size, as it was when applyGeomTo ran on a 2D canvas.
   render(P,w,h,opts){this._rc=(this._rc||0)+1;const gl=this.gl;const gs=(opts&&opts.glowScale)||1;
+    const srcGeo=(opts&&opts.srcGeo)||null;
+    if(this.imgTx&&this.imgTx===this.vidTx&&this._vidBase){this.imgW=srcGeo?srcGeo.w:this._vidBase.w;this.imgH=srcGeo?srcGeo.h:this._vidBase.h;}
     // ROADMAP.md R1: the scene-referred tonemap needs the SAME float intermediate video already
     // uses (opts.hdrIntermediate) — OR'd in here rather than requiring every still call site to
     // remember to pass it, since "tonemap is on" already implies "float FBOs are needed" by
@@ -982,7 +987,7 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     const lutU={img:0,lut3:1,useLut:P.lut?1:0,lutMix:(P.lutMix!=null?P.lutMix:1),useVlog:P.input==='vlog'?1:0,useTonemap:tonemapOn?1:0,
       useHlg:P.hlg&&P.hlg.enabled?1:0,
       hlgLw:(P.hlg&&P.hlg.lw!=null)?P.hlg.lw:400.0,
-      srcFlipY:(P.video&&P.video.flipY)?1:0,srcXf:FXR.rotXf((P.video&&P.video.rotation)||0),
+      srcUvXf:srcGeo?srcGeo.m:FXR.GEO_IDENT,srcFlipY:(P.video&&P.video.flipY)?1:0,srcXf:FXR.rotXf((P.video&&P.video.rotation)||0),
       vidWeave:(P.filmMotion&&P.filmMotion.weave)||[0,0],
       vidBreath:(P.filmMotion&&P.filmMotion.breath!=null)?P.filmMotion.breath:1.0,
       curveTex:2,useCurve:(P.curves&&this.curveTx)?1:0,

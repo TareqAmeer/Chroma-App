@@ -81,7 +81,7 @@ function fxVideoPreviewQualityChanged(v){
 // compositor actually presents, which we upload straight into the GL texture (FX.setVideoElement, ~15 ms) and
 // grade. If the grade can't keep up, rVFC simply skips frames: playback stays at real speed and drops frames
 // (never slow motion). Desktop shell only (colour of the element upload verified on WKWebView only);
-// HDR/HLG clips off macOS, geometry (crop/rotate), compare/split/loupe keep the JS path. On pause the exact frame is
+// HDR/HLG clips off macOS and compare/split/loupe keep the JS path (geometry rides the GPU). On pause the exact frame is
 // re-presented through the normal full-quality seek path, so a paused frame is unchanged by this feature.
 let _fxVe=null,_fxVeGen=0,_fxVeItem=null; // _fxVe = the active run {it,v,gen,...}; _fxVeItem = clip that owns a hidden element
 function _fxVeEligible(it){
@@ -95,7 +95,10 @@ function _fxVeEligible(it){
   const g=it.geom||defGeom();
   // healOps() leaves an EMPTY array on the item as soon as the Retouch panel syncs, so test for actual spots (measured live: with `[]` this
   // was always false and every clip played on the 0.2-6 fps JS path).
-  if((it.heal&&it.heal.length)||(it.inpaint||[]).some(p=>p.enabled!==false)||g.crop||g.rot||g.flipH||g.flipV||g.angle)return false;
+  if((it.heal&&it.heal.length)||(it.inpaint||[]).some(p=>p.enabled!==false))return false;
+  // Geometry (crop/rotate/flip/straighten) rides the GPU as a source-uv transform (FXR.geomUvXf, tapped into FX.render below); only the
+  // stages that run on the raw source (lens/NR/deconv) can't take it.
+  if((g.crop||g.rot||g.flipH||g.flipV||g.angle)&&(typeof FXR.geomUvXf!=='function'||FXR.srcStagesOn(getFXParams(it.adjustOverride||undefined))))return false;
   if(fxCompare||fxSplit||fxComparePreviousSnapshot!==null||fxLoupe||cropMode)return false;
   return true;
 }
@@ -174,7 +177,7 @@ function _fxVeStart(it){
   };
   // Tap FX.render for the duration of the run: remembers the arguments of the latest real preview render (see the lean frame below).
   run.ownRender=Object.prototype.hasOwnProperty.call(FX,'render');run.origRender=FX.render;
-  FX.render=function(){run.last=arguments;return run.origRender.apply(this,arguments);};
+  FX.render=function(P,w,h,o){const sg=FXR.geomUvXf(it.geom,lw,lh),a=[P,w,h,sg?{...o,srcGeo:sg}:o];run.last=a;return run.origRender.apply(this,a);}; // sg: the clip's geometry as a source-uv transform (also on every re-issue, via a[3])
   v.onseeked=()=>{run.seeking=false;};
   v.onended=wrap;
   const cb=(now,md)=>{

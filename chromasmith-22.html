@@ -7702,7 +7702,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1128K';
+const BUILD='1.1128L';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -8777,6 +8777,10 @@ uniform sampler2D stockShoulderTex;uniform float useStockShoulder;
 // srcXf: 2x2 rotation packed (a,b,c,d) -> [x',y']=[a*x+b*y, c*x+d*y], applied about the uv centre,
 // for the MP4 display-matrix rotation (0/90/180/270) WebCodecs does not apply for you.
 uniform float srcFlipY;uniform vec4 srcXf;
+// srcUvXf: video GEOMETRY (crop, 90-degree rotate, flip, straighten) as a column-major mat3 on uv (y-up),
+// mapping an OUTPUT uv to the uv of the oriented source frame. Identity (the default every photo gets) is
+// exact, so stills and goldens stay byte-identical. Built on the CPU by FXR.geomUvXf to reproduce applyGeomTo.
+uniform mat3 srcUvXf;
 // GATE WEAVE + FILM BREATH (video). A film projector's gate never holds a frame perfectly still,
 // and the lamp/shutter never delivers exactly the same exposure twice — a clip graded with
 // otherwise-perfect stability reads as digital no matter how good the grain is. Both default to
@@ -8787,6 +8791,7 @@ uniform float srcFlipY;uniform vec4 srcXf;
 uniform vec2 vidWeave;   // sub-pixel source offset, in uv
 uniform float vidBreath; // per-frame exposure multiplier, 1.0 = none
 vec2 vidUV(vec2 u){
+  u=(srcUvXf*vec3(u,1.0)).xy;
   if(srcFlipY>0.5)u.y=1.0-u.y;
   vec2 c=u-0.5;
   return vec2(srcXf.x*c.x+srcXf.y*c.y,srcXf.z*c.x+srcXf.w*c.y)+0.5;
@@ -10596,7 +10601,7 @@ void main(){
     // Delete a stale one-shot photo texture before aliasing over it (mirrors setImage's own guard).
     if(this.imgTx&&this.imgTx!==this.vidTx)gl.deleteTexture(this.imgTx);
     this.imgTx=this.vidTx;
-    this.imgW=w;this.imgH=h;
+    this.imgW=w;this.imgH=h;this._vidBase={w,h};
     this._ensureLutTx();
   }
   // setVideoElement(v,lw,lh) — live-playback sibling of setVideoFrame: uploads the CURRENT frame of a playing
@@ -10617,7 +10622,7 @@ void main(){
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,v);
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
     if(this.imgTx&&this.imgTx!==this.vidTx)gl.deleteTexture(this.imgTx);
-    this.imgTx=this.vidTx;this.vidW=vw;this.vidH=vh;this.imgW=lw;this.imgH=lh;
+    this.imgTx=this.vidTx;this.vidW=vw;this.vidH=vh;this.imgW=lw;this.imgH=lh;this._vidBase={w:lw,h:lh};
     this.usingSceneLinear=false;this.vidTx._csDims=null;this.vidTx._csSrc=null;
     this._ensureLutTx();
   }
@@ -10786,6 +10791,7 @@ void main(){
     } else if (Array.isArray(v)) {
         if (v.length === 2) gl.uniform2f(loc, v[0], v[1]);
         else if (v.length === 3) gl.uniform3f(loc, v[0], v[1], v[2]);
+        else if (v.length === 9) gl.uniformMatrix3fv(loc, false, v); // srcUvXf (video geometry)
     } else if (SAMPLERS[k]) {
         gl.uniform1i(loc, v);
     } else {
@@ -10804,7 +10810,11 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
   // opts.scOverride: force the sigma-scale (=fullImageWidth/REF) — used by the tiled path so
   //   a tile blurs with the WHOLE image's radius, not the tile's.
   // opts.uvOff/uvScale: map this render's local uv → global image uv (grain continuity for tiles).
+  // opts.srcGeo (video only, from FXR.geomUvXf): the clip's geometry is applied by the lut pass as a source-uv transform, and the
+  // logical image size (texSize, sharpen radii...) becomes the geometry output size, as it was when applyGeomTo ran on a 2D canvas.
   render(P,w,h,opts){this._rc=(this._rc||0)+1;const gl=this.gl;const gs=(opts&&opts.glowScale)||1;
+    const srcGeo=(opts&&opts.srcGeo)||null;
+    if(this.imgTx&&this.imgTx===this.vidTx&&this._vidBase){this.imgW=srcGeo?srcGeo.w:this._vidBase.w;this.imgH=srcGeo?srcGeo.h:this._vidBase.h;}
     // ROADMAP.md R1: the scene-referred tonemap needs the SAME float intermediate video already
     // uses (opts.hdrIntermediate) — OR'd in here rather than requiring every still call site to
     // remember to pass it, since "tonemap is on" already implies "float FBOs are needed" by
@@ -11067,7 +11077,7 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     const lutU={img:0,lut3:1,useLut:P.lut?1:0,lutMix:(P.lutMix!=null?P.lutMix:1),useVlog:P.input==='vlog'?1:0,useTonemap:tonemapOn?1:0,
       useHlg:P.hlg&&P.hlg.enabled?1:0,
       hlgLw:(P.hlg&&P.hlg.lw!=null)?P.hlg.lw:400.0,
-      srcFlipY:(P.video&&P.video.flipY)?1:0,srcXf:FXR.rotXf((P.video&&P.video.rotation)||0),
+      srcUvXf:srcGeo?srcGeo.m:FXR.GEO_IDENT,srcFlipY:(P.video&&P.video.flipY)?1:0,srcXf:FXR.rotXf((P.video&&P.video.rotation)||0),
       vidWeave:(P.filmMotion&&P.filmMotion.weave)||[0,0],
       vidBreath:(P.filmMotion&&P.filmMotion.breath!=null)?P.filmMotion.breath:1.0,
       curveTex:2,useCurve:(P.curves&&this.curveTx)?1:0,
@@ -11397,6 +11407,45 @@ FXR.rotXf=function(deg){
     FXR._rotXfCache[k]=new Float32Array(m);
   }
   return FXR._rotXfCache[k];
+};
+// Video geometry on the GPU: reproduces applyGeomTo (rotate+flip, then straighten, then crop) as ONE mat3 that maps an
+// OUTPUT uv (y-up) to the source-frame uv the lut pass samples (srcUvXf, see vidUV). sw/sh = the oriented source frame in
+// the pixel units applyGeomTo would have seen; returns {m (col-major 9), w, h (output size, same rounding as applyGeomTo)}
+// or null for an identity geometry. FXR.GEO_IDENT is what every non-geometry render must upload.
+FXR.GEO_IDENT=[1,0,0,0,1,0,0,0,1];
+// True when an early stage that runs on the RAW source texture (lens correction, noise reduction, deconvolution) is active: those
+// buffers are built in source space, so video geometry (srcUvXf, applied only in the lut pass) can't be used and the clip keeps the 2D-canvas path.
+// Same conditions render() uses to enable the stages.
+FXR.srcStagesOn=function(P){
+  const l=P&&P.lens,n=P&&P.nr;
+  return !!(l&&(l.dist||l.vig||l.ca||l.defringe||l.pv||l.ph||l.rot||l.asp||l.ox||l.oy||(l.scale!=null&&l.scale!==1)))||!!(n&&(n.luma>0||n.color>0||n.hlDesat>0))||!!(P&&P.deconv&&P.deconv.amount>0);
+};
+FXR.geomUvXf=function(g,sw,sh){
+  if(!g||!(g.rot||g.flipH||g.flipV||g.angle||g.crop))return null;
+  const mul=(A,B)=>{const R=[];for(let i=0;i<3;i++)for(let j=0;j<3;j++)R.push(A[i*3]*B[j]+A[i*3+1]*B[3+j]+A[i*3+2]*B[6+j]);return R;};
+  const T=(x,y)=>[1,0,x,0,1,y,0,0,1],S=(x,y)=>[x,0,0,0,y,0,0,0,1],L=(a,b,c,d)=>[a,b,0,c,d,0,0,0,1];
+  const FL=[1,0,0,0,-1,1,0,0,1]; // uv y-up <-> y-down
+  let aw=sw,ah=sh,M;
+  const rot=((g.rot||0)%360+360)%360,hasRot=!!(g.rot||g.flipH||g.flipV);
+  if(hasRot&&(rot===90||rot===270)){aw=sh;ah=sw;}
+  let bw=aw,bh=ah;
+  const rad=(g.angle||0)*Math.PI/180;
+  if(g.angle){const c=Math.abs(Math.cos(rad)),s=Math.abs(Math.sin(rad));
+    const pw=Math.min(aw*aw/(aw*c+ah*s),ah*aw/(aw*s+ah*c));bw=Math.max(1,Math.round(pw));bh=Math.max(1,Math.round(pw*ah/aw));}
+  let ow=bw,oh=bh,cx=0,cy=0;
+  if(g.crop){cx=Math.max(0,Math.round(g.crop.x*bw));cy=Math.max(0,Math.round(g.crop.y*bh));
+    ow=Math.max(1,Math.round(g.crop.w*bw));oh=Math.max(1,Math.round(g.crop.h*bh));}
+  // out uv(y-up) -> y-down px of the cropped output -> px in the straightened canvas -> px in the rotated canvas -> px in the source -> uv(y-up)
+  M=mul(S(ow,oh),FL);
+  M=mul(T(cx,cy),M);
+  if(g.angle){const c=Math.cos(rad),s=Math.sin(rad);
+    M=mul(T(aw/2,ah/2),mul(L(c,s,-s,c),mul(T(-bw/2,-bh/2),M)));}
+  if(hasRot){const r=rot*Math.PI/180,c=Math.cos(r),s=Math.sin(r);
+    // p_s = cS + F * R(-rot) * (p_a - cA), F = scale(flipH?-1:1, flipV?-1:1)
+    M=mul(T(sw/2,sh/2),mul(S(g.flipH?-1:1,g.flipV?-1:1),mul(L(c,s,-s,c),mul(T(-aw/2,-ah/2),M))));}
+  M=mul(FL,mul(S(1/sw,1/sh),M));
+  // L(c,s,-s,c) = R(-a) = the inverse of the canvas rotate(a) matrix, so each stage undoes what applyGeomTo drew.
+  return{m:[M[0],M[3],M[6],M[1],M[4],M[7],M[2],M[5],M[8]],w:ow,h:oh};
 };
 FXR.CAL={
   refWidth:2400,
@@ -13749,7 +13798,7 @@ function fxVideoPreviewQualityChanged(v){
 // compositor actually presents, which we upload straight into the GL texture (FX.setVideoElement, ~15 ms) and
 // grade. If the grade can't keep up, rVFC simply skips frames: playback stays at real speed and drops frames
 // (never slow motion). Desktop shell only (colour of the element upload verified on WKWebView only);
-// HDR/HLG clips off macOS, geometry (crop/rotate), compare/split/loupe keep the JS path. On pause the exact frame is
+// HDR/HLG clips off macOS and compare/split/loupe keep the JS path (geometry rides the GPU). On pause the exact frame is
 // re-presented through the normal full-quality seek path, so a paused frame is unchanged by this feature.
 let _fxVe=null,_fxVeGen=0,_fxVeItem=null; // _fxVe = the active run {it,v,gen,...}; _fxVeItem = clip that owns a hidden element
 function _fxVeEligible(it){
@@ -13763,7 +13812,10 @@ function _fxVeEligible(it){
   const g=it.geom||defGeom();
   // healOps() leaves an EMPTY array on the item as soon as the Retouch panel syncs, so test for actual spots (measured live: with `[]` this
   // was always false and every clip played on the 0.2-6 fps JS path).
-  if((it.heal&&it.heal.length)||(it.inpaint||[]).some(p=>p.enabled!==false)||g.crop||g.rot||g.flipH||g.flipV||g.angle)return false;
+  if((it.heal&&it.heal.length)||(it.inpaint||[]).some(p=>p.enabled!==false))return false;
+  // Geometry (crop/rotate/flip/straighten) rides the GPU as a source-uv transform (FXR.geomUvXf, tapped into FX.render below); only the
+  // stages that run on the raw source (lens/NR/deconv) can't take it.
+  if((g.crop||g.rot||g.flipH||g.flipV||g.angle)&&(typeof FXR.geomUvXf!=='function'||FXR.srcStagesOn(getFXParams(it.adjustOverride||undefined))))return false;
   if(fxCompare||fxSplit||fxComparePreviousSnapshot!==null||fxLoupe||cropMode)return false;
   return true;
 }
@@ -13842,7 +13894,7 @@ function _fxVeStart(it){
   };
   // Tap FX.render for the duration of the run: remembers the arguments of the latest real preview render (see the lean frame below).
   run.ownRender=Object.prototype.hasOwnProperty.call(FX,'render');run.origRender=FX.render;
-  FX.render=function(){run.last=arguments;return run.origRender.apply(this,arguments);};
+  FX.render=function(P,w,h,o){const sg=FXR.geomUvXf(it.geom,lw,lh),a=[P,w,h,sg?{...o,srcGeo:sg}:o];run.last=a;return run.origRender.apply(this,a);}; // sg: the clip's geometry as a source-uv transform (also on every re-issue, via a[3])
   v.onseeked=()=>{run.seeking=false;};
   v.onended=wrap;
   const cb=(now,md)=>{
@@ -32370,6 +32422,11 @@ async function fxVideoExportSmall(it){
     geomW=probed.width;geomH=probed.height;
   }
   const scale=Math.min(1,CAP_LONG_EDGE/Math.max(geomW,geomH));
+  // GPU geometry: the lut pass applies crop/rotate/flip/straighten as a source-uv transform (FXR.geomUvXf reproduces applyGeomTo), so the
+  // frame is never drawn through a 2D canvas per frame (~120 ms/frame in WKWebView) and native decode stays available. Lens/NR/deconv
+  // run on the raw source texture before the lut pass, so those clips keep the 2D-canvas geometry.
+  const srcGeo=hasGeom&&!FXR.srcStagesOn(getFXParams(it.adjustOverride||undefined))&&typeof FXR.geomUvXf==='function'?FXR.geomUvXf(it.geom,srcW,srcH):null;
+  if(srcGeo&&(srcGeo.w!==geomW||srcGeo.h!==geomH))throw new Error('video geometry size mismatch '+srcGeo.w+'x'+srcGeo.h+' vs '+geomW+'x'+geomH);
   // Even dimensions: a hard H.264/HEVC requirement (4:2:0 chroma subsampling needs whole chroma blocks).
   const outW=Math.max(2,Math.round(geomW*scale/2)*2),outH=Math.max(2,Math.round(geomH*scale/2)*2);
   const srcFps=it.fps||30;
@@ -32449,7 +32506,7 @@ async function fxVideoExportSmall(it){
   // Without geometry the grade renders at outW×outH anyway, so decode straight into a canvas of
   // that size: uploading a full 3840×2160 canvas to the GL texture cost ~243 ms/frame in WKWebView
   // (vs ~20 ms at 1080p); the draw() downscale is GPU-side and filtered.
-  const fW=(!hasGeom&&scale<1)?outW:srcW,fH=(!hasGeom&&scale<1)?outH:srcH;
+  const fW=(!hasGeom&&scale<1)?outW:(srcGeo&&scale<1?Math.max(2,Math.round(srcW*scale)):srcW),fH=(!hasGeom&&scale<1)?outH:(srcGeo&&scale<1?Math.max(2,Math.round(srcH*scale)):srcH);
   const frameCanvas=document.createElement('canvas');frameCanvas.width=fW;frameCanvas.height=fH;
   const frameCtx=frameCanvas.getContext('2d');
   const fadeInS=Math.max(0,parseFloat((document.getElementById('vid-fade-in')||{}).value)||0);
@@ -32498,11 +32555,11 @@ async function fxVideoExportSmall(it){
     // keeps the pixels) when t asks for the same/earlier sample, so fps decimation and a short tail work.
     // Desktop (macOS): frames come from the native media engine already decoded AND scaled to the
     // export size (videodecode.rs) — the WebView path's canvas draw + upload cost ~120 ms/frame in
-    // WKWebView, a raw buffer uploads in ~4 ms. SDR clips without crop/rotate/straighten only (those
-    // still need the canvas geometry pass); anything that fails to open falls back to WebCodecs.
+    // WKWebView, a raw buffer uploads in ~4 ms. SDR clips only; crop/rotate/straighten ride the GPU (srcGeo) unless lens/NR/deconv
+    // force the 2D-canvas geometry pass, which needs the WebCodecs frame; anything that fails to open falls back to WebCodecs.
     let nat=null;
     const natInvoke=window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke;
-    if(natInvoke&&it.path&&!hasGeom&&!it.isHdr&&!it.needsHlg&&!window.__csNoNativeVideoDecode){
+    if(natInvoke&&it.path&&(!hasGeom||srcGeo)&&!it.isHdr&&!it.needsHlg&&!window.__csNoNativeVideoDecode){
       const rot=((it.rotation||0)%360+360)%360,swap=rot===90||rot===270;
       try{
         const id=await natInvoke('video_dec_open',{path:it.path,startS:trimStartS,endS:trimStartS+trimDurationS,decodeW:swap?fH:fW,decodeH:swap?fW:fH,rotation:rot});
@@ -32563,13 +32620,13 @@ async function fxVideoExportSmall(it){
       vLap('pick');
       if(nat)FX.setVideoFrame(natPx.data,natPx.w,natPx.h,false);
       else{
-        const geomFrame=hasGeom?applyGeomTo(frameCanvas,it.geom):frameCanvas;
+        const geomFrame=hasGeom&&!srcGeo?applyGeomTo(frameCanvas,it.geom):frameCanvas;
         FX.setVideoFrame(geomFrame,geomFrame.width,geomFrame.height);
       }
       vLap('upload');
       const srcFrameApprox=Math.round(srcTimeS*srcFps); // for the grain seed only — sampling itself is time-based, see above
       const seed=(typeof fxVideoFrameSeed==='function')?fxVideoFrameSeed({...it,curFrame:srcFrameApprox}):undefined;
-      FX.render(P,outW,outH,{glowScale:1,seed,hdrIntermediate:true,dither:true});
+      FX.render(P,outW,outH,{glowScale:1,seed,hdrIntermediate:true,dither:true,srcGeo});
       vLap('render');
       // Fetch the next frame now, while the GPU is still grading this one: its pixels only reach
       // the renderer's texture at the NEXT upload, after this frame has been composed and encoded.

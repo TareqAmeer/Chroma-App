@@ -204,6 +204,10 @@ uniform sampler2D stockShoulderTex;uniform float useStockShoulder;
 // srcXf: 2x2 rotation packed (a,b,c,d) -> [x',y']=[a*x+b*y, c*x+d*y], applied about the uv centre,
 // for the MP4 display-matrix rotation (0/90/180/270) WebCodecs does not apply for you.
 uniform float srcFlipY;uniform vec4 srcXf;
+// srcUvXf: video GEOMETRY (crop, 90-degree rotate, flip, straighten) as a column-major mat3 on uv (y-up),
+// mapping an OUTPUT uv to the uv of the oriented source frame. Identity (the default every photo gets) is
+// exact, so stills and goldens stay byte-identical. Built on the CPU by FXR.geomUvXf to reproduce applyGeomTo.
+uniform mat3 srcUvXf;
 // GATE WEAVE + FILM BREATH (video). A film projector's gate never holds a frame perfectly still,
 // and the lamp/shutter never delivers exactly the same exposure twice — a clip graded with
 // otherwise-perfect stability reads as digital no matter how good the grain is. Both default to
@@ -214,6 +218,7 @@ uniform float srcFlipY;uniform vec4 srcXf;
 uniform vec2 vidWeave;   // sub-pixel source offset, in uv
 uniform float vidBreath; // per-frame exposure multiplier, 1.0 = none
 vec2 vidUV(vec2 u){
+  u=(srcUvXf*vec3(u,1.0)).xy;
   if(srcFlipY>0.5)u.y=1.0-u.y;
   vec2 c=u-0.5;
   return vec2(srcXf.x*c.x+srcXf.y*c.y,srcXf.z*c.x+srcXf.w*c.y)+0.5;
