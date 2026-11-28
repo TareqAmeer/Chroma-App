@@ -187,7 +187,10 @@ async function renderTiled(P,src,iw,ih,onTile,renderer=FX){
   const octx=out.getContext('2d',software?{willReadFrequently:true}:undefined);
   // Reuse backing stores for equal-sized tiles, rather than creating and destroying two
   // canvases per tile. Resize only at the image edges; always clear transparent source pixels.
-  const centerReadback=fxCanReadExportTile(renderer);
+  // WebKit: fence-polled whole-tile readback (same pattern as processToCanvas) keeps the UI live instead of
+  // stalling in a synchronous readPixels per tile; the centre is cropped by drawImage below.
+  const asyncRead=typeof renderer.getPixelsAsync==='function'&&/Apple/.test(navigator.vendor||'');
+  const centerReadback=!asyncRead&&fxCanReadExportTile(renderer);
   const tileSrc=document.createElement('canvas'),rc=centerReadback?null:document.createElement('canvas');
   const tileCtx=tileSrc.getContext('2d',software?{willReadFrequently:true}:undefined),rcCtx=rc?.getContext('2d');
   const seed=Math.random()*100; // ONE seed for every tile → continuous grain across seams
@@ -208,7 +211,7 @@ async function renderTiled(P,src,iw,ih,onTile,renderer=FX){
       uvOff:[sx/iw,(ih-ey)/ih],uvScale:[rw/iw,rh/ih]});
     if(centerReadback)octx.putImageData(fxReadExportTile(renderer,tx-sx,ty-sy,tw,th),tx,ty);
     else{
-      const{px}=renderer.getPixels();
+      const{px}=asyncRead?await renderer.getPixelsAsync():renderer.getPixels();
       if(rc.width!==rw)rc.width=rw;if(rc.height!==rh)rc.height=rh;
       rcCtx.putImageData(new ImageData(new Uint8ClampedArray(px.buffer),rw,rh),0,0);
       octx.drawImage(rc,tx-sx,ty-sy,tw,th,tx,ty,tw,th);
