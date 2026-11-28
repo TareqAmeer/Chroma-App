@@ -272,9 +272,10 @@ Environment traps (not bugs):
   can sit for 30+ minutes under load and starves the gate pool; standalone it passes.
 
 Still failing, deliberately not touched (design-backlog, not regressions):
-- `test/library_navigation.mjs` "Studio exposes one shared Jobs host": `#sk2-act-jobs{display:none!important}`
-  (top-bar declutter) hides the Jobs button on desktop, so the keyboard/click Jobs assertions cannot pass. Needs a
-  product decision (re-expose Jobs, or retire those assertions) - job history currently has no desktop entry point.
+- `test/library_navigation.mjs`: the Jobs-host assertions were resolved on 2026-11-28. The job chip moved to
+  a fixed bottom-right corner (`body > #sk2-act.cs-act`), which is job history's desktop entry point again.
+  The test now checks the corner host. A later Studio zoom assertion (194 vs 225) was seen flipping between
+  runs and is unconfirmed.
 - `editor:inventory` (885 findings), `editor:wireframe-diff` (138+8), `editor:responsive` (700x700 `#phone-compare`
   clip + untested `#lib-side-resizer`), `editor:surface-coverage` (39 regions without surfaces.json entries),
   and the advisory-but-failing `editor:token-check`, `icon-check`, `motion-token-check`, `hover-focus-matrix`:
