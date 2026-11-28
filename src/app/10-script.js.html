@@ -104,7 +104,7 @@ function sk2ExportBuild(){
   ['export','wm','exppreset','style','share'].forEach(k=>{const c=document.querySelector(`.fx-ctrl[data-fxsec="${k}"]`);if(c)cards.appendChild(c);});
   sh.querySelector('.sk2x-close').onclick=sk2ExportClose;
   sh.querySelector('.sk2x-proof-toggle').onclick=()=>{_fxSoftProofBefore=!_fxSoftProofBefore;fxSoftProofSchedule();};
-  sh.querySelector('.sk2x-btn').onclick=()=>{const lp=_sk2LibBatch;if(lp){sk2ExportClose();if(typeof window.chromasmithLibExportPaths==='function')window.chromasmithLibExportPaths(lp);return;}const b=document.getElementById('btn-fx-export');if(b&&b.disabled&&!fxImages.length)return;exportFX();};
+  sh.querySelector('.sk2x-btn').onclick=()=>{const lp=_sk2LibBatch;if(lp){sk2ExportClose();if(typeof window.chromasmithLibExportPaths==='function')window.chromasmithLibExportPaths(lp);return;}const b=document.getElementById('btn-fx-export');if(b&&b.disabled&&!fxImages.length)return;sk2ExportClose();exportFX();};
   ['sel-exp-size','sel-exp-fmt','sel-exp-sharp','sl-exp-q'].forEach(id=>{const el=document.getElementById(id);if(el)el.addEventListener(id==='sl-exp-q'?'input':'change',fxSoftProofSchedule);});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('sk2-exp-open')){e.stopPropagation();sk2ExportClose();}},true);
   return sh;
