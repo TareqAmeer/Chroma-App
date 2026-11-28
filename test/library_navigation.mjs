@@ -45,11 +45,11 @@ function assertHeaderGeometry(header, label, titleText) {
   assert(header.zoom.visible && header.zoom.width >= 48 && /zoom/i.test(header.zoom.aria || ''),
     `${label}: zoom control must remain visible and accessible: ${JSON.stringify(header.zoom)}`);
   const overlaps = (a, b) => a.x < b.right && a.right > b.x && a.y < b.bottom && a.bottom > b.y;
-  for (const [name, other] of [['scope', header.scope], ['zoom', header.zoom], ['Jobs', header.jobs]]) {
+  for (const [name, other] of [['scope', header.scope], ['zoom', header.zoom]]) {
     assert(!overlaps(header.title, other), `${label}: filename overlaps ${name}: ${JSON.stringify({ title: header.title, other })}`);
   }
-  assert(!overlaps(header.scope, header.zoom) && !overlaps(header.scope, header.jobs),
-    `${label}: photo scope overlaps zoom or Jobs: ${JSON.stringify(header)}`);
+  assert(!overlaps(header.scope, header.zoom),
+    `${label}: photo scope overlaps zoom: ${JSON.stringify(header)}`);
 }
 
 async function runTheme(theme, { normalMotion = false } = {}) {
@@ -195,6 +195,8 @@ async function runTheme(theme, { normalMotion = false } = {}) {
     await page.locator('#fx-zoom-slider').evaluate(el => {
       el.value = '225'; el.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    // The corner chip is only shown while a job is running or has history; seed one failed job so it is present.
+    await page.evaluate(() => { window.libActivityJob('export', { label: 'Exporting', done: 1, total: 2 }); window.libActivityJobDone('export', { label: 'Exporting', outcome: 'failed', failedCount: 1 }); });
     const studioBefore = await page.evaluate(() => ({
       source: window.chromasmithSourcePath,
       zoom: document.getElementById('fx-zoom-slider')?.value,
@@ -210,7 +212,8 @@ async function runTheme(theme, { normalMotion = false } = {}) {
       capClones: document.querySelectorAll('#sk2-cap-copy').length,
       jobs: (() => { const button = document.getElementById('sk2-act-jobs'); return {
         visible: !!button && button.getClientRects().length > 0,
-        studioHost: !!button?.closest('#fx-deskbar-tools'),
+        cornerHost: !!button?.closest('body > #sk2-act.cs-act'),
+        corner: (() => { const w = document.getElementById('sk2-act'); if (!w) return null; const r = w.getBoundingClientRect(); return { fixed: getComputedStyle(w).position === 'fixed', right: r.right > innerWidth / 2, bottom: r.bottom > innerHeight / 2 }; })(),
         buttonCount: document.querySelectorAll('#sk2-act-jobs').length,
         popoverCount: document.querySelectorAll('#sk2-act-pop').length,
         activityCount: document.querySelectorAll('#lib-activity').length,
@@ -230,7 +233,7 @@ async function runTheme(theme, { normalMotion = false } = {}) {
     assert.equal(studioBefore.zoomNodes, 1, 'the canonical zoom slider must not be duplicated');
     assert.equal(studioBefore.capClones, 0, 'Gallery must not mount cloned Studio header controls');
     assert(studioBefore.rail.length > 0 && studioBefore.rail.every(item => item.text && item.aria), 'tool rail controls keep visible names and accessible names');
-    assert.deepEqual(studioBefore.jobs, { visible: true, studioHost: true, buttonCount: 1, popoverCount: 1,
+    assert.deepEqual(studioBefore.jobs, { visible: true, cornerHost: true, corner: { fixed: true, right: true, bottom: true }, buttonCount: 1, popoverCount: 1,
       activityCount: 1, activityInSharedHost: true, legacyFooterActivity: false }, 'Studio exposes one shared Jobs host with no legacy footer activity');
 
     if (normalMotion) {
@@ -315,14 +318,14 @@ async function runTheme(theme, { normalMotion = false } = {}) {
     assert(Math.abs(roundTrip.offset - anchorBefore.offset) <= 2, `Gallery scroll anchor moved (${theme}, ${normalMotion ? 'no-preference' : 'reduced'}): ${JSON.stringify({ anchorBefore, roundTrip })}`);
     const galleryJobs = await page.evaluate(() => ({
       visible: document.getElementById('sk2-act-jobs')?.getClientRects().length > 0,
-      galleryHost: !!document.getElementById('sk2-act-jobs')?.closest('#lib-top-right'),
+      cornerHost: !!document.getElementById('sk2-act-jobs')?.closest('body > #sk2-act.cs-act'),
       buttonCount: document.querySelectorAll('#sk2-act-jobs').length,
       popoverCount: document.querySelectorAll('#sk2-act-pop').length,
       activityCount: document.querySelectorAll('#lib-activity').length,
       activityInSharedHost: !!document.getElementById('lib-activity')?.closest('#sk2-act'),
       legacyFooterActivity: !!document.querySelector('#lib-statusbar #lib-activity, #lib-footer #lib-activity'),
     }));
-    assert.deepEqual(galleryJobs, { visible: true, galleryHost: true, buttonCount: 1, popoverCount: 1,
+    assert.deepEqual(galleryJobs, { visible: true, cornerHost: true, buttonCount: 1, popoverCount: 1,
       activityCount: 1, activityInSharedHost: true, legacyFooterActivity: false }, 'Gallery uses the same single Jobs host without a footer duplicate');
     const galleryModeBeforeJobs = await page.evaluate(() => document.body.classList.contains('lib-full'));
     await page.evaluate(() => {

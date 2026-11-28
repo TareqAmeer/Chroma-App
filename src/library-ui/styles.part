@@ -731,6 +731,8 @@
     .lib-act-ring{width:13px;height:13px;border-radius:50%;flex:0 0 auto;
       background:conic-gradient(var(--acc2) var(--p,0%),var(--bdr) 0)}
     .lib-act-ring::after{content:'';position:absolute}
+    #sk2-act-pop .lib-act-pop{position:static;width:auto;max-width:none;box-shadow:none;border:0;border-radius:0;background:transparent;z-index:auto}
+    #sk2-act-pop details.lib-act-stages>summary,#sk2-act-pop .lib-act-history>summary{cursor:pointer;font-size:var(--fs-1,11px);color:var(--mut)}
     #lib-top:has(.lib-act-pop){position:relative;z-index:30}
     .lib-act-pop{position:absolute;bottom:28px;right:0;background:var(--sur2);border:1px solid var(--bdr);
       border-radius:10px;width:260px;box-shadow:var(--lift-2,0 12px 30px -12px rgba(0,0,0,.6));z-index:20;

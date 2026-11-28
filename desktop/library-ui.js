@@ -2163,6 +2163,8 @@
     .lib-act-ring{width:13px;height:13px;border-radius:50%;flex:0 0 auto;
       background:conic-gradient(var(--acc2) var(--p,0%),var(--bdr) 0)}
     .lib-act-ring::after{content:'';position:absolute}
+    #sk2-act-pop .lib-act-pop{position:static;width:auto;max-width:none;box-shadow:none;border:0;border-radius:0;background:transparent;z-index:auto}
+    #sk2-act-pop details.lib-act-stages>summary,#sk2-act-pop .lib-act-history>summary{cursor:pointer;font-size:var(--fs-1,11px);color:var(--mut)}
     #lib-top:has(.lib-act-pop){position:relative;z-index:30}
     .lib-act-pop{position:absolute;bottom:28px;right:0;background:var(--sur2);border:1px solid var(--bdr);
       border-radius:10px;width:260px;box-shadow:var(--lift-2,0 12px 30px -12px rgba(0,0,0,.6));z-index:20;
@@ -3257,10 +3259,9 @@
     if (document.body.classList.contains('sk2') && top && !overlay.querySelector('#sk2-act')) {
       const wrap = document.createElement('div');
       wrap.id = 'sk2-act';
-      wrap.style.cssText = 'display:inline-flex;position:relative;align-items:center;gap:8px;max-width:360px;min-width:0;flex:0 1 auto';
+      wrap.className = 'cs-act';
       const live = document.createElement('span');
       live.className = 'sk2-act-body';
-      live.style.cssText = 'display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:240px';
       const dot = document.createElement('span');
       dot.className = 'sk2-act-dot';
       dot.setAttribute('aria-hidden', 'true');
@@ -3268,8 +3269,11 @@
       const jobs = document.createElement('button');
       jobs.id = 'sk2-act-jobs';
       jobs.type = 'button';
-      jobs.className = 'lib-btn';
-      jobs.textContent = 'Jobs';
+      jobs.className = 'cs-act-btn';
+      jobs.textContent = '';
+      const ring = document.createElement('span');
+      ring.className = 'lib-act-ring';
+      jobs.appendChild(ring);
       jobs.title = 'Recent background jobs';
       jobs.setAttribute('aria-label', 'Recent background jobs');
       jobs.setAttribute('aria-expanded', 'false');
@@ -3279,13 +3283,12 @@
       pop.hidden = true;
       pop.setAttribute('role', 'region');
       pop.setAttribute('aria-label', 'Recent background jobs');
-      pop.style.cssText = 'position:absolute;top:calc(100% + 6px);right:0;z-index:9999;width:min(420px,calc(100vw - 16px));max-height:min(62vh,520px);overflow:auto;background:var(--bg);color:var(--txt);border:1px solid var(--bdr);border-radius:10px;box-shadow:var(--lift-2);';
       const thumbProgress = overlay.querySelector('#lib-thumb-progress');
       const activityEl = overlay.querySelector('#lib-activity');
       if (thumbProgress) live.appendChild(thumbProgress);
       if (activityEl) live.appendChild(activityEl);
       wrap.append(dot, live, jobs, pop);
-      top.appendChild(wrap);
+      document.body.appendChild(wrap);
       jobs.onclick = (e) => {
         e.preventDefault(); e.stopPropagation();
         const open = pop.hidden;
@@ -9110,7 +9113,7 @@
       jobId: 'recipe-batch-' + batch.id, label: batch.label, stage: finished ? 'done' : 'working',
       outcome: batch.status === 'cancelled' ? 'cancelled' : undefined,
       done: batch.items.length - (counts.pending || 0), total: batch.items.length,
-      current: `${counts.applied || 0} applied · ${counts.failed || 0} failed · ${counts.pending || 0} pending · ${counts.skipped || 0} skipped · ${counts.conflict || 0} conflicts · ${counts.undone || 0} undone`,
+      current: [['applied', counts.applied], ['failed', counts.failed], ['pending', counts.pending], ['skipped', counts.skipped], ['conflicts', counts.conflict], ['undone', counts.undone]].filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(' · '),
       batchId: batch.id, failed: batch.items.filter(i => i.status === 'failed').map(i => i.path + ': ' + i.error),
       cancelFn: () => { recipeBatchCancellation.add(batch.id); invoke('recipe_batch_cancel', { id: batch.id }).then(showRecipeBatch).catch(e => { recipeBatchCancellation.delete(batch.id); toast(humanizeErr('cancel this batch', e), 'err'); }); },
     });
@@ -12503,33 +12506,19 @@
   function syncJobsHost() {
     const wrap = document.getElementById('sk2-act');
     if (!wrap || !document.body.classList.contains('sk2')) return;
+    if (wrap.parentElement !== document.body) document.body.appendChild(wrap);
     const gallery = state.open && state.expanded_view;
-    const galleryHost = overlay.querySelector('#lib-top-right');
-    const studioHost = document.getElementById('fx-deskbar-tools');
-    const host = gallery ? galleryHost : (studioHost || galleryHost);
-    if (!host || wrap.parentElement === host) return;
-    // A moved popover would otherwise keep its old viewport anchor. Close it during the
-    // transition, then mount the original node (and its existing listeners) at the new host.
+    const wasStudio = wrap.classList.contains('cs-act--studio');
+    wrap.classList.toggle('cs-act--studio', !gallery);
+    if (wasStudio === !gallery) return;
+    // The popover anchors to the corner chip; close it when the corner moves between modes.
     compactJobsOpen = false;
     activity.expanded = false;
     const button = wrap.querySelector('#sk2-act-jobs');
-    if (button) {
-      button.className = gallery ? 'lib-btn' : 'fx-db';
-      button.setAttribute('aria-expanded', 'false');
-    }
+    if (button) { button.className = 'cs-act-btn'; button.setAttribute('aria-expanded', 'false'); }
     wrap.classList.remove('open');
-    wrap.style.cssText = gallery
-      ? 'display:inline-flex;position:relative;align-items:center;gap:8px;max-width:360px;min-width:0;flex:0 1 auto'
-      : 'display:inline-flex;position:relative;align-items:center;gap:6px;max-width:min(360px,32vw);min-width:0;flex:0 1 auto;margin-left:8px';
-    const live = wrap.querySelector('.sk2-act-body');
-    if (live) live.style.cssText = 'display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:clamp(72px,18vw,220px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis';
-    const dot = wrap.querySelector('.sk2-act-dot');
-    if (dot) dot.style.cssText = 'width:8px;height:8px;flex:none;background:var(--k-color-accent-a);border-radius:50%';
-    const thumb = wrap.querySelector('#lib-thumb-progress');
-    if (thumb) thumb.style.cssText = 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--mut)';
-    host.appendChild(wrap);
     const pop = wrap.querySelector('#sk2-act-pop');
-    if (pop) { pop.hidden = true; pop.style.left = ''; pop.style.right = '0'; }
+    if (pop) pop.hidden = true;
   }
   window.chromasmithMenuContext = () => ({ galleryFull: state.open && state.expanded_view, selectionCount: cmKbTargets().length });
   window.chromasmithToggleExpandedView = () => { if (state.open) toggleExpandedView(); }; // menu-bar "Toggle Full Library" — no-op if the Library isn't even open
@@ -16668,13 +16657,7 @@
     const activityWrap = document.getElementById('sk2-act');
     if (!historyPop || historyPop.hidden || !activityWrap) return;
     const wr = activityWrap.getBoundingClientRect();
-    const pw = historyPop.offsetWidth || 360;
-    const margin = 8;
-    const left = Math.max(margin, Math.min(wr.right - pw, window.innerWidth - pw - margin));
-    historyPop.style.left = `${left - wr.left}px`;
-    historyPop.style.right = 'auto';
-    historyPop.style.top = `${wr.height + 6}px`;
-    historyPop.style.maxHeight = `${Math.max(120, window.innerHeight - wr.bottom - 16)}px`;
+    historyPop.style.maxHeight = `${Math.max(120, wr.top - 16)}px`;
   }
 
   function renderActivity() {
@@ -16685,12 +16668,17 @@
     const activityWrap = document.getElementById('sk2-act');
     const activityDot = activityWrap && activityWrap.querySelector('.sk2-act-dot');
     if (historyPop) historyPop.hidden = !compactJobsOpen;
-    if (jobsButton) {
-      jobsButton.textContent = 'Jobs';
-      jobsButton.setAttribute('aria-label', activityHistory.length ? `Recent background jobs, ${activityHistory.length}` : 'Recent background jobs');
-      jobsButton.setAttribute('aria-expanded', String(compactJobsOpen));
+    if (jobsButton) jobsButton.setAttribute('aria-expanded', String(compactJobsOpen));
+    if (activityWrap) {
+      const isBusy = activity.visible && activity.stage !== 'done';
+      const isDone = activity.visible && activity.stage === 'done';
+      const isBad = isDone && (['failed', 'partial', 'interrupted', 'cancelled'].includes(activity.outcome) || !!(activity.failed && activity.failed.length));
+      activityWrap.classList.toggle('busy', isBusy);
+      activityWrap.classList.toggle('done', isDone && !isBad);
+      activityWrap.classList.toggle('failed', isBad);
+      activityWrap.classList.toggle('idle', !activity.visible);
+      activityWrap.classList.toggle('has-history', activityHistory.length > 0);
     }
-    if (activityWrap) activityWrap.classList.toggle('busy', activity.visible && activity.stage !== 'done');
     if (activityDot) activityDot.hidden = !(activity.visible && activity.stage !== 'done');
     if (!activity.visible) {
       el.innerHTML = '';
@@ -16730,8 +16718,14 @@
     // actual `.lib-act-bar`. Show that same bar markup in the COLLAPSED pill too, not only once
     // expanded, so "is this doing something" is answerable at a glance. Kept out of the `<span>`
     // pill itself (a bar under inline text needs its own block) — sits directly under the pill.
-    const collapsedBar = !activity.expanded && activity.stage !== 'done' && activity.total
+    const collapsedBar = !historyPop && !activity.expanded && activity.stage !== 'done' && activity.total
       ? `<div class="lib-act-bar" style="position:absolute;left:0;right:0;top:100%;margin:2px 0 0"><div style="width:${pct}%"></div></div>` : '';
+    const shortLabel = label.replace(/…$/, '');
+    const failedNow = activity.stage === 'done' && (['failed', 'partial', 'interrupted', 'cancelled'].includes(activity.outcome) || !!(activity.failed && activity.failed.length));
+    const pillText = activity.stage === 'done' ? `${failedNow ? '!' : '✓'} ${label}` : `${shortLabel}${!_activityStalled && activity.total ? ` ${pct}%` : ''}`;
+    const pillTitle = activity.kind === 'catalog' || activity.kind === 'import'
+      ? 'Indexing runs in the background. You can keep browsing and editing while it works.'
+      : 'Working in the background. You can keep editing.';
     // Other jobs queued behind this one (item 24: one tray for every progress bar) — a compact
     // label+percent row each, appended into whichever popover branch below actually renders.
     // Visible as a "+N" badge even collapsed, so "something else is running" doesn't require
@@ -16745,20 +16739,19 @@
           return `<div class="lib-act-stage" data-activity-job-id="${escAttr2(qKind)}"><span style="width:12px;display:inline-block;text-align:center">›</span><span>${esc(qLabel)}${q.noRecentProgress ? ' · No recent progress' : ''}</span><span class="lib-act-stage-n">${qPct != null ? `${q.done} of ${q.total}` : ''}</span>${q.noRecentProgress ? '<span class="lib-act-stage-n" role="status">Warning; not a confirmed failure.</span>' : ''}</div>`;
         }).join('') + `</div>`
       : '';
-    let html = `<span class="lib-act-pill" id="lib-act-pill" title="Working in the background. You can keep editing. ${historyPop ? 'Open Jobs for details.' : 'Click for details.'}" style="position:relative${_activityStalled ? ';color:var(--red,#e5484d)' : ''}">
-      <span class="lib-act-ring" style="--p:${pct}%"></span><span>${esc(label)}${!_activityStalled && activity.stage !== 'done' && activity.total ? ` · ${pct}%` : ''}</span>${queuedBadge}${collapsedBar}`;
+    let html = `<span class="lib-act-pill" id="lib-act-pill" title="${esc(pillTitle)}" style="position:relative${_activityStalled ? ';color:var(--red,#e5484d)' : ''}">
+      ${historyPop ? '' : `<span class="lib-act-ring" style="--p:${pct}%"></span>`}<span>${esc(pillText)}</span>${queuedBadge}${collapsedBar}`;
     let activityDetails = '';
     if (activity.expanded && isGenericJob) {
       const bar = activity.stage !== 'done' && activity.total
         ? `<div class="lib-act-bar"><div style="width:${Math.round((activity.done / activity.total) * 100)}%"></div></div>` : '';
       activityDetails = `<div class="lib-act-pop" onclick="event.stopPropagation()">
         <div class="lib-act-pop-head"><span>${esc(activity.label || 'Job')}</span>
-          <span class="lib-act-pop-cancel" id="lib-act-cancel">${activity.stage === 'done' ? 'Dismiss' : _activityStalled ? 'Cancel' : (activity.cancelFn ? 'Cancel' : '')}</span></div>
+          <span class="lib-act-pop-cancel" id="lib-act-cancel" title="${activity.stage !== 'done' ? esc(activityRecoveryCopy(activity)) : ''}">${activity.stage === 'done' ? 'Dismiss' : _activityStalled ? 'Cancel' : (activity.cancelFn ? 'Cancel' : '')}</span></div>
         <div class="lib-act-pop-body">
-          ${activity.batchId ? `<button class="btn bgh" id="lib-act-batch-results">Results / retry / undo</button>` : ''}
+          ${activity.batchId ? `<button class="btn bgh" id="lib-act-batch-results" title="Retry failed photos or undo">Results</button>` : ''}
           <div class="lib-act-stage active"><span style="width:12px;display:inline-block;text-align:center">${activity.stage === 'done' ? '✓' : '›'}</span><span>${esc(activity.current || activity.label || 'Working')}</span><span class="lib-act-stage-n">${activity.stage === 'done' ? '' : (activity.total ? `${activity.done} of ${activity.total}` : '')}</span></div>${bar}
           ${_activityStalled ? `<div class="lib-act-stage-n" role="status">No recent progress. The job has not been confirmed as failed; you can wait or cancel it.</div>` : ''}
-          ${activity.stage !== 'done' ? `<div class="lib-act-stage-n">${esc(activityRecoveryCopy(activity))}</div>` : ''}
         </div>${queuedHtml}${historyPop ? '' : renderActivityHistory()}</div>`;
     } else if (activity.expanded) {
       const stages = STAGE_ORDER.filter((s) => s === 'copy' ? activity.kind === 'import' : activity.kind === 'catalog');
@@ -16769,12 +16762,13 @@
             : _activityStalled
             ? (activity.kind === 'import' ? 'Import: no recent progress' : 'Indexing: no recent progress')
             : (activity.kind === 'import' ? 'Importing' : 'Indexing library')}</span>
-          <span class="lib-act-pop-cancel" id="lib-act-cancel">${activity.stage === 'done' ? 'Dismiss' : 'Cancel'}</span></div>
+          <span class="lib-act-pop-cancel" id="lib-act-cancel" title="${activity.stage !== 'done' ? esc(activityRecoveryCopy(activity)) : ''}">${activity.stage === 'done' ? 'Dismiss' : 'Cancel'}</span></div>
         <div class="lib-act-pop-body">`
-        + (activity.stage !== 'done' ? `<div class="lib-act-stage-n">${esc(activityRecoveryCopy(activity))}</div>` : '')
         + (_activityStalled
           ? `<div style="padding:8px 11px;font-size:11px;color:var(--mut)" role="status">No recent progress. This is a warning, not a confirmed failure. ${activity.kind === 'catalog' ? 'You can wait or cancel; indexing can continue on a later scan.' : 'You can wait or cancel; completed-work recovery depends on this job type.'}</div>`
           : '')
+        + (activity.stage !== 'done' ? `<div class="lib-act-stage active"><span style="width:12px;display:inline-block;text-align:center">›</span><span>${esc(STAGE_LABELS[activity.stage] || 'Working')}</span><span class="lib-act-stage-n">${activity.total ? `${activity.done} of ${activity.total}` : ''}</span></div>${activity.total ? `<div class="lib-act-bar"><div style="width:${pct}%"></div></div>` : ''}` : '')
+        + `<details class="lib-act-stages"><summary>Stages</summary>`
         + stages.map((s, i) => {
           const cls = activity.stage === 'done' || i < activeIdx ? '' : i === activeIdx ? 'active' : '';
           const icon = activity.stage === 'done' || i < activeIdx ? '✓' : i === activeIdx ? '›' : '·';
@@ -16783,8 +16777,7 @@
             ? `<div class="lib-act-bar"><div style="width:${Math.round((activity.done / activity.total) * 100)}%"></div></div>` : '';
           return `<div class="lib-act-stage ${cls}"><span style="width:12px;display:inline-block;text-align:center">${icon}</span><span>${STAGE_LABELS[s]}</span><span class="lib-act-stage-n">${n}</span></div>${bar}`;
         }).join('')
-        + `</div>`
-        + (activity.stage !== 'done' && !_activityStalled ? `<div style="padding:7px 11px;font-size:11px;color:var(--mut);border-top:1px solid var(--bdr);line-height:1.4">Indexing runs in the background. You can keep browsing and editing while it works.</div>` : '')
+        + `</details></div>`
         // Pause background indexing — the persistent escape hatch. There was previously NO way
         // to reclaim the machine from background work short of quitting the app.
         + `<div style="padding:7px 11px;border-top:1px solid var(--bdr);display:flex;align-items:center;justify-content:space-between;gap:8px">
@@ -16792,10 +16785,10 @@
              <button type="button" id="lib-act-pause" class="btn bgh" style="font-size:11px;padding:2px 9px">${bgPaused() ? 'Resume' : 'Pause'}</button>
            </div>`
         + (activity.failed && activity.failed.length
-          ? `<div style="padding:8px 11px;border-top:1px solid var(--bdr);background:rgba(229,72,77,.08)">`
+          ? `<details style="padding:8px 11px;border-top:1px solid var(--bdr);background:rgba(229,72,77,.08)"><summary style="font-size:11px;cursor:pointer">${activity.failed.length} failed</summary>`
             + activity.failed.slice(0, 8).map((f) => `<div style="font-size:10px;color:var(--mut);padding:1px 0">${esc(f)}</div>`).join('')
             + (activity.failed.length > 8 ? `<div style="font-size:10px;color:var(--mut)">…and ${activity.failed.length - 8} more</div>` : '')
-            + `</div>`
+            + `</details>`
           : '')
         + queuedHtml
         + (historyPop ? '' : renderActivityHistory())
@@ -16807,14 +16800,6 @@
     if (historyPop) {
       historyPop.innerHTML = `${activityDetails}${renderActivityHistory(compactJobsOpen) || '<div style="padding:12px;font-size:11px;color:var(--mut)">No recent jobs yet.</div>'}`;
       historyPop.hidden = !compactJobsOpen;
-      // The active pill's details markup normally floats above its footer anchor. In SK2 it is
-      // content inside the one top-anchored Jobs popover, so restore it to normal flow here.
-      historyPop.querySelectorAll('.lib-act-pop').forEach((panel) => {
-        panel.style.position = 'static'; panel.style.bottom = 'auto'; panel.style.right = 'auto';
-        panel.style.width = 'auto'; panel.style.maxWidth = 'none'; panel.style.boxShadow = 'none';
-        panel.style.border = '0'; panel.style.borderRadius = '0'; panel.style.background = 'transparent';
-        panel.style.zIndex = 'auto';
-      });
       wireActivityHistoryActions(historyPop);
       positionCompactJobsPopover();
     } else wireActivityHistoryActions(el);
@@ -16844,10 +16829,7 @@
       // The shared shell mounts this pill in the top bar; its old footer anchor
       // opens above the viewport. Keep footer behavior and open header details below.
       if (pill.closest('#sk2-act')) {
-        pop.style.top = (pr.height + 6) + 'px';
-        pop.style.bottom = 'auto';
-        pop.style.maxHeight = Math.max(120, window.innerHeight - pr.bottom - 20) + 'px';
-        pop.style.overflowY = 'auto';
+        pop.style.top = ''; pop.style.bottom = '';
       }
     }
     const detailHost = historyPop || el;
@@ -16917,9 +16899,10 @@
   function renderActivityHistory(open = activity.visible) {
     if (!activityHistory.length) return '';
     return `<details class="lib-act-history" aria-label="Recent job history" ${open ? 'open' : ''} style="padding:8px 11px;border-top:1px solid var(--bdr)">
-      <summary style="font-size:11px;font-weight:600;margin-bottom:4px;cursor:pointer">Recent jobs (${activityHistory.length})</summary>${activityHistory.slice(0, 8).map(row =>
-        `<div class="lib-act-stage" data-job-history-id="${esc(row.id)}"><span>${esc(row.status)}</span><span>${esc(row.label)}${row.failedCount ? ` · ${row.failedCount} failed` : ''}${row.failedItems?.length ? `<details style="margin-top:3px"><summary style="cursor:pointer">Failed items</summary>${row.failedItems.map(item => `<div style="font-size:10px;color:var(--mut);padding:1px 0;overflow-wrap:anywhere">${esc(item)}</div>`).join('')}${row.failedCount > row.failedItems.length ? `<div style="font-size:10px;color:var(--mut)">…and ${row.failedCount - row.failedItems.length} more</div>` : ''}</details>` : ''}${row.detail ? `<div class="lib-act-history-detail" style="font-size:10px;color:var(--mut);padding-top:2px">${esc(row.detail)}</div>` : ''}</span><span class="lib-act-stage-n">${row.total ? `${row.done}/${row.total}` : ''}</span>${row.batchId ? `<button type="button" class="btn bgh" data-job-batch-results-id="${esc(row.id)}">Results / resume</button>` : ''}${row.rawReviewJobId && row.status !== 'Completed' ? `<button type="button" class="btn bgh" data-job-raw-resume-id="${esc(row.id)}">Resume RAW preparation</button>` : ''}${row.dropRetry && row.status !== 'Completed' ? `<button type="button" class="btn bgh" data-job-drop-retry="1" title="Try copying the waiting photos to the library drive again">Retry copy</button>` : ''}${row.recovery ? `<button type="button" class="btn bgh" data-job-index-resume-id="${esc(row.id)}" title="Retries marker-backed phases only; other phases continue during a normal library scan">Retry supported phases</button>` : ''}${row.revealPath ? `<button type="button" class="btn bgh" data-job-reveal-id="${esc(row.id)}" title="Show exported file in ${esc(window.CS_PLATFORM?.revealLabel || 'Finder')}" aria-label="Show exported file in ${esc(window.CS_PLATFORM?.revealLabel || 'Finder')}">Show</button>` : ''}</div>`
-      ).join('')}</details>`;
+      <summary style="font-size:11px;font-weight:600;margin-bottom:4px;cursor:pointer">Recent</summary>${activityHistory.slice(0, 5).map(rawRow => {
+        const row = rawRow.status === 'Completed' ? { ...rawRow, detail: '' } : rawRow;
+        return `<div class="lib-act-stage" data-job-history-id="${esc(row.id)}"><span style="font-size:var(--fs-1,11px);color:var(--mut)">${esc(row.status)}</span><span>${esc(row.label)}${row.failedCount ? ` · ${row.failedCount} failed` : ''}${row.failedItems?.length ? `<details style="margin-top:3px"><summary style="cursor:pointer">Failed items</summary>${row.failedItems.map(item => `<div style="font-size:10px;color:var(--mut);padding:1px 0;overflow-wrap:anywhere">${esc(item)}</div>`).join('')}${row.failedCount > row.failedItems.length ? `<div style="font-size:10px;color:var(--mut)">…and ${row.failedCount - row.failedItems.length} more</div>` : ''}</details>` : ''}${row.detail ? `<div class="lib-act-history-detail" style="font-size:10px;color:var(--mut);padding-top:2px">${esc(row.detail)}</div>` : ''}</span><span class="lib-act-stage-n">${row.total && row.done !== row.total ? `${row.done}/${row.total}` : ''}</span>${row.batchId ? `<button type="button" class="btn bgh" data-job-batch-results-id="${esc(row.id)}">Results</button>` : ''}${row.rawReviewJobId && row.status !== 'Completed' ? `<button type="button" class="btn bgh" data-job-raw-resume-id="${esc(row.id)}">Resume RAW preparation</button>` : ''}${row.dropRetry && row.status !== 'Completed' ? `<button type="button" class="btn bgh" data-job-drop-retry="1" title="Try copying the waiting photos to the library drive again">Retry copy</button>` : ''}${row.recovery ? `<button type="button" class="btn bgh" data-job-index-resume-id="${esc(row.id)}" title="Retries marker-backed phases only; other phases continue during a normal library scan">Retry supported phases</button>` : ''}${row.revealPath ? `<button type="button" class="btn bgh" data-job-reveal-id="${esc(row.id)}" title="Show exported file in ${esc(window.CS_PLATFORM?.revealLabel || 'Finder')}" aria-label="Show exported file in ${esc(window.CS_PLATFORM?.revealLabel || 'Finder')}">Show</button>` : ''}</div>`;
+      }).join('')}</details>`;
   }
 
   // Wireframe review item 24 (unified progress): activity used to be ONE slot — a second
@@ -16983,7 +16966,7 @@
       // Failures (a nonempty failure list on the import side) don't auto-clear — the whole
       // point of surfacing this at all is so "3 files failed" isn't something only the console
       // saw. A clean finish clears itself after a few seconds so it doesn't linger forever.
-      const hasFailures = !!activity.batchId || (activity.failed && activity.failed.length);
+      const hasFailures = (activity.failed && activity.failed.length) || ['failed', 'partial', 'interrupted', 'cancelled'].includes(activity.outcome);
       if (!hasFailures) {
         _activityClearTimer = setTimeout(() => {
           activity.visible = false;

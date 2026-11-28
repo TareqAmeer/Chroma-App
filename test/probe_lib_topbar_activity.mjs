@@ -19,7 +19,7 @@ await page.waitForSelector('#lib-grid .lib-card', { timeout: 20000 }).catch(() =
 await page.evaluate(() => { document.querySelectorAll('button').forEach((x) => { if (x.textContent.trim() === 'Got it') x.click(); }); document.getElementById('lib-overlay')?.classList.add('full'); });
 await page.waitForTimeout(800);
 const fails = [];
-const snap = () => page.evaluate(() => ({ cls: document.getElementById('lib-top').className, topAct: !!document.querySelector('#lib-top #lib-activity, #lib-top #lib-thumb-progress, #sk2-act'),
+const snap = () => page.evaluate(() => ({ cls: document.getElementById('lib-top').className, topAct: !!document.querySelector('#lib-top #lib-activity, #lib-top #lib-thumb-progress, #lib-top #sk2-act'),
   bottomVis: (() => { const e = document.getElementById('lib-bottom'); return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0; })(),
   inBottom: !!document.querySelector('#lib-bottom #lib-thumb-progress'), progTxt: document.getElementById('lib-thumb-progress')?.textContent || '' }));
 const base = await snap();

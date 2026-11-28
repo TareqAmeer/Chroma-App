@@ -2249,7 +2249,7 @@ body.deskx #lib-overlay .lib-side-tabs{display:none}
 /* CHR-156: dark menus are a grey panel with ink text (was a white ink panel); light keeps "surface". */
 body{--k-menu-bg:#2c2c2a;--k-menu-fg:var(--k-color-ink);--k-menu-line:color-mix(in srgb,var(--k-color-ink) 16%,transparent)}
 [data-k-menu=surface] body{--k-menu-bg:var(--k-color-bg);--k-menu-fg:var(--k-color-ink);--k-menu-line:var(--bdr)}
-#lib-overlay .lib-menu,#fx-settings-menu,.fx-bgmenu{background:var(--k-menu-bg)!important;color:var(--k-menu-fg);border:1px solid var(--k-menu-line);border-radius:0!important;box-shadow:none!important;
+#lib-overlay .lib-menu,#fx-settings-menu,.fx-bgmenu,#sk2-act-pop{background:var(--k-menu-bg)!important;color:var(--k-menu-fg);border:1px solid var(--k-menu-line);border-radius:0!important;box-shadow:none!important;
   -webkit-backdrop-filter:none;backdrop-filter:none}
 #lib-overlay .lib-menu.open,#fx-settings-menu.open,.fx-bgmenu.open,#fx-settings-menu.on,.fx-bgmenu{animation:k-menu-wipe var(--k-motion-duration) var(--k-motion-easing)}
 @keyframes k-menu-wipe{from{clip-path:inset(0 0 100% 0)}to{clip-path:inset(0 -20px -20px 0)}}
@@ -2713,13 +2713,31 @@ body.sk2 #lib-overlay #lib-grid-title .lgt-h{font-size:64px;letter-spacing:-.045
 body.sk2 #lib-overlay .lgt-m{display:flex;align-items:baseline;gap:18px;font-size:13px;color:var(--k-color-muted);white-space:nowrap;padding-bottom:4px;font-variant-numeric:tabular-nums}
 body.sk2 #lib-overlay .lgt-m>span{font-size:13px!important;color:var(--k-color-muted)!important}
 body.sk2 #lib-overlay .lgt-m #lib-count{color:var(--k-color-ink)!important}
-body.sk2 #lib-overlay #sk2-act{display:none;align-items:center;gap:8px;background:none;border:0;color:var(--k-color-muted);font:inherit;font-size:12px;cursor:pointer;padding:0 10px;height:28px;max-width:360px}
-body.sk2 #lib-overlay #sk2-act.busy{display:inline-flex}
-body.sk2 #lib-overlay .sk2-act-dot{width:8px;height:8px;background:var(--k-color-accent-a);flex:none;animation:sk2Pulse 1.4s ease-in-out infinite}
 @keyframes sk2Pulse{50%{opacity:.25}}
-body.sk2 #lib-overlay .sk2-act-body{display:none;align-items:center;gap:10px;overflow:visible;white-space:nowrap}
-body.sk2 #lib-overlay #sk2-act.open .sk2-act-body,body.sk2 #lib-overlay #sk2-act:hover .sk2-act-body{display:inline-flex}
-@media (prefers-reduced-motion:reduce){body.sk2 #lib-overlay .sk2-act-dot{animation:none}}
+/* Job chip: one fixed corner host (was in the top bar and shoved neighbouring buttons around). */
+body.sk2 .cs-act{position:fixed;right:16px;bottom:16px;z-index:var(--z-menu);display:none;align-items:center;gap:var(--sp-2);height:28px;max-width:220px;padding:0 var(--sp-2) 0 0;background:var(--k-menu-bg);color:var(--k-menu-fg);border:1px solid var(--k-menu-line);font:var(--fs-1)/1 var(--sans);font-variant-numeric:tabular-nums}
+body.sk2 .cs-act.has-history,body.sk2 .cs-act.busy,body.sk2 .cs-act.done,body.sk2 .cs-act.failed{display:inline-flex}
+body.sk2 .cs-act.idle{opacity:.5;padding:0}
+body.sk2 .cs-act.idle:hover{opacity:1}
+body.sk2 .cs-act--studio{right:calc(var(--panel-w,0px) + var(--rail-w,0px) + 12px);bottom:12px}
+body.sk2 .cs-act .sk2-act-body{max-width:170px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;display:inline-flex;align-items:center;min-width:0}
+body.sk2 .cs-act.idle .sk2-act-body{display:none}
+body.sk2 .cs-act.failed{border-color:var(--err,#e5484d)}
+body.sk2 .cs-act-btn{width:28px;height:28px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:none;border:0;color:inherit;cursor:pointer;padding:0}
+body.sk2 .cs-act-btn .lib-act-ring{width:12px;height:12px;background:none;border:2px solid var(--k-menu-line);border-top-color:currentColor;box-sizing:border-box}
+body.sk2 .cs-act.busy .cs-act-btn .lib-act-ring{animation:cs-act-spin 1s linear infinite}
+body.sk2 .cs-act.done .cs-act-btn .lib-act-ring,body.sk2 .cs-act.failed .cs-act-btn .lib-act-ring{animation:none;border:0;width:auto;height:auto;border-radius:0}
+body.sk2 .cs-act.done .cs-act-btn .lib-act-ring::before{content:"\2713"}
+body.sk2 .cs-act.failed .cs-act-btn .lib-act-ring::before{content:"!"}
+body.sk2 .cs-act.done{animation:cs-act-fade 8s steps(1,end) forwards}
+body.sk2 .cs-act.done:hover,body.sk2 .cs-act.done:focus-within,body.sk2 .cs-act.open{animation:none}
+@keyframes cs-act-spin{to{transform:rotate(360deg)}}
+@keyframes cs-act-fade{0%{opacity:1}99%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){body.sk2 .cs-act.busy .cs-act-btn .lib-act-ring{animation:none}}
+body.sk2:has(#lib-quicklook.on) .cs-act{display:none!important}
+body.sk2:has(.cs-act.busy,.cs-act.done,.cs-act.failed){--toast-b:56px}
+#sk2-act-pop{position:absolute;bottom:calc(100% + 6px);right:0;width:min(360px,calc(100vw - 32px));overflow:auto}
+.sk2-act-dot{display:none}
 /* Sidebar */
 body.sk2 #lib-overlay .lib-coll-heading{font-size:10px!important;font-weight:400!important;letter-spacing:.14em!important;color:var(--k-color-muted)!important;margin-top:22px}
 body.sk2 #lib-overlay .lib-coll-sep{display:none}
@@ -3050,7 +3068,7 @@ body.sk2.deskx #fx-deskbar #fx-deskbar-title #db-title-status{max-width:100%;fon
 body.sk2.deskx #fx-deskbar #fx-deskbar-title #cs-source-render-state{max-width:100%;margin-left:0}
 /* Top-bar declutter: these readouts/buttons are hidden on desktop (markup + JS kept intact).
    A failed save stays visible (with its Retry), or the edit would be lost silently. */
-#fx-batch-scope,#cs-save-state:not(.err),#cs-source-render-state,#btn-second-display,#sk2-act-jobs{display:none!important}
+#fx-batch-scope,#cs-save-state:not(.err),#cs-source-render-state,#btn-second-display{display:none!important}
 /* Gallery/studio switch in the logo's colours: vermilion front slab, ink behind it — black on
    paper in the gallery, white on charcoal in the studio. */
 body.sk2 #cs-brand-tog::after{background:var(--k-color-ink)!important}

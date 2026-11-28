@@ -171,33 +171,19 @@
   function syncJobsHost() {
     const wrap = document.getElementById('sk2-act');
     if (!wrap || !document.body.classList.contains('sk2')) return;
+    if (wrap.parentElement !== document.body) document.body.appendChild(wrap);
     const gallery = state.open && state.expanded_view;
-    const galleryHost = overlay.querySelector('#lib-top-right');
-    const studioHost = document.getElementById('fx-deskbar-tools');
-    const host = gallery ? galleryHost : (studioHost || galleryHost);
-    if (!host || wrap.parentElement === host) return;
-    // A moved popover would otherwise keep its old viewport anchor. Close it during the
-    // transition, then mount the original node (and its existing listeners) at the new host.
+    const wasStudio = wrap.classList.contains('cs-act--studio');
+    wrap.classList.toggle('cs-act--studio', !gallery);
+    if (wasStudio === !gallery) return;
+    // The popover anchors to the corner chip; close it when the corner moves between modes.
     compactJobsOpen = false;
     activity.expanded = false;
     const button = wrap.querySelector('#sk2-act-jobs');
-    if (button) {
-      button.className = gallery ? 'lib-btn' : 'fx-db';
-      button.setAttribute('aria-expanded', 'false');
-    }
+    if (button) { button.className = 'cs-act-btn'; button.setAttribute('aria-expanded', 'false'); }
     wrap.classList.remove('open');
-    wrap.style.cssText = gallery
-      ? 'display:inline-flex;position:relative;align-items:center;gap:8px;max-width:360px;min-width:0;flex:0 1 auto'
-      : 'display:inline-flex;position:relative;align-items:center;gap:6px;max-width:min(360px,32vw);min-width:0;flex:0 1 auto;margin-left:8px';
-    const live = wrap.querySelector('.sk2-act-body');
-    if (live) live.style.cssText = 'display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:clamp(72px,18vw,220px);overflow:hidden;white-space:nowrap;text-overflow:ellipsis';
-    const dot = wrap.querySelector('.sk2-act-dot');
-    if (dot) dot.style.cssText = 'width:8px;height:8px;flex:none;background:var(--k-color-accent-a);border-radius:50%';
-    const thumb = wrap.querySelector('#lib-thumb-progress');
-    if (thumb) thumb.style.cssText = 'min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:var(--mut)';
-    host.appendChild(wrap);
     const pop = wrap.querySelector('#sk2-act-pop');
-    if (pop) { pop.hidden = true; pop.style.left = ''; pop.style.right = '0'; }
+    if (pop) pop.hidden = true;
   }
   window.chromasmithMenuContext = () => ({ galleryFull: state.open && state.expanded_view, selectionCount: cmKbTargets().length });
   window.chromasmithToggleExpandedView = () => { if (state.open) toggleExpandedView(); }; // menu-bar "Toggle Full Library" — no-op if the Library isn't even open

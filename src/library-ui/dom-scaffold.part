@@ -370,10 +370,9 @@
     if (document.body.classList.contains('sk2') && top && !overlay.querySelector('#sk2-act')) {
       const wrap = document.createElement('div');
       wrap.id = 'sk2-act';
-      wrap.style.cssText = 'display:inline-flex;position:relative;align-items:center;gap:8px;max-width:360px;min-width:0;flex:0 1 auto';
+      wrap.className = 'cs-act';
       const live = document.createElement('span');
       live.className = 'sk2-act-body';
-      live.style.cssText = 'display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:240px';
       const dot = document.createElement('span');
       dot.className = 'sk2-act-dot';
       dot.setAttribute('aria-hidden', 'true');
@@ -381,8 +380,11 @@
       const jobs = document.createElement('button');
       jobs.id = 'sk2-act-jobs';
       jobs.type = 'button';
-      jobs.className = 'lib-btn';
-      jobs.textContent = 'Jobs';
+      jobs.className = 'cs-act-btn';
+      jobs.textContent = '';
+      const ring = document.createElement('span');
+      ring.className = 'lib-act-ring';
+      jobs.appendChild(ring);
       jobs.title = 'Recent background jobs';
       jobs.setAttribute('aria-label', 'Recent background jobs');
       jobs.setAttribute('aria-expanded', 'false');
@@ -392,13 +394,12 @@
       pop.hidden = true;
       pop.setAttribute('role', 'region');
       pop.setAttribute('aria-label', 'Recent background jobs');
-      pop.style.cssText = 'position:absolute;top:calc(100% + 6px);right:0;z-index:9999;width:min(420px,calc(100vw - 16px));max-height:min(62vh,520px);overflow:auto;background:var(--bg);color:var(--txt);border:1px solid var(--bdr);border-radius:10px;box-shadow:var(--lift-2);';
       const thumbProgress = overlay.querySelector('#lib-thumb-progress');
       const activityEl = overlay.querySelector('#lib-activity');
       if (thumbProgress) live.appendChild(thumbProgress);
       if (activityEl) live.appendChild(activityEl);
       wrap.append(dot, live, jobs, pop);
-      top.appendChild(wrap);
+      document.body.appendChild(wrap);
       jobs.onclick = (e) => {
         e.preventDefault(); e.stopPropagation();
         const open = pop.hidden;

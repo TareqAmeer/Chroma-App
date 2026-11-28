@@ -60,7 +60,7 @@
       jobId: 'recipe-batch-' + batch.id, label: batch.label, stage: finished ? 'done' : 'working',
       outcome: batch.status === 'cancelled' ? 'cancelled' : undefined,
       done: batch.items.length - (counts.pending || 0), total: batch.items.length,
-      current: `${counts.applied || 0} applied · ${counts.failed || 0} failed · ${counts.pending || 0} pending · ${counts.skipped || 0} skipped · ${counts.conflict || 0} conflicts · ${counts.undone || 0} undone`,
+      current: [['applied', counts.applied], ['failed', counts.failed], ['pending', counts.pending], ['skipped', counts.skipped], ['conflicts', counts.conflict], ['undone', counts.undone]].filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(' · '),
       batchId: batch.id, failed: batch.items.filter(i => i.status === 'failed').map(i => i.path + ': ' + i.error),
       cancelFn: () => { recipeBatchCancellation.add(batch.id); invoke('recipe_batch_cancel', { id: batch.id }).then(showRecipeBatch).catch(e => { recipeBatchCancellation.delete(batch.id); toast(humanizeErr('cancel this batch', e), 'err'); }); },
     });
