@@ -126,6 +126,8 @@ pub struct OpenArgs {
     pub decode_h: u32,
     /// Clockwise display rotation from the container (0/90/180/270).
     pub rotation: u32,
+    /// Ask AVFoundation to convert HDR/HLG to Rec.709 (BT.709 colour properties on the output).
+    pub tone709: bool,
 }
 
 /// Opens the clip and verifies the first frame decodes before returning, so the caller can fall
@@ -203,7 +205,7 @@ fn decode_thread(a: OpenArgs, tx: SyncSender<Msg>, stop: Arc<AtomicBool>, ready:
     };
     unsafe {
         // Reader objects live entirely on this thread; one pool for setup, one per frame below.
-        let (reader, output) = match autoreleasepool(|_| setup(&a)) {
+        let (reader, output) = match guard_objc(|| autoreleasepool(|_| setup(&a))) {
             Ok(v) => v,
             Err(e) => return fail(&mut ready, &tx, e),
         };
@@ -211,7 +213,7 @@ fn decode_thread(a: OpenArgs, tx: SyncSender<Msg>, stop: Arc<AtomicBool>, ready:
             if stop.load(Ordering::SeqCst) {
                 break;
             }
-            let res = autoreleasepool(|_| -> Result<Option<Frame>, String> {
+            let res = guard_objc(|| autoreleasepool(|_| -> Result<Option<Frame>, String> {
                 let sbuf: CFTypeRef = msg_send![output, copyNextSampleBuffer];
                 if sbuf.is_null() {
                     let status: isize = msg_send![reader, status];
@@ -232,7 +234,7 @@ fn decode_thread(a: OpenArgs, tx: SyncSender<Msg>, stop: Arc<AtomicBool>, ready:
                     }
                     None => Err("video decode returned a sample without pixels".into()),
                 }
-            });
+            }));
             match res {
                 Ok(Some(f)) => {
                     if let Some(r) = ready.take() {
@@ -262,6 +264,17 @@ fn decode_thread(a: OpenArgs, tx: SyncSender<Msg>, stop: Arc<AtomicBool>, ready:
     }
 }
 
+/// Runs `f` so an Objective-C exception or a Rust panic becomes an Err (the front end then falls
+/// back to the WebCodecs path) instead of aborting the whole app.
+fn guard_objc<T>(f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    use std::panic::{catch_unwind, AssertUnwindSafe};
+    match catch_unwind(AssertUnwindSafe(|| objc2::exception::catch(AssertUnwindSafe(f)))) {
+        Ok(Ok(r)) => r,
+        Ok(Err(ex)) => Err(format!("AVFoundation exception: {}", ex.map(|e| format!("{e:?}")).unwrap_or_default())),
+        Err(_) => Err("native video decode panicked".into()),
+    }
+}
+
 unsafe fn setup(a: &OpenArgs) -> Result<(*mut AnyObject, *mut AnyObject), String> {
     let url = NSURL::fileURLWithPath(&NSString::from_str(&a.path));
     let asset: *mut AnyObject = msg_send![class!(AVURLAsset), URLAssetWithURL: &*url, options: std::ptr::null::<AnyObject>()];
@@ -285,15 +298,28 @@ unsafe fn setup(a: &OpenArgs) -> Result<(*mut AnyObject, *mut AnyObject), String
     let v_fmt = NSNumber::new_u32(BGRA);
     let v_w = NSNumber::new_u32(a.decode_w);
     let v_h = NSNumber::new_u32(a.decode_h);
-    let settings = if a.decode_w > 0 && a.decode_h > 0 {
-        let k: [&NSString; 3] = [&k_fmt, &k_w, &k_h];
-        let v: [&AnyObject; 3] = [&v_fmt, &v_w, &v_h];
-        NSDictionary::from_slices(&k, &v)
-    } else {
-        let k: [&NSString; 1] = [&k_fmt];
-        let v: [&AnyObject; 1] = [&v_fmt];
-        NSDictionary::from_slices(&k, &v)
-    };
+    let k_cp = NSString::from_str("AVVideoColorPropertiesKey");
+    let k_prim = NSString::from_str("ColorPrimaries");
+    let k_tf = NSString::from_str("TransferFunction");
+    let k_mx = NSString::from_str("YCbCrMatrix");
+    let v_709 = NSString::from_str("ITU_R_709_2");
+    let cp_k: [&NSString; 3] = [&k_prim, &k_tf, &k_mx];
+    let cp_v: [&AnyObject; 3] = [&v_709, &v_709, &v_709];
+    let cp = NSDictionary::from_slices(&cp_k, &cp_v);
+    let cp_obj: &AnyObject = &*(&*cp as *const NSDictionary<NSString, AnyObject> as *const AnyObject);
+    let mut keys: Vec<&NSString> = vec![&k_fmt];
+    let mut vals: Vec<&AnyObject> = vec![&v_fmt];
+    if a.decode_w > 0 && a.decode_h > 0 {
+        keys.push(&k_w);
+        keys.push(&k_h);
+        vals.push(&v_w);
+        vals.push(&v_h);
+    }
+    if a.tone709 {
+        keys.push(&k_cp);
+        vals.push(cp_obj);
+    }
+    let settings = NSDictionary::from_slices(&keys, &vals);
     let output: *mut AnyObject = msg_send![class!(AVAssetReaderTrackOutput), alloc];
     let output: *mut AnyObject = msg_send![output, initWithTrack: track, outputSettings: &*settings];
     if output.is_null() {
@@ -418,12 +444,23 @@ mod tests {
     }
 
     #[test]
+    fn decodes_an_hlg_clip_tone_mapped_if_present() {
+        let p = "/Users/tareqameer/Downloads/IMG_7821.MOV";
+        if !std::path::Path::new(p).exists() {
+            return;
+        }
+        let id = open(OpenArgs { path: p.into(), start_s: 0.0, end_s: 0.3, decode_w: 608, decode_h: 1080, rotation: 0, tone709: true }).expect("open");
+        assert!(next(id).expect("next").is_some());
+        close(id);
+    }
+
+    #[test]
     fn decodes_a_real_clip_scaled_if_present() {
         let p = "/Volumes/Crucial/PHOTOS/2026/2026-11-07/P_TM7671.MP4";
         if !std::path::Path::new(p).exists() {
             return;
         }
-        let id = open(OpenArgs { path: p.into(), start_s: 1.0, end_s: 1.5, decode_w: 1080, decode_h: 608, rotation: 0 }).expect("open");
+        let id = open(OpenArgs { path: p.into(), start_s: 1.0, end_s: 1.5, decode_w: 1080, decode_h: 608, rotation: 0, tone709: false }).expect("open");
         let mut n = 0;
         let mut last = -1.0;
         while let Some(f) = next(id).expect("next") {

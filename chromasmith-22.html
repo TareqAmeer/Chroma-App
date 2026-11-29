@@ -7691,7 +7691,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1129M';
+const BUILD='1.1129N';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -32633,10 +32633,10 @@ async function fxVideoExportSmall(it){
     // force the 2D-canvas geometry pass, which needs the WebCodecs frame; anything that fails to open falls back to WebCodecs.
     let nat=null;
     const natInvoke=window.__TAURI__&&window.__TAURI__.core&&window.__TAURI__.core.invoke;
-    if(natInvoke&&it.path&&(!hasGeom||srcGeo)&&!it.isHdr&&!it.needsHlg&&!window.__csNoNativeVideoDecode){
+    if(natInvoke&&it.path&&(!hasGeom||srcGeo)&&(!it.isHdr||(it.needsHlg&&window.__csNativeHlg))&&!window.__csNoNativeVideoDecode){
       const rot=((it.rotation||0)%360+360)%360,swap=rot===90||rot===270;
       try{
-        const id=await natInvoke('video_dec_open',{path:it.path,startS:trimStartS,endS:trimStartS+trimDurationS,decodeW:swap?fH:fW,decodeH:swap?fW:fH,rotation:rot});
+        const id=await natInvoke('video_dec_open',{path:it.path,startS:trimStartS,endS:trimStartS+trimDurationS,decodeW:swap?fH:fW,decodeH:swap?fW:fH,rotation:rot,tone709:window.__csNativeHlg==='a'});
         // A container whose timeline doesn't start at 0 would otherwise hold the first frame for
         // the whole export (pickFrame compares against trim-relative clip time): re-anchor if the
         // first timestamp is implausibly far from the in-point.

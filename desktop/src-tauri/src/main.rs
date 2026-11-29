@@ -2592,8 +2592,8 @@ fn read_file_head(path: String, len: u32) -> Result<tauri::ipc::Response, String
 #[cfg(target_os = "macos")]
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
-fn video_dec_open(path: String, start_s: f64, end_s: f64, decode_w: u32, decode_h: u32, rotation: u32) -> Result<u64, String> {
-    videodecode::open(videodecode::OpenArgs { path, start_s, end_s, decode_w, decode_h, rotation })
+fn video_dec_open(path: String, start_s: f64, end_s: f64, decode_w: u32, decode_h: u32, rotation: u32, tone709: Option<bool>) -> Result<u64, String> {
+    videodecode::open(videodecode::OpenArgs { path, start_s, end_s, decode_w, decode_h, rotation, tone709: tone709.unwrap_or(false) })
 }
 /// Body: [pts f64 LE][w u32 LE][h u32 LE][RGBA, bottom-up]; an EMPTY body means end of range.
 #[cfg(target_os = "macos")]

@@ -164,7 +164,7 @@ mac-notification-sys = "0.6" # CHR-183: click-aware export banner (version alrea
 # macOS-only too. Cargo merges extra features for the same crate declared in a target-specific
 # dependencies block with the unconditional declaration, so this doesn't duplicate the dependency.
 tauri = { version = "2", features = ["macos-private-api"] }
-objc2 = "0.6"
+objc2 = { version = "0.6", features = ["exception"] }
 objc2-app-kit = "0.3"
 objc2-foundation = "0.3"
 # NOTE: opt-level="s" + codegen-units=1 + lto=true were dropped for now — rawler's dependency
