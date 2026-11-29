@@ -7691,7 +7691,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1129Q';
+const BUILD='1.1129R';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -35876,10 +35876,10 @@ window.addEventListener('resize',()=>{
   new ResizeObserver(()=>{
     if(cropMode||fxLoupe)return; // both own the canvas / have their own resize handling
     // Gallery <-> Studio switch: the gallery covers the editor, whose wrap just grows/shrinks with the dock. Re-fitting and
-    // re-rendering behind it (plus the crisp-copy readback, ~150 ms) was the switch hitch. Skip while the gallery is up, and
-    // skip when the wrap is back at the exact size the last render used (the canvas is sized in % of the wrap, so it is already right).
+    // re-rendering behind it (plus the crisp-copy readback, ~150 ms) was the switch hitch. Skip while the gallery is up.
+    // (No "same size as the last render" skip here: on a first open the render can land before the fit, and skipping the
+    // fit left the photo black - test/reveal_timing.mjs.)
     if(document.body.classList.contains('lib-full'))return;
-    if(window.__fxRenderWrapKey===wrap.clientWidth+'x'+wrap.clientHeight){cancelAnimationFrame(_fitFrame);clearTimeout(_fxWinResizeT);fxLiveFitStop();return;}
     // Refit on the next frame: resizing the observed wrap synchronously can trigger
     // WebKit's ResizeObserver delivery loop when a mobile sheet changes height.
     cancelAnimationFrame(_fitFrame);_fitFrame=requestAnimationFrame(()=>fxLiveFit(220));
