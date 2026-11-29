@@ -272,7 +272,7 @@ test.describe('rail', () => {
       buildToolRail();
     });
     const selectedPhoto = await page.evaluate(() => fxCurIdx);
-    const masksRailButton = page.locator('#fx-toolrail [data-sec="masks"]');
+    const masksRailButton = page.locator('#fx-toolrail [data-sec="local"]');
     await expect(masksRailButton).toBeVisible();
     await expect(masksRailButton).toHaveAttribute('aria-label', 'Masks');
     await masksRailButton.click();
@@ -297,7 +297,7 @@ test.describe('rail', () => {
     await expect(page.locator('#lib-overlay')).not.toHaveClass(/\bfull\b/);
     await expect.poll(() => page.evaluate(() => fxCurIdx)).toBe(originalIndex);
     expect(await page.evaluate((index) => fxImages[index] === window.__galleryReturnPhoto, originalIndex)).toBe(true);
-    const masksRailButton = page.locator('#fx-toolrail [data-sec="masks"]');
+    const masksRailButton = page.locator('#fx-toolrail [data-sec="local"]');
     await expect(masksRailButton).toBeVisible();
     await masksRailButton.click();
     await expect(page.locator('.fx-ctrl[data-fxsec="local"]')).toHaveClass(/sec-active/);
@@ -446,7 +446,7 @@ test.describe('retouch panel (RT1)', () => {
 
 test.describe('detail panel (DT1)', () => {
   test('RAW noise reduction segmented control still drives sel-raw-nr', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="detail"]');
+    await page.click('#fx-toolrail [data-sec="nr"]');
     await page.click('#seg-raw-nr button:has-text("High")');
     await expect(page.locator('#sel-raw-nr')).toHaveValue('high');
     // High-tier conditional block (strength slider + Denoise now/Cancel) becomes visible.
@@ -465,7 +465,7 @@ test.describe('detail panel (DT1)', () => {
   // WRONG selection while the real underlying state is actually correct. Nothing exercised that
   // path before this.
   test('a programmatic RAW-NR write (fxRawNrSyncUI) re-renders the seg control, not just the select', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="detail"]');
+    await page.click('#fx-toolrail [data-sec="nr"]');
     await expect(page.locator('#seg-raw-nr button:has-text("Fast")')).toHaveClass(/\bon\b/);
     await page.evaluate(() => { window.chromasmithRawNr = 'high'; fxRawNrSyncUI(); });
     await expect(page.locator('#sel-raw-nr')).toHaveValue('high');
@@ -474,7 +474,7 @@ test.describe('detail panel (DT1)', () => {
   });
 
   test('RAW demosaic selector persists and restores X-Trans Markesteijn choices', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="detail"]');
+    await page.click('#fx-toolrail [data-sec="nr"]');
     const sel = page.locator('#sel-demosaic-algo');
     await sel.selectOption('markesteijn3');
     await expect(sel).toHaveValue('markesteijn3');
@@ -485,14 +485,14 @@ test.describe('detail panel (DT1)', () => {
   });
 
   test('lens Auto toggle still calls fxLensAutoToggled without throwing', async ({ editor: { page, errors } }) => {
-    await page.click('#fx-toolrail [data-sec="detail"]');
+    await page.click('#fx-toolrail [data-sec="nr"]');
     await page.click('.fx-ctrl[data-fxsec="lens"] #tg-lens-auto');
     await page.waitForTimeout(100);
     expect(errors).toEqual([]);
   });
 
   test('header Reset still resets Noise Reduction via resetNR', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="detail"]');
+    await page.click('#fx-toolrail [data-sec="nr"]');
     // T15 (editor_ux_spec.json): assert the RESTING state first — every existing Reset test here
     // jumped straight to "make a change, then check visible", which can't catch a regression
     // that leaves Reset permanently visible (e.g. a CSS selector typo broadening :has()).
@@ -508,7 +508,7 @@ test.describe('detail panel (DT1)', () => {
   });
 
   test('header Reset still resets Deconvolution via resetDeconv', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="detail"]');
+    await page.click('#fx-toolrail [data-sec="nr"]');
     const reset = page.locator('.fx-ctrl[data-fxsec="deconv"] .fx-ctrl-title-reset'); // T15
     await expect(reset).toBeHidden();
     const slider = page.locator('#sl-deconv-amt');
@@ -522,7 +522,7 @@ test.describe('detail panel (DT1)', () => {
 
 test.describe('film panel (F1)', () => {
   test('halation toggle still calls toggleFX and Shadow protect keeps its info tooltip', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="film"]');
+    await page.click('#fx-toolrail [data-sec="grain"]');
     const tg = page.locator('.fx-ctrl[data-fxsec="hal"] #tg-hal');
     await tg.click();
     await expect(tg).toHaveClass(/\bon\b/);
@@ -531,7 +531,7 @@ test.describe('film panel (F1)', () => {
   });
 
   test('Film artifacts Re-roll button still calls artReshuffle without throwing', async ({ editor: { page, errors } }) => {
-    await page.click('#fx-toolrail [data-sec="film"]');
+    await page.click('#fx-toolrail [data-sec="grain"]');
     const btn = page.locator('.fx-ctrl[data-fxsec="art"] button[onclick*="artReshuffle"]');
     await expect(btn).toHaveText('Re-roll');
     await btn.click();
@@ -540,14 +540,14 @@ test.describe('film panel (F1)', () => {
   });
 
   test('grain toggle still calls toggleFX without throwing', async ({ editor: { page, errors } }) => {
-    await page.click('#fx-toolrail [data-sec="film"]');
+    await page.click('#fx-toolrail [data-sec="grain"]');
     await page.click('.fx-ctrl[data-fxsec="grain"] #tg-grain');
     await page.waitForTimeout(100);
     expect(errors).toEqual([]);
   });
 
   test('bloom and vignette header Reset still work via the generic fxResetSection', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="film"]');
+    await page.click('#fx-toolrail [data-sec="grain"]');
     // T15: both Resets checked hidden at rest before either section is touched at all — turning
     // a section's on/off switch on (next line, bloom) must not by itself count as "modified".
     const bloomReset = page.locator('.fx-ctrl[data-fxsec="bloom"] .fx-ctrl-title-reset');
@@ -572,7 +572,7 @@ test.describe('film panel (F1)', () => {
 
 test.describe('frame panel (FR1)', () => {
   test('border colour and thickness rows are in colour-then-thickness order', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="frame"]');
+    await page.click('#fx-toolrail [data-sec="borders"]');
     // "borders" is in _ALLFX (chromasmith-22.html) — its fields start with inline display:none
     // until first toggled on (a pre-existing app behaviour, not specific to this panel).
     await page.click('.fx-ctrl[data-fxsec="borders"] #tg-borders');
@@ -584,7 +584,7 @@ test.describe('frame panel (FR1)', () => {
   });
 
   test('header Reset restores both border colours, not just thickness', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="frame"]');
+    await page.click('#fx-toolrail [data-sec="borders"]');
     await page.click('.fx-ctrl[data-fxsec="borders"] #tg-borders');
     const reset = page.locator('.fx-ctrl[data-fxsec="borders"] .fx-ctrl-title-reset'); // T15
     await expect(reset).toBeHidden();
@@ -603,7 +603,7 @@ test.describe('frame panel (FR1)', () => {
   });
 
   test('Overlay info tooltip stays and the film layer type shows its film rows', async ({ editor: { page, errors } }) => {
-    await page.click('#fx-toolrail [data-sec="frame"]');
+    await page.click('#fx-toolrail [data-sec="borders"]');
     await page.click('.fx-ctrl[data-fxsec="borders"] #tg-borders');
     await expect(page.locator('.fx-ctrl[data-fxsec="borders"] .fx-info-i')).toBeVisible();
     await page.selectOption('#sel-b1-type', 'film');
@@ -647,12 +647,12 @@ test.describe('crop panel (CR1)', () => {
 
 test.describe('color panel (CO1)', () => {
   test('Colour Wheels is now reachable from the Color rail button (was homeless, D2/CO1)', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="color"]');
+    await page.click('#fx-toolrail [data-sec="hsl"]');
     await expect(page.locator('.fx-ctrl[data-fxsec="wheels"]')).toHaveClass(/sec-active/);
   });
 
   test('Point Color Pick button keeps its own click target and gained an info tooltip', async ({ editor: { page, errors } }) => {
-    await page.click('#fx-toolrail [data-sec="color"]');
+    await page.click('#fx-toolrail [data-sec="hsl"]');
     await expect(page.locator('.fx-ctrl[data-fxsec="pointcolor"] .fx-info-i')).toBeVisible();
     // The info-i must NOT be nested inside #btn-pc-eye (invalid HTML/mis-parse risk, R8) —
     // clicking the Pick button itself must still resolve to btn-pc-eye and call pcEyedropper.
@@ -662,7 +662,7 @@ test.describe('color panel (CO1)', () => {
   });
 
   test('curve mode/channel chips still call curveSetMode/curveSetCh without throwing', async ({ editor: { page, errors } }) => {
-    await page.click('#fx-toolrail [data-sec="color"]');
+    await page.click('#fx-toolrail [data-sec="hsl"]');
     await page.click('.fx-ctrl[data-fxsec="curves"] #tg-curves');
     await page.click('#curve-chips button[data-ch="r"]');
     await expect(page.locator('#curve-chips button[data-ch="r"]')).toHaveClass(/\bon\b/);
@@ -799,7 +799,7 @@ test.describe('masks panel (MA1) — baseline, pre-redesign', () => {
 // picks them up as covered.
 test.describe('point color panel — dynamic #pc-list (T29)', () => {
   test('picking a point color from the photo adds a chip, and Delete point removes it', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="color"]');
+    await page.click('#fx-toolrail [data-sec="hsl"]');
     await page.click('#tg-pointcolor');
     const before = await page.locator('#pc-list button').count();
     await page.click('#btn-pc-eye');
