@@ -7691,7 +7691,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1129H';
+const BUILD='1.1129I';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -25345,11 +25345,21 @@ function fxScopesUpdateNow(){
   if(fxHistOn)drawHistogram();
   if(fxPeakOn)fxPeakUpdate();
 }
+// The scope readbacks (drawImage of the WebGL canvas + getImageData) block until the WHOLE queued render finishes on
+// the GPU: measured live at ~350 ms inside renderPreview, i.e. BEFORE the settled frame could be shown. They now run
+// once the GPU is idle (fxGpuIdle) and a beat later, so the frame appears first; a newer render supersedes a pending one.
+let _fxScopeGen=0;
+function _fxScopesDeferred(){
+  const g=++_fxScopeGen;
+  const go=()=>{if(g===_fxScopeGen&&(fxHistOn||fxPeakOn))fxScopesUpdateNow();};
+  if(typeof fxGpuIdle!=='function'){setTimeout(go,0);return;}
+  fxGpuIdle(()=>setTimeout(go,60)); // 60 ms: lets the crisp copy (also a GPU-idle read) and the frame go first
+}
 function fxScopesAfterRender(){
   if(!fxHistOn&&!fxPeakOn)return;
-  if(!_fxPreviewInteracting){clearTimeout(_fxScopeT);_fxScopeT=0;fxScopesUpdateNow();return;}
+  if(!_fxPreviewInteracting){clearTimeout(_fxScopeT);_fxScopeT=0;_fxScopesDeferred();return;}
   if(_fxScopeT)return;
-  _fxScopeT=setTimeout(()=>{_fxScopeT=0;fxScopesUpdateNow();},150);
+  _fxScopeT=setTimeout(()=>{_fxScopeT=0;_fxScopesDeferred();},150);
 }
 function fxClipCode(){return fxGamutWarn?4:(fxClipLo?1:0)+(fxClipHi?2:0)}
 function toggleGamutWarn(){
@@ -31476,14 +31486,21 @@ function applyRedEyeCorrections(canvas,ops){
   return canvas;
 }
 function drawRedEyePreview(P){
+  const g=drawRedEyePreview._g=(drawRedEyePreview._g||0)+1; // any call supersedes a pending deferred draw
   const cv=document.getElementById('fx-canvas-redeye');if(!cv)return;
   if(fxCompare||!P.redEyeOps||!P.redEyeOps.some(o=>o.enabled!==false)){cv.dataset.active='0';cv.style.display='none';return;}
   // E1: the overlay costs a GPU readback + pixel pass per frame — skip it on draft frames (hide the now-stale
   // overlay so the live canvas shows through); the settle render redraws it.
   if(_fxPreviewInteracting){if(cv.dataset.active==='1'){cv.dataset.active='0';cv.style.display='none';}return;}
-  if(cv.width!==FX.cv.width||cv.height!==FX.cv.height){cv.width=FX.cv.width;cv.height=FX.cv.height;}
-  const x=cv.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,cv.width,cv.height);x.drawImage(FX.cv,0,0);applyRedEyeCorrections(cv,P.redEyeOps);
-  ['width','height','left','top'].forEach(key=>cv.style[key]=FX.cv.style[key]);cv.dataset.active='1';cv.style.display='block';
+  // The readback waits for the whole queued render on the GPU, so it runs once the GPU is idle, not inside renderPreview
+  // (before the settled frame is shown). A newer render supersedes a pending one; geometry is re-read at draw time.
+  const run=()=>{
+    if(g!==drawRedEyePreview._g||fxCompare||_fxPreviewInteracting)return;
+    if(cv.width!==FX.cv.width||cv.height!==FX.cv.height){cv.width=FX.cv.width;cv.height=FX.cv.height;}
+    const x=cv.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,cv.width,cv.height);x.drawImage(FX.cv,0,0);applyRedEyeCorrections(cv,P.redEyeOps);
+    ['width','height','left','top'].forEach(key=>cv.style[key]=FX.cv.style[key]);cv.dataset.active='1';cv.style.display='block';
+  };
+  if(typeof fxGpuIdle==='function')fxGpuIdle(()=>setTimeout(run,60));else run();
 }
 // TILED full-res render: process the image in overlapping tiles so peak GPU memory stays tiny
 // and CONSTANT regardless of resolution. Each tile is processed with a halo wide enough for the
