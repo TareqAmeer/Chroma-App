@@ -368,6 +368,8 @@ void main(){
   // adopts it instead of pushing ~96MB in one texImage2D (which stalls WebKit's GPU process / next frame commit).
   // Same bytes + same FLIP_Y orientation as setImage: strip of source rows [y,y+n) lands at texture rows [H-y-n,H-y).
   // Each strip is fenced; the next is sent only after the previous signalled (never a blocking wait).
+  // Free a preupload that will never be adopted (photo left before its full frame was swapped in).
+  dropPreupload(img){if(img&&img._preTx){try{this.gl.deleteTexture(img._preTx);}catch(_){}img._preTx=null;img._preSrc=null;}}
   preuploadImage(img){
     const gl=this.gl,src=img&&img._rgbaSrc;
     if(!src||src.data.length!==src.w*src.h*4||img._sceneLinearPresent||!gl||gl.isContextLost())return Promise.resolve(false);

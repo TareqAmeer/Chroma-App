@@ -318,6 +318,8 @@
     holdRenders(false); // a superseded open's hold must never swallow this open's renders
     let deferredRecipeApply = null;
     const startFullPromotion = () => {
+      // A previous photo's full frame that was prepared but never swapped in still holds a ~96MB GPU texture.
+      { const pv = window.__csFullPrepared; if (pv && pv.path !== path) { window.__csFullPrepared = null; try { FX.dropPreupload(pv.img); } catch (_) {} } }
       const previewEntry = diskCached || (cached && cached.entry);
       if (fullPromotionStarted || (!fullAssetPath && !fullCachedEntry && !fullPendingDecode) || !previewEntry || previewEntry.img.naturalWidth >= 4000) return;
       fullPromotionStarted = true;
@@ -325,18 +327,19 @@
       window.chromasmithSourceRenderUpdate?.({ source: photoSourceMode, render: 'preview' });
       const promoteT0 = performance.now();
       const glowEl = document.getElementById('fx-zoom-wrap');
-      const run = async () => {
-        // The first-edit hook also fires on the history push the open's own recipe restore makes,
-        // ~0.9s after every open — during a flip that would start a multi-second native decode for
-        // each photo passed. A decode that has to be developed waits until no open is running or
-        // queued, and is dropped if the photo is no longer the one on screen.
+      // Two stages. prepare() decodes the full frame and strip-uploads it to the GPU (img._preTx) without
+      // touching what is on screen; the settle timer below runs only this, in the background. run() then
+      // swaps it in and re-renders, and only when full resolution is actually needed (zoom past fit, loupe,
+      // crop, export, first real edit). Swapping on settle cost a ~0.7-1.5s GPU freeze after every open on
+      // the Intel iGPU (the fit render from the 24MP source), even when the user only looked and moved on.
+      let prepP = null;
+      const prepare = () => prepP || (prepP = (async () => {
+        // A decode that has to be developed waits until no open is running or queued, and is dropped
+        // if the photo is no longer the one on screen (fast flips must not queue 24MP decodes).
         if (fullPendingDecode && !fullCachedEntry && isRaw && !hdrPreview) {
           while (state.openedPath === path && (openBusy || openPendingPath)) await new Promise((r) => setTimeout(r, 150));
-          if (state.openedPath !== path) return;
+          if (state.openedPath !== path) return null;
         }
-        if (glowEl) glowEl.classList.add('lib-full-loading');
-        window.chromasmithSourceRenderUpdate?.({ source: photoSourceMode, render: 'loading' });
-        try {
           let fullImg;
           let promotionSource = 'asset';
           if (fullCachedEntry) {
@@ -375,12 +378,26 @@
             } catch (_) {}
           }
           if (!fullImg) fullImg = await loadAssetImage(fullAssetPath);
+          if (state.openedPath && state.openedPath !== path) return null;
+          try { await FX.preuploadImage(fullImg); } catch (_) {}
+          if (state.openedPath && state.openedPath !== path) { try { FX.dropPreupload(fullImg); } catch (_) {} return null; }
+          // Left without being swapped in: the next open frees the GPU copy (see dropPrepared below).
+          fullImg._csPromoSrc = promotionSource;
+          window.__csFullPrepared = { path, img: fullImg };
+          rawPerf('open-full-quality-prepared', path, { ms: performance.now() - promoteT0, source: promotionSource });
+          return fullImg;
+      })().catch((e) => { prepP = null; throw e; }));
+      const run = async () => {
+        if (glowEl) glowEl.classList.add('lib-full-loading');
+        window.chromasmithSourceRenderUpdate?.({ source: photoSourceMode, render: 'loading' });
+        try {
+          const fullImg = await prepare();
+          if (!fullImg) return;
           if (state.openedPath && state.openedPath !== path) return;
           const active = fxImages.find((it) => it.name === previewEntry.name) || fxImages[0];
           if (!active || active.img !== previewEntry.img) return;
           active.img = fullImg; fxImg = fullImg;
-          try { await FX.preuploadImage(fullImg); } catch (_) {}
-          if (state.openedPath && state.openedPath !== path) return;
+          if (window.__csFullPrepared && window.__csFullPrepared.img === fullImg) window.__csFullPrepared = null;
           const active2 = fxImages.find((it) => it.name === previewEntry.name) || fxImages[0];
           if (!active2 || active2.img !== fullImg) return;
           try { autoDetectBW(fullImg); } catch (_) {}
@@ -391,7 +408,7 @@
           const exportBtn = document.getElementById('btn-fx-export'); if (exportBtn) exportBtn.disabled = false;
           rawPerf('open-full-quality-promoted', path, {
             ms: performance.now() - promoteT0, width: fullImg.naturalWidth || fullImg.width,
-            height: fullImg.naturalHeight || fullImg.height, source: promotionSource,
+            height: fullImg.naturalHeight || fullImg.height, source: fullImg._csPromoSrc,
           });
         } catch (e) {
           rawPerf('open-full-quality-promotion-failed', path, { error: String(e) });
@@ -429,7 +446,7 @@
         const go = () => {
           if (state.openedPath !== path || window.chromasmithEnsureFullQuality !== ensureForThis) return;
           if (openBusy || openPendingPath) { setTimeout(settle, 300); return; }
-          ensureForThis();
+          prepare().catch(() => {}); // background only: swapping in waits for a real need (see prepare/run)
         };
         if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 500 }); else go();
       };

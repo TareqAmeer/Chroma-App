@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Real desktop app (started with `python3 tools/diagnostics/app_control.py start --automation`): open N RAW photos
-// from the Library grid and fail if any main-thread frame gap during the open exceeds the budget, or a photo
-// never reaches full quality. Catches synchronous WebGL readbacks (drawImage of the WebGL canvas, fenceSync /
+// from the Library grid and fail if any main-thread frame gap during the open (5 s settle) exceeds the budget, or
+// a zoom past fit afterwards never reaches full quality. Catches synchronous WebGL readbacks (drawImage of the WebGL canvas, fenceSync /
 // readPixels behind a CPU-heavy GPU-process queue) that freeze WKWebView for ~1 s per open; Chromium can't see them.
 // Usage: node test/probe_open_freeze_realapp.mjs [startIndex=30] [count=3] [budgetMs=300]
 import { execFileSync } from 'node:child_process';
@@ -18,10 +18,14 @@ const js = `(async()=>{
   const gaps=[];let last=performance.now(),run=true;(function f(){const n=performance.now();if(n-last>60)gaps.push(Math.round(n-last));last=n;if(run)requestAnimationFrame(f);})();
   window.__rawPerfLog=[];
   window.chromasmithOpenInEditor(p);
-  const s=performance.now();let promoted=false;
-  while(performance.now()-s<15000){promoted=window.chromasmithFullQualityReady===true&&(window.__rawPerfLog||[]).some(e=>e.event==='open-full-quality-promoted');if(promoted)break;await sleep(50);}
-  await sleep(1200);run=false;
-  res.push({p:p.split('/').pop(),max:Math.max(0,...gaps),gaps,promoted});
+  const isProm=()=>window.chromasmithFullQualityReady===true&&(window.__rawPerfLog||[]).some(e=>e.event==='open-full-quality-promoted');
+  await sleep(5000);run=false; // a plain open stays on the display tier: measure the whole settle
+  const promotedOnOpen=isProm();
+  // Zoom past fit must still promote to full resolution (gaps here are not budgeted: that is a real need for pixels).
+  fxEnsureFullQuality('zoom');const s=performance.now();let promoted=false;
+  while(performance.now()-s<15000){promoted=isProm();if(promoted)break;await sleep(50);}
+  await sleep(800);
+  res.push({p:p.split('/').pop(),max:Math.max(0,...gaps),gaps,promoted,promotedOnOpen});
   document.getElementById('cs-tog-lib').click();await sleep(1500);
  }
  window.onerror=oe;return {res,errs};
@@ -30,7 +34,7 @@ const out = execFileSync('python3', ['tools/diagnostics/app_control.py', 'run', 
 const r = JSON.parse(out).result;
 if (r.hidden) { console.log('FAIL: app window hidden — timings meaningless'); process.exit(2); }
 let ok = r.res.length === count && !r.errs.length;
-for (const x of r.res) { const good = x.promoted && x.max <= budget; ok = ok && good; console.log(`${good ? 'ok  ' : 'FAIL'} ${x.p} max gap ${x.max}ms promoted=${x.promoted} gaps=${x.gaps.join(',')}`); }
+for (const x of r.res) { const good = x.promoted && !x.promotedOnOpen && x.max <= budget; ok = ok && good; console.log(`${good ? 'ok  ' : 'FAIL'} ${x.p} max gap ${x.max}ms promotedOnOpen=${x.promotedOnOpen} promotedOnZoom=${x.promoted} gaps=${x.gaps.join(',')}`); }
 if (r.errs.length) console.log('JS errors:', r.errs);
 console.log(ok ? 'PASS' : `FAIL (budget ${budget}ms)`);
 process.exit(ok ? 0 : 1);
