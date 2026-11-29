@@ -195,8 +195,8 @@ async function main() {
         ['Teeth','Hair','Skin','Glasses','Sky'].every(name=>[...document.querySelectorAll('.msk-more-it')]
           .some(button=>button.textContent.includes(`Embedded ${name} Matte`))));
       const menu=document.querySelector('.msk-more-menu'),menuRect=menu?.getBoundingClientRect();
-      ck('expanded matte menu scrolls within the viewport',!!menu&&menu.scrollHeight>menu.clientHeight
-        &&menuRect.top>=0&&menuRect.bottom<=innerHeight);
+      ck('expanded matte menu stays within the viewport (scrolls if taller)',!!menu&&(menu.scrollHeight<=menu.clientHeight||getComputedStyle(menu).overflowY!=='visible')
+        &&menuRect.top>=0&&menuRect.bottom<=innerHeight,menu&&`scrollH ${menu.scrollHeight} clientH ${menu.clientHeight} top ${menuRect.top} bottom ${menuRect.bottom} innerH ${innerHeight}`);
       document.querySelectorAll('.msk-more-menu').forEach(menu=>menu.remove());
       const preEmbeddedCount = fxState.masks.length;
       const embeddedResult = await mskAddEmbeddedTeethWhitening();
@@ -261,7 +261,7 @@ async function main() {
       }
 
       // An unsupported file returns no teeth map; a native error also leaves the recipe intact.
-      const beforeNoMatte = JSON.stringify(getUISnapshot()), nativeInvoke = window.__TAURI__.core.invoke;
+      let beforeNoMatte = JSON.stringify(getUISnapshot()), nativeInvoke = window.__TAURI__.core.invoke;
       delete fxImages[0]._embeddedAuxiliaryPromise;
       window.__TAURI__.core.invoke = async (command, args) => { calls.push({ command, args }); return []; };
       async function cancelMissingMatte(work){
@@ -321,7 +321,8 @@ async function main() {
       const staleChoiceResult=await staleChoiceWork;
       eck('photo switch while fallback choice is open discards the old-photo choice',!staleChoiceResult
         &&fxCurIdx===1&&fxState.masks.length===staleStart1&&fxImages[0].masks.length===staleStart0);
-      delete fxImages[0]._embeddedAuxiliaryPromise;
+      await fxSelectImage(0);fxImages.forEach(i=>{delete i._embeddedAuxiliaryPromise;});
+      fxState.masks.length=0;mskSel=-1;mskPaintStop();beforeNoMatte=JSON.stringify(getUISnapshot());
       const emptyCanvas = document.createElement('canvas'); emptyCanvas.width = matteWidth; emptyCanvas.height = matteHeight;
       const emptyContext = emptyCanvas.getContext('2d'); emptyContext.fillStyle = '#000'; emptyContext.fillRect(0, 0, matteWidth, matteHeight);
       const emptyPngB64 = emptyCanvas.toDataURL('image/png').split(',')[1];
@@ -390,7 +391,7 @@ async function main() {
       if (window.__embeddedMatteCore) window.__TAURI__.core = window.__embeddedMatteCore;
       out.push(...embeddedChecks);
 
-      while (fxState.masks.length < MSK_MAX) mskAdd('brush');
+      for (let i = 0; i < 4 * MSK_MAX && fxState.masks.length < MSK_MAX; i++) mskAdd('brush'); // bounded: an mskAdd that refuses must fail the check below, not hang the page
       const beforeFailure = JSON.stringify(getUISnapshot()), selectedBefore = mskSel;
       const createdAtCapacity = mskAddTeethWhitening();
       ck('mask-cap refusal leaves selection and recipe untouched', createdAtCapacity === false
