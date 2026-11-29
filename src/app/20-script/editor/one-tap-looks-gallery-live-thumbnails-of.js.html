@@ -55,7 +55,18 @@ function buildLookCatChips(){
     if(c===fxLookCatFilter&&host.scrollWidth>host.clientWidth)requestAnimationFrame(()=>{host.scrollLeft=Math.max(0,b.offsetLeft-host.clientWidth/2+b.offsetWidth/2);});
   });
 }
+// Coalesced and deferred: the thumbnails read the working image back (getPx -> getImageData), which in WKWebView
+// waits for every queued GL render. Called straight from a photo open / recipe restore that read was a ~260 ms
+// freeze in the middle of the reveal (measured live). So wait for the GPU to drain and for an idle moment, and run
+// one rebuild for any burst of calls. Shared state (_gen/_io/_reseed) stays on buildLookGallery.
 function buildLookGallery(){
+  if(buildLookGallery._pending)return;
+  buildLookGallery._pending=true;
+  const go=()=>{buildLookGallery._pending=false;_buildLookGalleryNow();};
+  const idle=()=>window.requestIdleCallback?requestIdleCallback(go,{timeout:600}):setTimeout(go,0);
+  if(typeof fxGpuIdle==='function')fxGpuIdle(idle);else idle();
+}
+function _buildLookGalleryNow(){
   const host=document.getElementById('fx-looks'),ctrl=document.getElementById('fx-looks-ctrl');
   if(!host||!ctrl)return;
   const work=fxWork||fxImg;

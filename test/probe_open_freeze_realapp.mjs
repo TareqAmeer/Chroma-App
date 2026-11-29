@@ -31,7 +31,7 @@ const js = `(async()=>{
  window.onerror=oe;return {res,errs};
 })()`;
 const out = execFileSync('python3', ['tools/diagnostics/app_control.py', 'run', '--action', 'eval', '--timeout', '180', '--code', js]).toString().trim().split('\n').pop();
-const r = JSON.parse(out).result;
+const r = JSON.parse(out).result; if (!r || !r.res) { console.log("bad result:", out.slice(0, 600)); process.exit(2); }
 if (r.hidden) { console.log('FAIL: app window hidden — timings meaningless'); process.exit(2); }
 let ok = r.res.length === count && !r.errs.length;
 for (const x of r.res) { const good = x.promoted && !x.promotedOnOpen && x.max <= budget; ok = ok && good; console.log(`${good ? 'ok  ' : 'FAIL'} ${x.p} max gap ${x.max}ms promotedOnOpen=${x.promotedOnOpen} promotedOnZoom=${x.promoted} gaps=${x.gaps.join(',')}`); }
