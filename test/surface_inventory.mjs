@@ -126,6 +126,10 @@ async function closeAnyOverlay() {
     document.getElementById('cs-modal-ov')?.remove();
     document.querySelectorAll('dialog[open]').forEach((d) => d.close());
     if (typeof settingsClose === 'function') settingsClose();
+    if (typeof sk2ExportClose === 'function') sk2ExportClose();
+    document.getElementById('lib-filter-row')?.classList.remove('open');
+    document.getElementById('lib-filters-panel')?.classList.remove('open');
+    if (typeof fxToolsClose === 'function') fxToolsClose();
     const split = document.getElementById('fx-split-popover'); if (split) split.style.display = 'none';
     const timeline = document.getElementById('fx-timeline-popover'); if (timeline) timeline.style.display = 'none';
   }).catch(() => {});
@@ -138,7 +142,7 @@ const GROUPS = {
   A: (id, kind) => id === 'panel-fx' || kind === 'fxsec' || id === 'fx-deskbar' || id === 'fx-toolrail',
   B: (id, kind) => ['menu', 'modal', 'confirm', 'toast'].includes(kind),
   C: (id) => ['panel-match', 'panel-copy', 'panel-collage', 'panel-guide', 'splash'].includes(id),
-  D: (id) => id === 'mobile-sheet' || ['fx-rail-foot', 'fx-actionbar', 'fx-secnav'].includes(id),
+  D: (id) => id === 'mobile-sheet' || ['fx-actionbar', 'fx-secnav'].includes(id),
   E: (id) => id === 'library' || (id.startsWith('lib-') && id !== 'library'),
 };
 function groupFor(id, kind) {
@@ -183,18 +187,33 @@ await page.evaluate(() => switchTab('fx'));
 await page.waitForTimeout(200);
 
 // ── 2. data-fxsec sections ──────────────────────────────────────────────────────────────────
+const SK2_EXPORT_SHEET_CARDS = ['export', 'wm', 'exppreset', 'style', 'share'];
 const sectionKeys = await page.evaluate(() =>
   [...document.querySelectorAll('.fx-ctrl[data-fxsec]')].map((el) => el.dataset.fxsec).filter((k) => k && k !== '${cardOrName}'));
 
 for (const key of sectionKeys) {
   if (ONLY_ID && ONLY_ID !== key) continue;
   const sel = `.fx-ctrl[data-fxsec="${key}"]`;
+  // (B) these five cards were moved out of the Crop stage into the sk2 export side sheet
+  // (sk2ExportBuild appends them to .sk2x-cards; opened by the toolbar Export button -> sk2ExportOpen).
+  const inExportSheet = SK2_EXPORT_SHEET_CARDS.includes(key) && await page.evaluate(() => typeof sk2ExportOpen === 'function' && !!document.getElementById('sk2-export'));
+  // (C) Film Negative is hidden at the default Standard level until a negative scan is detected
+  // (csLevelNegativeDetected -> body.lvl-fneg); simulate that detection, as a user opening a negative would.
+  const needsNegative = key === 'filmneg';
+  const openEval = inExportSheet ? 'sk2ExportOpen()'
+    : needsNegative ? `csLevelNegativeDetected(true); fxSection('${key}', true)`
+    : `fxSection('${key}', true)`;
+  // (B) Image ("Drop image") is hidden on the desktop build (body.sk2-native): photos come from the Library.
+  if (key === 'image' && await page.evaluate(() => document.body.classList.contains('sk2-native'))) {
+    add({ id: `fxsec-${key}`, kind: 'fxsec', openSteps: [], selector: sel, opened: null, states: {}, note: 'retired on the desktop build (body.sk2-native hides it; photos come from the Library) - not openable by design', wireframe: false, wireframeFile: null });
+    continue;
+  }
   const entry = await withSurface(
     `fxsec-${key}`,
-    [{ eval: `fxSection('${key}', true)` }, { wait: 150 }],
+    [{ eval: openEval }, { wait: 150 }],
     sel,
     async () => {
-      await page.evaluate((k) => { if (typeof fxSection === 'function') fxSection(k, true); }, key);
+      await page.evaluate((e) => { eval(e); }, openEval);
       await page.waitForTimeout(150);
       const states = { rest: await visibleNow(sel) };
       // hover: hover the section's title, confirm no crash + a hover-affordance exists
@@ -220,6 +239,7 @@ for (const key of sectionKeys) {
       return states;
     }
   );
+  if (needsNegative) await page.evaluate(() => { try { localStorage.removeItem('chromasmith_fneg_seen'); } catch (e) {} document.body.classList.remove('lvl-fneg'); });
   add({ ...entry, kind: 'fxsec', wireframe: false, wireframeFile: null });
 }
 
@@ -397,9 +417,11 @@ if (!ONLY_ID || ONLY_ID === 'library') {
 // count — that was the hole: everything "inside" panel-fx read as covered). Each entry below adds
 // exactly the id the checker reported missing, nothing invented, with the same boot/open pattern
 // already used above for editor/library/phone contexts.
-if (!ONLY_ID || ['fx-deskbar', 'fx-toolrail', 'lib-main', 'lib-top', 'lib-filters-panel', 'lib-side', 'lib-bottom', 'lib-grid', 'fx-rail-foot', 'fx-actionbar', 'fx-secnav'].includes(ONLY_ID)) {
+if (!ONLY_ID || ['fx-deskbar', 'fx-toolrail', 'lib-main', 'lib-top', 'lib-filters-panel', 'lib-side', 'lib-bottom', 'lib-grid', 'fx-actionbar', 'fx-secnav'].includes(ONLY_ID)) {
   // Editor-context chrome: visible right now (still on panel-fx with the photo loaded earlier).
   await page.evaluate(() => { if (typeof applyFxLayout === 'function') applyFxLayout(); });
+  // (B) #fx-rail-foot (narrow/widen button) was removed in bc23fc65; the rail now narrows by dragging its
+  // resizer (railMode from fxRailResize) or restores via #fx-rail-show, so it is no longer inventoried.
   for (const id of ['fx-deskbar', 'fx-toolrail']) {
     if (ONLY_ID && ONLY_ID !== id) continue;
     const sel = '#' + id;
@@ -412,6 +434,16 @@ if (!ONLY_ID || ['fx-deskbar', 'fx-toolrail', 'lib-main', 'lib-top', 'lib-filter
     for (const id of ['lib-main', 'lib-top', 'lib-filters-panel', 'lib-side', 'lib-bottom']) {
       if (ONLY_ID && ONLY_ID !== id) continue;
       const sel = '#' + id;
+      if (id === 'lib-filters-panel') {
+        // (C) side panel only opens from the Filters chip row's "More filters..." chip.
+        await page.evaluate(() => { document.getElementById('lib-filters-btn')?.click(); document.getElementById('lib-more-filters')?.click(); });
+        await page.waitForTimeout(250);
+        add({ id, kind: 'chrome', selector: sel,
+          openSteps: [{ eval: "document.getElementById('lib-overlay').classList.add('on','full')" }, { click: '#lib-filters-btn' }, { click: '#lib-more-filters' }],
+          opened: await visibleNow(sel), states: { rest: await visibleNow(sel) }, wireframe: false, wireframeFile: null });
+        await page.evaluate(() => { document.getElementById('lib-filter-row')?.classList.remove('open'); document.getElementById('lib-filters-panel')?.classList.remove('open'); document.getElementById('lib-filters-btn')?.classList.remove('active'); });
+        continue;
+      }
       add({
         id, kind: 'chrome', selector: sel,
         openSteps: [{ eval: "document.getElementById('lib-overlay').classList.add('on','full')" }],
@@ -422,14 +454,23 @@ if (!ONLY_ID || ['fx-deskbar', 'fx-toolrail', 'lib-main', 'lib-top', 'lib-filter
   }
   // Phone-width chrome: matches surface_coverage_check.mjs's own phone scan (390px, no library
   // full-view toggle — same viewport mobile-sheet above already resets afterward).
-  if (!ONLY_ID || ['lib-grid', 'fx-rail-foot', 'fx-actionbar', 'fx-secnav'].includes(ONLY_ID)) {
+  if (!ONLY_ID || ['lib-grid', 'fx-actionbar', 'fx-secnav'].includes(ONLY_ID)) {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.waitForTimeout(300);
     await page.evaluate(() => { if (typeof applyFxLayout === 'function') applyFxLayout(); });
     await page.waitForTimeout(200);
-    for (const id of ['lib-grid', 'fx-rail-foot', 'fx-actionbar', 'fx-secnav']) {
+    for (const id of ['lib-grid', 'fx-actionbar', 'fx-secnav']) {
       if (ONLY_ID && ONLY_ID !== id) continue;
       const sel = '#' + id;
+      if (id === 'fx-secnav') {
+        // (C) the phone tool grid is only shown while the Tools sheet is open (body.tools-open, fxToolsOpen).
+        await page.evaluate(() => { if (typeof fxToolsOpen === 'function') fxToolsOpen(); });
+        await page.waitForTimeout(250);
+        add({ id, kind: 'chrome', selector: sel, openSteps: [{ eval: 'resize viewport to <=700px width, applyFxLayout(), fxToolsOpen()' }],
+          opened: await visibleNow(sel), states: { rest: await visibleNow(sel) }, wireframe: false, wireframeFile: null });
+        await page.evaluate(() => { if (typeof fxToolsClose === 'function') fxToolsClose(); });
+        continue;
+      }
       add({
         id, kind: 'chrome', selector: sel,
         openSteps: [{ eval: 'resize viewport to <=700px width, applyFxLayout()' }],
