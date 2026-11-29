@@ -70,7 +70,11 @@ function snapDiffLabel(prevSnap,nextSnap){
 function fxHistoryPush(opts){
   opts=opts||{};
   if(_fxHistLocked)return;
-  fxEnsureFullQuality('edit'); // first real edit → full-resolution source (see fxEnsureFullQuality)
+  // A Library open's recipe/defaults restore calls fxUpdate(), which schedules this push 400ms later. That is not an
+  // edit: promoting here made EVERY open decode and render the full-resolution frame (~1s GPU freeze on Intel). The
+  // restore sets window.__fxRestorePush; zoom, loupe, crop, export and the next real edit still promote.
+  const _restorePush=window.__fxRestorePush===true;window.__fxRestorePush=false;
+  if(!_restorePush)fxEnsureFullQuality('edit'); // first real edit → full-resolution source (see fxEnsureFullQuality)
   const snap=getUISnapshot({skipRaster:true});
   const j=JSON.stringify(snap);
   const rasters=fxState.masks.map(m=>(m.px&&m.px.length)?m.px:null);

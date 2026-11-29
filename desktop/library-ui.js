@@ -6374,6 +6374,7 @@
             // A recipe saved before the RAW-defaults feature existed carries nr-col:0 (its
             // honest value at save time), which would otherwise clobber the RAW defaults.
             if (typeof applyRawDefaults === 'function') applyRawDefaults();
+            window.__fxRestorePush = true; // the push fxUpdate schedules is a restore, not an edit: no full-quality promotion
             fxUpdate();
           } catch (e) { console.error('restore recipe', e); }
         };
@@ -6395,6 +6396,7 @@
           try {
             window.chromasmithApplyPristineDefault();
             if (typeof applyRawDefaults === 'function') applyRawDefaults();
+            window.__fxRestorePush = true; // the push fxUpdate schedules is a restore, not an edit: no full-quality promotion
             fxUpdate();
           } catch (e) { console.error('reset to defaults', e); }
         };

@@ -7691,7 +7691,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1129Z';
+const BUILD='1.1129A';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -24762,7 +24762,11 @@ function snapDiffLabel(prevSnap,nextSnap){
 function fxHistoryPush(opts){
   opts=opts||{};
   if(_fxHistLocked)return;
-  fxEnsureFullQuality('edit'); // first real edit → full-resolution source (see fxEnsureFullQuality)
+  // A Library open's recipe/defaults restore calls fxUpdate(), which schedules this push 400ms later. That is not an
+  // edit: promoting here made EVERY open decode and render the full-resolution frame (~1s GPU freeze on Intel). The
+  // restore sets window.__fxRestorePush; zoom, loupe, crop, export and the next real edit still promote.
+  const _restorePush=window.__fxRestorePush===true;window.__fxRestorePush=false;
+  if(!_restorePush)fxEnsureFullQuality('edit'); // first real edit → full-resolution source (see fxEnsureFullQuality)
   const snap=getUISnapshot({skipRaster:true});
   const j=JSON.stringify(snap);
   const rasters=fxState.masks.map(m=>(m.px&&m.px.length)?m.px:null);
