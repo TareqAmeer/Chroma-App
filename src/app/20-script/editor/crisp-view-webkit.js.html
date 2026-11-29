@@ -8,7 +8,7 @@
 // pointer events; every overlay inside the wrapper stays on top and aligned). At 100% that is an exact pixel copy.
 let _fxCrispRaf=0,_fxCrispOn=false;
 // Redraw after every preview render (bound at load: renderPreview lives in a later script block).
-window.addEventListener('load',()=>{if(typeof renderPreview==='function'&&!renderPreview.__crisp){const rp=renderPreview;renderPreview=function(){const r=rp.apply(this,arguments);fxCrispStaleCheck();fxCrispSchedule();return r;};renderPreview.__crisp=true;}});
+window.addEventListener('load',()=>{if(typeof renderPreview==='function'&&!renderPreview.__crisp){const rp=renderPreview;renderPreview=function(){const r=rp.apply(this,arguments);try{const w=document.getElementById('fx-wrap');if(w)window.__fxRenderWrapKey=w.clientWidth+'x'+w.clientHeight;}catch(_){}fxCrispStaleCheck();fxCrispSchedule();return r;};renderPreview.__crisp=true;}});
 // The crisp copy hides the live canvases (opacity 0). If a render changed which image layers show or where they sit (All FX adding
 // a border: new composite, photo moved inside it), the copy is stale; until the next frame redraws it the user saw the new border
 // over the OLD photo with a black hole where the hidden live photo is (for the whole settle render). Step aside at once instead.

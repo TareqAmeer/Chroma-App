@@ -7691,7 +7691,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1129K';
+const BUILD='1.1129L';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -25548,7 +25548,7 @@ function _applyZoom(smooth,noRender){
 // pointer events; every overlay inside the wrapper stays on top and aligned). At 100% that is an exact pixel copy.
 let _fxCrispRaf=0,_fxCrispOn=false;
 // Redraw after every preview render (bound at load: renderPreview lives in a later script block).
-window.addEventListener('load',()=>{if(typeof renderPreview==='function'&&!renderPreview.__crisp){const rp=renderPreview;renderPreview=function(){const r=rp.apply(this,arguments);fxCrispStaleCheck();fxCrispSchedule();return r;};renderPreview.__crisp=true;}});
+window.addEventListener('load',()=>{if(typeof renderPreview==='function'&&!renderPreview.__crisp){const rp=renderPreview;renderPreview=function(){const r=rp.apply(this,arguments);try{const w=document.getElementById('fx-wrap');if(w)window.__fxRenderWrapKey=w.clientWidth+'x'+w.clientHeight;}catch(_){}fxCrispStaleCheck();fxCrispSchedule();return r;};renderPreview.__crisp=true;}});
 // The crisp copy hides the live canvases (opacity 0). If a render changed which image layers show or where they sit (All FX adding
 // a border: new composite, photo moved inside it), the copy is stale; until the next frame redraws it the user saw the new border
 // over the OLD photo with a black hole where the hidden live photo is (for the whole settle render). Step aside at once instead.
@@ -35794,6 +35794,11 @@ window.addEventListener('resize',()=>{
   let _rt=0,_fitFrame=0;
   new ResizeObserver(()=>{
     if(cropMode||fxLoupe)return; // both own the canvas / have their own resize handling
+    // Gallery <-> Studio switch: the gallery covers the editor, whose wrap just grows/shrinks with the dock. Re-fitting and
+    // re-rendering behind it (plus the crisp-copy readback, ~150 ms) was the switch hitch. Skip while the gallery is up, and
+    // skip when the wrap is back at the exact size the last render used (the canvas is sized in % of the wrap, so it is already right).
+    if(document.body.classList.contains('lib-full'))return;
+    if(window.__fxRenderWrapKey===wrap.clientWidth+'x'+wrap.clientHeight){cancelAnimationFrame(_fitFrame);clearTimeout(_fxWinResizeT);fxLiveFitStop();return;}
     // Refit on the next frame: resizing the observed wrap synchronously can trigger
     // WebKit's ResizeObserver delivery loop when a mobile sheet changes height.
     cancelAnimationFrame(_fitFrame);_fitFrame=requestAnimationFrame(()=>fxLiveFit(220));
