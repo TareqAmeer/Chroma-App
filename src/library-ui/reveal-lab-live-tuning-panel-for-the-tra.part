@@ -420,7 +420,7 @@
       };
       setTimeout(settle, 700);
     };
-    if (cached && isRaw && (!hdrPreview || hdrFromMemory) && cached.entry.img.naturalWidth < 4000) {
+    if (cached && isRaw && (!hdrPreview || hdrFromMemory) && cached.entry.img.naturalWidth < 4000 && !cached.entry._csFullRes) {
       try { fullAssetPath = await invoke('get_decode_cache_path', { path, recipeKey }); } catch (_) { fullPendingDecode = true; }
     }
     if (cached && isRaw && (!hdrPreview || hdrFromMemory) && cached.entry.img.naturalWidth >= 4000) {

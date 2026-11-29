@@ -1251,7 +1251,7 @@
     const full = entry && entry.img;
     const fw = full && (full.naturalWidth || full.width), fh = full && (full.naturalHeight || full.height);
     if (entry.fullImg) return { ...entry, exif: entry.exif ? { ...entry.exif } : entry.exif }; // already a working copy (loadFXImages by-path RAW)
-    if (!fw || !fh || Math.max(fw, fh) <= 3000) return entry;
+    if (!fw || !fh || Math.max(fw, fh) <= 3000) { if (fw && fh) entry._csFullRes = true; return entry; } // small frame: this IS the full-resolution frame, so a warm reopen needs no promotion (works with the source drive gone)
     const k = 2560 / Math.max(fw, fh);
     const c = document.createElement('canvas');
     c.width = Math.round(fw * k); c.height = Math.round(fh * k);
@@ -5981,7 +5981,7 @@
       };
       setTimeout(settle, 700);
     };
-    if (cached && isRaw && (!hdrPreview || hdrFromMemory) && cached.entry.img.naturalWidth < 4000) {
+    if (cached && isRaw && (!hdrPreview || hdrFromMemory) && cached.entry.img.naturalWidth < 4000 && !cached.entry._csFullRes) {
       try { fullAssetPath = await invoke('get_decode_cache_path', { path, recipeKey }); } catch (_) { fullPendingDecode = true; }
     }
     if (cached && isRaw && (!hdrPreview || hdrFromMemory) && cached.entry.img.naturalWidth >= 4000) {
