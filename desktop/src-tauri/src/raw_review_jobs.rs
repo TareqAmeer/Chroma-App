@@ -233,6 +233,7 @@ fn create_prepared(
     tx.commit().map_err(|e| e.to_string())?;
     get(c, id)
 }
+#[cfg_attr(not(test), allow(dead_code))]
 fn create(c: &mut Connection, label: String, inputs: Vec<InputItem>) -> Result<Job, String> {
     let (label, prepared) = prepare_inputs(label, inputs)?;
     create_prepared(c, label, prepared)

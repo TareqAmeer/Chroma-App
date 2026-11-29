@@ -167,6 +167,7 @@ fn focus_run_with_access(
     Ok(result)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn focus_run(conn: &Connection, progress: &mut dyn FnMut(ScanProgress), cancel: &AtomicBool) -> Result<FocusResult, String> {
     focus_run_with_access(|after_id| focus_load_batch(conn, after_id), focus_score_batch, |scored| focus_persist_batch(conn, scored), progress, cancel)
 }

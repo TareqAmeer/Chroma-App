@@ -189,6 +189,7 @@ fn is_zero(v: &[f32]) -> bool {
     v.iter().all(|&x| x == 0.0)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Folds a newly-learned prototype into an existing one, weighted by how many references each
 /// already represents, then renormalises. This is what makes "add another photo of the dog" cover
 /// pose and lighting change: a single reference is one viewpoint, and averaging pulls the
@@ -412,11 +413,6 @@ pub fn similarity_map(grid: FeatureGrid, prototype: &[f32]) -> Result<(Vec<f32>,
     Ok((map, valid, input_w, input_h))
 }
 
-/// Public wrapper over the cell→normalised-coordinate mapping, for the same harness.
-pub fn cell_norm(fx: u32, fy: u32, input_w: f32, input_h: f32) -> (f32, f32) {
-    cell_to_norm(fx, fy, input_w, input_h)
-}
-
 /// Scores every non-padded spatial feature against the prototype and returns the best and worst
 /// locations. Pure given an embedding — no model call, ~4096 dot products of length 256.
 pub fn locate(grid: FeatureGrid, prototype: &[f32]) -> Result<Located, String> {
@@ -539,6 +535,7 @@ pub fn locate_topk_subject(grid: FeatureGrid, subject: &Subject, k: usize, min_c
     locate_topk(grid, &subject.prototype, k, min_cell_dist)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Locate, then hand the resulting point pair to the EXISTING SAM decoder for a real mask.
 /// Returns the mask raster (one byte per original pixel) alongside the match score, so a caller
 /// can reject a weak match without a second call.

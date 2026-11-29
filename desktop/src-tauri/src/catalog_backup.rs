@@ -67,6 +67,7 @@ pub(crate) struct SnapshotManifest {
 
 #[derive(Clone, Debug)]
 pub(crate) struct SnapshotReport {
+    #[cfg_attr(not(test), allow(dead_code))]
     pub path: PathBuf,
     pub manifest: SnapshotManifest,
 }

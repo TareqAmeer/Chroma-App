@@ -270,14 +270,6 @@ pub fn reveal_in_file_manager(path: &str) -> Result<(), String> {
         .map_err(|e| format!("explorer /select: {e}"))
 }
 
-pub fn open_url(url: &str) -> Result<(), String> {
-    std::process::Command::new("cmd")
-        .args(["/C", "start", "", url])
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| format!("start: {e}"))
-}
-
 /// Sets a file's mtime to `unix_secs`, via `SetFileTime`. Uses `\\?\`-prefixed opens so this
 /// works on deeply nested catalog paths past MAX_PATH.
 pub fn set_file_mtime(path: &Path, unix_secs: i64) -> Result<(), String> {

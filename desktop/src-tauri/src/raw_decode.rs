@@ -1133,6 +1133,7 @@ pub fn decode_rw2_input(
     })
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Half-resolution FIRST PICTURE for a cold RAW open (user-approved 2026-10-18, superseding the
 /// old "never half-size the first paint" rule in demosaic_prepared's comment): one RGB pixel per
 /// 2x2 Bayer cell — R, mean of the two greens, B — straight from the WB'd, clip-whitened sensor

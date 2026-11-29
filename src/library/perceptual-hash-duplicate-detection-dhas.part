@@ -550,14 +550,6 @@ pub fn reveal_in_finder(path: String) -> Result<(), String> {
     crate::platform::reveal_in_file_manager(&path)
 }
 
-pub(crate) fn move_or_copy(src: &Path, dest: &Path) -> Result<(), String> {
-    if std::fs::rename(src, dest).is_ok() {
-        return Ok(());
-    }
-    std::fs::copy(src, dest).map_err(|e| format!("copy {}: {e}", src.display()))?;
-    std::fs::remove_file(src).map_err(|e| format!("remove {}: {e}", src.display()))
-}
-
 #[cfg(test)]
 mod heic_tests {
     use super::*;

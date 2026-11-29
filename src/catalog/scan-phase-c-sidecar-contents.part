@@ -48,6 +48,7 @@ fn upsert_keyword_path(conn: &Connection, full_path: &str) -> Result<i64, String
     Ok(leaf_id)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn sidecar_run(
     conn: &Connection,
     progress: &mut dyn FnMut(ScanProgress),

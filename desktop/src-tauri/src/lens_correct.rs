@@ -285,6 +285,7 @@ pub fn list_lens_profiles() -> Vec<LensProfileEntry> {
     out
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Whether a lens profile exists for this camera+lens pairing — lets the UI show "Auto" as
 /// available/unavailable without doing the (cheap but pointless) full correction pass.
 ///
@@ -458,6 +459,7 @@ pub fn correct_distortion_oriented(
     Ok((out, w, h))
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// In-place, already-oriented form of `correct_distortion_oriented` (orientation 1).
 pub fn correct_distortion(
     rgb16: &mut Vec<u16>,

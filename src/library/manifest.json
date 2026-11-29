@@ -28,46 +28,46 @@
   {
    "file": "hdr-companion-cache-stem-hdrext.part",
    "firstLine": 1160,
-   "lines": 522
+   "lines": 496
   },
   {
    "file": "photo-metadata-camera-lens-date-iso-for.part",
-   "firstLine": 1682,
+   "firstLine": 1656,
    "lines": 206
   },
   {
    "file": "xmp-sidecar-rating-label-edited-flag-edi.part",
-   "firstLine": 1888,
+   "firstLine": 1862,
    "lines": 85
   },
   {
    "file": "keywords-hierarchical-lightroom-compatib.part",
-   "firstLine": 1973,
-   "lines": 993
+   "firstLine": 1947,
+   "lines": 1075
   },
   {
    "file": "cross-folder-smart-collections-edited-fa.part",
-   "firstLine": 2966,
-   "lines": 153
+   "firstLine": 3022,
+   "lines": 147
   },
   {
    "file": "export-version-history.part",
-   "firstLine": 3119,
-   "lines": 199
+   "firstLine": 3169,
+   "lines": 192
   },
   {
    "file": "perceptual-hash-duplicate-detection-dhas.part",
-   "firstLine": 3318,
-   "lines": 777
+   "firstLine": 3361,
+   "lines": 769
   },
   {
    "file": "albums-user-made-collections-that-link-t.part",
-   "firstLine": 4095,
-   "lines": 1176
+   "firstLine": 4130,
+   "lines": 1177
   },
   {
    "file": "edited-look-preview-store-library-quick.part",
-   "firstLine": 5271,
+   "firstLine": 5307,
    "lines": 94
   }
  ]

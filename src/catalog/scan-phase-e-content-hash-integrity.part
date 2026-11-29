@@ -24,6 +24,7 @@ fn blake3_hex(path: &str) -> Option<String> {
     Some(hasher.finalize().to_hex().to_string())
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Same chunked/resumable/offline-safe shape as metadata_run and sidecar_run. Resumable via
 /// `content_hash IS NULL OR hashed_at != mtime` — a photo hashed once and never modified since
 /// costs nothing on a re-run; one whose mtime changed (a legitimate edit) gets re-baselined

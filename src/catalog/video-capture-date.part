@@ -190,6 +190,7 @@ pub struct VideoDate {
     pub y: i32,
     pub m: i32,
     pub d: i32,
+    #[cfg_attr(not(test), allow(dead_code))]
     /// "quicktime" | "mvhd" — which source answered, kept distinguishable rather than folded
     /// away, the same way a fallback-to-mtime date is worth knowing apart from a real EXIF one.
     pub source: &'static str,
@@ -334,6 +335,7 @@ pub struct MetadataResult {
     pub read: usize,
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Chunks of 512, resumable via `meta_mtime`: a photo whose `meta_mtime` already equals its
 /// current `mtime` is skipped, so a cancelled or crashed pass picks up exactly where it left
 /// off, and re-running this after nothing has changed does zero EXIF reads.

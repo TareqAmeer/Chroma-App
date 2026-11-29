@@ -251,6 +251,7 @@ pub struct ScanResult {
     pub marked_absent: usize,
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Walks every root on `volume_id` (or every root, if `None`), upserts what it finds, then
 /// marks anything not touched by this pass `present = 0` — UPDATE, never DELETE, so ratings and
 /// keywords on a temporarily-moved file survive. Returns quickly for an unchanged tree: the

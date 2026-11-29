@@ -205,6 +205,7 @@ fn observe_file(path: &Path) -> std::io::Result<FileObservation> {
     })
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Capture the stable-file helper contract while keeping watcher orchestration in the durable
 /// job implementation. `None` means the path is absent, non-file, or not yet readable.
 pub(crate) fn stable_candidate(
@@ -486,7 +487,7 @@ pub fn scan_card_run(path: String, dest_root: Option<String>, progress: &mut dyn
 
     // Preserve the name/size fast path; renamed copies use bounded content matching.
     if let Some(dest) = dest_root.filter(|d| !d.is_empty()) {
-        let mut existing = index_destination(Path::new(&dest));
+        let existing = index_destination(Path::new(&dest));
         for (i, f) in files.iter_mut().enumerate() {
             // Name+size only. Content matching of renamed copies hashes dest candidates (a
             // 200k-file library has tens of thousands of same-size RW2s) and stalled the dialog;
@@ -834,6 +835,7 @@ pub fn ingest_cancel(state: tauri::State<'_, IngestState>, job_id: String) -> bo
         .unwrap_or(false)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// The whole import, minus the event emitting — split out for the same reason applyGeomTo was
 /// split from geomCanvas (CLAUDE.md §12): the AppHandle is the only thing standing between this
 /// logic and a test, and file layout is exactly the part worth testing against real files rather

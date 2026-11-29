@@ -173,6 +173,7 @@ pub fn album_remove(id: String, paths: Vec<String>) -> Result<(), String> {
     albums_write(&all)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Reorders one album's contents wholesale — the drag-to-reorder gesture. Paths not currently in
 /// the album are ignored rather than added, so a stale drag can't quietly grow it.
 #[tauri::command(async)]

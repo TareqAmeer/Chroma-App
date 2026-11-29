@@ -511,7 +511,7 @@ fn rename_apply_run(conn: &mut Connection, photos: &[(RenamePhoto, PathBuf)], ro
         }
         installed += 1;
     }
-    let mut album_map: Vec<(String,String)> = photo_map.iter().map(|(photo,new)| (rename_photo_abs(photo).to_string_lossy().into_owned(),new.clone())).collect();
+    let album_map: Vec<(String,String)> = photo_map.iter().map(|(photo,new)| (rename_photo_abs(photo).to_string_lossy().into_owned(),new.clone())).collect();
     let update_result: Result<(), String> = (|| {
     for (photo, new_path) in &photo_map {
         let path = PathBuf::from(new_path);

@@ -226,6 +226,7 @@ pub struct Report {
 struct Job {
     report: Report,
     cancel: Arc<AtomicBool>,
+    #[cfg_attr(not(test), allow(dead_code))]
     discarded: Arc<AtomicBool>,
     source: PathBuf,
     source_id: String,
@@ -622,6 +623,7 @@ pub fn start(
     });
     Ok(report)
 }
+#[cfg_attr(not(test), allow(dead_code))]
 #[tauri::command]
 pub fn inpaint_discard(id: String) -> Result<(), String> {
     let mut map = jobs().lock().map_err(|_| "Jobs unavailable")?;

@@ -185,32 +185,6 @@ pub(crate) fn write_decode_cache_rgba(path: &str, recipe_key: &str, width: u32, 
     Ok(())
 }
 
-/// Writes the decode cache — framed raw body (JSON header + PNG bytes) like store_dcp_lut, to
-/// avoid a multi-megabyte JSON-array argument. Best-effort: the caller (library-ui.js) fires
-/// this in the background after a successful decode and doesn't block on it; a write failure
-/// just means the next open re-decodes, same as today.
-#[tauri::command(async)]
-pub fn save_decode_cache(request: tauri::ipc::Request) -> Result<(), String> {
-    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
-        return Err("expected raw invoke body".into());
-    };
-    if bytes.len() < 4 {
-        return Err("framed body too short".into());
-    }
-    let jlen = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
-    if bytes.len() < 4 + jlen {
-        return Err("framed body truncated".into());
-    }
-    let json: serde_json::Value = serde_json::from_slice(&bytes[4..4 + jlen]).map_err(|e| format!("frame json: {e}"))?;
-    let payload = &bytes[4 + jlen..];
-    let path = json["path"].as_str().ok_or("missing path")?;
-    let recipe_key = json["recipeKey"].as_str().unwrap_or("");
-    let meta = std::fs::metadata(path).map_err(|e| format!("stat {path}: {e}"))?;
-    let mtime = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
-    let key = decode_cache_key(path, mtime, meta.len(), recipe_key);
-    std::fs::write(decode_cache_dir().join(&key), payload).map_err(|e| format!("write decode cache: {e}"))
-}
-
 /// The Library's full-screen Quick Look (Space bar): a fast, LARGE preview for rapid culling —
 /// Photo Mechanic's whole trick, judge sharpness/composition at speed without ever paying for a
 /// full RAW demosaic. Three sources, in the same priority order `get_thumbnail_inner` already

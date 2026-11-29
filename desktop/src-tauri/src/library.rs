@@ -1344,32 +1344,6 @@ pub(crate) fn write_decode_cache_rgba(path: &str, recipe_key: &str, width: u32, 
     Ok(())
 }
 
-/// Writes the decode cache — framed raw body (JSON header + PNG bytes) like store_dcp_lut, to
-/// avoid a multi-megabyte JSON-array argument. Best-effort: the caller (library-ui.js) fires
-/// this in the background after a successful decode and doesn't block on it; a write failure
-/// just means the next open re-decodes, same as today.
-#[tauri::command(async)]
-pub fn save_decode_cache(request: tauri::ipc::Request) -> Result<(), String> {
-    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
-        return Err("expected raw invoke body".into());
-    };
-    if bytes.len() < 4 {
-        return Err("framed body too short".into());
-    }
-    let jlen = u32::from_le_bytes(bytes[0..4].try_into().unwrap()) as usize;
-    if bytes.len() < 4 + jlen {
-        return Err("framed body truncated".into());
-    }
-    let json: serde_json::Value = serde_json::from_slice(&bytes[4..4 + jlen]).map_err(|e| format!("frame json: {e}"))?;
-    let payload = &bytes[4 + jlen..];
-    let path = json["path"].as_str().ok_or("missing path")?;
-    let recipe_key = json["recipeKey"].as_str().unwrap_or("");
-    let meta = std::fs::metadata(path).map_err(|e| format!("stat {path}: {e}"))?;
-    let mtime = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
-    let key = decode_cache_key(path, mtime, meta.len(), recipe_key);
-    std::fs::write(decode_cache_dir().join(&key), payload).map_err(|e| format!("write decode cache: {e}"))
-}
-
 /// The Library's full-screen Quick Look (Space bar): a fast, LARGE preview for rapid culling —
 /// Photo Mechanic's whole trick, judge sharpness/composition at speed without ever paying for a
 /// full RAW demosaic. Three sources, in the same priority order `get_thumbnail_inner` already
@@ -2808,6 +2782,7 @@ fn apply_people_to_xmp(xmp: String, people: &[PersonRegion]) -> String {
     }
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// JS-facing entry point — writes named face/pet regions into a photo's XMP sidecar, the
 /// portable record that survives a catalog rebuild or the library moving to another machine.
 /// Deliberately WRITE-only for now: reading regions back into the catalog on import is a bigger
@@ -3096,22 +3071,6 @@ pub(crate) fn repoint_path_keyed(old: &str, new: &str) -> usize {
     if touched && albums_write(&albums).is_ok() { changed += 1; }
     changed
 }
-/// JS-facing entry point for registries beyond the fixed set (`edited`/`favorites`/`flagged`/
-/// `rejected`) written internally by set_sidecar above — used for the C2 "duplicates" and C3
-/// "gphotos" (Google-Photos-synced) smart collections, which are driven from library-ui.js/
-/// chromasmith-22.html rather than from a sidecar write. Same underlying mechanism, just named
-/// so a small fixed extra set of collection names can be set directly. `name` is not arbitrary
-/// user input from a network source — it's a small fixed set from our own frontend code — but
-/// validate anyway since this fn, unlike registry_set, is reachable directly from JS.
-#[tauri::command(async)]
-pub fn registry_set_cmd(name: String, path: String, present: bool) -> Result<(), String> {
-    if !matches!(name.as_str(), "duplicates" | "gphotos") {
-        return Err(format!("registry_set_cmd: unknown registry '{name}'"));
-    }
-    registry_set(&name, &path, present);
-    Ok(())
-}
-
 fn registry_set(name: &str, path: &str, present_target: bool) {
     let mut list = registry_read(name);
     let key = crate::canon::canonical_key(path);
@@ -3343,13 +3302,6 @@ pub fn list_collection(name: String, cat: tauri::State<crate::catalog::CatalogSt
         out.sort_by(|a, b| b.mtime.cmp(&a.mtime));
     }
     out
-}
-
-/// Kept for backward compat with the frontend's original "All Edited" call site — equivalent
-/// to `list_collection("edited")`.
-#[tauri::command(async)]
-pub fn list_edited(cat: tauri::State<crate::catalog::CatalogState>) -> Vec<DirEntry> {
-    list_collection("edited".to_string(), cat)
 }
 
 /// Photo paths that have at least one export-history entry (see append_export_history above) —
@@ -3958,14 +3910,6 @@ pub fn reveal_in_finder(path: String) -> Result<(), String> {
     crate::platform::reveal_in_file_manager(&path)
 }
 
-pub(crate) fn move_or_copy(src: &Path, dest: &Path) -> Result<(), String> {
-    if std::fs::rename(src, dest).is_ok() {
-        return Ok(());
-    }
-    std::fs::copy(src, dest).map_err(|e| format!("copy {}: {e}", src.display()))?;
-    std::fs::remove_file(src).map_err(|e| format!("remove {}: {e}", src.display()))
-}
-
 #[cfg(test)]
 mod heic_tests {
     use super::*;
@@ -4358,6 +4302,7 @@ pub fn album_remove(id: String, paths: Vec<String>) -> Result<(), String> {
     albums_write(&all)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Reorders one album's contents wholesale — the drag-to-reorder gesture. Paths not currently in
 /// the album are ignored rather than added, so a stale drag can't quietly grow it.
 #[tauri::command(async)]

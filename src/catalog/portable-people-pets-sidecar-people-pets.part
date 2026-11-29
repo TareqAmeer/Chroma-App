@@ -59,6 +59,7 @@ pub struct PortablePeopleSummary {
     pub person_count: usize,
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Writes every named/confirmed face to `<dest_dir>/.chromasmith/people.json`. Called explicitly
 /// (a "Save to drive" action), not on every rename — matching CLAUDE.md's own flagged concern
 /// about writing thousands of sidecars on every edit; one JSON file has no such cost, but keeping
@@ -150,6 +151,7 @@ pub struct PortableImportResult {
     pub people_created: usize,
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// The explicit "Use it" action — matches each portable face to a LOCAL photo by `rel_path`
 /// within the given volume (`dest_dir` must be a volume's own mount point, i.e. what
 /// `export_portable_people_run` was called with), finds-or-creates the named person, and

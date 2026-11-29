@@ -199,6 +199,7 @@ unsafe fn mean_level(img: *mut AnyObject) -> Result<f32, String> {
 pub fn mean_level_pub(img: *mut AnyObject) -> Result<f32, String> {
     unsafe { mean_level(img) }
 }
+#[cfg_attr(not(test), allow(dead_code))]
 #[doc(hidden)]
 pub fn mean_level_pub_probe(img: *mut AnyObject) -> Result<f32, String> {
     unsafe { mean_level(img) }

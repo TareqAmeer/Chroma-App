@@ -903,6 +903,7 @@ pub mod focus {
         Ok(RgbImageF { w, h, data: out })
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn sharpness_at(gray: &[f32], w: usize, h: usize, radius: usize, x: usize, y: usize) -> f32 {
         sharpness_map(gray, w, h, radius)[y * w + x]
     }
@@ -1203,11 +1204,6 @@ pub type MergeProgress<'a> = dyn FnMut(&str, usize, usize) + 'a;
 
 fn noop_progress(_phase: &str, _done: usize, _total: usize) {}
 
-/// Full pipeline: decode -> align -> Mertens fusion w/ deghosting. Returns 8-bit sRGB PNG bytes.
-pub fn merge_hdr(paths: &[String]) -> Result<Vec<u8>, String> {
-    merge_hdr_progress(paths, &mut noop_progress)
-}
-
 /// Same as `merge_hdr`, with progress callbacks: `("decode", i, n)` per photo decoded, then one
 /// `("align", 0, 1)` and one `("blend", 0, 1)` — coarse (the alignment/fusion algorithms
 /// themselves aren't instrumented internally), but real: it turns "nothing happens for 10+
@@ -1239,11 +1235,6 @@ pub fn merge_hdr_progress(paths: &[String], progress: &mut MergeProgress) -> Res
     out
 }
 
-/// Full pipeline: decode -> align -> variance-of-Laplacian focus stack. Returns 8-bit sRGB PNG.
-pub fn merge_focus(paths: &[String]) -> Result<Vec<u8>, String> {
-    merge_focus_progress(paths, &mut noop_progress)
-}
-
 pub fn merge_focus_progress(paths: &[String], progress: &mut MergeProgress) -> Result<Vec<u8>, String> {
     if paths.len() < 2 {
         return Err("Focus stack needs at least 2 photos".into());
@@ -1268,13 +1259,6 @@ pub fn merge_focus_progress(paths: &[String], progress: &mut MergeProgress) -> R
     let out = encode_png(&stacked);
     progress("blend", 1, 1);
     out
-}
-
-/// Full pipeline: decode -> align (to frame 0, same convention `merge_focus` uses) -> per-pixel
-/// mean/median stack. Returns 8-bit sRGB PNG. `mode` is "median" for the outlier-robust path,
-/// anything else (including "mean") falls back to plain mean.
-pub fn merge_astro(paths: &[String], mode: &str) -> Result<Vec<u8>, String> {
-    merge_astro_progress(paths, mode, &mut noop_progress)
 }
 
 pub fn merge_astro_progress(paths: &[String], mode: &str, progress: &mut MergeProgress) -> Result<Vec<u8>, String> {
@@ -1304,6 +1288,7 @@ pub fn merge_astro_progress(paths: &[String], mode: &str, progress: &mut MergePr
     out
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Full pipeline for exactly TWO photos: decode -> similarity-transform registration on
 /// downsampled luma -> `pano::stitch_pair`. Returns 8-bit sRGB PNG.
 ///

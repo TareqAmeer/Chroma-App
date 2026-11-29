@@ -28,10 +28,6 @@ const SCORE_THRESH: f32 = 0.4;
 /// else RT-DETR detects (person, car, ...) is simply not this feature's job and is dropped.
 const PET_CLASSES: [(usize, &str); 4] = [(14, "bird"), (15, "cat"), (16, "dog"), (17, "horse")];
 
-fn pet_class_name(idx: usize) -> Option<&'static str> {
-    PET_CLASSES.iter().find(|(i, _)| *i == idx).map(|(_, name)| *name)
-}
-
 static MODEL_PATH: OnceLock<PathBuf> = OnceLock::new();
 
 /// Called once from main.rs's `.setup()`, same pattern as `faceparse::set_model_path`.

@@ -253,14 +253,7 @@ pub fn reveal_in_file_manager(path: &str) -> Result<(), String> {
         .map_err(|e| format!("open -R: {e}"))
 }
 
-pub fn open_url(url: &str) -> Result<(), String> {
-    std::process::Command::new("open")
-        .arg(url)
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| format!("open: {e}"))
-}
-
+#[cfg_attr(not(test), allow(dead_code))]
 /// Sets a file's mtime to `unix_secs`, via `utimes(2)`.
 pub fn set_file_mtime(path: &Path, unix_secs: i64) -> Result<(), String> {
     let cpath = CString::new(path.to_str().ok_or("non-UTF8 path")?).map_err(|e| e.to_string())?;

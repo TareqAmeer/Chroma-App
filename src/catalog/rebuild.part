@@ -15,6 +15,7 @@
 // orphan the offline-thumbnail tier without the user ever knowing; a rebuild is a deliberate
 // action whose whole point is starting over.
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn rebuild_run(conn: &Connection, progress: &mut dyn FnMut(ScanProgress), cancel: &AtomicBool) -> Result<ScanResult, String> {
     // ⚠️ Deliberately NOT re-locked per batch like verify_run_scoped/hash_run_scoped — this wipes
     // the whole catalog first (DELETE FROM photos/roots/volumes below), so a re-lock mid-rebuild

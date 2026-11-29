@@ -244,10 +244,12 @@ fn tag_vocab_embeddings() -> Result<&'static Vec<(String, Vec<f32>)>, String> {
     .map_err(|e| e.clone())
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Minimum SigLIP match probability (`match_prob`) for an Info-panel suggestion. Calibrated on
 /// 800 photos from the real library: SigLIP's probabilities are deliberately low for short
 /// prompts (a clearly-present dog commonly scores 0.003-0.05), and wrong terms sat under ~0.002.
 pub const DEFAULT_TAG_THRESHOLD: f32 = 0.002;
+#[cfg_attr(not(test), allow(dead_code))]
 pub const DEFAULT_TAG_TOP_K: usize = 8;
 
 /// Ranks an already-computed image embedding against the cached vocabulary embeddings, returning

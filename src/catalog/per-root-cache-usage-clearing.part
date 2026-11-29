@@ -277,6 +277,7 @@ fn thumbnail_commit_batch(conn: &Connection, generated: &[(i64, Result<Vec<u8>, 
     Ok(n)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Single-connection wrapper over the three phases above — used by the tests (and any caller
 /// that legitimately already holds one connection for the whole operation). ⚠️ The Tauri command
 /// `catalog_thumbnails` deliberately does NOT use this: it drives the same three phases with

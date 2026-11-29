@@ -358,6 +358,7 @@ fn take_pending_oauth_callback(state: tauri::State<PendingOAuth>) -> Option<Stri
     state.0.lock().unwrap().take()
 }
 
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 /// Registered custom URL scheme for Adobe's OAuth redirect (tauri.conf.json's
 /// plugins.deep-link.desktop.schemes) — a real constant, not just an inline literal, because the
 /// Windows/Linux single-instance argv path (below) has to recognize it explicitly rather than the

@@ -836,6 +836,7 @@ fn apply_people_to_xmp(xmp: String, people: &[PersonRegion]) -> String {
     }
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// JS-facing entry point — writes named face/pet regions into a photo's XMP sidecar, the
 /// portable record that survives a catalog rebuild or the library moving to another machine.
 /// Deliberately WRITE-only for now: reading regions back into the catalog on import is a bigger

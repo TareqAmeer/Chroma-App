@@ -136,13 +136,6 @@ pub fn list_collection(name: String, cat: tauri::State<crate::catalog::CatalogSt
     out
 }
 
-/// Kept for backward compat with the frontend's original "All Edited" call site — equivalent
-/// to `list_collection("edited")`.
-#[tauri::command(async)]
-pub fn list_edited(cat: tauri::State<crate::catalog::CatalogState>) -> Vec<DirEntry> {
-    list_collection("edited".to_string(), cat)
-}
-
 /// Photo paths that have at least one export-history entry (see append_export_history above) —
 /// the "Exported" smart collection. Reuses the same stat-fresh/missing-tolerant mapping as
 /// list_collection, just sourced from export_history.json's keys instead of a registry file.

@@ -192,6 +192,7 @@ pub fn denoise_tile_bayer(tile_hwc_rggb: &[f32]) -> Result<Vec<f32>, String> {
     Ok(chw_to_hwc(&out_chw, out_side, 3))
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Mean of the R/G/B channels over an interleaved-RGB buffer — used both sides of a gain match
 /// (measure once on the untouched frame, once on the denoised frame, scale by the ratio). Public
 /// so examples/denoise_probe.rs and the eventual full-frame denoiser can share one definition.

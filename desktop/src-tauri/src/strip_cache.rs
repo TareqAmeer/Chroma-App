@@ -58,6 +58,7 @@ impl Band<'_> {
     }
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Streams the container for `rgba` (w*h*4 bytes) into `sink`. Bands are QOI-encoded in parallel on
 /// the current rayon pool when a probe says the frame compresses; otherwise they are written as-is
 /// straight from `rgba` with no extra copy of the frame.
@@ -145,6 +146,7 @@ fn plan(rgba: &[u8], w: u32, h: u32) -> Result<(Vec<u8>, Vec<Band<'_>>), String>
     Ok((head, bands))
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Convenience: the whole container in memory (tests, benches).
 pub fn encode(rgba: &[u8], w: u32, h: u32) -> Result<Vec<u8>, String> {
     let mut out = Vec::new();

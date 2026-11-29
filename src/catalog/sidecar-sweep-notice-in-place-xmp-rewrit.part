@@ -140,6 +140,7 @@ fn sidecar_sweep_impl(
     Ok(result)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Test/offline entry: sweeps everything under a held connection (no session memo, no pacing).
 pub fn sidecar_sweep_run(conn: &Connection, only_volume_id: Option<i64>, cancel: &AtomicBool) -> Result<SidecarSweepResult, String> {
     sidecar_sweep_impl(&ConnSrc::Held(conn), only_volume_id, None, None, None, cancel)

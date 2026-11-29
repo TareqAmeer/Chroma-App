@@ -488,6 +488,7 @@ pub struct VerifyResult {
     pub corrupt: Vec<VerifyEntry>,
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Re-reads and re-hashes every already-hashed, present photo RIGHT NOW and compares against
 /// the stored baseline — this is the explicit "Verify" action, distinct from hash_run (which
 /// only establishes a baseline for photos that don't have one yet). The whole point of a

@@ -18,14 +18,6 @@ pub fn real_case_sibling(candidate: &Path) -> Option<PathBuf> {
     std::fs::read_dir(dir).ok()?.flatten().find(|e| e.file_name().to_string_lossy().to_lowercase() == want).map(|e| e.path())
 }
 
-/// Real on-disk spelling of a photo path when it exists, else the input unchanged.
-pub fn canonical_photo_path(path: &str) -> String {
-    if !Path::new(path).exists() {
-        return path.to_string();
-    }
-    real_case_sibling(Path::new(path)).map(|c| c.to_string_lossy().into_owned()).unwrap_or_else(|| path.to_string())
-}
-
 /// Dedupe a path list by canonical_key, keeping first occurrence and order.
 pub fn dedupe_paths(list: Vec<String>) -> Vec<String> {
     let mut seen = HashSet::new();

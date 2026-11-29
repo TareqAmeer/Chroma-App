@@ -25,7 +25,6 @@
 // panic guard and disk cache stay in charge either way.
 #![cfg(target_os = "macos")]
 
-use objc2::rc::Retained;
 use objc2::runtime::AnyObject;
 use objc2::{class, msg_send};
 use objc2_foundation::{NSData, NSDictionary, NSNumber, NSString, NSURL};

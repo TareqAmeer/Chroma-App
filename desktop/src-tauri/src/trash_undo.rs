@@ -12,8 +12,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 pub enum PlatformTrashIdentity {
     /// Exact path returned by macOS's Trash move, used only by the macOS adapter.
     TrashPath(String),
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     /// Absolute Shell parsing name returned by IFileOperation on Windows.
     WindowsShell(String),
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     /// A receipt item extracted to a collision-safe temporary name because its original target
     /// became occupied during restore. It remains retryable without searching the Trash.
     RestoredTemp(String),

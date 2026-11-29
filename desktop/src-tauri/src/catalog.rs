@@ -1680,6 +1680,7 @@ pub struct ScanResult {
     pub marked_absent: usize,
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Walks every root on `volume_id` (or every root, if `None`), upserts what it finds, then
 /// marks anything not touched by this pass `present = 0` — UPDATE, never DELETE, so ratings and
 /// keywords on a temporarily-moved file survive. Returns quickly for an unchanged tree: the
@@ -2053,6 +2054,7 @@ fn sidecar_sweep_impl(
     Ok(result)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Test/offline entry: sweeps everything under a held connection (no session memo, no pacing).
 pub fn sidecar_sweep_run(conn: &Connection, only_volume_id: Option<i64>, cancel: &AtomicBool) -> Result<SidecarSweepResult, String> {
     sidecar_sweep_impl(&ConnSrc::Held(conn), only_volume_id, None, None, None, cancel)
@@ -2377,6 +2379,7 @@ pub struct VideoDate {
     pub y: i32,
     pub m: i32,
     pub d: i32,
+    #[cfg_attr(not(test), allow(dead_code))]
     /// "quicktime" | "mvhd" — which source answered, kept distinguishable rather than folded
     /// away, the same way a fallback-to-mtime date is worth knowing apart from a real EXIF one.
     pub source: &'static str,
@@ -2521,6 +2524,7 @@ pub struct MetadataResult {
     pub read: usize,
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Chunks of 512, resumable via `meta_mtime`: a photo whose `meta_mtime` already equals its
 /// current `mtime` is skipped, so a cancelled or crashed pass picks up exactly where it left
 /// off, and re-running this after nothing has changed does zero EXIF reads.
@@ -2677,6 +2681,7 @@ fn upsert_keyword_path(conn: &Connection, full_path: &str) -> Result<i64, String
     Ok(leaf_id)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn sidecar_run(
     conn: &Connection,
     progress: &mut dyn FnMut(ScanProgress),
@@ -3018,6 +3023,7 @@ fn blake3_hex(path: &str) -> Option<String> {
     Some(hasher.finalize().to_hex().to_string())
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Same chunked/resumable/offline-safe shape as metadata_run and sidecar_run. Resumable via
 /// `content_hash IS NULL OR hashed_at != mtime` — a photo hashed once and never modified since
 /// costs nothing on a re-run; one whose mtime changed (a legitimate edit) gets re-baselined
@@ -6546,6 +6552,7 @@ pub struct PortablePeopleSummary {
     pub person_count: usize,
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Writes every named/confirmed face to `<dest_dir>/.chromasmith/people.json`. Called explicitly
 /// (a "Save to drive" action), not on every rename — matching CLAUDE.md's own flagged concern
 /// about writing thousands of sidecars on every edit; one JSON file has no such cost, but keeping
@@ -6637,6 +6644,7 @@ pub struct PortableImportResult {
     pub people_created: usize,
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// The explicit "Use it" action — matches each portable face to a LOCAL photo by `rel_path`
 /// within the given volume (`dest_dir` must be a volume's own mount point, i.e. what
 /// `export_portable_people_run` was called with), finds-or-creates the named person, and
@@ -7290,6 +7298,7 @@ pub struct VerifyResult {
     pub corrupt: Vec<VerifyEntry>,
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Re-reads and re-hashes every already-hashed, present photo RIGHT NOW and compares against
 /// the stored baseline — this is the explicit "Verify" action, distinct from hash_run (which
 /// only establishes a baseline for photos that don't have one yet). The whole point of a
@@ -8698,6 +8707,7 @@ fn thumbnail_commit_batch(conn: &Connection, generated: &[(i64, Result<Vec<u8>, 
     Ok(n)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 /// Single-connection wrapper over the three phases above — used by the tests (and any caller
 /// that legitimately already holds one connection for the whole operation). ⚠️ The Tauri command
 /// `catalog_thumbnails` deliberately does NOT use this: it drives the same three phases with
@@ -9371,6 +9381,7 @@ fn focus_run_with_access(
     Ok(result)
 }
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn focus_run(conn: &Connection, progress: &mut dyn FnMut(ScanProgress), cancel: &AtomicBool) -> Result<FocusResult, String> {
     focus_run_with_access(|after_id| focus_load_batch(conn, after_id), focus_score_batch, |scored| focus_persist_batch(conn, scored), progress, cancel)
 }
@@ -9623,6 +9634,7 @@ pub fn discard_queued_edit(id: i64, state: tauri::State<CatalogState>) -> Result
 // orphan the offline-thumbnail tier without the user ever knowing; a rebuild is a deliberate
 // action whose whole point is starting over.
 
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn rebuild_run(conn: &Connection, progress: &mut dyn FnMut(ScanProgress), cancel: &AtomicBool) -> Result<ScanResult, String> {
     // ⚠️ Deliberately NOT re-locked per batch like verify_run_scoped/hash_run_scoped — this wipes
     // the whole catalog first (DELETE FROM photos/roots/volumes below), so a re-lock mid-rebuild
@@ -10193,7 +10205,7 @@ fn rename_apply_run(conn: &mut Connection, photos: &[(RenamePhoto, PathBuf)], ro
         }
         installed += 1;
     }
-    let mut album_map: Vec<(String,String)> = photo_map.iter().map(|(photo,new)| (rename_photo_abs(photo).to_string_lossy().into_owned(),new.clone())).collect();
+    let album_map: Vec<(String,String)> = photo_map.iter().map(|(photo,new)| (rename_photo_abs(photo).to_string_lossy().into_owned(),new.clone())).collect();
     let update_result: Result<(), String> = (|| {
     for (photo, new_path) in &photo_map {
         let path = PathBuf::from(new_path);

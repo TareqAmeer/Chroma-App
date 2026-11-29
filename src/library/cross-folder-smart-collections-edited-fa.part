@@ -50,22 +50,6 @@ pub(crate) fn repoint_path_keyed(old: &str, new: &str) -> usize {
     if touched && albums_write(&albums).is_ok() { changed += 1; }
     changed
 }
-/// JS-facing entry point for registries beyond the fixed set (`edited`/`favorites`/`flagged`/
-/// `rejected`) written internally by set_sidecar above — used for the C2 "duplicates" and C3
-/// "gphotos" (Google-Photos-synced) smart collections, which are driven from library-ui.js/
-/// chromasmith-22.html rather than from a sidecar write. Same underlying mechanism, just named
-/// so a small fixed extra set of collection names can be set directly. `name` is not arbitrary
-/// user input from a network source — it's a small fixed set from our own frontend code — but
-/// validate anyway since this fn, unlike registry_set, is reachable directly from JS.
-#[tauri::command(async)]
-pub fn registry_set_cmd(name: String, path: String, present: bool) -> Result<(), String> {
-    if !matches!(name.as_str(), "duplicates" | "gphotos") {
-        return Err(format!("registry_set_cmd: unknown registry '{name}'"));
-    }
-    registry_set(&name, &path, present);
-    Ok(())
-}
-
 fn registry_set(name: &str, path: &str, present_target: bool) {
     let mut list = registry_read(name);
     let key = crate::canon::canonical_key(path);
