@@ -154,15 +154,14 @@ function initSliderErgonomics(){
   // T3 (editor_ux_spec.json): originally gated on type==='range' only, so a colour-swatch edit
   // (type='color') never called fxMarkModifiedSliders at all — the function's own .fx-mod logic
   // could be extended to know about colours/toggles (done above) and it would still never run.
-  document.addEventListener('input',e=>{if(e.target&&(e.target.type==='range'||e.target.type==='color')){fxMarkModifiedSliders();if(typeof syncAdjResetBtn==='function')syncAdjResetBtn();}},true);
+  document.addEventListener('input',e=>{if(e.target&&(e.target.type==='range'||e.target.type==='color')){fxMarkModifiedSliders();}},true);
   // Row-level toggles (e.g. Halation's White glow/No remjet/Extreme) flip their own '.on' class
   // from an inline onclick, which fires before this bubble-phase listener sees the click — so by
   // the time fxMarkModifiedSliders reads tg.classList.contains('on') here, it already reflects
   // the new state. Section-master toggles (tg-adjust, tg-curves, ...) live outside any .fx-row
   // and are still correctly ignored by fxMarkModifiedSliders's own .closest('.fx-row') check.
-  document.addEventListener('click',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('fx-toggle')){fxMarkModifiedSliders();if(typeof syncAdjResetBtn==='function')syncAdjResetBtn();}});
+  document.addEventListener('click',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('fx-toggle')){fxMarkModifiedSliders();}});
   fxMarkModifiedSliders();
-  if(typeof syncAdjResetBtn==='function')syncAdjResetBtn();
 }
 
 // ══ EXPORT RESIZE + OUTPUT SHARPENING ════════════════════════════════════════════════════════

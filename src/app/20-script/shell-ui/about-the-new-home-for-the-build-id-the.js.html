@@ -24,8 +24,6 @@ function csAbout(){
     +'</div></div>');
 }
 window.csAbout=csAbout;
-{const bs=document.getElementById('build-stamp');if(bs)bs.textContent='v. '+BUILD;}
-{const nb=document.getElementById('ni-build');if(nb)nb.textContent='v. '+BUILD;}
 try{if(localStorage.getItem('csTheme')==='light')document.body.classList.add('light');}catch(e){}
 // deskx (DRK-style desktop layout): normally applied by the Tauri shell
 // (desktop-native.js); "?deskx=1" lets it be exercised in a plain browser for testing.

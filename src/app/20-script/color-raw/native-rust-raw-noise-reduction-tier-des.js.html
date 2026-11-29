@@ -21,8 +21,6 @@ function fxRawNrSyncUI(){
   if(rowHigh)rowHigh.style.display=isHigh?'':'none';
   const rowStrength=document.getElementById('row-nr-high-strength');
   if(rowStrength)rowStrength.style.display=isHigh?'':'none';
-  const hintStrength=document.getElementById('hint-nr-high-strength');
-  if(hintStrength)hintStrength.style.display=isHigh?'':'none';
   const slStrength=document.getElementById('sl-nr-high-strength'),vlStrength=document.getElementById('vl-nr-high-strength');
   if(slStrength)slStrength.value=window.chromasmithRawNrHighStrength;
   if(vlStrength)vlStrength.textContent=window.chromasmithRawNrHighStrength;

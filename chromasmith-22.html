@@ -751,7 +751,6 @@ body.light .fx-select:hover{background-color:rgba(0,0,0,.035)}
 .fx-zoom-ctrl #fx-zoom-pct{font-size:var(--fs-2);color:var(--mut);min-width:36px;text-align:center;cursor:default;opacity:0;transition:opacity var(--dur-1)}
 .fx-zoom-ctrl.active #fx-zoom-pct{opacity:1}
 .fx-no-img{color:var(--mut);font-size:12px;text-align:center;padding:var(--sp-8);position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;gap:4px;z-index:var(--z-raise)}
-.ni-build{font-family:var(--mono);font-size:var(--fs-2);color:var(--mut);opacity:var(--op-5)}
 .ni-hint{font-size:12px;color:var(--mut);margin-top:14px}
 #fx-hist-flash{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:var(--z-sticky);pointer-events:none;padding:14px 26px;border-radius:14px;background:rgba(0,0,0,.6);color:#fff;font-family:var(--sans);font-size:15px;font-weight:500;white-space:nowrap;max-width:90%;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .18s}
 #fx-hist-flash.on{opacity:1}
@@ -7692,7 +7691,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1129I';
+const BUILD='1.1129J';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -7767,8 +7766,6 @@ function csAbout(){
     +'</div></div>');
 }
 window.csAbout=csAbout;
-{const bs=document.getElementById('build-stamp');if(bs)bs.textContent='v. '+BUILD;}
-{const nb=document.getElementById('ni-build');if(nb)nb.textContent='v. '+BUILD;}
 try{if(localStorage.getItem('csTheme')==='light')document.body.classList.add('light');}catch(e){}
 // deskx (DRK-style desktop layout): normally applied by the Tauri shell
 // (desktop-native.js); "?deskx=1" lets it be exercised in a plain browser for testing.
@@ -11890,8 +11887,6 @@ function fxRawNrSyncUI(){
   if(rowHigh)rowHigh.style.display=isHigh?'':'none';
   const rowStrength=document.getElementById('row-nr-high-strength');
   if(rowStrength)rowStrength.style.display=isHigh?'':'none';
-  const hintStrength=document.getElementById('hint-nr-high-strength');
-  if(hintStrength)hintStrength.style.display=isHigh?'':'none';
   const slStrength=document.getElementById('sl-nr-high-strength'),vlStrength=document.getElementById('vl-nr-high-strength');
   if(slStrength)slStrength.value=window.chromasmithRawNrHighStrength;
   if(vlStrength)vlStrength.textContent=window.chromasmithRawNrHighStrength;
@@ -15620,7 +15615,6 @@ function fxUpdate(){
   // the underlay is rebuilt on idle after the settle frame, never per slider tick.
   if(typeof fxInvalidateTiles==='function')fxInvalidateTiles();
   fxScheduleRender();
-  if(typeof syncAdjResetBtn==='function')syncAdjResetBtn();
 }
 // ── Live preview feedback while a control is moving ──────────────────────────────────────────
 // This used to be a bare `setTimeout(renderPreview,400)`, which meant that dragging a slider
@@ -15683,15 +15677,6 @@ function resetAdjust(){
   fxPaintAllSliders(document.querySelector('.fx-ctrl[data-fxsec="adjust"]'));
   fxMarkModifiedSliders();
   fxUpdate();log('Adjustments reset','info');
-}
-// Disabled once every Basic Adjustments slider is already at its default (0) — clicking Reset
-// on an already-default photo did nothing visible, which reads as broken rather than a no-op.
-// Checked every fxUpdate() (every slider tick, debounced by nothing here since it's cheap) so
-// the button's state never lags the sliders it controls.
-function syncAdjResetBtn(){
-  const btn=document.getElementById('btn-adj-reset');if(!btn)return;
-  const allDefault=ADJ_RESET_FIELDS.every(id=>{const sl=document.getElementById('sl-'+id);return !sl||parseFloat(sl.value)===parseFloat(sl.defaultValue||0);});
-  btn.disabled=allDefault;
 }
 // Basic Adjustments default to shared-across-the-batch (like every other FX section), but
 // sometimes only ONE photo needs a nudge (e.g. exposure) without dragging the rest of the batch
@@ -24626,7 +24611,6 @@ function applyUISnapshot(s,opts){
   // without firing their input events, so the modified-from-default dots have to be refreshed here
   // rather than only on user interaction.
   if(typeof fxMarkModifiedSliders==='function')fxMarkModifiedSliders();
-  if(typeof syncAdjResetBtn==='function')syncAdjResetBtn();
   if(typeof fxHlLabelSync==='function')fxHlLabelSync();
   return _inpaintPromise?Promise.all([_lutPromise,_inpaintPromise]):_lutPromise;
 }
@@ -28790,15 +28774,14 @@ function initSliderErgonomics(){
   // T3 (editor_ux_spec.json): originally gated on type==='range' only, so a colour-swatch edit
   // (type='color') never called fxMarkModifiedSliders at all — the function's own .fx-mod logic
   // could be extended to know about colours/toggles (done above) and it would still never run.
-  document.addEventListener('input',e=>{if(e.target&&(e.target.type==='range'||e.target.type==='color')){fxMarkModifiedSliders();if(typeof syncAdjResetBtn==='function')syncAdjResetBtn();}},true);
+  document.addEventListener('input',e=>{if(e.target&&(e.target.type==='range'||e.target.type==='color')){fxMarkModifiedSliders();}},true);
   // Row-level toggles (e.g. Halation's White glow/No remjet/Extreme) flip their own '.on' class
   // from an inline onclick, which fires before this bubble-phase listener sees the click — so by
   // the time fxMarkModifiedSliders reads tg.classList.contains('on') here, it already reflects
   // the new state. Section-master toggles (tg-adjust, tg-curves, ...) live outside any .fx-row
   // and are still correctly ignored by fxMarkModifiedSliders's own .closest('.fx-row') check.
-  document.addEventListener('click',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('fx-toggle')){fxMarkModifiedSliders();if(typeof syncAdjResetBtn==='function')syncAdjResetBtn();}});
+  document.addEventListener('click',e=>{if(e.target&&e.target.classList&&e.target.classList.contains('fx-toggle')){fxMarkModifiedSliders();}});
   fxMarkModifiedSliders();
-  if(typeof syncAdjResetBtn==='function')syncAdjResetBtn();
 }
 
 // ══ EXPORT RESIZE + OUTPUT SHARPENING ════════════════════════════════════════════════════════

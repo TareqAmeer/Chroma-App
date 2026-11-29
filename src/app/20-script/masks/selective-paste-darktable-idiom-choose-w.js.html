@@ -193,7 +193,6 @@ function applyUISnapshot(s,opts){
   // without firing their input events, so the modified-from-default dots have to be refreshed here
   // rather than only on user interaction.
   if(typeof fxMarkModifiedSliders==='function')fxMarkModifiedSliders();
-  if(typeof syncAdjResetBtn==='function')syncAdjResetBtn();
   if(typeof fxHlLabelSync==='function')fxHlLabelSync();
   return _inpaintPromise?Promise.all([_lutPromise,_inpaintPromise]):_lutPromise;
 }

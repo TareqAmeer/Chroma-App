@@ -60,15 +60,6 @@ function resetAdjust(){
   fxMarkModifiedSliders();
   fxUpdate();log('Adjustments reset','info');
 }
-// Disabled once every Basic Adjustments slider is already at its default (0) — clicking Reset
-// on an already-default photo did nothing visible, which reads as broken rather than a no-op.
-// Checked every fxUpdate() (every slider tick, debounced by nothing here since it's cheap) so
-// the button's state never lags the sliders it controls.
-function syncAdjResetBtn(){
-  const btn=document.getElementById('btn-adj-reset');if(!btn)return;
-  const allDefault=ADJ_RESET_FIELDS.every(id=>{const sl=document.getElementById('sl-'+id);return !sl||parseFloat(sl.value)===parseFloat(sl.defaultValue||0);});
-  btn.disabled=allDefault;
-}
 // Basic Adjustments default to shared-across-the-batch (like every other FX section), but
 // sometimes only ONE photo needs a nudge (e.g. exposure) without dragging the rest of the batch
 // along — this is the explicit, opt-in per-photo escape hatch, same pattern as mskCopyToAll/
