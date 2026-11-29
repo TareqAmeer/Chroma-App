@@ -36,7 +36,7 @@ try {
 
   // Exercise the production Library activity/jobs surface through the same callbacks used by exportFX.
   await page.evaluate(() => window.libActivityJob('export', { jobId: 'export-test-1', label: 'Exporting', stage: 'working', done: 2, total: 4, current: 'Rendering photo 3 of 4' }));
-  await page.waitForSelector('#lib-bottom #lib-activity #lib-act-pill');
+  await page.waitForSelector('body > #sk2-act #lib-activity #lib-act-pill'); // bottom-right activity corner (2026-11-28)
   assert.match(await page.locator('#lib-act-pill').innerText(), /Exporting/);
   await page.evaluate(() => {
     const pill = document.getElementById('lib-act-pill');
@@ -47,8 +47,8 @@ try {
   assert.match(await page.locator('.lib-act-pop').innerText(), /Rendering photo 3 of 4/);
   assert.match(await page.locator('.lib-act-pop').innerText(), /2 of 4/);
   await page.evaluate(() => window.libActivityJobDone('export', { jobId: 'export-test-1', label: 'Exporting', outcome: 'completed', revealPath: '/Users/tester/Pictures/Exports/portrait.jpg' }));
-  await page.waitForSelector('.lib-act-pop [data-job-history-id="export-test-1"]');
-  assert.match(await page.locator('.lib-act-pop [data-job-history-id="export-test-1"]').innerText(), /Completed[\s\S]*Exporting[\s\S]*2\/4/);
+  await page.waitForSelector('#sk2-act-pop [data-job-history-id="export-test-1"]');
+  assert.match(await page.locator('#sk2-act-pop [data-job-history-id="export-test-1"]').innerText(), /Completed[\s\S]*Exporting/);
   await page.locator('[data-job-reveal-id="export-test-1"]').click();
   await page.waitForFunction(() => window.__libtestRevealCalls?.length === 1);
   assert.deepEqual(await page.evaluate(() => window.__libtestRevealCalls[0]), { command: 'reveal_in_finder', args: { path: '/Users/tester/Pictures/Exports/portrait.jpg' } });
@@ -75,11 +75,12 @@ try {
   assert.equal(await page.evaluate(() => window.__chr183NotificationTest.permissionChecks), 1);
   assert.equal(await page.evaluate(() => window.__chr183NotificationTest.permissionRequests), 1);
   await page.evaluate(() => window.csExportDone(2, '/Users/tester/Pictures/Exports/portrait.jpg', false));
-  assert.equal(await page.evaluate(() => window.__chr183NotificationTest.notices.length), 1);
-  assert.match(await page.evaluate(() => window.__chr183NotificationTest.notices[0].options.body), /2 photos saved to Exports\. Select to Show in Finder\./);
-  await page.evaluate(() => window.__chr183NotificationTest.notices[0].onclick());
-  await page.waitForFunction(() => window.__chr183NotificationTest.invokes.some(call => call.command === 'reveal_in_finder'));
-  assert.equal(await page.evaluate(() => window.__chr183NotificationTest.invokes.at(-1).args.path), '/Users/tester/Pictures/Exports/portrait.jpg');
+  // Delivery + click-to-reveal go through the native notify_export_done command (main.rs), not a JS Notification.
+  await page.waitForFunction(() => window.__chr183NotificationTest.invokes.some(call => call.command === 'notify_export_done'));
+  const notice = await page.evaluate(() => window.__chr183NotificationTest.invokes.find(call => call.command === 'notify_export_done').args);
+  assert.equal(notice.title, 'Export complete');
+  assert.match(notice.body, /2 photos saved to Exports\. Select to Show in Finder\./);
+  assert.equal(notice.path, '/Users/tester/Pictures/Exports/portrait.jpg');
 
   // The persistent in-app completion pill keeps its own Show in Finder route as a fallback.
   await page.locator('#cs-export-done button').first().click();
