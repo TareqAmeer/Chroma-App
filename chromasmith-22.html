@@ -5470,6 +5470,7 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
 </div>
 <!-- GUIDE -->
 <div class="panel" id="panel-guide">
+<template data-lazy>
   <div class="guide">
     <h1>CHRO-MA-SMITH — Guide</h1>
     <p class="lede">Film looks, grain, halation and colour grading for your photos, with a photo gallery built in. Everything runs on your own device — nothing is uploaded, and every edit, LUT and export is processed locally.</p>
@@ -5650,9 +5651,11 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
       <div class="faq-a">The version is shown in <b>⋯ → About CHRO-MA-SMITH</b>. In the browser, hard-refresh to clear the cached page; on the desktop, download the latest release.</div>
     </div>
   </div>
+</template>
 </div>
 <!-- COLLAGE -->
 <div class="panel" id="panel-collage">
+<template data-lazy>
   <div class="cl-layout">
     <div id="cl-secnav"></div>
     <div class="cl-controls">
@@ -5782,6 +5785,7 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
       </section>
     </div>
   </div>
+</template>
 </div>
 </main>
 <div id="log-area"></div>
@@ -7702,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1129D';
+const BUILD='1.1129E';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -34329,7 +34333,8 @@ function log(msg,type='',quiet){const a=document.getElementById('log-area'),now=
   // a toast. Deliberately only 'err': 'warn' entries here really are diagnostics ("HDR probe
   // write failed"), and toasting them would train people to ignore the channel.
   if(type==='err'&&!quiet)toast(msg,'err');}
-function switchTab(n){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));document.getElementById(`panel-${n}`).classList.add('active');applyMobileFx();if(n==='collage'&&typeof clInit==='function')clInit();if(typeof applyClLayout==='function')applyClLayout();
+function csLazyPanel(p){const t=p&&p.querySelector(':scope>template[data-lazy]');if(!t)return;t.replaceWith(t.content);if(typeof fxPaintAllSliders==='function')fxPaintAllSliders(p);if(typeof a11yEnhanceFormLabels==='function')a11yEnhanceFormLabels();}
+function switchTab(n){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));const _lp=document.getElementById(`panel-${n}`);csLazyPanel(_lp);_lp.classList.add('active');applyMobileFx();if(n==='collage'&&typeof clInit==='function')clInit();if(typeof applyClLayout==='function')applyClLayout();
   // Match/Copy/Collage/Guide are their own pages: the Studio's photo controls leave the top bar and
   // the page name takes the middle, with a way back to the Studio.
   document.body.classList.toggle('cs-page-other',n!=='fx');

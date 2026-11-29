@@ -219,7 +219,8 @@ function log(msg,type='',quiet){const a=document.getElementById('log-area'),now=
   // a toast. Deliberately only 'err': 'warn' entries here really are diagnostics ("HDR probe
   // write failed"), and toasting them would train people to ignore the channel.
   if(type==='err'&&!quiet)toast(msg,'err');}
-function switchTab(n){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));document.getElementById(`panel-${n}`).classList.add('active');applyMobileFx();if(n==='collage'&&typeof clInit==='function')clInit();if(typeof applyClLayout==='function')applyClLayout();
+function csLazyPanel(p){const t=p&&p.querySelector(':scope>template[data-lazy]');if(!t)return;t.replaceWith(t.content);if(typeof fxPaintAllSliders==='function')fxPaintAllSliders(p);if(typeof a11yEnhanceFormLabels==='function')a11yEnhanceFormLabels();}
+function switchTab(n){document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));const _lp=document.getElementById(`panel-${n}`);csLazyPanel(_lp);_lp.classList.add('active');applyMobileFx();if(n==='collage'&&typeof clInit==='function')clInit();if(typeof applyClLayout==='function')applyClLayout();
   // Match/Copy/Collage/Guide are their own pages: the Studio's photo controls leave the top bar and
   // the page name takes the middle, with a way back to the Studio.
   document.body.classList.toggle('cs-page-other',n!=='fx');
