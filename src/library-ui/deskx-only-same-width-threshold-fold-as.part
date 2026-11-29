@@ -23,25 +23,34 @@
   // inside its track with the 12px inter-group gap intact.
   function syncTopOverflow() {
     if (!document.body.classList.contains('deskx') || (!overlay.classList.contains('full') && !state.unified_view)) {
-      libTop.classList.remove('lib-top-overflow1','lib-top-overflow2','lib-top-overflow3');
+      libTop.classList.remove('lib-top-overflow1','lib-top-overflow2','lib-top-overflow3','lib-top-overflow4','lib-top-overflow5');
       if (overlay.classList.contains('full')) {
         libTop.classList.remove('lib-top-compact');
         if (libTop.scrollWidth > libTop.clientWidth + 1) libTop.classList.add('lib-top-compact');
       }
       return;
     }
-    const STAGES = ['lib-top-tight1', 'lib-top-tight2', 'lib-top-compact', 'lib-top-overflow1', 'lib-top-overflow2', 'lib-top-overflow3'];
+    const STAGES = ['lib-top-tight1', 'lib-top-tight2', 'lib-top-compact', 'lib-top-overflow1', 'lib-top-overflow2', 'lib-top-overflow3', 'lib-top-overflow4', 'lib-top-overflow5'];
     libTop.classList.remove(...STAGES);
     // Fold in stages only while visible controls genuinely collide or leave the window. The bar's
     // own width/scrollWidth is useless under sk2 (its box is narrower than the controls it lays
     // out), which folded All FX/Export to icons even with hundreds of spare pixels.
     const collide = () => {
+      // The search input must keep a usable floor (80px) until the last stage turns it into an
+      // icon button (overflow5), where the input is intentionally zero-width until focused.
+      const si = libTop.querySelector('#lib-search');
+      if (si && !libTop.classList.contains('lib-top-overflow5') && si.getBoundingClientRect().width < 82) return true;
       const rs = [...libTop.querySelectorAll('button,.lib-search-wrap')].filter((el) => el.getClientRects().length && !el.closest('.lib-menu,#lib-view-menu') && !el.parentElement.closest('.lib-search-wrap'))
         .map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0).sort((a, b) => a.left - b.left);
       return rs.some((r, i) => r.right > document.documentElement.clientWidth + 1 || (i && r.left < rs[i - 1].right - 1 && r.top < rs[i - 1].bottom && r.bottom > rs[i - 1].top));
     };
     for (const c of STAGES) { if (!collide()) break; libTop.classList.add(c); }
   }
+  // overflow5 collapses search to an icon button; clicking it focuses the input, which expands
+  // the pill (:focus-within) over the centre slot.
+  libTop.querySelector('.lib-search-wrap')?.addEventListener('mousedown', (e) => {
+    if (libTop.classList.contains('lib-top-overflow5') && e.target.id !== 'lib-search') { e.preventDefault(); libTop.querySelector('#lib-search').focus(); }
+  });
   new ResizeObserver(()=>requestAnimationFrame(syncTopOverflow)).observe(libTop);
   window.addEventListener('resize', syncTopOverflow);
   // Webfonts swap in after first layout and change button widths — re-measure once they land.

@@ -1577,7 +1577,7 @@
        — #lib-side becomes a 230px left column spanning the filters/viewbar/main rows, instead
        of the old horizontal band squeezed above the grid ("top bar only, no sidebar"). The
        docked 356px filmstrip keeps the vertical stacking below — a left column can't fit there. */
-    #lib-overlay.full{width:100vw;grid-template-columns:var(--lib-side-w,230px) 1fr;grid-template-rows:auto auto auto 1fr 28px}
+    #lib-overlay.full{width:100vw;grid-template-columns:var(--lib-side-w,230px) minmax(0,1fr);grid-template-rows:auto auto auto 1fr 28px}
     #lib-overlay.full #lib-top{grid-column:1/3;grid-row:1}
     #lib-overlay.full #lib-side{grid-column:1;grid-row:2/5;border-right:none;border-top:none;border-bottom:none}
     #lib-overlay.full #lib-filters{grid-column:2;grid-row:2}
@@ -1585,7 +1585,7 @@
     #lib-overlay.full #lib-main{grid-column:2;grid-row:4}
     #lib-overlay.full #lib-bottom{grid-column:1/3;grid-row:5}
     #lib-unified-resizer{display:none}
-    #lib-overlay.full.tree-collapsed{grid-template-columns:0 1fr;grid-template-rows:auto auto auto 1fr 28px}
+    #lib-overlay.full.tree-collapsed{grid-template-columns:0 minmax(0,1fr);grid-template-rows:auto auto auto 1fr 28px}
     #lib-overlay.full #lib-grid{grid-template-columns:repeat(auto-fill,minmax(var(--lib-thumb,200px),1fr))}
     /* Sidebar collapse. Docked (non-full) mode zeroes the ROW (old vertical layout); full mode
        zeroes the COLUMN (rule above at .full.tree-collapsed — its row template must stay the
@@ -2717,6 +2717,16 @@
     /* Last fold: the right cluster (zoom/All FX/Export/gear) cannot shrink below its content, so
        size its track to that content and let the search column give way, instead of keeping the
        280px centre and pushing the gear (and the view menu anchored to it) past the window edge. */
+    /* overflow4: the zoom slider folds away (thumbnail size stays reachable from the View menu
+       and keyboard zoom). overflow5: search becomes a 30px icon button that expands in place on
+       focus, so the right cluster never clips at the narrowest widths. */
+    body.deskx #lib-overlay #lib-top.lib-top-overflow4 .lib-zoomrow{display:none}
+    body.deskx #lib-overlay #lib-top.lib-top-overflow5 #lib-top-center{position:relative;justify-self:center;width:30px}
+    body.deskx #lib-overlay #lib-top.lib-top-overflow5 .lib-search-wrap{width:30px;height:30px;padding:0;gap:0;justify-content:center;cursor:pointer;flex:none}
+    body.deskx #lib-overlay #lib-top.lib-top-overflow5 .lib-search-wrap input{width:0;flex:none;padding:0;opacity:0}
+    body.deskx #lib-overlay #lib-top.lib-top-overflow5 .lib-search-wrap:focus-within{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+      width:min(260px,calc(100vw - 24px));padding:0 6px 0 14px;gap:8px;justify-content:flex-start;cursor:text;z-index:30;background:var(--bg);border-color:var(--acc2)}
+    body.deskx #lib-overlay #lib-top.lib-top-overflow5 .lib-search-wrap:focus-within input{width:auto;flex:1;opacity:1}
     body.deskx #lib-overlay.full #lib-top.lib-top-overflow3{grid-template-columns:minmax(0,1fr) minmax(0,280px) max-content;min-width:0}
     /* Search moves into the centre column, same slot the Editor uses for its filename/status
        title — sized off its minmax(0,280px) grid track (see #lib-top's grid-template-columns
@@ -14088,25 +14098,34 @@
   // inside its track with the 12px inter-group gap intact.
   function syncTopOverflow() {
     if (!document.body.classList.contains('deskx') || (!overlay.classList.contains('full') && !state.unified_view)) {
-      libTop.classList.remove('lib-top-overflow1','lib-top-overflow2','lib-top-overflow3');
+      libTop.classList.remove('lib-top-overflow1','lib-top-overflow2','lib-top-overflow3','lib-top-overflow4','lib-top-overflow5');
       if (overlay.classList.contains('full')) {
         libTop.classList.remove('lib-top-compact');
         if (libTop.scrollWidth > libTop.clientWidth + 1) libTop.classList.add('lib-top-compact');
       }
       return;
     }
-    const STAGES = ['lib-top-tight1', 'lib-top-tight2', 'lib-top-compact', 'lib-top-overflow1', 'lib-top-overflow2', 'lib-top-overflow3'];
+    const STAGES = ['lib-top-tight1', 'lib-top-tight2', 'lib-top-compact', 'lib-top-overflow1', 'lib-top-overflow2', 'lib-top-overflow3', 'lib-top-overflow4', 'lib-top-overflow5'];
     libTop.classList.remove(...STAGES);
     // Fold in stages only while visible controls genuinely collide or leave the window. The bar's
     // own width/scrollWidth is useless under sk2 (its box is narrower than the controls it lays
     // out), which folded All FX/Export to icons even with hundreds of spare pixels.
     const collide = () => {
+      // The search input must keep a usable floor (80px) until the last stage turns it into an
+      // icon button (overflow5), where the input is intentionally zero-width until focused.
+      const si = libTop.querySelector('#lib-search');
+      if (si && !libTop.classList.contains('lib-top-overflow5') && si.getBoundingClientRect().width < 82) return true;
       const rs = [...libTop.querySelectorAll('button,.lib-search-wrap')].filter((el) => el.getClientRects().length && !el.closest('.lib-menu,#lib-view-menu') && !el.parentElement.closest('.lib-search-wrap'))
         .map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0).sort((a, b) => a.left - b.left);
       return rs.some((r, i) => r.right > document.documentElement.clientWidth + 1 || (i && r.left < rs[i - 1].right - 1 && r.top < rs[i - 1].bottom && r.bottom > rs[i - 1].top));
     };
     for (const c of STAGES) { if (!collide()) break; libTop.classList.add(c); }
   }
+  // overflow5 collapses search to an icon button; clicking it focuses the input, which expands
+  // the pill (:focus-within) over the centre slot.
+  libTop.querySelector('.lib-search-wrap')?.addEventListener('mousedown', (e) => {
+    if (libTop.classList.contains('lib-top-overflow5') && e.target.id !== 'lib-search') { e.preventDefault(); libTop.querySelector('#lib-search').focus(); }
+  });
   new ResizeObserver(()=>requestAnimationFrame(syncTopOverflow)).observe(libTop);
   window.addEventListener('resize', syncTopOverflow);
   // Webfonts swap in after first layout and change button widths — re-measure once they land.
