@@ -177,7 +177,7 @@ function renderPreview(){
   // bordered composite (photo + borders, shrunk to the fit box as a whole) solve for the photo width that makes the composite 2x.
   if(!fxFullResPreview&&!_fxPreviewInteracting&&(fxZoom<=1||_bdCropOK)&&cw>0&&ch>0&&!_curIsVideoDraft()){
     const dd=window.devicePixelRatio||1,zf=_bdCropOK?1:Math.max(fxZoom,0.25); // bordered-crop underlay: Fit density, the sharp tile sits on top
-    const mul=_bdCropOK?0.55:(window.__fxFitMul||2); // backing px per displayed device px at Fit (2 = clean 2:1 shrink)
+    const mul=_bdCropOK?0.55:(window.__fxFitMul||1); // backing px per displayed device px at Fit. 1 = one rendered px per screen px: ~4x less GPU work than the old 2 (longest post-edit gap ~300ms -> ~80ms) and closer to the export (p99 dE2000 vs export 2.55 against 5.15 for 2x, which was softer); user chose it 2026-11-29
     let pwT=cw*zf*mul*dd;
     try{
       const Pq=getFXParams(),bordersOnly=Pq.bordersEnabled&&!(Pq.canvas&&Pq.canvas.enabled&&Pq.canvas.ar)&&!(Pq.filmFrame&&Pq.filmFrame.style&&Pq.filmFrame.style!=='none');
