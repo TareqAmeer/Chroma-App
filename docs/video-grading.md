@@ -223,8 +223,8 @@ with a ~0.7 ms GPU-process round trip and `render()` made ~220 per call) → ~47
   The WebView path's canvas draw + texture upload cost ~120 ms/frame in WKWebView; a buffer
   uploads in ~2-4 ms. Output matches the WebCodecs path in colour (mean within 0.2 levels) and
   timing (frame-aligned), and is slightly sharper (Apple's scaler). Falls back to WebCodecs for HDR/
-  HLG clips, crop/rotate/straighten combined with lens/NR/deconv (geometry otherwise runs on the GPU), Windows, or any open
-  failure. `window.__csNoNativeVideoDecode=true` forces the old path for A/B checks.
+  HLG clips (tried 2026-11-29 on IMG_7821, 4K HEVC10 HLG, 80-frame trim, 608x1080 out: native decode is ~3.6x faster, 179 -> 50 ms/frame, but neither colour route matches the WebCodecs export: (a) AVAssetReader tone-mapped to BT.709 via `tone709` is 20-23 levels darker, dE2000 mean 7.2 / p99 12.5; (b) raw native frame + the lut-pass `hlg2rec709` is +2.1/+1.5/+2.5 levels, dE2000 mean 1.67 / p99 5.0, over the 1.5-level bar, so HLG stays on WebCodecs. `window.__csNativeHlg='a'|'b'` opts in for A/B), crop/rotate/straighten combined with lens/NR/deconv (geometry otherwise runs on the GPU), Windows, or any open
+  failure. `window.__csNoNativeVideoDecode=true` forces the old path for A/B checks. AVFoundation exceptions and panics on the decode thread are caught (`guard_objc`) and surface as an open/next error, so the export falls back instead of aborting (AVAssetReader output-settings keys are literal strings, e.g. `AVVideoColorPropertiesKey`).
 - The grade composes and encodes straight from the renderer's canvas (no intermediate 2D copy),
   and the next frame is fetched while the GPU grades the current one.
 - What's left is hardware: ~47 ms GPU grade + ~50 ms native decode per 4K frame on the Intel iGPU,

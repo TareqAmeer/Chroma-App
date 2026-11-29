@@ -444,17 +444,6 @@ mod tests {
     }
 
     #[test]
-    fn decodes_an_hlg_clip_tone_mapped_if_present() {
-        let p = "/Users/tareqameer/Downloads/IMG_7821.MOV";
-        if !std::path::Path::new(p).exists() {
-            return;
-        }
-        let id = open(OpenArgs { path: p.into(), start_s: 0.0, end_s: 0.3, decode_w: 608, decode_h: 1080, rotation: 0, tone709: true }).expect("open");
-        assert!(next(id).expect("next").is_some());
-        close(id);
-    }
-
-    #[test]
     fn decodes_a_real_clip_scaled_if_present() {
         let p = "/Volumes/Crucial/PHOTOS/2026/2026-11-07/P_TM7671.MP4";
         if !std::path::Path::new(p).exists() {
