@@ -301,6 +301,21 @@
     let deferEditorRender = false;
     let memoryHitDeferred = false;
     let deferredDisplayRender = false;
+    // Deferred opens render once, in the rAF below; hold every other renderPreview until then (see the
+    // hold check in renderPreview). A safety timer lifts a hold an aborted open never released.
+    const holdRenders = (on) => {
+      clearTimeout(window.__fxRenderHoldT);
+      window.__fxRenderHold = !!on;
+      if (on) {
+        window.__fxRenderHeld = false;
+        window.__fxRenderHoldT = setTimeout(() => {
+          if (!window.__fxRenderHold) return;
+          window.__fxRenderHold = false;
+          if (window.__fxRenderHeld) { window.__fxRenderHeld = false; try { window.renderPreview(); } catch (_) {} }
+        }, 4000);
+      }
+    };
+    holdRenders(false); // a superseded open's hold must never swallow this open's renders
     let deferredRecipeApply = null;
     const startFullPromotion = () => {
       const previewEntry = diskCached || (cached && cached.entry);
@@ -546,6 +561,7 @@
         // Cache-served RAW opens carried only ext, so every `it.rawFile` gate (NR tier row, Denoise now,
         // Full cleanup, High export) read them as non-RAW. Attach a path-backed File (arrayBuffer reads on demand).
         if (isRaw && !diskCached.rawFile) diskCached.rawFile = makePathRawFile(path, new Uint8Array(0), 0, '');
+        if (deferEditorRender) holdRenders(true);
         installFXImages([diskCached], loadKey, { deferRender: deferEditorRender });
         rawPerf('open-display-install', path, { ms: performance.now() - installT0, deferred: deferEditorRender });
         // Keep the in-memory reopen source at the display tier. The active entry is promoted
@@ -563,6 +579,7 @@
         memoryHitDeferred = true;
         // A copy: promotion swaps the ACTIVE entry's img to full resolution, and the cached
         // entry must stay at the display tier so the next reopen is fast too.
+        holdRenders(true);
         installFXImages([{ ...cached.entry, exif: { ...(cached.entry.exif || {}) } }], cached.loadKey, { deferRender: true });
       } else {
         // N1a piece 1: a real decode source for a cached-only (offline) photo. There is no
@@ -872,10 +889,11 @@
             // here so the render sees exactly what the non-deferred order (detect, render, recipe) did.
             if (memoryHitDeferred && fxImages[0] && typeof autoDetectBW === 'function') { try { autoDetectBW(fxWork || fxImg); } catch (_) {} }
             if (deferredRecipeApply) deferredRecipeApply();
+            holdRenders(false);
             const renderT0 = performance.now(); renderPreview();
             if (typeof fxCancelScheduledRender === 'function') fxCancelScheduledRender(); // the recipe apply queued renders of this same frame
             rawPerf('open-display-render', path, { ms: performance.now() - openT0, renderMs: performance.now() - renderT0, width: FX.w, height: FX.h, rafEntryMs: _rafT0 - openT0, preRenderMs: renderT0 - _rafT0 });
-          } catch (e) { rawPerf('open-display-render-failed', path, { error: String(e) }); }
+          } catch (e) { holdRenders(false); rawPerf('open-display-render-failed', path, { error: String(e) }); }
           hideDisplayOverlay();
           reveal.pixels(path);
         });

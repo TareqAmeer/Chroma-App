@@ -28,9 +28,52 @@ function fxCrispSuspend(){
   const bf=document.getElementById('fx-canvas-bdfront');if(bf)bf.style.opacity='';
   _fxCrispOn=false;
 }
+// Runs cb once every GL command issued so far has finished on the GPU, polled from timers.
+// In WKWebView a synchronous read of the WebGL canvas (drawImage of it, readPixels) blocks the main
+// thread until the whole queued render is done: right after a photo-open render that was a 0.6-1.6 s
+// freeze on the Intel Mac (measured live). Waiting here first costs nothing on the main thread, and
+// the read itself is then just the copy (~90 ms at 9 MP). The marker is an empty occlusion query, not a
+// fenceSync: in WebKit fenceSync is a synchronous call that makes ANGLE create a Metal event in the
+// kernel, measured at 60-600 ms per call while the GPU is busy; a query's availability tracks the same
+// command-buffer completion (checked live: identical to the fence) and its begin/end are asynchronous.
+// A newer call replaces the marker, so every waiter runs after the LATEST work. Hidden page / 4 s: run anyway.
+const _fxGpuWaiters=[];let _fxGpuQ=null,_fxGpuQAt=0,_fxGpuTimer=0;
+function fxGpuIdle(cb){
+  const gl=FX&&FX.ok&&FX.gl;
+  if(!gl||typeof gl.createQuery!=='function'||gl.isContextLost()){cb();return;}
+  if(!_fxGpuWaiters.length)_fxGpuQAt=performance.now(); // the 4 s give-up counts from the oldest waiter, not the latest render
+  _fxGpuWaiters.push(cb);_fxGpuMark(gl);
+}
+// New GL work (every preview render calls this via fxCrispSchedule) moves the marker past it, so a
+// waiter queued before a render never reads the canvas while that render is still on the GPU.
+function _fxGpuMark(gl){
+  try{if(_fxGpuQ)gl.deleteQuery(_fxGpuQ);_fxGpuQ=gl.createQuery();gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE,_fxGpuQ);gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE);gl.flush();}catch(_){_fxGpuQ=null;}
+  if(_fxGpuWaiters.length&&!_fxGpuTimer)_fxGpuTimer=setTimeout(_fxGpuPoll,8);
+}
+function _fxGpuPoll(){
+  _fxGpuTimer=0;const gl=FX&&FX.gl;let done=true;
+  if(_fxGpuQ&&gl&&!gl.isContextLost()){
+    try{done=!!gl.getQueryParameter(_fxGpuQ,gl.QUERY_RESULT_AVAILABLE)||document.hidden||performance.now()-_fxGpuQAt>4000;}catch(_){done=true;}
+  }
+  if(!done){_fxGpuTimer=setTimeout(_fxGpuPoll,8);return;}
+  if(_fxGpuQ){try{gl.deleteQuery(_fxGpuQ);}catch(_){}_fxGpuQ=null;}
+  _fxGpuWaiters.splice(0).forEach(f=>{try{f();}catch(e){console.error(e);}});
+}
+let _fxCrispGen=0,_fxCrispImg=null;
 function fxCrispSchedule(){
-  if(_fxCrispRaf||!_fxCrispEnabled())return;
-  _fxCrispRaf=requestAnimationFrame(()=>{_fxCrispRaf=0;try{fxCrispDraw();}catch(e){fxCrispSuspend();}});
+  if(_fxGpuWaiters.length&&FX&&FX.ok&&FX.gl)_fxGpuMark(FX.gl);
+  if(!_fxCrispEnabled())return;
+  // A different photo: never leave the previous photo's copy on screen while the new render finishes.
+  if(_fxCrispOn&&_fxCrispImg!==(typeof fxWork!=='undefined'?fxWork:null))fxCrispSuspend();
+  const g=++_fxCrispGen;
+  const go=()=>fxGpuIdle(()=>{
+    if(g!==_fxCrispGen||_fxCrispRaf)return;
+    _fxCrispRaf=requestAnimationFrame(()=>{_fxCrispRaf=0;try{fxCrispDraw();}catch(e){fxCrispSuspend();}});
+  });
+  // Copy already showing: refresh it as soon as the GPU is done (an edit must not show the old look longer).
+  // Copy off (new photo, after zoom/drag): the live canvas is on screen, so wait for renders to stop first —
+  // an open renders 3-4 times in 3 s and every copy is a full readback of the WebGL canvas.
+  if(_fxCrispOn)go();else setTimeout(()=>{if(g===_fxCrispGen)go();},250);
 }
 function fxCrispDraw(){
   const wrap=document.getElementById('fx-wrap'),zw=document.getElementById('fx-zoom-wrap');
@@ -69,7 +112,7 @@ function fxCrispDraw(){
   }
   // Only the active image canvases go transparent; a hidden one is left alone.
   for(const el of [bd,FX.cv,front])if(el)el.style.opacity=layers.includes(el)?'0':'';
-  _fxCrispOn=true;_fxCrispSig=_fxCrispLayerSig();
+  _fxCrispOn=true;_fxCrispSig=_fxCrispLayerSig();_fxCrispImg=typeof fxWork!=='undefined'?fxWork:null;
 }
 // The preview's on-screen size changed (tool sheet opened/resized, panel switched, re-render at a
 // new fit): keep the SAME part of the photo in view. Pan is in canvas-CSS px, so it scales with

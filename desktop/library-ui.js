@@ -5547,15 +5547,18 @@
       pixels(path) {
         if (path !== token || phase === 'idle' || ready) return;
         const g = gen;
-        // Two frames: let any render the recipe restore scheduled land before revealing.
-        requestAnimationFrame(() => requestAnimationFrame(() => {
+        // Two frames: let any render the recipe restore scheduled land before revealing. Then wait
+        // (without blocking) for the GPU to finish that render, so the fill never sweeps in a canvas
+        // still showing the previous frame.
+        const gpuIdle = (cb) => (typeof window.fxGpuIdle === 'function' ? window.fxGpuIdle(cb) : cb());
+        requestAnimationFrame(() => requestAnimationFrame(() => gpuIdle(() => {
           if (g !== gen || path !== token || ready) return;
           ready = true;
           const cfg = revealCfg(), r = rate(cfg);
           perf('pixels', path, { phase });
           if (r > 1) anims.forEach((a) => { try { a.updatePlaybackRate ? a.updatePlaybackRate(r) : (a.playbackRate = r); } catch (_) {} });
           if (phase === 'waiting') fill();
-        }));
+        })));
       },
       cancel(path) { if (path != null && path !== token) return; if (phase !== 'idle') { perf('cancel', token); reset(); } },
       // Reveal lab: replay the whole transition on the photo already open, with no decode.
@@ -5877,6 +5880,21 @@
     let deferEditorRender = false;
     let memoryHitDeferred = false;
     let deferredDisplayRender = false;
+    // Deferred opens render once, in the rAF below; hold every other renderPreview until then (see the
+    // hold check in renderPreview). A safety timer lifts a hold an aborted open never released.
+    const holdRenders = (on) => {
+      clearTimeout(window.__fxRenderHoldT);
+      window.__fxRenderHold = !!on;
+      if (on) {
+        window.__fxRenderHeld = false;
+        window.__fxRenderHoldT = setTimeout(() => {
+          if (!window.__fxRenderHold) return;
+          window.__fxRenderHold = false;
+          if (window.__fxRenderHeld) { window.__fxRenderHeld = false; try { window.renderPreview(); } catch (_) {} }
+        }, 4000);
+      }
+    };
+    holdRenders(false); // a superseded open's hold must never swallow this open's renders
     let deferredRecipeApply = null;
     const startFullPromotion = () => {
       const previewEntry = diskCached || (cached && cached.entry);
@@ -6122,6 +6140,7 @@
         // Cache-served RAW opens carried only ext, so every `it.rawFile` gate (NR tier row, Denoise now,
         // Full cleanup, High export) read them as non-RAW. Attach a path-backed File (arrayBuffer reads on demand).
         if (isRaw && !diskCached.rawFile) diskCached.rawFile = makePathRawFile(path, new Uint8Array(0), 0, '');
+        if (deferEditorRender) holdRenders(true);
         installFXImages([diskCached], loadKey, { deferRender: deferEditorRender });
         rawPerf('open-display-install', path, { ms: performance.now() - installT0, deferred: deferEditorRender });
         // Keep the in-memory reopen source at the display tier. The active entry is promoted
@@ -6139,6 +6158,7 @@
         memoryHitDeferred = true;
         // A copy: promotion swaps the ACTIVE entry's img to full resolution, and the cached
         // entry must stay at the display tier so the next reopen is fast too.
+        holdRenders(true);
         installFXImages([{ ...cached.entry, exif: { ...(cached.entry.exif || {}) } }], cached.loadKey, { deferRender: true });
       } else {
         // N1a piece 1: a real decode source for a cached-only (offline) photo. There is no
@@ -6448,10 +6468,11 @@
             // here so the render sees exactly what the non-deferred order (detect, render, recipe) did.
             if (memoryHitDeferred && fxImages[0] && typeof autoDetectBW === 'function') { try { autoDetectBW(fxWork || fxImg); } catch (_) {} }
             if (deferredRecipeApply) deferredRecipeApply();
+            holdRenders(false);
             const renderT0 = performance.now(); renderPreview();
             if (typeof fxCancelScheduledRender === 'function') fxCancelScheduledRender(); // the recipe apply queued renders of this same frame
             rawPerf('open-display-render', path, { ms: performance.now() - openT0, renderMs: performance.now() - renderT0, width: FX.w, height: FX.h, rafEntryMs: _rafT0 - openT0, preRenderMs: renderT0 - _rafT0 });
-          } catch (e) { rawPerf('open-display-render-failed', path, { error: String(e) }); }
+          } catch (e) { holdRenders(false); rawPerf('open-display-render-failed', path, { error: String(e) }); }
           hideDisplayOverlay();
           reveal.pixels(path);
         });
@@ -6488,6 +6509,12 @@
   // only: it just swaps the <img> src client-side, never touches the Rust-side thumbnail cache. ──
   const thumbBlobUrls = new Map(); // path -> last objectURL, so we can revoke it
   function refreshCardThumbFromCanvas(path) {
+    // Reading the WebGL canvas while its render is still on the GPU blocks the main thread for the
+    // whole render (0.5-0.7 s after a full-quality promotion, measured live): wait for it first.
+    if (typeof window.fxGpuIdle === 'function') { window.fxGpuIdle(() => { if (!state.openedPath || state.openedPath === path) refreshCardThumbNow(path); }); return; } // another photo opened meanwhile: the canvas is no longer this one
+    refreshCardThumbNow(path);
+  }
+  function refreshCardThumbNow(path) {
     // Zoomed-in (fxZoom>1), the 1:1 loupe, and interactive crop all leave only a CROPPED
     // sub-region of the frame in the live canvas's backing store (renderFullResCrop /
     // renderLoupe) — grabbing it here would silently overwrite the Library thumbnail with a

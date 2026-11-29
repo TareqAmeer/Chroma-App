@@ -4,6 +4,12 @@
   // only: it just swaps the <img> src client-side, never touches the Rust-side thumbnail cache. ──
   const thumbBlobUrls = new Map(); // path -> last objectURL, so we can revoke it
   function refreshCardThumbFromCanvas(path) {
+    // Reading the WebGL canvas while its render is still on the GPU blocks the main thread for the
+    // whole render (0.5-0.7 s after a full-quality promotion, measured live): wait for it first.
+    if (typeof window.fxGpuIdle === 'function') { window.fxGpuIdle(() => { if (!state.openedPath || state.openedPath === path) refreshCardThumbNow(path); }); return; } // another photo opened meanwhile: the canvas is no longer this one
+    refreshCardThumbNow(path);
+  }
+  function refreshCardThumbNow(path) {
     // Zoomed-in (fxZoom>1), the 1:1 loupe, and interactive crop all leave only a CROPPED
     // sub-region of the frame in the live canvas's backing store (renderFullResCrop /
     // renderLoupe) — grabbing it here would silently overwrite the Library thumbnail with a

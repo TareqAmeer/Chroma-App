@@ -7691,7 +7691,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1129Y';
+const BUILD='1.1129Z';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -10362,6 +10362,10 @@ void main(){
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     this.txs[n]=t;const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);this.fbs[n]=f;
+    // WebGL must hand out zeroed textures; left to itself ANGLE (WKWebView) zero-fills a new render target
+    // on the CPU at its first draw (CpuSwizzleBlt in the GPU process, ~300 ms for a 9 MP set on the Intel
+    // Mac, stalling every later GL call). A full clear marks it initialised and zeroes it on the GPU.
+    gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
   }
   // Cached feature probe for rendering to an RGBA16F framebuffer (the `lut` FBO holds the fully
   // graded base — see CLAUDE.md §12's "RGBA8 intermediate problem": an 8-bit source through a
@@ -10447,6 +10451,10 @@ void main(){
     const W=src.w,H=src.h,STRIP=256,tx=gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D,tx);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    // Strips are partial uploads, so ANGLE would zero the whole texture on the CPU before the first one
+    // (~135 ms per photo in the GPU process). A full GPU clear marks it initialised instead.
+    {const zf=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,zf);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tx,0);
+      gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(zf);gl.bindTexture(gl.TEXTURE_2D,tx);}
     let y=0,fence=null,fenceAt=0;
     return new Promise(resolve=>{
       const fail=()=>{try{gl.deleteTexture(tx);}catch(_){}resolve(false);};
@@ -10459,9 +10467,8 @@ void main(){
           // send all remaining rows at once. Same for a fence that hasn't signalled within 400ms.
           const rush=document.hidden||(fence&&performance.now()-fenceAt>400);
           if(fence){
-            const st=gl.getSyncParameter(fence,gl.SYNC_STATUS);
-            if(st!==gl.SIGNALED&&!rush){setTimeout(step,6);return;}
-            gl.deleteSync(fence);fence=null;
+            if(!gl.getQueryParameter(fence,gl.QUERY_RESULT_AVAILABLE)&&!rush){setTimeout(step,6);return;}
+            gl.deleteQuery(fence);fence=null;
           }
           if(y>=H){
             gl.bindTexture(gl.TEXTURE_2D,tx);
@@ -10479,7 +10486,9 @@ void main(){
           gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
           y+=n;
           if(y>=H){step();return;} // last rows sent: finish now, no fence wait
-          fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);fenceAt=performance.now();gl.flush();
+          // Completion marker: an empty occlusion query, not fenceSync (synchronous in WebKit and ~60-150 ms
+          // per call here while the GPU is busy — see fxGpuIdle); its availability tracks the same completion.
+          fence=gl.createQuery();gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE,fence);gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE);fenceAt=performance.now();gl.flush();
           setTimeout(step,0);
         }catch(_){fail();}
       };
@@ -16409,7 +16418,7 @@ function hslSyncUI(opts){
   hslBuildChips();
   if(opts.deferHist){
     const idle=window.requestIdleCallback||((cb)=>setTimeout(cb,0));
-    idle(()=>hslBuildHist(),{timeout:1000});
+    idle(()=>fxGpuIdle(hslBuildHist),{timeout:1000}); // after the GPU finishes: reading the canvas mid-render blocks for the whole render
   }else hslBuildHist();
   [['hue','h'],['sat','s'],['lum','l']].forEach(([k,sfx])=>{
     const v=(fxState.hsl[k]&&fxState.hsl[k][hslBand])||0;
@@ -25540,9 +25549,52 @@ function fxCrispSuspend(){
   const bf=document.getElementById('fx-canvas-bdfront');if(bf)bf.style.opacity='';
   _fxCrispOn=false;
 }
+// Runs cb once every GL command issued so far has finished on the GPU, polled from timers.
+// In WKWebView a synchronous read of the WebGL canvas (drawImage of it, readPixels) blocks the main
+// thread until the whole queued render is done: right after a photo-open render that was a 0.6-1.6 s
+// freeze on the Intel Mac (measured live). Waiting here first costs nothing on the main thread, and
+// the read itself is then just the copy (~90 ms at 9 MP). The marker is an empty occlusion query, not a
+// fenceSync: in WebKit fenceSync is a synchronous call that makes ANGLE create a Metal event in the
+// kernel, measured at 60-600 ms per call while the GPU is busy; a query's availability tracks the same
+// command-buffer completion (checked live: identical to the fence) and its begin/end are asynchronous.
+// A newer call replaces the marker, so every waiter runs after the LATEST work. Hidden page / 4 s: run anyway.
+const _fxGpuWaiters=[];let _fxGpuQ=null,_fxGpuQAt=0,_fxGpuTimer=0;
+function fxGpuIdle(cb){
+  const gl=FX&&FX.ok&&FX.gl;
+  if(!gl||typeof gl.createQuery!=='function'||gl.isContextLost()){cb();return;}
+  if(!_fxGpuWaiters.length)_fxGpuQAt=performance.now(); // the 4 s give-up counts from the oldest waiter, not the latest render
+  _fxGpuWaiters.push(cb);_fxGpuMark(gl);
+}
+// New GL work (every preview render calls this via fxCrispSchedule) moves the marker past it, so a
+// waiter queued before a render never reads the canvas while that render is still on the GPU.
+function _fxGpuMark(gl){
+  try{if(_fxGpuQ)gl.deleteQuery(_fxGpuQ);_fxGpuQ=gl.createQuery();gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE,_fxGpuQ);gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE);gl.flush();}catch(_){_fxGpuQ=null;}
+  if(_fxGpuWaiters.length&&!_fxGpuTimer)_fxGpuTimer=setTimeout(_fxGpuPoll,8);
+}
+function _fxGpuPoll(){
+  _fxGpuTimer=0;const gl=FX&&FX.gl;let done=true;
+  if(_fxGpuQ&&gl&&!gl.isContextLost()){
+    try{done=!!gl.getQueryParameter(_fxGpuQ,gl.QUERY_RESULT_AVAILABLE)||document.hidden||performance.now()-_fxGpuQAt>4000;}catch(_){done=true;}
+  }
+  if(!done){_fxGpuTimer=setTimeout(_fxGpuPoll,8);return;}
+  if(_fxGpuQ){try{gl.deleteQuery(_fxGpuQ);}catch(_){}_fxGpuQ=null;}
+  _fxGpuWaiters.splice(0).forEach(f=>{try{f();}catch(e){console.error(e);}});
+}
+let _fxCrispGen=0,_fxCrispImg=null;
 function fxCrispSchedule(){
-  if(_fxCrispRaf||!_fxCrispEnabled())return;
-  _fxCrispRaf=requestAnimationFrame(()=>{_fxCrispRaf=0;try{fxCrispDraw();}catch(e){fxCrispSuspend();}});
+  if(_fxGpuWaiters.length&&FX&&FX.ok&&FX.gl)_fxGpuMark(FX.gl);
+  if(!_fxCrispEnabled())return;
+  // A different photo: never leave the previous photo's copy on screen while the new render finishes.
+  if(_fxCrispOn&&_fxCrispImg!==(typeof fxWork!=='undefined'?fxWork:null))fxCrispSuspend();
+  const g=++_fxCrispGen;
+  const go=()=>fxGpuIdle(()=>{
+    if(g!==_fxCrispGen||_fxCrispRaf)return;
+    _fxCrispRaf=requestAnimationFrame(()=>{_fxCrispRaf=0;try{fxCrispDraw();}catch(e){fxCrispSuspend();}});
+  });
+  // Copy already showing: refresh it as soon as the GPU is done (an edit must not show the old look longer).
+  // Copy off (new photo, after zoom/drag): the live canvas is on screen, so wait for renders to stop first —
+  // an open renders 3-4 times in 3 s and every copy is a full readback of the WebGL canvas.
+  if(_fxCrispOn)go();else setTimeout(()=>{if(g===_fxCrispGen)go();},250);
 }
 function fxCrispDraw(){
   const wrap=document.getElementById('fx-wrap'),zw=document.getElementById('fx-zoom-wrap');
@@ -25581,7 +25633,7 @@ function fxCrispDraw(){
   }
   // Only the active image canvases go transparent; a hidden one is left alone.
   for(const el of [bd,FX.cv,front])if(el)el.style.opacity=layers.includes(el)?'0':'';
-  _fxCrispOn=true;_fxCrispSig=_fxCrispLayerSig();
+  _fxCrispOn=true;_fxCrispSig=_fxCrispLayerSig();_fxCrispImg=typeof fxWork!=='undefined'?fxWork:null;
 }
 // The preview's on-screen size changed (tool sheet opened/resized, panel switched, re-render at a
 // new fit): keep the SAME part of the photo in view. Pan is in canvas-CSS px, so it scales with
@@ -28368,6 +28420,11 @@ function fxRenderBusy(on){let el=document.getElementById('fx-render-busy');const
   if(on&&wrap){if(!el){el=document.createElement('div');el.id='fx-render-busy';el.setAttribute('role','status');el.setAttribute('aria-live','polite');el.innerHTML='<span class="msk-ai-spin"></span><span>Rendering\u2026</span>';wrap.appendChild(el);}el.classList.add('on');}
   else if(el)el.classList.remove('on');}
 function renderPreview(){
+  // A desktop Library open installs the photo, restores its recipe and renders ONCE in its own frame
+  // (library-ui.js holds renders meanwhile). Without the hold the layout settle and the recipe's look
+  // pick each rendered the same photo first: three full GPU renders queued in ~100 ms, which WebKit's
+  // canvas presentation then waited on (~1 s without a frame on the Intel Mac, measured live).
+  if(window.__fxRenderHold){window.__fxRenderHeld=true;return;}
   window.__fxRPseq=(window.__fxRPseq|0)+1; // E3: lets hold-Space tell whether FX.cv was redrawn during the hold
   _fxBdGen++;clearTimeout(_fxBdSlice); // abandon any half-finished progressive tile pass
   if(!fxBdHeavy())fxRenderBusy(false);

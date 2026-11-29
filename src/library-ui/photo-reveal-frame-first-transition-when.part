@@ -273,15 +273,18 @@
       pixels(path) {
         if (path !== token || phase === 'idle' || ready) return;
         const g = gen;
-        // Two frames: let any render the recipe restore scheduled land before revealing.
-        requestAnimationFrame(() => requestAnimationFrame(() => {
+        // Two frames: let any render the recipe restore scheduled land before revealing. Then wait
+        // (without blocking) for the GPU to finish that render, so the fill never sweeps in a canvas
+        // still showing the previous frame.
+        const gpuIdle = (cb) => (typeof window.fxGpuIdle === 'function' ? window.fxGpuIdle(cb) : cb());
+        requestAnimationFrame(() => requestAnimationFrame(() => gpuIdle(() => {
           if (g !== gen || path !== token || ready) return;
           ready = true;
           const cfg = revealCfg(), r = rate(cfg);
           perf('pixels', path, { phase });
           if (r > 1) anims.forEach((a) => { try { a.updatePlaybackRate ? a.updatePlaybackRate(r) : (a.playbackRate = r); } catch (_) {} });
           if (phase === 'waiting') fill();
-        }));
+        })));
       },
       cancel(path) { if (path != null && path !== token) return; if (phase !== 'idle') { perf('cancel', token); reset(); } },
       // Reveal lab: replay the whole transition on the photo already open, with no decode.

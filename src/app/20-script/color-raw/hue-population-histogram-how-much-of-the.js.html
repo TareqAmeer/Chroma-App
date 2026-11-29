@@ -79,7 +79,7 @@ function hslSyncUI(opts){
   hslBuildChips();
   if(opts.deferHist){
     const idle=window.requestIdleCallback||((cb)=>setTimeout(cb,0));
-    idle(()=>hslBuildHist(),{timeout:1000});
+    idle(()=>fxGpuIdle(hslBuildHist),{timeout:1000}); // after the GPU finishes: reading the canvas mid-render blocks for the whole render
   }else hslBuildHist();
   [['hue','h'],['sat','s'],['lum','l']].forEach(([k,sfx])=>{
     const v=(fxState.hsl[k]&&fxState.hsl[k][hslBand])||0;

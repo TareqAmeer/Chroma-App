@@ -41,7 +41,7 @@ try {
       const b = e.getBoundingClientRect(); return [b.left, b.top, b.width, b.height].map(Math.round).join(',') + ',' + e.width + 'x' + e.height; }).join('|');
     let drawn = '';
     const cd = fxCrispDraw; window.fxCrispDraw = fxCrispDraw = function () { const x = cd.apply(this, arguments); drawn = sig(); return x; };
-    renderPreview(); await sleep(300);
+    renderPreview(); for (let t = 0; t < 50 && !_fxCrispOn; t++) await sleep(100); // the copy now waits (non-blocking) for the GPU render; swiftshader is slow
     const crispOnBefore = _fxCrispOn;
     const bad = []; let renders = 0;
     const rp = renderPreview;
