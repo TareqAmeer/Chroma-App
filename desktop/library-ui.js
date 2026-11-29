@@ -3606,12 +3606,14 @@
     const canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
     // Strip-wise putImageData (160 rows, a frame between strips) so a 24MP canvas fill is not one long main-thread
-    // task. 512-row strips measured ~60 ms each in WKWebView (a visible hitch per strip); 160 rows is ~20 ms.
+    // task. Each strip is its OWN small ImageData (a view, no copy): WKWebView's dirty-rect form
+    // putImageData(whole, 0,0, 0,y,w,n) costs ~55-60 ms per call regardless of n (it processes the whole
+    // 96MB source each time, measured live), while a 160-row ImageData is proportional to its size.
     const ctx2d = canvas.getContext('2d');
-    const idAll = new ImageData(new Uint8ClampedArray(nativeBuf, 8, width * height * 4), width, height);
     const STRIP = 160;
     for (let y = 0; y < height; y += STRIP) {
-      ctx2d.putImageData(idAll, 0, 0, 0, y, width, Math.min(STRIP, height - y));
+      const n = Math.min(STRIP, height - y);
+      ctx2d.putImageData(new ImageData(new Uint8ClampedArray(nativeBuf, 8 + y * width * 4, n * width * 4), width, n), 0, y);
       if (y + STRIP < height && !document.hidden) await new Promise((r) => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 50); });
     }
     canvas._rgbaSrc = { data: new Uint8Array(nativeBuf, 8, width * height * 4), w: width, h: height }; // FX.setImage uploads this once instead of the canvas (much faster)
