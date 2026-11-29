@@ -66,6 +66,11 @@ const test = base.extend({
     // fixed sleeps are the documented main source of flake and this repo already has two
     // harnesses suffering from exactly that.
     await expect(page.locator('#lib-grid .lib-card').first()).toBeVisible({ timeout: 20000 });
+    // The first-run welcome modal (#cs-modal-ov, "Skip for now") covers the whole window and
+    // intercepts every pointer event, so wait for it and dismiss it the way a user would.
+    const welcome = page.locator('#cs-modal-ov [data-tour-action="close"]');
+    if (await welcome.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) await welcome.click();
+    await expect(page.locator('#cs-modal-ov')).toHaveCount(0);
     await page.evaluate(() => {
       document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
       document.getElementById('lib-overlay')?.classList.add('full');
@@ -683,10 +688,12 @@ test.describe('quality', () => {
   });
 
   test('Escape closes the gear menu', async ({ lib: { page } }) => {
+    // The gear opens the Studio's shared settings menu (#fx-settings-menu, class "on"); the old
+    // #lib-view-menu holder is now just a hidden adoption source.
     await page.click('#lib-view-menu-btn');
-    await expect(page.locator('#lib-view-menu')).toHaveClass(/\bopen\b/);
+    await expect(page.locator('#fx-settings-menu')).toHaveClass(/\bon\b/);
     await page.keyboard.press('Escape');
-    await expect(page.locator('#lib-view-menu')).not.toHaveClass(/\bopen\b/);
+    await expect(page.locator('#fx-settings-menu')).not.toHaveClass(/\bon\b/);
   });
 
   test('Escape closes the filters chip row', async ({ lib: { page } }) => {
@@ -726,10 +733,16 @@ test.describe('quality', () => {
     // indicator existing. It now compares each control against its OWN unfocused paint: an
     // indicator is only real if focusing actually CHANGES the outline or box-shadow. Scope also
     // widened past #lib-top to the sidebar and the open menus, which were never checked.
+    // :focus-visible only matches script focus() when the last input was the keyboard (the fixture
+    // just clicked the welcome modal), so give the page keyboard modality first, as a Tab user has.
+    // The flag / All FX / Export buttons are disabled (so unfocusable, for everyone) until a photo is
+    // selected: select one so they are checked in the state a user can actually focus them in.
+    await page.locator('#lib-grid .lib-card').first().click();
+    await page.keyboard.press('Tab');
     const bare = await page.evaluate(() => {
       const out = [];
       for (const el of document.querySelectorAll('#lib-top button, #lib-side button, .lib-menu button')) {
-        if (!el.offsetParent) continue;
+        if (!el.offsetParent || el.disabled) continue;
         el.blur();
         const before = getComputedStyle(el);
         const restOutline = `${before.outlineStyle} ${before.outlineWidth} ${before.outlineColor}`;
@@ -779,12 +792,20 @@ test.describe('quality', () => {
     // that stripped its box-shadow rule would leave the class toggling correctly while being
     // invisible.
     const card = page.locator('#lib-grid .lib-card').first();
-    const before = await card.evaluate((el) => getComputedStyle(el).boxShadow);
+    // Swiss Kinetic (body.sk2) replaced the card box-shadow ring with a 2px accent outline on the
+    // thumbnail plus a corner tick, so assert that paint on the thumb wrap instead.
+    const paint = () => card.evaluate((el) => {
+      const w = el.querySelector('.lib-thumb-wrap'); const cs = getComputedStyle(w);
+      return { ring: `${cs.outlineStyle} ${cs.outlineWidth} ${cs.outlineColor}`, shadow: getComputedStyle(el).boxShadow,
+        tick: getComputedStyle(w, '::after').content };
+    });
+    const before = await paint();
     await card.click();
     await expect(card).toHaveClass(/\bmulti\b/);
-    const after = await card.evaluate((el) => getComputedStyle(el).boxShadow);
-    expect(after, 'card gained .multi but its box-shadow (the selection ring) did not change').not.toBe(before);
-    expect(after, 'selected card has no box-shadow at all').not.toBe('none');
+    const after = await paint();
+    expect(JSON.stringify(after), 'card gained .multi but nothing visible changed').not.toBe(JSON.stringify(before));
+    expect(after.ring.startsWith('solid') && parseFloat(after.ring.split(' ')[1]) > 0 || after.shadow !== 'none',
+      'selected card has neither an outline ring nor a shadow').toBe(true);
   });
 
   test('destructive drive actions open a menu rather than acting immediately', async ({ lib: { page } }) => {
@@ -793,6 +814,8 @@ test.describe('quality', () => {
     // then goes through window.confirmModal, library-ui.js:8549) — assert the chooser appears.
     const free = page.locator('[data-cache-free]');
     if (await free.count() === 0) test.skip(true, 'cache usage row not rendered in this mock state');
+    // The maintenance rows (.sk2-manage) are folded away until the sidebar's manage button is pressed.
+    if (!(await free.isVisible())) await page.locator('#lib-side #sk2-manage-btn, .sk2-manage-btn, [id="sk2-manage-btn"]').first().click();
     await free.click();
     // showCacheMenu (library-ui.js:8569-8582) appends a bare inline-styled div to <body> with
     // no class, id or role — hence this selector. That it CANNOT be addressed any other way is
