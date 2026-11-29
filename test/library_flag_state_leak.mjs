@@ -32,6 +32,8 @@ const test = base.extend({
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${server}/desktop/dist/index.html?libtest=1&libn=5&deskx=1`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1200);
+    const welcome = page.locator('#cs-modal-ov [data-tour-action="close"]');
+    if (await welcome.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) await welcome.click();
     await page.evaluate(() => {
       document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
     });

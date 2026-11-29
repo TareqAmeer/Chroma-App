@@ -160,7 +160,9 @@ test.describe('topbar', () => {
     const actions = page.locator('#lib-flag-reject, #lib-flag-pick, #lib-flag-fav, #lib-allfx-btn, #lib-export-btn');
     await expect(actions).toHaveCount(5);
     for (const action of await actions.all()) await expect(action).toBeDisabled();
-    await expect(page.locator('#lib-selection-action-hint')).toBeVisible();
+    // Swiss-v2 dropped the separate #lib-selection-action-hint line; each disabled action now
+    // carries its own reason in data-why (shown as the disabled-state explanation).
+    for (const action of await actions.all()) await expect(action).toHaveAttribute('data-why', /select/i);
   });
 
   test('sort menu opens and closes on outside click', async ({ lib: { page } }) => {

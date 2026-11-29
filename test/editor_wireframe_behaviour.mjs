@@ -55,6 +55,9 @@ const test = base.extend({
     page.on('pageerror', (e) => errors.push(e.message));
     await page.goto(`${server}/desktop/dist/index.html?libtest=1&deskx=1`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1500);
+    // First-run welcome modal (#cs-modal-ov) covers the window; dismiss it like a user would.
+    const welcome = page.locator('#cs-modal-ov [data-tour-action="close"]');
+    if (await welcome.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) await welcome.click();
     await page.evaluate(() => {
       document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
       if (typeof applyFxLayout === 'function') applyFxLayout();
@@ -104,6 +107,9 @@ const test = base.extend({
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`${server}/desktop/dist/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1500);
+    // First-run welcome modal (#cs-modal-ov) covers the window; dismiss it like a user would.
+    const welcome = page.locator('#cs-modal-ov [data-tour-action="close"]');
+    if (await welcome.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) await welcome.click();
     await page.evaluate(() => {
       document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
     });
@@ -167,47 +173,44 @@ test.describe('menus', () => {
 
   // E8 (editor_ux_spec.json): the wireframe's View-menu Appearance section, added 2026-09-09,
   // now the View category inside the merged settings menu.
-  test('Appearance: Dark/Light rows toggle body.light and stay open (not the old rebuild-closes-menu bug)', async ({ editor: { page } }) => {
+  // Swiss-v2: Appearance is its own category with ONE Theme switch row (role=switch), not separate
+  // Dark/Light rows under View.
+  const themeSwitch = (page) => page.locator('#fx-appearance-menu .theme-sw');
+  test('Appearance: the Theme switch toggles body.light and the menu stays open', async ({ editor: { page } }) => {
     await page.click('#fx-settings .fx-db');
-    await page.click('.fx-settings-cat[data-cat="view"]');
-    await page.click('button[onclick*="fxSetTheme(\'light\')"]');
+    await page.click('.fx-settings-cat[data-cat="appearance"]');
+    await page.click('#fx-appearance-menu button:has(.theme-sw)');
     await expect(page.locator('body')).toHaveClass(/\blight\b/);
     await expect(page.locator('#fx-settings-menu')).toHaveClass(/\bon\b/); // menu must still be open
-    await expect(page.locator('button[onclick*="fxSetTheme(\'light\')"]')).toHaveClass(/\bon\b/);
-    await page.click('button[onclick*="fxSetTheme(\'dark\')"]');
+    await expect(themeSwitch(page)).toHaveAttribute('aria-checked', 'true');
+    await page.click('#fx-appearance-menu button:has(.theme-sw)');
     await expect(page.locator('body')).not.toHaveClass(/\blight\b/);
-    await expect(page.locator('button[onclick*="fxSetTheme(\'dark\')"]')).toHaveClass(/\bon\b/);
+    await expect(themeSwitch(page)).toHaveAttribute('aria-checked', 'false');
   });
 
   // E6 (editor_ux_spec.json): the docked Library filmstrip must re-theme with the Editor.
-  // The theme buttons deliberately keep the menu open (same "stay open so several can be
-  // flipped in one visit" convention as Library's own menu) — click the category only once.
   test('theme change from the Editor gear menu also re-themes the docked Library filmstrip (E6)', async ({ editor: { page } }) => {
     const overlay = page.locator('#lib-overlay');
     await page.click('#fx-settings .fx-db');
-    await page.click('.fx-settings-cat[data-cat="view"]');
-    await page.click('button[onclick*="fxSetTheme(\'light\')"]');
+    await page.click('.fx-settings-cat[data-cat="appearance"]');
+    await page.click('#fx-appearance-menu button:has(.theme-sw)');
     await expect(overlay).toHaveClass(/\blib-light\b/);
-    await page.click('button[onclick*="fxSetTheme(\'dark\')"]'); // menu is still open — no re-click needed
+    await page.click('#fx-appearance-menu button:has(.theme-sw)'); // menu is still open — no re-click needed
     await expect(overlay).not.toHaveClass(/\blib-light\b/);
   });
 
   test('theme change from the Library gear menu also re-themes the Editor (E6, reverse direction)', async ({ editor: { page } }) => {
-    // #lib-view-menu-btn lives in #lib-top, which is now .lib-fullview-only (2026-09-09: the
-    // docked filmstrip stopped rendering the whole Library toolbar — search/sort/filters/view-menu
-    // — since none of it is in the wireframe's docked .filmstrip and the app-wide theme toggle
-    // already lives in the Editor's own gear menu, which syncs both ways; confirmed with the user
-    // that a second, docked-only theme control is not needed). The gear button itself still exists
-    // and still works in the Library's FULL (undocked) view, so this test proves the Library-side
-    // handler still propagates to body.light by opening full view first, rather than testing a
-    // docked-only trigger surface that no longer exists.
-    await page.click('#lib-side-tab-library');
+    // The Library gear opens the same shared #fx-settings-menu (full view only; the docked
+    // filmstrip has no toolbar), so the Appearance switch there must reach body.light.
+    await page.click('#cs-tog-lib');
     await expect(page.locator('#lib-overlay')).toHaveClass(/\bfull\b/);
     await page.click('#lib-view-menu-btn');
-    await page.click('#lib-view-menu .opt[data-theme="light"]');
-    await expect(page.locator('body')).toHaveClass(/\blight\b/);
-    await page.click('#lib-view-menu .opt[data-theme="dark"]'); // menu is still open — no re-click needed
-    await expect(page.locator('body')).not.toHaveClass(/\blight\b/);
+    await page.click('.fx-settings-cat[data-cat="appearance"]');
+    const wasLight = await page.evaluate(() => document.body.classList.contains('light'));
+    await page.click('#fx-appearance-menu button:has(.theme-sw)');
+    await expect(page.locator('body')).toHaveClass(wasLight ? /^(?!.*\blight\b)/ : /\blight\b/);
+    await page.click('#fx-appearance-menu button:has(.theme-sw)');
+    await expect(page.locator('body')).toHaveClass(wasLight ? /\blight\b/ : /^(?!.*\blight\b)/);
   });
 });
 
