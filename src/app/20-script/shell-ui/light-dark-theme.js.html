@@ -37,7 +37,7 @@ function fxSetTheme(mode){
   // were split — this live-update loop still only checked the old menu, so clicking Dark/Light
   // inside the NEW View menu correctly changed the theme but left the button's own 'on' state
   // stale until the menu was closed and reopened (rebuilding it fresh). Both menus checked now.
-  ['fx-overflow-menu','fx-view-menu'].forEach(id=>{
+  ['fx-overflow-menu','fx-view-menu','fx-appearance-menu'].forEach(id=>{
     const m=document.getElementById(id);
     if(m)m.querySelectorAll('.fx-ovf-item').forEach(btn=>{
       if(btn.onclick&&btn.getAttribute('onclick')?.includes("fxSetTheme('dark')"))btn.classList.toggle('on',!light);

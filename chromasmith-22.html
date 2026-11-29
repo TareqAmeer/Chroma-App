@@ -7691,7 +7691,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1129U';
+const BUILD='1.1129V';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -35909,7 +35909,7 @@ function fxSetTheme(mode){
   // were split — this live-update loop still only checked the old menu, so clicking Dark/Light
   // inside the NEW View menu correctly changed the theme but left the button's own 'on' state
   // stale until the menu was closed and reopened (rebuilding it fresh). Both menus checked now.
-  ['fx-overflow-menu','fx-view-menu'].forEach(id=>{
+  ['fx-overflow-menu','fx-view-menu','fx-appearance-menu'].forEach(id=>{
     const m=document.getElementById(id);
     if(m)m.querySelectorAll('.fx-ovf-item').forEach(btn=>{
       if(btn.onclick&&btn.getAttribute('onclick')?.includes("fxSetTheme('dark')"))btn.classList.toggle('on',!light);
