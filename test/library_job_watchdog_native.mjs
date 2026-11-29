@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import {writeFile,mkdir} from 'node:fs/promises';
-const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'file:///C:/Users/Tareq/Documents/github/Chroma-App/.worktrees/chr272-reset-integration/node_modules/playwright/index.mjs');
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+// Drives the real Windows desktop shell over WebView2 remote debugging (CDP on :9223). Skips cleanly
+// anywhere that endpoint isn't up (macOS WKWebView has no CDP) instead of failing.
+const cdpUp=await fetch('http://127.0.0.1:9223/json/version').then(r=>r.ok).catch(()=>false);
+if(!cdpUp){console.log('SKIP: no native WebView2 CDP endpoint on 127.0.0.1:9223 (Windows desktop shell with remote debugging only)');process.exit(0);}
 const browser=await chromium.connectOverCDP('http://127.0.0.1:9223');
 const page=browser.contexts()[0].pages()[0];
 const saved=await page.evaluate(()=>({history:localStorage.getItem('chromasmith-job-history-v1'),active:localStorage.getItem('chromasmith-active-jobs-v1'),theme:document.body.classList.contains('light')?'light':'dark'}));
