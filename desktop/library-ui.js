@@ -949,7 +949,9 @@
               : { id: i, name: `IMG_${1000 + i}.RW2`, path: `${folderPrefix}/IMG_${1000 + i}.RW2`, is_dir: false, is_image: true, is_video: false, kind: 'raw', mtime: 1700000000 + i, captured: /[?&]libtime=1/.test(location.search) && i !== 9 ? 1700000000 + Math.floor((i - 1) / 3) * 30 + (/[?&]libdupes=1/.test(location.search) && i === 2 ? 120 : 0) : null, size: 1000 + i, missing: false, edited_ts: 0, offline, volume: 'Test', sharpness: /[?&]libtime=1/.test(location.search) ? 100 + i * 10 : 400, blurry: false, stack_n: 0, thumb_path: null });
           }
           window.__libtestCatalogEntries = entries;
-          return Promise.resolve({ total: N, capped: false, entries });
+          // Server-side search (q.text): the real command filters by name, so the mock does too.
+          const hit = q.text ? entries.filter((e) => e.name.toLowerCase().includes(String(q.text).toLowerCase())) : entries;
+          return Promise.resolve({ total: hit.length, capped: false, entries: hit });
         }
         if (!/[?&]libcat=1/.test(location.search)) return Promise.resolve({ total: 0, capped: false, entries: [] });
         const N = Math.max(1, parseInt((/[?&]libn=(\d+)/.exec(location.search) || [])[1] || '18', 10));
@@ -1011,7 +1013,9 @@
             faces_scanned: i % 3 !== 0,
             stack_n: isStackLeader ? 3 : 0, thumb_path: isStackLeader ? '/test/AllPhotos/Exports/IMG_1001-v2.jpg' : null });
         }
-        return Promise.resolve({ total: n, capped: false, entries });
+        // Server-side search (q.text): filter by name like the real command.
+        const hit = q.text ? entries.filter((e) => e.name.toLowerCase().includes(String(q.text).toLowerCase())) : entries;
+        return Promise.resolve({ total: hit.length, capped: false, entries: hit });
       }
       // ── Stand-ins added for native:contract (shapes from the Rust signatures). Side-effect
       // commands record into window.__libtestCalls so flow tests can assert what was asked for.
