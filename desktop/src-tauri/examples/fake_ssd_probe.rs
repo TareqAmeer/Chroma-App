@@ -179,7 +179,7 @@ fn main() {
     println!("  confirmed via catalog_query: {} id={}", rated.name, rated.id);
 
     println!("\n=== 9. Delete: trash it, mark absent immediately, verify rating survives ===");
-    library::trash_file(target.clone()).expect("trash_file");
+    library::trash_file_with_undo(target.clone()).expect("trash_file_with_undo");
     let deleted = catalog::note_deleted_run(&conn, &[target.clone()]).expect("note_deleted_run");
     println!("note_deleted_run matched {} row(s)", deleted);
     let page3 = catalog::query_run(&conn, catalog::CatalogQuery::default()).expect("query_run 3");
