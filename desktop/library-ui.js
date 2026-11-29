@@ -2720,6 +2720,7 @@
     /* overflow4: the zoom slider folds away (thumbnail size stays reachable from the View menu
        and keyboard zoom). overflow5: search becomes a 30px icon button that expands in place on
        focus, so the right cluster never clips at the narrowest widths. */
+    #lib-top.lib-top-measuring,#lib-top.lib-top-measuring *{transition:none!important}
     body.deskx #lib-overlay #lib-top.lib-top-overflow4 .lib-zoomrow{display:none}
     body.deskx #lib-overlay #lib-top.lib-top-overflow5 #lib-top-center{position:relative;justify-self:center;width:30px}
     body.deskx #lib-overlay #lib-top.lib-top-overflow5 .lib-search-wrap{width:30px;height:30px;padding:0;gap:0;justify-content:center;cursor:pointer;flex:none}
@@ -14106,6 +14107,11 @@
       return;
     }
     const STAGES = ['lib-top-tight1', 'lib-top-tight2', 'lib-top-compact', 'lib-top-overflow1', 'lib-top-overflow2', 'lib-top-overflow3', 'lib-top-overflow4', 'lib-top-overflow5'];
+    // Measure with transitions off: removing the stage classes starts CSS transitions (padding, gap,
+    // flex on the search pill), and a synchronous measurement would read their START values, i.e.
+    // the previous folded state, so a bar folded once could never unfold (reduced-motion's
+    // .01ms transitions are enough to trigger it). The class stays until after the last measure.
+    libTop.classList.add('lib-top-measuring');
     libTop.classList.remove(...STAGES);
     // Fold in stages only while visible controls genuinely collide or leave the window. The bar's
     // own width/scrollWidth is useless under sk2 (its box is narrower than the controls it lays
@@ -14120,6 +14126,8 @@
       return rs.some((r, i) => r.right > document.documentElement.clientWidth + 1 || (i && r.left < rs[i - 1].right - 1 && r.top < rs[i - 1].bottom && r.bottom > rs[i - 1].top));
     };
     for (const c of STAGES) { if (!collide()) break; libTop.classList.add(c); }
+    void libTop.offsetWidth; // commit the final style while transitions are still off
+    libTop.classList.remove('lib-top-measuring');
   }
   // overflow5 collapses search to an icon button; clicking it focuses the input, which expands
   // the pill (:focus-within) over the centre slot.

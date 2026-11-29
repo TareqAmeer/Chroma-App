@@ -1288,6 +1288,7 @@
     /* overflow4: the zoom slider folds away (thumbnail size stays reachable from the View menu
        and keyboard zoom). overflow5: search becomes a 30px icon button that expands in place on
        focus, so the right cluster never clips at the narrowest widths. */
+    #lib-top.lib-top-measuring,#lib-top.lib-top-measuring *{transition:none!important}
     body.deskx #lib-overlay #lib-top.lib-top-overflow4 .lib-zoomrow{display:none}
     body.deskx #lib-overlay #lib-top.lib-top-overflow5 #lib-top-center{position:relative;justify-self:center;width:30px}
     body.deskx #lib-overlay #lib-top.lib-top-overflow5 .lib-search-wrap{width:30px;height:30px;padding:0;gap:0;justify-content:center;cursor:pointer;flex:none}
