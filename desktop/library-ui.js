@@ -13958,7 +13958,7 @@
   const takeoutOpt = viewMenu.querySelector('#lib-takeout-names');
   if (takeoutOpt) takeoutOpt.onclick = () => { if (window.settingsClose) settingsClose(); importGoogleTakeout(); };
   if (window.libSettingsAdopt) window.libSettingsAdopt(viewMenu);
-  viewMenu.querySelectorAll('.fx-ovf-item[data-viewval]').forEach((opt) => {
+  document.querySelectorAll('.fx-ovf-item[data-viewval]').forEach((opt) => {
     opt.onclick = () => { const b = viewSeg.querySelector(`[data-v="${opt.dataset.viewval}"]`); if (b && !b.disabled) b.onclick(); syncViewMenuChecks(); };
   });
   viewMenuBtn.onclick = (e) => { sortMenu.classList.remove('open'); if (window.settingsToggle) settingsToggle(e); syncViewMenuChecks(); };

@@ -324,7 +324,7 @@ document.addEventListener('input',e=>{
   clearTimeout(b._h);b._h=setTimeout(()=>b.style.opacity='0',700);
 });
 document.addEventListener('dblclick',e=>{
-  const s=e.target;if(!s.classList||!s.classList.contains('fx-slider'))return;
+  const s=e.target;if(!s.classList||!s.classList.contains('fx-slider')||s.id==='fx-zoom-slider')return;
   s.value=s.defaultValue;s.dispatchEvent(new Event('input',{bubbles:true}));hapt();toast('Reset');
 });
 // Tracks "a slider is actively being dragged" so the full-res preview toggle can temporarily

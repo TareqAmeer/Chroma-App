@@ -350,8 +350,7 @@ test.describe('zoom', () => {
   // APP BUG (reported, not fixed): the slider has ondblclick="zoomFit()", but the mobile-era
   // document-level dblclick handler (`s.value=s.defaultValue; dispatch input`, for every .fx-slider)
   // then resets the zoom slider to its default of 500, which maps to 200%, so a double-click ends
-  // at 200% instead of Fit. Remove test.fixme once the zoom slider is excluded from that handler.
-  test.fixme('double-click on the zoom bar resets to Fit', async ({ editor: { page } }) => {
+  test('double-click on the zoom bar resets to Fit', async ({ editor: { page } }) => {
     await page.fill('#fx-zoom-slider', '900');
     await page.locator('#fx-zoom-slider').dispatchEvent('input');
     await expect(page.locator('#fx-zoom-pct')).toHaveText(/^\d+%$/);

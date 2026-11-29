@@ -138,8 +138,7 @@ test.describe('topbar', () => {
   // handler. gear-view-menu-popover... wires them with viewMenu.querySelectorAll() AFTER
   // libSettingsAdopt() has moved the panes out of #lib-view-menu, so the query finds nothing and
   // the only on-screen Grid/List control is dead. The old #lib-viewmode-seg is hidden.
-  // Remove test.fixme once the wiring uses document.querySelectorAll.
-  test.fixme('view toggle switches to list and persists', async ({ lib: { page } }) => {
+  test('view toggle switches to list and persists', async ({ lib: { page } }) => {
     // #lib-viewmode-seg is now a hidden state holder; the Layout rows in the gear's Thumbnails pane drive it.
     await openGear(page, 'thumbnails');
     await page.click('.fx-ovf-item[data-viewval="list"]');
@@ -152,8 +151,7 @@ test.describe('topbar', () => {
   // handler. gear-view-menu-popover... wires them with viewMenu.querySelectorAll() AFTER
   // libSettingsAdopt() has moved the panes out of #lib-view-menu, so the query finds nothing and
   // the only on-screen Grid/List control is dead. The old #lib-viewmode-seg is hidden.
-  // Remove test.fixme once the wiring uses document.querySelectorAll.
-  test.fixme('view toggle switches back to grid', async ({ lib: { page } }) => {
+  test('view toggle switches back to grid', async ({ lib: { page } }) => {
     await openGear(page, 'thumbnails');
     await page.click('.fx-ovf-item[data-viewval="list"]');
     await expect(page.locator('#lib-grid')).toHaveClass(/list-view/);
@@ -167,8 +165,7 @@ test.describe('topbar', () => {
   // handler. gear-view-menu-popover... wires them with viewMenu.querySelectorAll() AFTER
   // libSettingsAdopt() has moved the panes out of #lib-view-menu, so the query finds nothing and
   // the only on-screen Grid/List control is dead. The old #lib-viewmode-seg is hidden.
-  // Remove test.fixme once the wiring uses document.querySelectorAll.
-  test.fixme('view mode survives a reload', async ({ lib: { page } }) => {
+  test('view mode survives a reload', async ({ lib: { page } }) => {
     await openGear(page, 'thumbnails');
     await page.click('.fx-ovf-item[data-viewval="list"]');
     expect(await ls(page, 'chromasmith_lib_view')).toBe('list');
