@@ -59,7 +59,7 @@ test('E5: flagging a photo does not leak onto a different photo after switching'
 
   // Go back to the library and open a DIFFERENT photo (B) — its flag buttons must NOT show
   // photo A's Pick state (the "stuck on the previous photo" half of E5).
-  await page.click('#lib-side-tab-library'); // expand back to the full grid (not toggleLibrary, which would close it)
+  await page.click('#cs-tog-lib'); // back to the gallery via the top-bar Library switch (the sidebar tab strip is retired)
   await page.waitForTimeout(400);
   await cards.nth(1).dblclick();
   await page.waitForTimeout(600);
@@ -67,7 +67,7 @@ test('E5: flagging a photo does not leak onto a different photo after switching'
 
   // Switch back to photo A — its Pick flag must still be there (not lost, and correctly
   // re-synced — the other half of E5, "updates in library sidebar but not top bar").
-  await page.click('#lib-side-tab-library'); // expand back to the full grid (not toggleLibrary, which would close it)
+  await page.click('#cs-tog-lib'); // back to the gallery via the top-bar Library switch (the sidebar tab strip is retired)
   await page.waitForTimeout(400);
   await cards.nth(0).dblclick();
   await page.waitForTimeout(600);
