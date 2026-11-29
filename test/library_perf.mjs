@@ -31,7 +31,9 @@ let failures=[];
 // bundled Editor/Guide/Collage panels (not the Library) and the grid itself is ~2.5k (n=1000) / ~4.6k (n=200). The same probe
 // on a checkout 250 commits older (2026-10-11) gave 8601 (n=200) / 6518 (n=1000): already over the old budget then, growth since
 // is +43 / +43 nodes. Virtualisation still holds (n=1000 == n=5000), so the ceilings track that floor plus headroom.
-const BUDGET={200:{dom:8930},1000:{dom:6860},5000:{dom:6860,ms:20000}};
+// Re-baselined 2026-11-29: deferring the Guide and Collage panels (<template data-lazy>, stamped on first switchTab) saved ~537
+// nodes; the remaining non-Library cost is the Editor .fx-panel (~2.2k). Measured 8375 / 6292 / 6292, budgets are x1.01 rounded up to 10.
+const BUDGET={200:{dom:8460},1000:{dom:6360},5000:{dom:6360,ms:20000}};
 console.log('kind        n      budget        actual   status');
 console.log('-'.repeat(58));
 for (const [label, saved, activeSelector] of [
