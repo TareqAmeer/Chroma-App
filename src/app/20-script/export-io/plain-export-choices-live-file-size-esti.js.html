@@ -264,17 +264,10 @@ function buildToolRail(){        // desktop vertical labelled rail
    --panel-w:0px through a class rule, and an inline --panel-w would outrank it forever, so
    closing the panel would silently stop working after the first drag. */
 const RAIL_MODES=['labels','icons','hidden'];
-function railSyncFoot(){
-  const fb=document.querySelector('#fx-rail-foot .fx-rail-btn');if(!fb)return;
-  const ic=document.body.classList.contains('rail-icons');
-  fb.title=ic?'Show the tool bar labels':'Hide the tool bar labels';
-  const lb=fb.querySelector('.fx-rail-lb');if(lb)lb.textContent=ic?'Labels':'Narrow';
-}
 function railMode(m){
   if(!RAIL_MODES.includes(m))m='labels';
   document.body.classList.toggle('rail-icons',m==='icons');
   document.body.classList.toggle('rail-hidden',m==='hidden');
-  railSyncFoot();
   try{localStorage.setItem('cs_railmode',m);}catch(e){}
   fxLayoutSettle();
 }

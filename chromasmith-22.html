@@ -1809,9 +1809,6 @@ body.deskx.rail-hidden{--rail-w:0px}
 body.deskx.rail-hidden #fx-toolrail{display:none}
 /* Foot of the rail: one button that narrows it a step (labels -> icons) and puts them back.
    margin-top:auto pins it to the bottom however many tools are above it. */
-body.deskx #fx-rail-foot{margin-top:auto;padding-top:6px;flex:0 0 auto}
-body.deskx #fx-rail-foot .fx-rail-btn{width:100%}
-body.deskx.rail-icons #fx-rail-foot .fx-rail-ic{transform:scaleX(-1)}
 /* Restore button for a HIDDEN rail — the panel needs no equivalent, because clicking any tool
    already reopens it; a hidden rail has no tools left to click. */
 #fx-rail-show{display:none}
@@ -7706,7 +7703,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1129G';
+const BUILD='1.1129H';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -34935,8 +34932,7 @@ const ICONS={
  star:'<path d="M12 3.5l2.5 5.3 5.5.8-4 4 1 5.7-5-2.8-5 2.8 1-5.7-4-4 5.5-.8Z"/>',
  rename:'<path d="M12 20h9M16 4l4 4-11 11H5v-4Z"/>',
  chevron:'<path d="M6 9l6 6 6-6"/>',
- // Tool-rail narrow/widen affordance (#fx-rail-foot) — flipped with scaleX(-1) in icons-only
- // mode rather than swapped for a second glyph, so there is one path to keep in sync.
+ // Left chevron (used by the phone Back button).
  chevleft:'<path d="M15 18l-6-6 6-6"/>',
  // Restore a hidden tool rail: the wireframe's own #show-toolpanel glyph (a panel with its
  // right-hand rail marked), not a generic arrow.
@@ -35429,17 +35425,10 @@ function buildToolRail(){        // desktop vertical labelled rail
    --panel-w:0px through a class rule, and an inline --panel-w would outrank it forever, so
    closing the panel would silently stop working after the first drag. */
 const RAIL_MODES=['labels','icons','hidden'];
-function railSyncFoot(){
-  const fb=document.querySelector('#fx-rail-foot .fx-rail-btn');if(!fb)return;
-  const ic=document.body.classList.contains('rail-icons');
-  fb.title=ic?'Show the tool bar labels':'Hide the tool bar labels';
-  const lb=fb.querySelector('.fx-rail-lb');if(lb)lb.textContent=ic?'Labels':'Narrow';
-}
 function railMode(m){
   if(!RAIL_MODES.includes(m))m='labels';
   document.body.classList.toggle('rail-icons',m==='icons');
   document.body.classList.toggle('rail-hidden',m==='hidden');
-  railSyncFoot();
   try{localStorage.setItem('cs_railmode',m);}catch(e){}
   fxLayoutSettle();
 }
