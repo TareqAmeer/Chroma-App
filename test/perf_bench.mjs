@@ -317,6 +317,31 @@ async function main() {
         delete res._refLut; delete res._wrkLut;      // don't ship 6MB of LUT back to node
       }
 
+      // ── preuploadImage parity: strip upload == one-shot texImage2D(FLIP_Y), byte for byte.
+      {
+        const gl = FX.gl, W = 6000, H = 3900; //: last strip (3900 % 256 = 60) is partial
+        const data = new Uint8Array(W * H * 4); let s = 987654321;
+        for (let i = 0; i < data.length; i++) { s = (s * 1664525 + 1013904223) >>> 0; data[i] = s >>> 24; }
+        const readBack = (tx) => {
+          const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tx, 0);
+          const out = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, out);
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fbo); return out;
+        };
+        const ref = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, ref);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W, H, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        const refPx = readBack(ref); gl.deleteTexture(ref);
+        const fake = { _rgbaSrc: { data, w: W, h: H } };
+        const okPre = await FX.preuploadImage(fake);
+        const prePx = okPre ? readBack(fake._preTx) : null;
+        let d = okPre ? 0 : 255;
+        if (prePx) for (let i = 0; i < refPx.length; i++) { const e = Math.abs(refPx[i] - prePx[i]); if (e > d) d = e; }
+        res.preupload_max_err = d;
+        if (fake._preTx) gl.deleteTexture(fake._preTx);
+      }
+
       return res;
     });
     }
@@ -378,6 +403,8 @@ async function main() {
   if (!dcpOk) fail = true;
   console.log(`DCP bake in worker vs main thread: max|Δ| = ${m.dcp_worker_max_err} over ${m.dcp_lut_len} entries`
     + `, main-thread stall was ${m.dcp_bake_stall_main_ms}ms  ${dcpOk ? 'PASS' : (m.dcp_worker_used ? 'FAIL (worker disagrees)' : 'FAIL (no worker — ran inline)')}`);
+  if (m.preupload_max_err !== 0) fail = true;
+  console.log(`FX.preuploadImage vs one-shot texImage2D(FLIP_Y): max|Δ| = ${m.preupload_max_err}  ${m.preupload_max_err === 0 ? 'PASS' : 'FAIL'}`);
   console.log(`large image ${m.large_dims}: ${m.drag_frames} drag frames, settle ${m.drag_settle_ms}ms, pans ${m.pan_settle_all}ms, `
     + `GPU buffers ${m.gpu_buf_mb}MB fit / ${m.gpu_buf_mb_zoomed}MB zoomed, tile cache ${m.tile_cache_mb}MB, tile mean err ${m.tile_mean_err}, `
     + `full-res requests per zoom gesture ${m.proxy_zoom_full_req}, promoted ${m.proxy_promoted}, underlay ready ${m.underlay_ready_ms}ms after zoom, tile abs max err ${m.tile_abs_max_err}`

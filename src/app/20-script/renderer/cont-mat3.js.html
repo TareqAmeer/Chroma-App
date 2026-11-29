@@ -360,6 +360,49 @@ void main(){
   }
   // Free every parked (idle) buffer — e.g. before a big export or when the photo closes.
   releaseBufferPool(){this._bufTrim(0);}
+  // Strip-wise background upload of img._rgbaSrc into a fresh texture (img._preTx) so the later setImage()
+  // adopts it instead of pushing ~96MB in one texImage2D (which stalls WebKit's GPU process / next frame commit).
+  // Same bytes + same FLIP_Y orientation as setImage: strip of source rows [y,y+n) lands at texture rows [H-y-n,H-y).
+  // Each strip is fenced; the next is sent only after the previous signalled (never a blocking wait).
+  preuploadImage(img){
+    const gl=this.gl,src=img&&img._rgbaSrc;
+    if(!src||src.data.length!==src.w*src.h*4||img._sceneLinearPresent||!gl||gl.isContextLost())return Promise.resolve(false);
+    const W=src.w,H=src.h,STRIP=256,tx=gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D,tx);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    let y=0,fence=null;
+    return new Promise(resolve=>{
+      const fail=()=>{try{gl.deleteTexture(tx);}catch(_){}resolve(false);};
+      const step=()=>{
+        try{
+          if(gl.isContextLost())return fail();
+          if(fence){
+            const st=gl.getSyncParameter(fence,gl.SYNC_STATUS);
+            if(st!==gl.SIGNALED){setTimeout(step,6);return;}
+            gl.deleteSync(fence);fence=null;
+          }
+          if(y>=H){
+            gl.bindTexture(gl.TEXTURE_2D,tx);
+            gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+            gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+            tx._csDims=W+'x'+H;
+            if(img._preTx&&img._preTx!==tx){try{gl.deleteTexture(img._preTx);}catch(_){}}
+            img._preTx=tx;img._preSrc=src;
+            return resolve(true);
+          }
+          const n=Math.min(STRIP,H-y);
+          gl.bindTexture(gl.TEXTURE_2D,tx);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+          gl.texSubImage2D(gl.TEXTURE_2D,0,0,H-y-n,W,n,gl.RGBA,gl.UNSIGNED_BYTE,src.data.subarray(y*W*4,(y+n)*W*4));
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+          y+=n;
+          fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
+          setTimeout(step,0);
+        }catch(_){fail();}
+      };
+      step();
+    });
+  }
   setImage(img){const gl=this.gl;if(this.cv&&this.cv.id==='fx-canvas')this._lastSetImg=img; // only the on-screen renderer keeps it (for context restore); export renderers must not pin big canvases
     // A real image change while a working texture is parked (pushTempImage whose render threw
     // before popTempImage): the parked frame is stale now — free it rather than restore it later.
@@ -370,6 +413,17 @@ void main(){
     // Same-size 8-bit re-upload (export tiles, a promoted frame replacing one of equal size, a
     // geometry re-bake): keep the texture's storage and overwrite it with texSubImage2D instead
     // of delete + reallocate. The pixels written are identical either way.
+    if(img&&img._preTx&&img._rgbaSrc&&img._preSrc===img._rgbaSrc&&img._preTx._csDims===img._rgbaSrc.w+'x'+img._rgbaSrc.h&&!(img._sceneLinearPresent&&img._sceneLinear&&this._hdrSupported())){
+      const pt=img._preTx,src=img._rgbaSrc;img._preTx=null;img._preSrc=null;
+      if(this.imgTx&&this.imgTx!==this.vidTx&&this.imgTx!==pt)gl.deleteTexture(this.imgTx);
+      this.imgTx=pt;this.usingSceneLinear=false;
+      this.imgW=src.w;this.imgH=src.h;img._rgbaSrc=null; // one-shot, same as the direct upload below
+      gl.bindTexture(gl.TEXTURE_2D,pt);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      this.imgTx._csSrc=(typeof WeakRef==='function')?new WeakRef(img):null;
+      this._ensureLutTx();return;
+    }
     const rgbaSrc=img&&img._rgbaSrc,sl0=!!(img&&img._sceneLinearPresent&&img._sceneLinear&&this._hdrSupported());
     const nw=rgbaSrc&&rgbaSrc.data.length===rgbaSrc.w*rgbaSrc.h*4?rgbaSrc.w:(img&&(img.naturalWidth||img.width)),nh=rgbaSrc&&rgbaSrc.data.length===rgbaSrc.w*rgbaSrc.h*4?rgbaSrc.h:(img&&(img.naturalHeight||img.height));
     const reuse=!sl0&&this.imgTx&&this.imgTx!==this.vidTx&&this.imgTx._csDims===nw+'x'+nh;

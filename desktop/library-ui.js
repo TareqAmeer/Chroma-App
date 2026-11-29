@@ -3590,7 +3590,13 @@
     if (!width || !height || nativeBuf.byteLength < 8 + width * height * 4) throw new Error('invalid native RAW cache');
     const canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
-    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(nativeBuf, 8), width, height), 0, 0);
+    // Strip-wise putImageData (512 rows, a frame between strips) so a 24MP canvas fill is not one long main-thread task.
+    const ctx2d = canvas.getContext('2d');
+    const idAll = new ImageData(new Uint8ClampedArray(nativeBuf, 8, width * height * 4), width, height);
+    for (let y = 0; y < height; y += 512) {
+      ctx2d.putImageData(idAll, 0, 0, 0, y, width, Math.min(512, height - y));
+      if (y + 512 < height) await new Promise((r) => { let done = false; const go = () => { if (!done) { done = true; r(); } }; requestAnimationFrame(go); setTimeout(go, 50); });
+    }
     canvas._rgbaSrc = { data: new Uint8Array(nativeBuf, 8, width * height * 4), w: width, h: height }; // FX.setImage uploads this once instead of the canvas (much faster)
     return canvas;
   }
@@ -5919,6 +5925,10 @@
           const active = fxImages.find((it) => it.name === previewEntry.name) || fxImages[0];
           if (!active || active.img !== previewEntry.img) return;
           active.img = fullImg; fxImg = fullImg;
+          try { await FX.preuploadImage(fullImg); } catch (_) {}
+          if (state.openedPath && state.openedPath !== path) return;
+          const active2 = fxImages.find((it) => it.name === previewEntry.name) || fxImages[0];
+          if (!active2 || active2.img !== fullImg) return;
           try { autoDetectBW(fullImg); } catch (_) {}
           const workT0 = performance.now(); updateWork(); rawPerf('open-full-quality-work', path, { ms: performance.now() - workT0 });
           const renderT0 = performance.now(); renderPreview(); rawPerf('open-full-quality-render', path, { ms: performance.now() - renderT0 }); fullImg._rgbaSrc = null;
@@ -8820,6 +8830,11 @@
       for (const target of targets) {
         if (token !== _warmToken || state.openedPath !== path || _warmInflight) { rawPerf('neighbour-warm-skip', path, { reason: 'superseded' }); return; }
         if (exportInProgress()) { rawPerf('neighbour-warm-skip', path, { reason: 'export-running' }); return; }
+        // Don't compete with the current photo's own full decode / promotion (cap ~10s).
+        for (let w = 0; w < 67 && (bgFullDecodes.size > 0 || window.chromasmithFullQualityReady === false); w++) {
+          await new Promise((r) => setTimeout(r, 150));
+          if (token !== _warmToken || state.openedPath !== path) return;
+        }
         if (imgCache.has(target)) continue;
         let cachedAlready = false;
         for (const k of [rawRecipeKey(false, target), rawRecipeKey(true, target)]) {

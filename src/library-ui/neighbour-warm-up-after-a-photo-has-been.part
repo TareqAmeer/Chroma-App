@@ -37,6 +37,11 @@
       for (const target of targets) {
         if (token !== _warmToken || state.openedPath !== path || _warmInflight) { rawPerf('neighbour-warm-skip', path, { reason: 'superseded' }); return; }
         if (exportInProgress()) { rawPerf('neighbour-warm-skip', path, { reason: 'export-running' }); return; }
+        // Don't compete with the current photo's own full decode / promotion (cap ~10s).
+        for (let w = 0; w < 67 && (bgFullDecodes.size > 0 || window.chromasmithFullQualityReady === false); w++) {
+          await new Promise((r) => setTimeout(r, 150));
+          if (token !== _warmToken || state.openedPath !== path) return;
+        }
         if (imgCache.has(target)) continue;
         let cachedAlready = false;
         for (const k of [rawRecipeKey(false, target), rawRecipeKey(true, target)]) {
