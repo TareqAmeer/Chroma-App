@@ -53,6 +53,9 @@ const test = base.extend({
   editor: async ({ page, server }, use) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    // The rail now groups tools into 5 stages by default; these tests address individual tools,
+    // so use the user setting "Every tool in the bar" (cs_rail_flat), one rail button per tool.
+    await page.addInitScript(() => { try { localStorage.setItem('cs_rail_flat', '1'); } catch {} });
     await page.goto(`${server}/desktop/dist/index.html?libtest=1&deskx=1`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1500);
     // First-run welcome modal (#cs-modal-ov) covers the window; dismiss it like a user would.
