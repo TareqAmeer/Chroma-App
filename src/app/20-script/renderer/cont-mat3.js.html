@@ -370,15 +370,20 @@ void main(){
     const W=src.w,H=src.h,STRIP=256,tx=gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D,tx);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-    let y=0,fence=null;
+    let y=0,fence=null,fenceAt=0;
     return new Promise(resolve=>{
       const fail=()=>{try{gl.deleteTexture(tx);}catch(_){}resolve(false);};
       const step=()=>{
         try{
           if(gl.isContextLost())return fail();
+          // Hidden window (another app in front, screen locked): WebKit throttles timers and may not
+          // signal fences until the page is shown again, so strip mode would never finish and the photo
+          // would never reach full quality (export then refuses). Nothing is on screen to stutter, so
+          // send all remaining rows at once. Same for a fence that hasn't signalled within 400ms.
+          const rush=document.hidden||(fence&&performance.now()-fenceAt>400);
           if(fence){
             const st=gl.getSyncParameter(fence,gl.SYNC_STATUS);
-            if(st!==gl.SIGNALED){setTimeout(step,6);return;}
+            if(st!==gl.SIGNALED&&!rush){setTimeout(step,6);return;}
             gl.deleteSync(fence);fence=null;
           }
           if(y>=H){
@@ -390,13 +395,14 @@ void main(){
             img._preTx=tx;img._preSrc=src;
             return resolve(true);
           }
-          const n=Math.min(STRIP,H-y);
+          const n=rush?H-y:Math.min(STRIP,H-y);
           gl.bindTexture(gl.TEXTURE_2D,tx);
           gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
           gl.texSubImage2D(gl.TEXTURE_2D,0,0,H-y-n,W,n,gl.RGBA,gl.UNSIGNED_BYTE,src.data.subarray(y*W*4,(y+n)*W*4));
           gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
           y+=n;
-          fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
+          if(y>=H){step();return;} // last rows sent: finish now, no fence wait
+          fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);fenceAt=performance.now();gl.flush();
           setTimeout(step,0);
         }catch(_){fail();}
       };
