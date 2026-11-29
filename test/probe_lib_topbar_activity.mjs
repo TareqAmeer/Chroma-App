@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Regression: background-work progress must live in the #lib-bottom status bar, and a job
+// Regression: background-work progress must live in the fixed bottom-right corner (body > #sk2-act.cs-act,
+// moved there 2026-11-28; before that it was the #lib-bottom status bar), and a job
 // appearing/disappearing must not flip #lib-top between full and compact at a wide window.
 import { chromium } from 'playwright';
 import { createServer } from 'node:http';
@@ -20,8 +21,8 @@ await page.evaluate(() => { document.querySelectorAll('button').forEach((x) => {
 await page.waitForTimeout(800);
 const fails = [];
 const snap = () => page.evaluate(() => ({ cls: document.getElementById('lib-top').className, topAct: !!document.querySelector('#lib-top #lib-activity, #lib-top #lib-thumb-progress, #lib-top #sk2-act'),
-  bottomVis: (() => { const e = document.getElementById('lib-bottom'); return !!e && getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0; })(),
-  inBottom: !!document.querySelector('#lib-bottom #lib-thumb-progress'), progTxt: document.getElementById('lib-thumb-progress')?.textContent || '' }));
+  cornerFixed: (() => { const e = document.querySelector('body > #sk2-act.cs-act'); return !!e && getComputedStyle(e).position === 'fixed'; })(),
+  inCorner: !!document.querySelector('body > #sk2-act.cs-act #lib-thumb-progress'), progTxt: document.getElementById('lib-thumb-progress')?.textContent || '' }));
 const base = await snap();
 const states = [];
 for (let i = 0; i < (process.env.SHOT ? 5 : 6); i++) {
@@ -30,8 +31,8 @@ for (let i = 0; i < (process.env.SHOT ? 5 : 6); i++) {
   states.push((await snap()).cls);
 }
 if (base.topAct) fails.push('progress indicator is inside the top bar');
-if (!base.bottomVis) fails.push('#lib-bottom status bar is hidden');
-if (!base.inBottom) fails.push('#lib-thumb-progress is not in #lib-bottom');
+if (!base.cornerFixed) fails.push('activity corner (body > #sk2-act.cs-act) missing or not position:fixed');
+if (!base.inCorner) fails.push('#lib-thumb-progress is not in the activity corner');
 if (/lib-top-compact|tight|overflow/.test(base.cls) || new Set(states).size > 1) fails.push('top bar folded/flipped at 1440px: ' + JSON.stringify([base.cls, ...states]));
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 await b.close(); server.close();
