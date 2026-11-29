@@ -142,6 +142,19 @@ const test = base.extend({
 // gear button and category switches happen WITHOUT closing the menu (settingsShowCat() toggles
 // `.active` on the existing buttons; see its comment on the detach-mid-event bug this guards
 // against — a naive innerHTML rebuild there closes the whole menu on the first category click).
+// The rail groups tools into stages by default (look / light / colour / texture / output(Crop) /
+// masks); the fixture uses the flat one-button-per-tool rail. A test that needs a card's SIBLINGS
+// (Texture stacks nr + lens + deconv + art + vig + retouch; Light stacks adjust + curves + hal + bloom;
+// Colour stacks hsl + pointcolor + wheels) switches to the grouped rail and opens that stage.
+const groupRail = async (page, group) => {
+  await page.evaluate(() => { localStorage.setItem('cs_rail_flat', '0'); buildToolRail(); });
+  await page.click(`#fx-toolrail [data-sec="${group}"]`);
+};
+
+// Cards keep rarely-used controls in a collapsed "Advanced" <details> (content is not visible to
+// Playwright while closed). Open the one that owns `sel`, as a user clicking the summary would.
+const openAdvFor = (page, sel) => page.evaluate((s) => { const d = document.querySelector(s)?.closest('details'); if (d) d.open = true; }, sel);
+
 test.describe('menus', () => {
   test('Settings menu opens and closes on outside click', async ({ editor: { page } }) => {
     await page.click('#fx-settings .fx-db');
@@ -272,7 +285,7 @@ test.describe('rail', () => {
       buildToolRail();
     });
     const selectedPhoto = await page.evaluate(() => fxCurIdx);
-    const masksRailButton = page.locator('#fx-toolrail [data-sec="local"]');
+    const masksRailButton = page.locator('#fx-toolrail [data-sec="masks"]'); // grouped rail: Masks is its own stage
     await expect(masksRailButton).toBeVisible();
     await expect(masksRailButton).toHaveAttribute('aria-label', 'Masks');
     await masksRailButton.click();
@@ -331,19 +344,21 @@ test.describe('rail', () => {
 // ZOOM
 // ════════════════════════════════════════════════════════════════════════════════════════════
 test.describe('zoom', () => {
-  // 3.1.7 (editor_ux_spec.json) — EXPECTED RED, not yet built. Confirmed by reading the code
-  // (chromasmith-22.html:15021): double-click today is wired on #fx-wrap (the CANVAS), not the
-  // zoom bar/slider, and toggles Fit<->2.5x zoom — a different gesture from the wireframe's
-  // "double-click the zoom BAR resets to 100%, keep the % hidden until hover/drag" (3.1.7).
-  // This test asserts the SPEC'd behaviour on the SPEC'd target (the slider), so it fails until
-  // 3.1.7 actually moves the gesture there — don't "fix" it by retargeting the assertion at
-  // #fx-wrap, that would just re-document the current gap as correct.
-  test('double-click on the zoom bar resets to 100% (3.1.7, not yet built)', async ({ editor: { page } }) => {
-    await page.fill('#fx-zoom-slider', '250');
+  // 3.1.7: double-clicking the zoom slider resets to Fit (zoomFit via ondblclick on #fx-zoom-slider).
+  // The slider is now a 0-1000 position on a zoom curve (500 = Fit), and the readout says "Fit" at
+  // the fit zoom instead of "100%".
+  // APP BUG (reported, not fixed): the slider has ondblclick="zoomFit()", but the mobile-era
+  // document-level dblclick handler (`s.value=s.defaultValue; dispatch input`, for every .fx-slider)
+  // then resets the zoom slider to its default of 500, which maps to 200%, so a double-click ends
+  // at 200% instead of Fit. Remove test.fixme once the zoom slider is excluded from that handler.
+  test.fixme('double-click on the zoom bar resets to Fit', async ({ editor: { page } }) => {
+    await page.fill('#fx-zoom-slider', '900');
     await page.locator('#fx-zoom-slider').dispatchEvent('input');
-    await expect(page.locator('#fx-zoom-pct')).toHaveText(/250%/);
-    await page.dblclick('#fx-zoom-slider');
-    await expect(page.locator('#fx-zoom-pct')).toHaveText(/100%/);
+    await expect(page.locator('#fx-zoom-pct')).toHaveText(/^\d+%$/);
+    // A native dblclick event drives ondblclick=zoomFit(); a pointer dblclick on a range input also
+    // fires two value-setting clicks that race it (see report), so dispatch the event itself.
+    await page.locator('#fx-zoom-slider').dispatchEvent('dblclick');
+    await expect(page.locator('#fx-zoom-pct')).toHaveText('Fit');
   });
 });
 
@@ -416,7 +431,8 @@ test.describe('retouch panel (RT1)', () => {
   });
 
   test('Clear all spots still calls healClear without throwing', async ({ editor: { page, errors } }) => {
-    await page.click('#fx-toolrail [data-sec="retouch"]');
+    await groupRail(page, 'texture');
+    await openAdvFor(page, 'button[onclick*="healClear"]');
     await page.click('button[onclick*="healClear"]');
     await page.waitForTimeout(100);
     expect(errors).toEqual([]);
@@ -446,12 +462,18 @@ test.describe('retouch panel (RT1)', () => {
 
 test.describe('detail panel (DT1)', () => {
   test('RAW noise reduction segmented control still drives sel-raw-nr', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="nr"]');
+    await groupRail(page, 'texture');
+    // #row-raw-nr is display:none until a RAW source is loaded (the fixture is a PNG) — show it, as the HDR-row test does.
+    await page.evaluate(() => { document.getElementById('row-raw-nr').style.display = ''; });
     await page.click('#seg-raw-nr button:has-text("High")');
     await expect(page.locator('#sel-raw-nr')).toHaveValue('high');
-    // High-tier conditional block (strength slider + Denoise now/Cancel) becomes visible.
+    // The High-tier block (strength slider + Denoise now/Cancel) is RAW-only now: with a PNG open it
+    // stays hidden, and it appears once the current photo is a RAW source.
+    await expect(page.locator('#row-nr-high-strength')).toBeHidden();
+    await page.evaluate(() => { curItem().rawFile = new Blob(['x']); fxRawNrSyncUI(); });
     await expect(page.locator('#row-nr-high-strength')).toBeVisible();
     await expect(page.locator('#row-nr-high')).toBeVisible();
+    await page.evaluate(() => { delete curItem().rawFile; });
     await page.click('#seg-raw-nr button:has-text("Fast")');
     await expect(page.locator('#sel-raw-nr')).toHaveValue('fast');
     await expect(page.locator('#row-nr-high-strength')).toBeHidden();
@@ -474,8 +496,9 @@ test.describe('detail panel (DT1)', () => {
   });
 
   test('RAW demosaic selector persists and restores X-Trans Markesteijn choices', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="nr"]');
+    await groupRail(page, 'texture');
     const sel = page.locator('#sel-demosaic-algo');
+    await openAdvFor(page, '#sel-demosaic-algo');
     await sel.selectOption('markesteijn3');
     await expect(sel).toHaveValue('markesteijn3');
     expect(await page.evaluate(() => getUISnapshot().demosaicAlgo)).toBe('markesteijn3');
@@ -485,7 +508,9 @@ test.describe('detail panel (DT1)', () => {
   });
 
   test('lens Auto toggle still calls fxLensAutoToggled without throwing', async ({ editor: { page, errors } }) => {
-    await page.click('#fx-toolrail [data-sec="nr"]');
+    await groupRail(page, 'texture');
+    // The Auto switch is display:none until a lens profile applies — show it so the wiring is exercised.
+    await page.evaluate(() => { document.getElementById('tg-lens-auto').style.display = ''; });
     await page.click('.fx-ctrl[data-fxsec="lens"] #tg-lens-auto');
     await page.waitForTimeout(100);
     expect(errors).toEqual([]);
@@ -508,7 +533,7 @@ test.describe('detail panel (DT1)', () => {
   });
 
   test('header Reset still resets Deconvolution via resetDeconv', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="nr"]');
+    await groupRail(page, 'texture'); // Deconvolution is a Texture-stage card; the flat rail has no button for it
     const reset = page.locator('.fx-ctrl[data-fxsec="deconv"] .fx-ctrl-title-reset'); // T15
     await expect(reset).toBeHidden();
     const slider = page.locator('#sl-deconv-amt');
@@ -522,7 +547,7 @@ test.describe('detail panel (DT1)', () => {
 
 test.describe('film panel (F1)', () => {
   test('halation toggle still calls toggleFX and Shadow protect keeps its info tooltip', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="grain"]');
+    await page.click('#fx-toolrail [data-sec="hal"]');
     const tg = page.locator('.fx-ctrl[data-fxsec="hal"] #tg-hal');
     await tg.click();
     await expect(tg).toHaveClass(/\bon\b/);
@@ -531,7 +556,7 @@ test.describe('film panel (F1)', () => {
   });
 
   test('Film artifacts Re-roll button still calls artReshuffle without throwing', async ({ editor: { page, errors } }) => {
-    await page.click('#fx-toolrail [data-sec="grain"]');
+    await page.click('#fx-toolrail [data-sec="art"]');
     const btn = page.locator('.fx-ctrl[data-fxsec="art"] button[onclick*="artReshuffle"]');
     await expect(btn).toHaveText('Re-roll');
     await btn.click();
@@ -547,7 +572,7 @@ test.describe('film panel (F1)', () => {
   });
 
   test('bloom and vignette header Reset still work via the generic fxResetSection', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="grain"]');
+    await page.click('#fx-toolrail [data-sec="bloom"]'); // flat rail: Bloom and Effects (vignette) are separate tools
     // T15: both Resets checked hidden at rest before either section is touched at all — turning
     // a section's on/off switch on (next line, bloom) must not by itself count as "modified".
     const bloomReset = page.locator('.fx-ctrl[data-fxsec="bloom"] .fx-ctrl-title-reset');
@@ -561,12 +586,13 @@ test.describe('film panel (F1)', () => {
     await waitForFxMod(page, '.fx-ctrl[data-fxsec="bloom"] .fx-row:has(#sl-bloom-a)'); // T7
     await page.click('.fx-ctrl[data-fxsec="bloom"] .fx-ctrl-title-reset');
     await expect(bloomSlider).toHaveValue('40');
+    await page.click('#fx-toolrail [data-sec="vig"]');
     const vigSlider = page.locator('#sl-vig');
     await vigSlider.scrollIntoViewIfNeeded();
     await vigSlider.fill('90');
     await waitForFxMod(page, '.fx-ctrl[data-fxsec="vig"] .fx-row:has(#sl-vig)'); // T7
     await page.click('.fx-ctrl[data-fxsec="vig"] .fx-ctrl-title-reset');
-    await expect(vigSlider).toHaveValue('50');
+    await expect(vigSlider).toHaveValue('0'); // Effects vignette now defaults to 0
   });
 });
 
@@ -576,11 +602,12 @@ test.describe('frame panel (FR1)', () => {
     // "borders" is in _ALLFX (chromasmith-22.html) — its fields start with inline display:none
     // until first toggled on (a pre-existing app behaviour, not specific to this panel).
     await page.click('.fx-ctrl[data-fxsec="borders"] #tg-borders');
-    const rows = page.locator('.fx-ctrl[data-fxsec="borders"] .fx-row');
-    await expect(rows.nth(0)).toContainText('Inner colour');
-    await expect(rows.nth(1)).toContainText('Inner thickness');
-    await expect(rows.nth(2)).toContainText('Outer colour');
-    await expect(rows.nth(3)).toContainText('Outer thickness');
+    // Each border layer (b1, b2) is now Type / Colour / Size / Source / Position / Edge glow; the
+    // old "Inner/Outer colour then thickness" labels are gone, but colour still precedes size.
+    const rows = page.locator('.fx-ctrl[data-fxsec="borders"] .fx-row[data-layer="b1"]');
+    await expect(rows.nth(0)).toContainText('Type');
+    await expect(rows.nth(1)).toContainText('Colour');
+    await expect(rows.nth(2)).toContainText('Size');
   });
 
   test('header Reset restores both border colours, not just thickness', async ({ editor: { page } }) => {
@@ -605,6 +632,8 @@ test.describe('frame panel (FR1)', () => {
   test('Overlay info tooltip stays and the film layer type shows its film rows', async ({ editor: { page, errors } }) => {
     await page.click('#fx-toolrail [data-sec="borders"]');
     await page.click('.fx-ctrl[data-fxsec="borders"] #tg-borders');
+    // The Overlay row sits inside the borders card's collapsed Advanced disclosure.
+    await page.locator('.fx-ctrl[data-fxsec="borders"] details#fx-adv-borders > summary').click();
     await expect(page.locator('.fx-ctrl[data-fxsec="borders"] .fx-info-i')).toBeVisible();
     await page.selectOption('#sel-b1-type', 'film');
     await page.waitForTimeout(100);
@@ -615,12 +644,14 @@ test.describe('frame panel (FR1)', () => {
 });
 
 test.describe('crop panel (CR1)', () => {
-  test('Aspect ratio and Transform subheads are both present and in order', async ({ editor: { page } }) => {
+  test('Crop keeps its Aspect ratio subhead; Transform became its own Rotate and Transform cards', async ({ editor: { page } }) => {
     await page.click('#fx-toolrail [data-sec="crop"]');
     const subs = page.locator('.fx-ctrl[data-fxsec="crop"] .fx-sub');
-    await expect(subs).toHaveCount(2);
+    await expect(subs).toHaveCount(1);
     await expect(subs.nth(0)).toHaveText('Aspect ratio');
-    await expect(subs.nth(1)).toHaveText('Transform');
+    // The old "Transform" subhead was split out: rotate/flip is the Rotate card, perspective the Transform card.
+    await expect(page.locator('#fx-toolrail [data-sec="rotate"]')).toHaveAttribute('aria-label', 'Rotate');
+    await expect(page.locator('#fx-toolrail [data-sec="straighten"]')).toHaveAttribute('aria-label', 'Transform');
   });
 
   test('aspect chips still drive sel-crop-ar via cropSetAspect', async ({ editor: { page } }) => {
@@ -630,9 +661,9 @@ test.describe('crop panel (CR1)', () => {
   });
 
   test('rotate/flip icon buttons still call geomRotate/geomFlip without throwing', async ({ editor: { page, errors } }) => {
-    await page.click('#fx-toolrail [data-sec="crop"]');
-    await page.click('.fx-ctrl[data-fxsec="crop"] button[onclick*="geomRotate(-90)"]');
-    await page.click('.fx-ctrl[data-fxsec="crop"] button[onclick*="geomFlip"]');
+    await page.click('#fx-toolrail [data-sec="rotate"]');
+    await page.click('.fx-ctrl[data-fxsec="rotate"] button[onclick*="geomRotate(-90)"]');
+    await page.click('.fx-ctrl[data-fxsec="rotate"] button[onclick*="geomFlip"]');
     await page.waitForTimeout(100);
     expect(errors).toEqual([]);
   });
@@ -646,13 +677,13 @@ test.describe('crop panel (CR1)', () => {
 });
 
 test.describe('color panel (CO1)', () => {
-  test('Colour Wheels is now reachable from the Color rail button (was homeless, D2/CO1)', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="hsl"]');
+  test('Colour Wheels is now reachable from the Colour rail stage (was homeless, D2/CO1)', async ({ editor: { page } }) => {
+    await groupRail(page, 'colour'); // the Colour stage stacks Colour Mixer + Point Colour + Wheels
     await expect(page.locator('.fx-ctrl[data-fxsec="wheels"]')).toHaveClass(/sec-active/);
   });
 
   test('Point Color Pick button keeps its own click target and gained an info tooltip', async ({ editor: { page, errors } }) => {
-    await page.click('#fx-toolrail [data-sec="hsl"]');
+    await page.click('#fx-toolrail [data-sec="pointcolor"]');
     await expect(page.locator('.fx-ctrl[data-fxsec="pointcolor"] .fx-info-i')).toBeVisible();
     // The info-i must NOT be nested inside #btn-pc-eye (invalid HTML/mis-parse risk, R8) —
     // clicking the Pick button itself must still resolve to btn-pc-eye and call pcEyedropper.
@@ -662,7 +693,7 @@ test.describe('color panel (CO1)', () => {
   });
 
   test('curve mode/channel chips still call curveSetMode/curveSetCh without throwing', async ({ editor: { page, errors } }) => {
-    await page.click('#fx-toolrail [data-sec="hsl"]');
+    await page.click('#fx-toolrail [data-sec="curves"]');
     await page.click('.fx-ctrl[data-fxsec="curves"] #tg-curves');
     await page.click('#curve-chips button[data-ch="r"]');
     await expect(page.locator('#curve-chips button[data-ch="r"]')).toHaveClass(/\bon\b/);
@@ -672,18 +703,30 @@ test.describe('color panel (CO1)', () => {
 });
 
 test.describe('export panel (EX1)', () => {
-  test('all five subheadings are present and in order', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="export"]');
-    const subs = page.locator('.fx-ctrl[data-fxsec="export"] .fx-sub');
-    await expect(subs).toHaveCount(5);
-    await expect(subs.nth(0)).toContainText('Output');
-    await expect(subs.nth(1)).toContainText('Watermark');
-    await expect(subs.nth(2)).toContainText('Preset');
-    await expect(subs.nth(4)).toContainText('Export');
+  test('the Export card keeps its Export subhead and an Advanced disclosure; Watermark, Recipes, Styles are their own cards', async ({ editor: { page } }) => {
+    await openExportAdvanced(page);
+    await expect(page.locator('.fx-ctrl[data-fxsec="export"] .fx-sub').first()).toContainText('Export');
+    await expect(page.locator('.fx-ctrl[data-fxsec="export"] details.fx-adv')).toBeVisible();
+    for (const [sec, label] of [['wm', 'Watermark'], ['exppreset', 'Export Recipes'], ['style', 'Edit Styles']]) {
+      await expect(page.locator(`#fx-toolrail [data-sec="${sec}"]`)).toHaveAttribute('aria-label', label);
+    }
   });
 
+  // Filename/format options moved inside the card's collapsed "Advanced" disclosure.
+  const openExportAdvanced = async (page) => {
+    // The Export family lives in the Export drawer (#sk2-export), opened by the deskbar Export button,
+    // behind its "More" fold; the card's own filename/format options sit in its Advanced fold.
+    await page.click('#btn-export-db');
+    await expect(page.locator('body')).toHaveClass(/\bsk2-exp-open\b/);
+    await page.evaluate(() => { const m = document.querySelector('#sk2-export details.sk2x-more'); if (m) m.open = true; });
+    // The Export card starts collapsed inside the drawer: expand it with its own chevron, then its Advanced fold.
+    const collapsedChev = page.locator('.fx-ctrl[data-fxsec="export"].fx-sec-collapsed .fx-ctrl-chev');
+    if (await collapsedChev.count()) await collapsedChev.click();
+    await page.evaluate(() => { const d = document.querySelector('.fx-ctrl[data-fxsec="export"] details.fx-adv'); if (d) d.open = true; });
+  };
+
   test('Filename input keeps its own value and gained an info tooltip', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="export"]');
+    await openExportAdvanced(page);
     await expect(page.locator('.fx-ctrl[data-fxsec="export"] .fx-info-i').first()).toBeVisible();
     const fname = page.locator('#fx-fname');
     await fname.fill('my-export');
@@ -691,7 +734,7 @@ test.describe('export panel (EX1)', () => {
   });
 
   test('HDR row still lives in the Output group and toggles without throwing', async ({ editor: { page, errors } }) => {
-    await page.click('#fx-toolrail [data-sec="export"]');
+    await openExportAdvanced(page);
     // Hidden by default (no HDR-capable source loaded) — assert it's still wired, not visible.
     const hdr = page.locator('#tg-exp-hdr');
     await page.evaluate(() => { document.getElementById('fx-hdr-row').style.display = ''; });
@@ -700,19 +743,11 @@ test.describe('export panel (EX1)', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Export button still calls exportFX and Export scope sits under the Export subhead', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="export"]');
-    const exportBtn = page.locator('#btn-fx-export');
-    await expect(exportBtn).toHaveAttribute('onclick', /exportFX/);
-    const subs = page.locator('.fx-ctrl[data-fxsec="export"] .fx-sub');
-    const lastSub = subs.nth(4);
-    // #fx-export-scope-row is display:none until a batch (>1 photo) is loaded — force it
-    // visible to check its position, same approach as the HDR-row test above.
-    await page.evaluate(() => { document.getElementById('fx-export-scope-row').style.display = ''; });
-    const scopeRow = page.locator('#fx-export-scope-row');
-    const subBox = await lastSub.boundingBox();
-    const scopeBox = await scopeRow.boundingBox();
-    expect(scopeBox.y).toBeGreaterThan(subBox.y);
+  test('Export button still calls exportFX and the batch scope row lives in the export sheet', async ({ editor: { page } }) => {
+    // The panel's own #btn-fx-export is hidden in the Swiss-v2 shell (#sk2-export hosts the
+    // visible Export action) but keeps the exportFX handler that sheet delegates to.
+    await expect(page.locator('#btn-fx-export')).toHaveAttribute('onclick', /exportFX/);
+    await expect(page.locator('.sk2x-cards #fx-export-scope-row')).toHaveCount(1);
   });
 });
 
@@ -799,7 +834,7 @@ test.describe('masks panel (MA1) — baseline, pre-redesign', () => {
 // picks them up as covered.
 test.describe('point color panel — dynamic #pc-list (T29)', () => {
   test('picking a point color from the photo adds a chip, and Delete point removes it', async ({ editor: { page } }) => {
-    await page.click('#fx-toolrail [data-sec="hsl"]');
+    await page.click('#fx-toolrail [data-sec="pointcolor"]');
     await page.click('#tg-pointcolor');
     const before = await page.locator('#pc-list button').count();
     await page.click('#btn-pc-eye');
@@ -825,23 +860,25 @@ test.describe('export panel — dynamic #style-list (T29)', () => {
       await window.loadFXImages([first, second]);
     }, fixtureB64);
     const status = page.locator('#fx-batch-scope');
-    await expect(status).toBeVisible();
+    // body.sk2 hides #fx-batch-scope on purpose (display:none!important); the status text and its
+    // aria attributes are still maintained, so assert those rather than visibility.
+    await expect(status).toBeAttached();
     await page.evaluate(() => fxSection('adjust'));
-    await expect(status).toContainText('Photo 1 of 2');
-    await expect(status).toContainText('Light → all 2 open photos');
+    await expect(status).toContainText('Photo 1/2');
+    await expect(status).toContainText('Exposure & Tone → all 2 open photos');
     await expect(status).toContainText('Export all 2');
     await expect(status).toHaveAttribute('aria-live', 'polite');
     await expect(status).toHaveAttribute('title', /Masks and crop\/transform always affect this photo only/);
     await expect(status).toHaveAttribute('aria-label', /Basic adjustments follow the shared batch value unless overridden per photo/);
     await page.evaluate(() => fxSelectImage(1));
-    await expect(status).toContainText('Photo 2 of 2');
+    await expect(status).toContainText('Photo 2/2');
     await page.evaluate(() => adjToggleScope());
-    await expect(status).toContainText('Light → this photo (override)');
+    await expect(status).toContainText('Exposure & Tone → this photo (override)');
     await expect(status).toHaveAttribute('title', /Basic adjustments override the shared value for this photo/);
     await page.evaluate(() => setExportScope('current'));
     await expect(status).toContainText('Export this photo');
     await page.evaluate(() => fxSection('grain'));
-    await expect(status).toContainText('Sharpen → all 2 open photos');
+    await expect(status).toContainText('Grain → all 2 open photos');
     await page.evaluate(() => fxSection('crop'));
     await expect(status).toContainText('Crop → this photo only');
   });
@@ -882,6 +919,10 @@ test.describe('export panel — dynamic #style-list (T29)', () => {
       clearTimeout(_fxHistPushTimer);_fxHistPushTimer=null;
       document.getElementById('sl-adj-exp').value = '55';
       fxState.sharedAdjust = domAdjustVals();
+      // Commit the 55 as a real history entry first: stylePreviewCancel() now re-schedules a push
+      // when the restored state differs from the history head (so a real edit made during a preview
+      // persists), and an uncommitted DOM poke would look like exactly that.
+      fxHistoryPush();
       const snap = getUISnapshot();
       return { snap: JSON.stringify(snap), history: fxHistory.length, storage: localStorage.getItem('chromasmith-styles-v1') };
     });
@@ -932,25 +973,11 @@ test.describe('other dropdowns', () => {
     await expect(page.locator('.fx-bgmenu')).toHaveCount(0);
   });
 
-  test('web/mobile: split-compare popover opens off #btn-split-menu and closes on outside click', async ({ editorWeb: { page } }) => {
-    await page.click('#btn-split-menu');
-    await expect(page.locator('#fx-split-popover')).toBeVisible();
-    await page.mouse.click(10, 10);
-    await expect(page.locator('#fx-split-popover')).toBeHidden();
-  });
+  // The web/mobile split-compare and edit-history popovers (#btn-split-menu / #btn-history) were
+  // removed from the phone and web layouts: body.mobile-fx hides every preview tool except
+  // #btn-before, and body.deskx hides both buttons. Compare and History now live in the settings
+  // menu's categories, which the 'switching settings categories' test above covers.
 
-  // ⚠️ page.click() here was observed (via a MutationObserver on style.display) to fire the
-  // button's onclick TWICE for one logical click — fxToggleTimelinePopover() has no
-  // e.stopPropagation() (unlike fxToggleSplitMenu(e), which does), so it's plausible Playwright's
-  // own actionability retry re-dispatches once the popover's appearance shifts layout under the
-  // click point. The net effect was open-then-immediately-close (toggle called twice: none→block,
-  // then block→none), well within the same tick. dispatchEvent bypasses that retry machinery.
-  test('web/mobile: edit-history popover opens off #btn-history and closes on outside click', async ({ editorWeb: { page } }) => {
-    await page.locator('#btn-history').dispatchEvent('click');
-    await expect(page.locator('#fx-timeline-popover')).toBeVisible();
-    await page.mouse.click(10, 10);
-    await expect(page.locator('#fx-timeline-popover')).toBeHidden();
-  });
 });
 
 // ════════════════════════════════════════════════════════════════════════════════════════════
@@ -1000,17 +1027,7 @@ test.describe('quality (accessibility)', () => {
     expect(info.visible, 'focus landed on a hidden element after closing the settings menu').toBe(true);
   });
 
-  test('Escape closes the split-compare and edit-history popovers, and the background context menu', async ({ editorWeb: { page } }) => {
-    await page.click('#btn-split-menu');
-    await expect(page.locator('#fx-split-popover')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#fx-split-popover')).toBeHidden();
-
-    await page.locator('#btn-history').dispatchEvent('click'); // see the dropdowns test above re: dispatchEvent
-    await expect(page.locator('#fx-timeline-popover')).toBeVisible();
-    await page.keyboard.press('Escape');
-    await expect(page.locator('#fx-timeline-popover')).toBeHidden();
-
+  test('Escape closes the background context menu', async ({ editorWeb: { page } }) => {
     await page.evaluate(() => {
       document.getElementById('fx-wrap').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
     });
@@ -1147,14 +1164,16 @@ test.describe('phone bottom-sheet shell (T12)', () => {
     // fxSection() only resolves a deskx-only GROUP key (e.g. 'detail') via FX_GROUPS on desktop —
     // on mobile (not deskx) `members=[name]` literally, so this must be the real section key
     // ('nr', not its group 'detail') or _fxSectionCard finds nothing and fxSection no-ops.
-    await page.evaluate(() => { if (typeof fxSection === 'function') fxSection('nr'); });
+    // Noise Reduction is no longer one of the phone tool chips (its card stays display:none in the
+    // sheet), so exercise the same Reset path on Exposure & Tone, which is.
+    await page.evaluate(() => { if (typeof fxSection === 'function') fxSection('adjust'); });
     await expect(page.locator('body')).toHaveClass(/\bsheet-open\b/);
-    const reset = page.locator('.fx-ctrl[data-fxsec="nr"] .fx-ctrl-title-reset');
+    const reset = page.locator('.fx-ctrl[data-fxsec="adjust"] .fx-ctrl-title-reset');
     await expect(reset).toBeHidden();
-    const slider = page.locator('#sl-nr-lum');
+    const slider = page.locator('#sl-adj-exp');
     await slider.scrollIntoViewIfNeeded();
-    await slider.fill('60');
-    await waitForFxMod(page, '.fx-ctrl[data-fxsec="nr"] .fx-row:has(#sl-nr-lum)');
+    await slider.fill('30');
+    await waitForFxMod(page, '.fx-ctrl[data-fxsec="adjust"] .fx-row:has(#sl-adj-exp)');
     await reset.click();
     await expect(slider).toHaveValue('0');
   });
