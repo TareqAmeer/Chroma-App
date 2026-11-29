@@ -16829,7 +16829,7 @@
       ? `<div class="lib-act-queued">` + queuedEntries.map(([qKind, q]) => {
           const qPct = q.total ? Math.round(((q.done || 0) / q.total) * 100) : null;
           const qLabel = q.label || (q.kind || qKind).charAt(0).toUpperCase() + (q.kind || qKind).slice(1);
-          return `<div class="lib-act-stage" data-activity-job-id="${escAttr2(qKind)}"><span style="width:12px;display:inline-block;text-align:center">›</span><span>${esc(qLabel)}${q.noRecentProgress ? ' · No recent progress' : ''}</span><span class="lib-act-stage-n">${qPct != null ? `${q.done} of ${q.total}` : ''}</span>${q.noRecentProgress ? '<span class="lib-act-stage-n" role="status">Warning; not a confirmed failure.</span>' : ''}</div>`;
+          return `<div class="lib-act-stage" data-activity-job-id="${escAttr2(qKind)}"><span style="width:12px;display:inline-block;text-align:center">›</span><span>${esc(qLabel)}${q.noRecentProgress ? ' · No recent progress' : ''}</span><span class="lib-act-stage-n">${qPct != null ? (q.total === 100 ? `${qPct}%` : `${q.done} of ${q.total}`) : ''}</span>${typeof q.cancelFn === 'function' && q.stage !== 'done' ? `<span class="lib-act-pop-cancel" data-act-qcancel="${escAttr2(qKind)}" style="margin-left:8px;cursor:pointer">Cancel</span>` : ''}${q.noRecentProgress ? '<span class="lib-act-stage-n" role="status">Warning; not a confirmed failure.</span>' : ''}</div>`;
         }).join('') + `</div>`
       : '';
     let html = `<span class="lib-act-pill" id="lib-act-pill" title="${esc(pillTitle)}" style="position:relative${_activityStalled ? ';color:var(--red,#e5484d)' : ''}">
@@ -16932,6 +16932,9 @@
     if (pauseBtn) {
       pauseBtn.onclick = (e) => { e.stopPropagation(); bgSetPaused(!bgPaused()); };
     }
+    detailHost.querySelectorAll('[data-act-qcancel]').forEach((btn) => {
+      btn.onclick = (e) => { e.stopPropagation(); const q = _activityQueue.get(btn.getAttribute('data-act-qcancel')); if (q && typeof q.cancelFn === 'function') { try { q.cancelFn(); } catch (err) {} } };
+    });
     const cancelBtn = detailHost.querySelector('#lib-act-cancel');
     if (cancelBtn) {
       cancelBtn.onclick = (e) => {

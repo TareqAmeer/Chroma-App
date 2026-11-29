@@ -39,7 +39,23 @@ function _videoComposeBorderMatte(gradeCanvas,P,dims,borderedCanvas,finalCanvas,
 // streaming (V3, desktop) is available. Reuses the stills export progress UI.
 // ⚠️ Never getPixels() here — FX.render() draws into FX.cv (a WebGL canvas), and every frame is
 // composited by drawImage(FX.cv,...) into a 2D canvas, a GPU-side blit with no CPU readback.
-async function fxVideoExportSmall(it){
+// Export-panel settings the video encode reads. A queued job takes a copy of these when it is queued,
+// so changing the panel afterwards (or switching clips) can't leak into a job that is waiting or running.
+function _fxVideoReadExportSettings(){
+  const g=id=>document.getElementById(id),v=(id,d)=>(g(id)||{}).value||d;
+  const wmText=v('exp-wm-text',''),wmEl=g('tg-exp-wm');
+  return{res:v('sel-vid-resolution','1080'),fps:v('sel-vid-fps','source'),quality:v('sel-vid-quality','high'),codec:v('sel-vid-codec','avc'),
+    fadeIn:Math.max(0,parseFloat(v('vid-fade-in',''))||0),fadeOut:Math.max(0,parseFloat(v('vid-fade-out',''))||0),
+    wmOn:!!(wmEl&&wmEl.classList.contains('on')&&wmText.trim()),wmText,wmOpacity:(parseFloat(v('sl-exp-wm-op',''))||55)/100,muted:!!fxVideoMuted};
+}
+// `job` (optional) is a queued export: its own snapshot of the settings (job.settings), the grade
+// parameters (job.P), the item (the `it` argument is the snapshot), and its own WebGL renderer
+// (job.R, textures copied at queue time) — nothing here touches the live editor's FX, canvas or
+// export panel. Without `job` this is the original foreground export on the shared FX renderer.
+async function fxVideoExportSmall(it,job){
+  const S=job?job.settings:_fxVideoReadExportSettings(),R=job?job.R:FX;
+  const isCancelled=()=>job?job.cancelled:fxExportCancel;
+  const P=job?job.P:getFXParams(it.adjustOverride||undefined);
   if(!videoSupported()){toast('Video export needs a browser with WebCodecs support',false);return;}
   const MB=await getMediabunny();
   // Streaming (V3): desktop only, via the native stream_open/write/close commands (see
@@ -48,7 +64,7 @@ async function fxVideoExportSmall(it){
   // BufferTarget-only limitation and lift entirely when streaming is available. Falls back to
   // the capped in-memory BufferTarget on the browser/Pages build, unchanged from V2.
   const canStream=typeof window.chromasmithMakeVideoStreamTarget==='function';
-  const resSel=(document.getElementById('sel-vid-resolution')||{}).value||'1080';
+  const resSel=S.res;
   const resCap=resSel==='source'?Infinity:parseInt(resSel,10);
   const CAP_LONG_EDGE=Math.min(canStream?Infinity:1080,resCap),CAP_DURATION_S=canStream?Infinity:30;
   const srcW=it.img.width,srcH=it.img.height; // RAW sample dimensions — geometry (below) may change what's actually graded
@@ -67,12 +83,12 @@ async function fxVideoExportSmall(it){
   // GPU geometry: the lut pass applies crop/rotate/flip/straighten as a source-uv transform (FXR.geomUvXf reproduces applyGeomTo), so the
   // frame is never drawn through a 2D canvas per frame (~120 ms/frame in WKWebView) and native decode stays available. Lens/NR/deconv
   // run on the raw source texture before the lut pass, so those clips keep the 2D-canvas geometry.
-  const srcGeo=hasGeom&&!FXR.srcStagesOn(getFXParams(it.adjustOverride||undefined))&&typeof FXR.geomUvXf==='function'?FXR.geomUvXf(it.geom,srcW,srcH):null;
+  const srcGeo=hasGeom&&!FXR.srcStagesOn(P)&&typeof FXR.geomUvXf==='function'?FXR.geomUvXf(it.geom,srcW,srcH):null;
   if(srcGeo&&(srcGeo.w!==geomW||srcGeo.h!==geomH))throw new Error('video geometry size mismatch '+srcGeo.w+'x'+srcGeo.h+' vs '+geomW+'x'+geomH);
   // Even dimensions: a hard H.264/HEVC requirement (4:2:0 chroma subsampling needs whole chroma blocks).
   const outW=Math.max(2,Math.round(geomW*scale/2)*2),outH=Math.max(2,Math.round(geomH*scale/2)*2);
   const srcFps=it.fps||30;
-  const fpsSel=(document.getElementById('sel-vid-fps')||{}).value||'source';
+  const fpsSel=S.fps;
   // Frame-rate decimation only — never interpolates up past the source's own rate.
   const fps=fpsSel==='source'?srcFps:Math.min(srcFps,parseInt(fpsSel,10));
   // Trim (V4): export only [trimIn,trimOut], with output timestamps REBASED to start at 0 — same
@@ -92,23 +108,25 @@ async function fxVideoExportSmall(it){
   // adjusted for actual output area and frame rate, then multiplied by the quality tier. Film
   // grain is pathological for H.264/HEVC at normal bitrates (it's exactly the high-frequency
   // detail a DCT discards first) — 20 Mbps at 1080p30 is roughly 2x a typical default.
-  const qualitySel=(document.getElementById('sel-vid-quality')||{}).value||'high';
+  const qualitySel=S.quality;
   const qualityMult={draft:0.3,standard:0.6,high:1.0,max:1.8}[qualitySel]||1.0;
   const BITRATE=Math.round(20_000_000*(outW*outH)/(1920*1080)*(fps/30)*qualityMult);
-  const codecSel=(document.getElementById('sel-vid-codec')||{}).value||'avc';
+  const codecSel=S.codec;
   // HEVC falls back to AVC automatically: pass both, in preference order, to the same
   // "first the browser can actually encode" probe the codec-detection already used.
   const codec=await MB.getFirstEncodableVideoCodec(codecSel==='hevc'?['hevc','avc']:['avc'],{width:outW,height:outH,bitrate:BITRATE});
   if(!codec){toast('No supported video encoder found in this browser',false);return;}
   if(codecSel==='hevc'&&codec!=='hevc')log('HEVC isn\'t encodable in this browser — falling back to H.264.','info');
 
-  const btn=document.getElementById('btn-fx-export');if(btn)btn.disabled=true;
-  fxExportCancel=false;
-  const cancelBtn=document.getElementById('btn-fx-cancel'),progBox=document.getElementById('fx-export-prog'),
-    progBar=document.getElementById('fx-export-prog-bar'),progTxt=document.getElementById('fx-export-prog-txt');
+  // A queued job reports only through the activity indicator (its own row); the export panel's bar belongs to the foreground export.
+  const btn=job?null:document.getElementById('btn-fx-export');if(btn)btn.disabled=true;
+  if(!job)fxExportCancel=false;
+  const cancelBtn=job?null:document.getElementById('btn-fx-cancel'),progBox=job?null:document.getElementById('fx-export-prog'),
+    progBar=job?null:document.getElementById('fx-export-prog-bar'),progTxt=job?null:document.getElementById('fx-export-prog-txt');
   if(cancelBtn)cancelBtn.style.display='';
   if(progBox)progBox.style.display='block';
   const setProg=(frac,label)=>{if(progBar)progBar.style.width=Math.round(frac*100)+'%';if(progTxt)progTxt.textContent=label;
+    if(job){if(typeof window.libActivityJob==='function')window.libActivityJob('export',{jobId:job.id,label:'Export: '+job.name,done:Math.round(frac*100),total:100,current:label,cancelFn:()=>{job.cancelled=true;}});return;}
     // N3.2: same shared-activity mirror exportFX's setProg does — see that comment.
     if(typeof window.libActivityJob==='function')window.libActivityJob('export',{label:'Exporting video',done:Math.round(frac*100),total:100,current:label,cancelFn:()=>{fxExportCancel=true;}});};
 
@@ -116,7 +134,6 @@ async function fxVideoExportSmall(it){
   // border thickness computed off the fixed graded size, matte aspect ratio likewise fixed), so
   // compute them ONCE and pre-allocate every canvas the per-frame loop needs — mirrors the
   // "allocate-only-when-used" treatment exportFX gives stills.
-  const P=getFXParams(it.adjustOverride||undefined);
   const{b1t,b2t}=borderLayerSizes(P,outW);
   await filmEdgeReady(P);
   const borderedW=outW+2*(b1t+b2t),borderedH=outH+2*(b1t+b2t);
@@ -151,8 +168,7 @@ async function fxVideoExportSmall(it){
   const fW=(!hasGeom&&scale<1)?outW:(srcGeo&&scale<1?Math.max(2,Math.round(srcW*scale)):srcW),fH=(!hasGeom&&scale<1)?outH:(srcGeo&&scale<1?Math.max(2,Math.round(srcH*scale)):srcH);
   const frameCanvas=document.createElement('canvas');frameCanvas.width=fW;frameCanvas.height=fH;
   const frameCtx=frameCanvas.getContext('2d');
-  const fadeInS=Math.max(0,parseFloat((document.getElementById('vid-fade-in')||{}).value)||0);
-  const fadeOutS=Math.max(0,parseFloat((document.getElementById('vid-fade-out')||{}).value)||0);
+  const fadeInS=S.fadeIn,fadeOutS=S.fadeOut;
   const outDurationS=totalFrames/fps;
   const fname=`${it.name}_graded.mp4`;
   let output=null,cancelled=false,streamTarget=null,videoExportFailed=false;
@@ -165,9 +181,8 @@ async function fxVideoExportSmall(it){
     // renderer's own canvas, or the border/frame/matte canvas) when nothing is drawn on top of it
     // afterwards — saves a full-frame copy into compCanvas per frame. Fades and the watermark still
     // need compCanvas, and so does an odd-sized composite (the encoder needs even dimensions).
-    const wmEl=document.getElementById('tg-exp-wm');
-    const wmOn=!!(wmEl&&wmEl.classList.contains('on')&&((document.getElementById('exp-wm-text')||{}).value||'').trim());
-    const lastStage=finalCanvas||framedCanvas||borderedCanvas||FX.cv;
+    const wmOn=S.wmOn;
+    const lastStage=finalCanvas||framedCanvas||borderedCanvas||R.cv;
     const encSrc=(fadeInS>0||fadeOutS>0||wmOn||lastStage.width!==finalW||lastStage.height!==finalH)?compCanvas:lastStage;
     const videoSource=new MB.CanvasSource(encSrc,hwOK?{codec,bitrate:BITRATE,hardwareAcceleration:'prefer-hardware'}:{codec,bitrate:BITRATE});
     output.addVideoTrack(videoSource,{frameRate:fps});
@@ -178,7 +193,7 @@ async function fxVideoExportSmall(it){
     // rather than a silent transcode path, matching the plan's explicit non-goal here. Mute (A5)
     // simply skips adding the track — no re-encode needed either way.
     let audioSource=null,audioCodec=null;
-    if(it._mbAudioTrack&&!fxVideoMuted){
+    if(it._mbAudioTrack&&!S.muted){
       audioCodec=await it._mbAudioTrack.getCodec().catch(()=>null);
       if(audioCodec==='aac'){
         audioSource=new MB.EncodedAudioPacketSource('aac');
@@ -252,7 +267,7 @@ async function fxVideoExportSmall(it){
     let nextPick=null;
     try{
     for(let f=0;f<totalFrames;f++){
-      if(fxExportCancel){cancelled=true;break;}
+      if(isCancelled()){cancelled=true;break;}
       vTa=performance.now();
       const outTimeS=f/fps; // rebased output timeline — 0 at trim-in
       const srcTimeS=trimStartS+outTimeS; // time on the CLIP's own timeline — drives both sampling and the grain seed below
@@ -260,25 +275,25 @@ async function fxVideoExportSmall(it){
       const have=await (nextPick||pickFrame(srcTimeS));nextPick=null;
       if(!have){if(f+1<totalFrames)nextPick=pickFrame(trimStartS+(f+1)/fps);continue;}
       vLap('pick');
-      if(nat)FX.setVideoFrame(natPx.data,natPx.w,natPx.h,false);
+      if(nat)R.setVideoFrame(natPx.data,natPx.w,natPx.h,false);
       else{
         const geomFrame=hasGeom&&!srcGeo?applyGeomTo(frameCanvas,it.geom):frameCanvas;
-        FX.setVideoFrame(geomFrame,geomFrame.width,geomFrame.height);
+        R.setVideoFrame(geomFrame,geomFrame.width,geomFrame.height);
       }
       vLap('upload');
       const srcFrameApprox=Math.round(srcTimeS*srcFps); // for the grain seed only — sampling itself is time-based, see above
       const seed=(typeof fxVideoFrameSeed==='function')?fxVideoFrameSeed({...it,curFrame:srcFrameApprox}):undefined;
-      FX.render(P,outW,outH,{glowScale:1,seed,hdrIntermediate:true,dither:true,srcGeo});
+      R.render(P,outW,outH,{glowScale:1,seed,hdrIntermediate:true,dither:true,srcGeo});
       vLap('render');
       // Fetch the next frame now, while the GPU is still grading this one: its pixels only reach
       // the renderer's texture at the NEXT upload, after this frame has been composed and encoded.
       if(f+1<totalFrames)nextPick=pickFrame(trimStartS+(f+1)/fps);
       vLap('blit');
-      if(vSync){try{FX.gl.readPixels(0,0,1,1,FX.gl.RGBA,FX.gl.UNSIGNED_BYTE,vPx);}catch(_){}vLap('gpuwait');}
+      if(vSync){try{R.gl.readPixels(0,0,1,1,R.gl.RGBA,R.gl.UNSIGNED_BYTE,vPx);}catch(_){}vLap('gpuwait');}
       // Compose straight from the renderer's canvas (outW×outH, preserveDrawingBuffer): the old
       // intermediate copy into a 2D "grade" canvas was a whole extra WebGL->2D readback per frame
       // before borders/matte/encode copied it again.
-      const composed=_videoComposeBorderMatte(FX.cv,P,composeDims,borderedCanvas,finalCanvas,framedCanvas);
+      const composed=_videoComposeBorderMatte(R.cv,P,composeDims,borderedCanvas,finalCanvas,framedCanvas);
       // Fade in/out (B5): picture only — passthrough audio can't be faded without a decode/
       // re-encode pass (out of scope, see the plan's non-goals). Skip the extra full-frame copy
       // entirely when neither fade is configured (the common case).
@@ -291,7 +306,7 @@ async function fxVideoExportSmall(it){
       }else if(composed!==encSrc){
         compCtx.clearRect(0,0,finalW,finalH);compCtx.drawImage(composed,0,0);
       }
-      if(wmOn&&typeof applyWatermark==='function')applyWatermark(compCanvas);
+      if(wmOn&&typeof applyWatermark==='function')applyWatermark(compCanvas,{text:S.wmText,opacity:S.wmOpacity});
       vLap('compose');
       await videoSource.add(outTimeS,1/fps); // awaiting respects encoder/writer backpressure
       vLap('encode');
@@ -329,7 +344,7 @@ async function fxVideoExportSmall(it){
       // convention — MLT/ffmpeg -ss included-packet behaviour) so trimmed audio is never short.
       let includeFromHere=false;
       for await(const pkt of pktSink.packets()){
-        if(fxExportCancel){cancelled=true;break;}
+        if(isCancelled()){cancelled=true;break;}
         const pktEnd=pkt.timestamp+(pkt.duration||0);
         if(!includeFromHere){
           if(pktEnd<=audioMinT)continue; // fully before the trim window — skip
@@ -353,7 +368,7 @@ async function fxVideoExportSmall(it){
       }else{
         await saveFile(output.target.buffer,fname,'video/mp4');
       }
-      toast('Video exported ✓',true);
+      toast(job?job.name+' exported ✓':'Video exported ✓',true);
     }
   }catch(e){
     videoExportFailed=true;
@@ -365,9 +380,15 @@ async function fxVideoExportSmall(it){
     if(btn)btn.disabled=false;
     if(cancelBtn)cancelBtn.style.display='none';
     if(progBox)progBox.style.display='none';
-    window.__csLastVideoExport={cancelled:cancelled||fxExportCancel,failed:videoExportFailed}; // read by the Library's multi-video export
+    const wasCancelled=cancelled||isCancelled();
+    if(job){
+      job.result={cancelled:wasCancelled,failed:videoExportFailed};
+      if(typeof window.libActivityJobDone==='function')window.libActivityJobDone('export',{jobId:job.id,label:'Export: '+job.name,outcome:wasCancelled?'cancelled':videoExportFailed?'failed':'completed',failedCount:videoExportFailed?1:0});
+      return; // the editor was never driven by this job — nothing to restore
+    }
+    window.__csLastVideoExport={cancelled:wasCancelled,failed:videoExportFailed}; // read by the Library's multi-video export
     fxExportCancel=false;
-    if(typeof window.libActivityJobDone==='function')window.libActivityJobDone('export',{label:'Exporting video',outcome:cancelled||fxExportCancel?'cancelled':videoExportFailed?'failed':'completed',failedCount:videoExportFailed?1:0});
+    if(typeof window.libActivityJobDone==='function')window.libActivityJobDone('export',{label:'Exporting video',outcome:wasCancelled?'cancelled':videoExportFailed?'failed':'completed',failedCount:videoExportFailed?1:0});
     // The export loop drove FX with EXPORT-resolution frames — restore the live preview to
     // whichever frame the transport bar is actually showing, same as exportFX's own final
     // preview-refresh call (kept separately try/caught there for the same reason: a failure
@@ -375,6 +396,64 @@ async function fxVideoExportSmall(it){
     try{updateWork();renderPreview();}catch(e3){}
   }
 }
+
+// ── Video export queue ────────────────────────────────────────────────────────────────────
+// Exporting the open clip no longer blocks the editor: the recipe (grade params, export-panel
+// settings, trim/geometry, the GPU look/curve/print textures) is snapshotted NOW and the job
+// runs later, one at a time, through the same fxVideoExportSmall pipeline on a private WebGL
+// renderer (_fxVq.R) — never FX, FX.cv, curItem() or the export panel. Progress, percent and
+// Cancel are one `libActivityJob` row per job (jobId 'vexp-N').
+const _fxVq={jobs:[],running:null,seq:0,R:null};
+function _fxVqRenderer(){
+  if(!_fxVq.R){_fxVq.R=new FXR(document.createElement('canvas'));if(!_fxVq.R.ok){_fxVq.R=null;throw new Error('Could not create the export WebGL renderer');}}
+  return _fxVq.R;
+}
+function _fxVqRelease(){
+  const R=_fxVq.R;_fxVq.R=null;
+  if(R)try{R.gl.getExtension('WEBGL_lose_context')?.loseContext();}catch(e){}
+}
+function _fxVqClone(v){try{return structuredClone(v);}catch(e){try{return JSON.parse(JSON.stringify(v));}catch(e2){return v;}}}
+function fxVideoExportEnqueue(it){
+  if(!it||it.kind!=='video')return null;
+  const id='vexp-'+(++_fxVq.seq),name=it.name||'clip';
+  // Textures are held by reference: FXR replaces its _*Snapshot arrays on every set (never edits one
+  // in place), so these stay the look this clip had when it was queued.
+  const tex={};['_lutSnapshot','_printLutSnapshot','_hslSnapshot','_pcSelSnapshot','_curveSnapshot','_stockShoulderSnapshot','_drcSnapshot'].forEach(k=>{tex[k]=FX[k]||null;});
+  const snapIt=Object.assign({},it,{geom:_fxVqClone(it.geom),adjustOverride:it.adjustOverride?_fxVqClone(it.adjustOverride):it.adjustOverride});
+  const job={id,name,it:snapIt,P:_fxVqClone(getFXParams(it.adjustOverride||undefined)),settings:_fxVideoReadExportSettings(),tex,cancelled:false,result:null};
+  _fxVq.jobs.push(job);
+  const ahead=_fxVq.jobs.length-1+(_fxVq.running?1:0);
+  if(typeof window.libActivityJob==='function')window.libActivityJob('export',{jobId:id,label:'Export: '+name,done:0,total:100,current:ahead?'Queued':'Starting…',cancelFn:()=>fxVideoExportCancelJob(id)});
+  toast(ahead?`${name} added to the export queue (${ahead} ahead)`:`Exporting ${name} in the background`,true);
+  _fxVqPump();
+  return job;
+}
+function fxVideoExportCancelJob(id){
+  const j=_fxVq.running&&_fxVq.running.id===id?_fxVq.running:null;
+  if(j){j.cancelled=true;return;}
+  const i=_fxVq.jobs.findIndex(q=>q.id===id);
+  if(i<0)return;
+  const [q]=_fxVq.jobs.splice(i,1);q.cancelled=true;q.result={cancelled:true,failed:false};
+  if(typeof window.libActivityJobDone==='function')window.libActivityJobDone('export',{jobId:id,label:'Export: '+q.name,outcome:'cancelled'});
+}
+async function _fxVqPump(){
+  if(_fxVq.running)return;
+  while(_fxVq.jobs.length){
+    const job=_fxVq.jobs.shift();_fxVq.running=job;
+    try{
+      job.R=_fxVqRenderer();job.R.resetTextureSnapshotFrom(job.tex);
+      await fxVideoExportSmall(job.it,job);
+    }catch(e){log('Queued video export error: '+(e&&e.message||e),'err');console.error(e);}
+    if(!job.result){ // bailed out before the export body's own bookkeeping (e.g. no encoder)
+      job.result={cancelled:false,failed:true};
+      if(typeof window.libActivityJobDone==='function')window.libActivityJobDone('export',{jobId:job.id,label:'Export: '+job.name,outcome:'failed',failedCount:1});
+    }
+    job.R=null;_fxVq.running=null;
+    (window.__csVideoQueueDone||(window.__csVideoQueueDone=[])).push({id:job.id,name:job.name,...job.result});
+  }
+  _fxVqRelease();
+}
+window.fxVideoExportEnqueue=fxVideoExportEnqueue;window.fxVideoExportCancelJob=fxVideoExportCancelJob;
 
 // ═══════════════════════════
 // QUICK ACTIONS

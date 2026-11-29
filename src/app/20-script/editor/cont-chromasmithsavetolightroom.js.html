@@ -195,6 +195,8 @@ async function _exportFXRun(opts){
   // keeps video out for now, see CLAUDE.md §12), so route a single video item to its own export
   // function entirely rather than threading kind-checks through every step below.
   if(items.length===1&&items[0].kind==='video'){
+    // The editor's own Export: queue it (snapshot + private renderer) so the editor stays usable. The Library's explicit item lists keep the foreground path.
+    if(!optItems&&!window._expOnlyItems&&!window.__csNoVideoQueue&&typeof fxVideoExportEnqueue==='function'){fxVideoExportEnqueue(items[0]);return;}
     window.__csVideoExporting=true;window.__csVideoTextureChanges=[];
     try{await fxVideoExportSmall(items[0]);}
     finally{

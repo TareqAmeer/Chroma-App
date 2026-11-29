@@ -353,7 +353,11 @@ async function main() {
       window.chromasmithFullQualityReady = false;
       let saved = null; const orig = window.saveFile;
       window.saveFile = async (c, f) => { saved = { size: c.size ?? c.byteLength, fname: f }; };
-      let err = null; try { await exportFX(); } catch (e) { err = String(e && e.message || e); }
+      let err = null; try {
+        window.__csVideoQueueDone = []; await exportFX(); // the editor's Export queues the clip: wait for the job to finish
+        for (let i = 0; i < 600 && !window.__csVideoQueueDone.length; i++) await new Promise((r) => setTimeout(r, 100));
+        if (!window.__csVideoQueueDone.length || window.__csVideoQueueDone[0].failed) err = 'queued export did not complete';
+      } catch (e) { err = String(e && e.message || e); }
       window.saveFile = orig; window.chromasmithFullQualityReady = undefined;
       out.saved = saved; out.err = err;
       return out;
