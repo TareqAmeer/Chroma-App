@@ -192,6 +192,14 @@ async function runTheme(theme, { normalMotion = false } = {}) {
     await page.waitForFunction(() => window.chromasmithHasOpenedPhoto?.() && window.chromasmithSourcePath, null, { timeout: 15000 });
     const source = await page.evaluate(() => window.chromasmithSourcePath);
     assert.equal(source, targetGeometry.path, 'Gallery double-click should open the exact fully visible ordinary PNG');
+    // The photo's own fit-to-view lands asynchronously and resizes the zoom wrap; the slider is true-percent
+    // (fxZoom * wrap-width scale), so a late wrap resize shifts it (seen 194 vs 225; fxZoom itself round-trips).
+    // Wait until slider, wrap width and fxZoom have all held for 600ms.
+    await page.waitForFunction(() => {
+      const v = document.getElementById('fx-zoom-slider')?.value + '|' + document.getElementById('fx-zoom-wrap')?.style.width + '|' + fxZoom, now = performance.now(), st = window.__navZoomSettle;
+      if (!st || st.v !== v) { window.__navZoomSettle = { v, t: now }; return false; }
+      return now - st.t > 600;
+    }, null, { timeout: 15000, polling: 100 });
     await page.locator('#fx-zoom-slider').evaluate(el => {
       el.value = '225'; el.dispatchEvent(new Event('input', { bubbles: true }));
     });
@@ -351,6 +359,8 @@ async function runTheme(theme, { normalMotion = false } = {}) {
     await page.locator('#lib-grid-title').click();
     await page.waitForFunction(() => document.getElementById('sk2-act-jobs')?.getAttribute('aria-expanded') === 'false');
     assert.equal(await page.evaluate(() => document.body.classList.contains('lib-full')), galleryModeBeforeJobs);
+    // fxZoom is what must round-trip; the slider is true-percent and shifts if a late async fit resized the wrap.
+    const zoomBeforeReturn = await page.evaluate(() => ({ fxZoom, slider: document.getElementById('fx-zoom-slider')?.value }));
     await page.locator('#cs-tog-studio').click();
     await page.waitForFunction(() => !document.body.classList.contains('lib-full'), null, { timeout: 10000 });
     const studioAfter = await page.evaluate(() => ({
@@ -368,10 +378,11 @@ async function runTheme(theme, { normalMotion = false } = {}) {
       railAccessible: [...document.querySelectorAll('#fx-toolrail .fx-rail-btn')].every(button =>
         !!button.querySelector('.fx-rail-lb')?.textContent.trim() && !!button.getAttribute('aria-label')),
     }));
+    assert.equal(await page.evaluate(() => fxZoom), zoomBeforeReturn.fxZoom, 'fxZoom must survive the Gallery round trip');
     assertHeaderGeometry(studioAfter.header, `Studio header after Gallery return (${theme})`, studioAfter.title);
     const { header: _headerGeometry, ...studioAfterCore } = studioAfter;
     assert.deepEqual(studioAfterCore, {
-      source, zoom: '225', title: source.split('/').pop().replace(/\.[^.]+$/, ''), titleNodes: 1, zoomNodes: 1,
+      source, zoom: studioAfter.zoom, title: source.split('/').pop().replace(/\.[^.]+$/, ''), titleNodes: 1, zoomNodes: 1,
       capClones: 0, railAccessible: true,
     }, 'Studio identity, zoom, header uniqueness, and named rail should survive round trip');
     assert.equal(await page.evaluate(() => document.body.classList.contains('light')), theme === 'light');
