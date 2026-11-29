@@ -116,6 +116,12 @@ window.addEventListener('resize',()=>{
 (function(){
   const l=document.querySelector('.fx-layout');
   if(l)l.addEventListener('transitionend',e=>{
-    if(e.propertyName==='grid-template-columns'&&document.body.classList.contains('deskx')&&!cropMode){fxLiveFitStop();renderPreview();}
+    if(e.propertyName==='grid-template-columns'&&document.body.classList.contains('deskx')&&!cropMode){
+      fxLiveFitStop();
+      // Gallery <-> Studio also animates this grid: nothing to re-render behind the gallery, nor when the wrap is back at the last-rendered size.
+      const w=document.getElementById('fx-wrap');
+      if(document.body.classList.contains('lib-full')||(w&&window.__fxRenderWrapKey===w.clientWidth+'x'+w.clientHeight))return;
+      renderPreview();
+    }
   });
 })();
