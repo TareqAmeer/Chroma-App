@@ -1636,14 +1636,42 @@ fn denoise_chroma_wavelet_rgb16_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32
         let lvl_frac = lvl as f32 / ldiv;
         let base_keep = keep_fine + (keep_coarse - keep_fine) * lvl_frac;
         let coarse_gate = smoothstep(coarse_lo, coarse_hi, lvl_frac);
+        let gated = coarse_gate > 0.0 && protect_scale != 0.0;
         {
             let src = &lcur;
             atrous_smooth_into(src, w, h, 1usize << lvl, &mut ltmp, &mut lsm, &mut keep, |y, sm_row, keep_row| {
                 let base = y * w;
+                if gated {
+                    // stash |luma detail|; turned into keep below, after local-energy smoothing
+                    for x in 0..w { keep_row[x] = (src[base + x] - sm_row[x]).abs(); }
+                } else {
+                    for x in 0..w { keep_row[x] = base_keep.min(1.0); }
+                }
+            });
+        }
+        if gated {
+            // The luma gate keys on the LOCAL ENERGY of this level's luma detail, not on the raw
+            // per-pixel |detail|. Signed wavelet detail crosses zero along every contour of a
+            // shaded surface (a face), so the raw |detail| has a thin valley there: keep dropped
+            // to the base rate along a 2-6px line while both sides stayed protected, and that
+            // line lost its coarse skin chroma to the bluish surround — the "thin blue lines on
+            // faces" at ISO 12800 Fast NR (__TM8072). Smoothing |detail| with the same kernel and
+            // hole spacing fills those valleys while a real edge's energy stays high.
+            let step = 1usize << lvl;
+            let x_nb: Vec<[usize; 5]> = (0..w).map(|x| std::array::from_fn(|k| (x as i64 + (k as i64 - 2) * step as i64).clamp(0, w as i64 - 1) as usize)).collect();
+            let y_nb: Vec<[usize; 5]> = (0..h).map(|y| std::array::from_fn(|k| (y as i64 + (k as i64 - 2) * step as i64).clamp(0, h as i64 - 1) as usize)).collect();
+            const K: [f32; 5] = [1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0];
+            ltmp.resize(npx, 0.0);
+            ltmp.par_chunks_mut(w).zip(keep.par_chunks(w)).for_each(|(row, e)| {
+                for x in 0..w { let n = x_nb[x]; row[x] = e[n[0]] * K[0] + e[n[1]] * K[1] + e[n[2]] * K[2] + e[n[3]] * K[3] + e[n[4]] * K[4]; }
+            });
+            let t = &ltmp;
+            keep.par_chunks_mut(w).enumerate().for_each(|(y, row)| {
+                let n = y_nb[y];
                 for x in 0..w {
-                    let d = (src[base + x] - sm_row[x]).abs();
+                    let d = t[n[0] * w + x] * K[0] + t[n[1] * w + x] * K[1] + t[n[2] * w + x] * K[2] + t[n[3] * w + x] * K[3] + t[n[4] * w + x] * K[4];
                     let luma_gate = smoothstep(yedge_lo, yedge_hi, d);
-                    keep_row[x] = (base_keep + protect_scale * coarse_gate * luma_gate * (KEEP_PROTECT - base_keep)).min(1.0);
+                    row[x] = (base_keep + protect_scale * coarse_gate * luma_gate * (KEEP_PROTECT - base_keep)).min(1.0);
                 }
             });
         }
@@ -2590,5 +2618,73 @@ mod raw_bytes_hash_tests {
             d.push(0); // different length
             assert_ne!(raw_bytes_hash(&a), raw_bytes_hash(&d), "len {len}");
         }
+    }
+}
+
+#[cfg(test)]
+mod chroma_streak_tests {
+    use super::*;
+
+    fn ycc(r: f32, g: f32, b: f32) -> (f32, f32, f32) {
+        (0.299 * r + 0.587 * g + 0.114 * b, -0.168_736 * r - 0.331_264 * g + 0.5 * b, 0.5 * r - 0.418_688 * g - 0.081_312 * b)
+    }
+
+    /// Noise-free, smoothly varying synthetic: a bright warm (skin-chroma) disc with soft shading
+    /// on a darker bluish background. Every input chroma value varies smoothly, so the
+    /// denoised output must too — a thin streak of different chroma inside the disc is the
+    /// reported "blue lines across faces" artefact (__TM8072, ISO 12800, Fast RAW NR).
+    fn scene(w: usize, h: usize) -> Vec<u16> {
+        let (cx, cy, rad) = (w as f32 * 0.5, h as f32 * 0.5, w as f32 * 0.28);
+        let mut out = vec![0u16; w * h * 3];
+        for y in 0..h {
+            for x in 0..w {
+                let (dx, dy) = (x as f32 - cx, y as f32 - cy);
+                let d = (dx * dx + dy * dy).sqrt();
+                let inside = 1.0 / (1.0 + ((d - rad) / 6.0).exp());
+                // shading: brighter toward the upper-left, like a lit face
+                let shade = 1.0 + 0.6 * (-(dx + dy) / rad).tanh();
+                let y_lum = 3000.0 + inside * 9000.0 * shade;
+                let (cb, cr) = (800.0 * (1.0 - inside) - 900.0 * inside, 150.0 * (1.0 - inside) + 1400.0 * inside);
+                let r = y_lum + 1.402 * cr;
+                let g = y_lum - 0.344_136 * cb - 0.714_136 * cr;
+                let b = y_lum + 1.772 * cb;
+                let i = (y * w + x) * 3;
+                out[i] = r.round().clamp(0.0, 65535.0) as u16;
+                out[i + 1] = g.round().clamp(0.0, 65535.0) as u16;
+                out[i + 2] = b.round().clamp(0.0, 65535.0) as u16;
+            }
+        }
+        out
+    }
+
+    /// Largest thin-line chroma excursion inside the disc: |C(p) - mean(C(p-4), C(p+4))| along
+    /// x and y, for Cb and Cr — a smooth field gives ~0, a 2-6px streak gives a spike.
+    fn max_streak(rgb: &[u16], w: usize, h: usize) -> f32 {
+        let c = |x: usize, y: usize| { let i = (y * w + x) * 3; let (_, cb, cr) = ycc(rgb[i] as f32, rgb[i + 1] as f32, rgb[i + 2] as f32); (cb, cr) };
+        let (cx, cy, rad) = (w as f32 * 0.5, h as f32 * 0.5, w as f32 * 0.28);
+        let mut worst = 0f32;
+        for y in 4..h - 4 {
+            for x in 4..w - 4 {
+                let (dx, dy) = (x as f32 - cx, y as f32 - cy);
+                if (dx * dx + dy * dy).sqrt() > rad - 30.0 { continue; }
+                let p = c(x, y);
+                for (a, b) in [(c(x - 4, y), c(x + 4, y)), (c(x, y - 4), c(x, y + 4))] {
+                    worst = worst.max((p.0 - 0.5 * (a.0 + b.0)).abs()).max((p.1 - 0.5 * (a.1 + b.1)).abs());
+                }
+            }
+        }
+        worst
+    }
+
+    #[test]
+    fn chroma_wavelet_leaves_no_thin_streaks_on_smooth_skin() {
+        let (w, h) = (1024usize, 1024usize);
+        let input = scene(w, h);
+        let before = max_streak(&input, w, h);
+        let mut out = input.clone();
+        denoise_chroma_wavelet_rgb16(&mut out, w, h, 12800);
+        let after = max_streak(&out, w, h);
+        eprintln!("max thin-line chroma excursion: input {before:.1}, denoised {after:.1}");
+        assert!(after <= before + 15.0, "chroma NR drew a thin chroma streak: excursion {after:.1} (input {before:.1})");
     }
 }

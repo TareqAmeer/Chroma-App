@@ -62,7 +62,14 @@ fn main() {
                     (raw_decode::srgb_rgba). See this file's doc comment.");
         std::process::exit(2);
     }
-    let positional: Vec<&String> = args.iter().skip(1).filter(|a| !a.starts_with("--")).collect();
+    // Skip flags AND the value that follows "--nr" (otherwise "--nr off" counts "off" as a path).
+    let positional: Vec<&String> = args
+        .iter()
+        .enumerate()
+        .skip(1)
+        .filter(|(i, a)| !a.starts_with("--") && args.get(i - 1).map_or(true, |p| p != "--nr"))
+        .map(|(_, a)| a)
+        .collect();
     if positional.len() != 2 {
         print_usage();
         std::process::exit(2);
@@ -88,7 +95,7 @@ fn main() {
     );
 
     let t0 = std::time::Instant::now();
-    let decoded = raw_decode::decode_rw2_bytes(&bytes, true, nr, "ppg", false, None)
+    let decoded = raw_decode::decode_rw2_bytes(&bytes, true, nr, "", false, None)
         .unwrap_or_else(|e| {
             eprintln!("error: RAW decode failed: {e}");
             std::process::exit(1);
