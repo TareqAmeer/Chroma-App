@@ -406,7 +406,8 @@ const PHASH_VER: &str = "phash-v1";
 // v2 switches the editor-render cache from lossy JPEG to lossless PNG. A cache entry is used as
 // the actual editor source on a later open, so it must preserve every developed display pixel.
 // v3: chroma-NR streak fix (2a3ebca1) changed decoded pixels at ISO>=1600 — cached v2 decodes still carried the thin blue lines on faces.
-const DECODE_RENDER_VER: &str = "decode-v3";
+// v4: edge-aware, luma-ratio chroma wavelet (raw_decode.rs) — decoded pixels change again at ISO>=1600.
+const DECODE_RENDER_VER: &str = "decode-v4";
 // CHR-120 (a): v3's lossless WebP was confirmed LIVE to be the actual first-open bottleneck —
 // not proxy generation (that was already fast) but *decoding* an already-cached lossless WebP
 // through the WKWebView's img.decode(): measured 20+ seconds for a single 2560px-long-edge image
@@ -417,7 +418,7 @@ const DECODE_RENDER_VER: &str = "decode-v3";
 // interactive zoom levels, decodes via a mature/fast path in every WebView — confirmed live:
 // ~71ms decode for the same image) is the right tradeoff. v4 bump invalidates every v3 entry so
 // nothing old is misread as the new format.
-const DISPLAY_PROXY_VER: &str = "display-v5-jpeg"; // v5: same chroma-NR streak fix as DECODE_RENDER_VER v3
+const DISPLAY_PROXY_VER: &str = "display-v6-jpeg"; // v5: chroma-NR streak fix (DECODE_RENDER_VER v3); v6: edge-aware chroma NR (v4)
 const LR_THUMB_VER: &str = "lr-thumb-v1";
 /// Bump this if `is_evictable_cache_file`'s notion of what belongs to the thumbnail tier ever
 /// changes shape again — see `migrate_thumb_cache_v2` below, which uses it as a one-time-per-

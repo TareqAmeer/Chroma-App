@@ -1248,7 +1248,7 @@ fn half_superpixel(p: &Prepared) -> Option<(Vec<u16>, usize, usize)> {
 /// immediately), which is what keeps this affordable to run unconditionally on every RAW open.
 /// The existing WebGL sliders are untouched and still work exactly as before, as an additional
 /// user-adjustable layer on top of this fixed baseline.
-fn denoise_shadows_rgb16(rgb: &mut [u16], w: usize, h: usize) {
+pub(crate) fn denoise_shadows_rgb16(rgb: &mut [u16], w: usize, h: usize) {
     const THRESH: f32 = 0.15 * 65535.0; // luma gate — matches the WebGL NR shader's shadow taper
     const RADIUS: i32 = 3; // 7x7 taps
     const MAX_BLEND: f32 = 0.85; // blend fraction toward the local average AT true black (luma=0)
@@ -1324,6 +1324,10 @@ fn denoise_shadows_rgb16(rgb: &mut [u16], w: usize, h: usize) {
 ///   blur has a small fixed reach, while high-ISO chroma noise forms LARGE low-frequency
 ///   "packets" (RawPedia/darktable both call this out — it's why they use wavelets for chroma).
 ///
+/// 2026-12: the chroma planes are now smoothed as ratios to luma with luma-similarity-weighted
+/// (cross-bilateral) à-trous taps and a saturation lift — see the comments inside
+/// denoise_chroma_wavelet_rgb16_ex. The shape below is otherwise unchanged.
+///
 /// Algorithm (the darktable/RawTherapee-recommended shape): split into Y/Cb/Cr, run an à-trous
 /// (undecimated, B3-spline 1-4-6-4-1) wavelet decomposition on Cb and Cr ONLY, attenuate each
 /// detail level, keep the residual low-pass, reconstruct, convert back. Luma is never touched,
@@ -1334,15 +1338,21 @@ fn denoise_shadows_rgb16(rgb: &mut [u16], w: usize, h: usize) {
 ///
 /// `levels`/`strength` scale with ISO: 0 below ISO 1600 (no cost for clean files), moderate at
 /// 3200-6400, strong at ≥12800 where the packets are coarsest.
-fn denoise_chroma_wavelet_rgb16(rgb: &mut [u16], w: usize, h: usize, iso: u32) {
-    denoise_chroma_wavelet_rgb16_ex(rgb, w, h, iso, 0)
+pub(crate) fn denoise_chroma_wavelet_rgb16(rgb: &mut [u16], w: usize, h: usize, iso: u32) {
+    denoise_chroma_wavelet_rgb16_ex(rgb, w, h, iso, 0, 1.0)
+}
+
+/// High tier: the neural model has already removed most chroma noise, so the wavelet only runs
+/// as a light finishing pass — `mix` (0..1) of its chroma change is applied.
+pub(crate) fn denoise_chroma_wavelet_rgb16_mix(rgb: &mut [u16], w: usize, h: usize, iso: u32, mix: f32) {
+    denoise_chroma_wavelet_rgb16_ex(rgb, w, h, iso, 0, mix)
 }
 
 /// Interactive-open tier (NrTier::Chroma) only; export/full cleanup, batch cache and the Full-cleanup
 /// toggle keep the full-resolution pass (CS_CHROMA_FULLRES=1 forces it here too). CHR-121: ~1.4s faster,
 /// dE76 mean ~2 / p99 ~7 vs full-res chroma. Run the chroma wavelet on a 2x box-downsampled copy, upsample the
 /// denoised chroma bilinearly and recombine it with the FULL-resolution luma.
-fn denoise_chroma_half(rgb: &mut [u16], w: usize, h: usize, iso: u32) {
+pub(crate) fn denoise_chroma_half(rgb: &mut [u16], w: usize, h: usize, iso: u32) {
     denoise_chroma_half_ex(rgb, w, h, iso, -1)
 }
 
@@ -1363,7 +1373,7 @@ fn denoise_chroma_half_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32, level_d
         for x in 0..hw { for c in 0..3 { row[x * 3 + c] = box_avg(y, x, c); } }
     });
     sub_stage("chroma_half_downsample", &mut st);
-    denoise_chroma_wavelet_rgb16_ex(&mut lo, hw, hh, iso, level_delta);
+    denoise_chroma_wavelet_rgb16_ex(&mut lo, hw, hh, iso, level_delta, 1.0);
     sub_stage("chroma_half_wavelet", &mut st);
     // per-half-res-pixel chroma DELTA (denoised - original), computed ONCE per half-res pixel
     // (it used to be recomputed for each of the 4 bilinear taps of every full-res pixel — 16
@@ -1411,7 +1421,7 @@ fn denoise_chroma_half_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32, level_d
     sub_stage("chroma_half_upsample", &mut st);
 }
 
-fn denoise_chroma_wavelet_rgb16_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32, level_delta: i32) {
+fn denoise_chroma_wavelet_rgb16_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32, level_delta: i32, mix: f32) {
     // Diagnostic escape hatch for A/B validation via the dump_rw2 example (CS_NO_CHROMA_NR=1
     // reproduces the pre-wavelet decode exactly). Not a user-facing setting.
     if std::env::var_os("CS_NO_CHROMA_NR").is_some() {
@@ -1470,6 +1480,9 @@ fn denoise_chroma_wavelet_rgb16_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32
     let levels = (levels as i32 + level_delta).max(1) as usize;
     eprintln!("[chroma-nr] ISO {iso} -> levels={levels} strength={strength} ({w}x{h})");
     let npx = w * h;
+    // Luma floor for the chroma ratio (1% of full scale) so near-black pixels don't divide noise
+    // by ~0.
+    const RATIO_EPS: f32 = 0.01 * 65535.0;
     // RGB u16 -> Y/Cb/Cr f32 planes (BT.601, chroma zero-centered).
     let mut yv = vec![0f32; npx];
     let mut cb = vec![0f32; npx];
@@ -1479,8 +1492,12 @@ fn denoise_chroma_wavelet_rgb16_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32
         let g = rgb[i * 3 + 1] as f32;
         let b = rgb[i * 3 + 2] as f32;
         *py = 0.299 * r + 0.587 * g + 0.114 * b;
-        *pcb = -0.168_736 * r - 0.331_264 * g + 0.5 * b;
-        *pcr = 0.5 * r - 0.418_688 * g - 0.081_312 * b;
+        // Chroma is smoothed as a RATIO to luma (Cb/Y, Cr/Y), not in absolute linear units:
+        // averaging absolute chroma lets a brighter neighbour (a lit background) outweigh darker
+        // skin in the mix; the ratio is what "the same colour" means at any brightness.
+        let inv = 1.0 / (*py + RATIO_EPS);
+        *pcb = (-0.168_736 * r - 0.331_264 * g + 0.5 * b) * inv;
+        *pcr = (0.5 * r - 0.418_688 * g - 0.081_312 * b) * inv;
     });
 
     // Separable à-trous convolution with the B3-spline kernel [1,4,6,4,1]/16, hole spacing 2^lvl.
@@ -1613,25 +1630,99 @@ fn denoise_chroma_wavelet_rgb16_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32
     // original planes — a ~2.2GB peak that pushed an 8GB machine into swap during a real open
     // (measured: free memory ~18MB, ~1.8GB swapped out, CPU only ~200-250% of 600%). The
     // arithmetic and its order are unchanged, so the output is bit-identical.
-    struct PlaneState { cur: Vec<f32>, smooth: Vec<f32>, rebuilt: Vec<f32> }
+    // EDGE-AWARE taps (cross/joint-bilateral à-trous, separable). Each B3 tap is also weighted by
+    // how close its luma (this level's smoothed luma) is to the centre pixel's, so a level's
+    // chroma low-pass never averages skin with a differently-lit background across a contour —
+    // the plain à-trous did, and the coarse levels (taps up to ±2*2^lvl px apart) then pulled
+    // skin toward the surround's colour. Tolerance per pixel = max(EDGE_T * this level's luma
+    // detail noise sigma (robust MAD estimate, so it follows ISO and level), EDGE_REL * luma):
+    // the noise term keeps fine levels smoothing through grain, the relative term lets coarse
+    // levels smooth through gentle shading while still stopping at a real subject/background
+    // boundary. Range kernel (1 - d^2/tol^2)^2 — compact, no exp.
+    //
+    // SATURATION protection (RawTherapee-style): where this level's smoothed chroma ratio is
+    // already strongly saturated, less of the level's chroma detail is removed, so saturated
+    // colours keep their saturation.
+    let envf = |k: &str, d: f32| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+    let edge_t = envf("CS_NR_EDGE_T", 3.0);
+    let edge_rel = envf("CS_NR_EDGE_REL", 0.4);
+    let sat_protect = envf("CS_NR_SAT_PROTECT", 0.5);
+    // Ratio units (|Cb,Cr|/Y of this level's low-pass, camera-linear): measured on __TM8072
+    // (ISO 12800) median ~0.11, p90 ~0.23 (skin sits here), p99 ~0.4 (saturated red scarf).
+    const SAT_LO: f32 = 0.2;
+    const SAT_HI: f32 = 0.5;
+    const K5: [f32; 5] = [1.0 / 16.0, 4.0 / 16.0, 6.0 / 16.0, 4.0 / 16.0, 1.0 / 16.0];
+    #[allow(clippy::too_many_arguments)]
+    fn ea_smooth_pair(
+        cb: &[f32], cr: &[f32], g: &[f32], w: usize, h: usize, step: usize, tol_noise: f32, rel: f32,
+        tcb: &mut Vec<f32>, tcr: &mut Vec<f32>, ocb: &mut [f32], ocr: &mut [f32],
+        keep: &[f32], sat_protect: f32, rbb: &mut [f32], rbr: &mut [f32],
+    ) {
+        let xn: Vec<[usize; 5]> = (0..w).map(|x| std::array::from_fn(|k| (x as i64 + (k as i64 - 2) * step as i64).clamp(0, w as i64 - 1) as usize)).collect();
+        let yn: Vec<[usize; 5]> = (0..h).map(|y| std::array::from_fn(|k| (y as i64 + (k as i64 - 2) * step as i64).clamp(0, h as i64 - 1) as usize)).collect();
+        // tol_noise = infinity -> inv 0 -> every range weight 1 (plain B3 taps)
+        let inv_tol2 = |c: f32| { if !tol_noise.is_finite() { return 0.0; } let t = tol_noise.max(rel * (c.max(0.0) + 1.0)); 1.0 / (t * t) };
+        tcb.resize(cb.len(), 0.0);
+        tcr.resize(cr.len(), 0.0);
+        tcb.par_chunks_mut(w).zip(tcr.par_chunks_mut(w)).enumerate().for_each(|(y, (rb, rr))| {
+            let base = y * w;
+            let gr = &g[base..base + w];
+            let (sb, sr) = (&cb[base..base + w], &cr[base..base + w]);
+            for x in 0..w {
+                let c = gr[x];
+                let it = inv_tol2(c);
+                let (mut sw, mut ab, mut ar) = (0f32, 0f32, 0f32);
+                for k in 0..5 {
+                    let n = xn[x][k];
+                    let d = gr[n] - c;
+                    let r = (1.0 - d * d * it).max(0.0);
+                    let wt = K5[k] * r * r;
+                    sw += wt; ab += wt * sb[n]; ar += wt * sr[n];
+                }
+                let inv = 1.0 / sw; // centre tap always has weight K5[2] > 0
+                rb[x] = ab * inv; rr[x] = ar * inv;
+            }
+        });
+        let (tcb, tcr) = (&*tcb, &*tcr);
+        // Vertical pass; also folds in this level's rebuild (detail * keep, saturation-lifted)
+        // while the row is hot, instead of a separate full-frame pass.
+        ocb.par_chunks_mut(w).zip(ocr.par_chunks_mut(w)).zip(rbb.par_chunks_mut(w).zip(rbr.par_chunks_mut(w))).enumerate().for_each(|(y, ((ob, or), (rb, rr)))| {
+            let n = yn[y];
+            let base = y * w;
+            for x in 0..w {
+                let c = g[base + x];
+                let it = inv_tol2(c);
+                let (mut sw, mut ab, mut ar) = (0f32, 0f32, 0f32);
+                for k in 0..5 {
+                    let j = n[k] * w + x;
+                    let d = g[j] - c;
+                    let r = (1.0 - d * d * it).max(0.0);
+                    let wt = K5[k] * r * r;
+                    sw += wt; ab += wt * tcb[j]; ar += wt * tcr[j];
+                }
+                let inv = 1.0 / sw;
+                let (sb, sr) = (ab * inv, ar * inv);
+                ob[x] = sb; or[x] = sr;
+                let i = base + x;
+                let mut k = keep[i];
+                if sat_protect > 0.0 {
+                    k += (1.0 - k) * sat_protect * smoothstep(SAT_LO, SAT_HI, (sb * sb + sr * sr).sqrt());
+                }
+                rb[x] += (cb[i] - sb) * k;
+                rr[x] += (cr[i] - sr) * k;
+            }
+        });
+    }
     let mut lcur = yv;
     let mut lsm = vec![0f32; npx];
     let mut keep = vec![0f32; npx];
-    // ONE horizontal-pass scratch plane serves the luma and both chroma planes (they run one
-    // after another; each atrous call fully rewrites it), instead of three 96MB planes.
+    // ONE horizontal-pass scratch plane serves the luma pass, the keep-energy pass and (as the
+    // Cb scratch) the chroma pass, which run one after another.
     let mut ltmp: Vec<f32> = Vec::new();
-    let mut cbs = PlaneState { cur: cb, smooth: vec![0f32; npx], rebuilt: vec![0f32; npx] };
-    let mut crs = PlaneState { cur: cr, smooth: vec![0f32; npx], rebuilt: vec![0f32; npx] };
-    fn chroma_level(st: &mut PlaneState, tmp: &mut Vec<f32>, w: usize, h: usize, lvl: usize, keep: &[f32]) {
-        let cur = &st.cur;
-        atrous_smooth_into(cur, w, h, 1usize << lvl, tmp, &mut st.smooth, &mut st.rebuilt, |y, sm_row, rb_row| {
-            let base = y * w;
-            for x in 0..w {
-                rb_row[x] += (cur[base + x] - sm_row[x]) * keep[base + x];
-            }
-        });
-        std::mem::swap(&mut st.cur, &mut st.smooth);
-    }
+    let mut tcr: Vec<f32> = Vec::new();
+    let (mut cb_cur, mut cr_cur) = (cb, cr);
+    let (mut cb_sm, mut cr_sm) = (vec![0f32; npx], vec![0f32; npx]);
+    let (mut cb_rb, mut cr_rb) = (vec![0f32; npx], vec![0f32; npx]);
     for lvl in 0..levels {
         let lvl_frac = lvl as f32 / ldiv;
         let base_keep = keep_fine + (keep_coarse - keep_fine) * lvl_frac;
@@ -1675,17 +1766,28 @@ fn denoise_chroma_wavelet_rgb16_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32
                 }
             });
         }
+        // Robust noise sigma of this level's luma detail (MAD of a sparse sample).
+        let tol_noise = {
+            let mut v: Vec<f32> = (0..npx).step_by(97).map(|i| (lcur[i] - lsm[i]).abs()).collect();
+            let m = v.len() / 2;
+            let med = if v.is_empty() { 0.0 } else { *v.select_nth_unstable_by(m, |a, b| a.partial_cmp(b).unwrap()).1 };
+            edge_t * 1.4826 * med
+        };
+        // The two finest levels (taps <= 4px apart) keep plain taps: their chroma detail is ~95%
+        // removed anyway and their luma is grain-dominated, so edge weights there only cost time.
+        let tol_noise = if lvl < 2 { f32::INFINITY } else { tol_noise };
+        ea_smooth_pair(&cb_cur, &cr_cur, &lcur, w, h, 1usize << lvl, tol_noise, edge_rel, &mut ltmp, &mut tcr, &mut cb_sm, &mut cr_sm,
+                       &keep, sat_protect, &mut cb_rb, &mut cr_rb);
+        std::mem::swap(&mut cb_cur, &mut cb_sm);
+        std::mem::swap(&mut cr_cur, &mut cr_sm);
         std::mem::swap(&mut lcur, &mut lsm);
-        let kp = &keep;
-        chroma_level(&mut cbs, &mut ltmp, w, h, lvl, kp);
-        chroma_level(&mut crs, &mut ltmp, w, h, lvl, kp);
     }
-    drop((lcur, lsm, keep, ltmp));
+    drop((lcur, lsm, keep, ltmp, tcr, cb_sm, cr_sm));
     // residual low-pass carries the true (broad) colours, untouched
-    let (cb, cr) = rayon::join(
-        || { let mut st = cbs; st.rebuilt.par_iter_mut().enumerate().for_each(|(i, o)| *o += st.cur[i]); st.rebuilt },
-        || { let mut st = crs; st.rebuilt.par_iter_mut().enumerate().for_each(|(i, o)| *o += st.cur[i]); st.rebuilt },
-    );
+    cb_rb.par_iter_mut().zip(cb_cur.par_iter()).for_each(|(o, c)| *o += *c);
+    cr_rb.par_iter_mut().zip(cr_cur.par_iter()).for_each(|(o, c)| *o += *c);
+    drop((cb_cur, cr_cur));
+    let (cb, cr) = (cb_rb, cr_rb);
 
     // Absolute-highlight protection. Bright highlights have high SNR (little chroma noise) and
     // sit near the RGB gamut edge, where smoothing chroma then clamping back into gamut visibly
@@ -1704,8 +1806,10 @@ fn denoise_chroma_wavelet_rgb16_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32
         let cb_o = -0.168_736 * r0 - 0.331_264 * g0 + 0.5 * b0;
         let cr_o = 0.5 * r0 - 0.418_688 * g0 - 0.081_312 * b0;
         let hl = smoothstep(HL_LO, HL_HI, y);
-        let b = cb[i] * (1.0 - hl) + cb_o * hl;
-        let r = cr[i] * (1.0 - hl) + cr_o * hl;
+        let ys = y + RATIO_EPS;
+        let b = cb[i] * ys * (1.0 - hl) + cb_o * hl;
+        let r = cr[i] * ys * (1.0 - hl) + cr_o * hl;
+        let (b, r) = (cb_o + mix * (b - cb_o), cr_o + mix * (r - cr_o));
         px[0] = (y + 1.402 * r).round().clamp(0.0, 65535.0) as u16;
         px[1] = (y - 0.344_136 * b - 0.714_136 * r).round().clamp(0.0, 65535.0) as u16;
         px[2] = (y + 1.772 * b).round().clamp(0.0, 65535.0) as u16;
@@ -2496,7 +2600,7 @@ mod open_speed_tests {
             } }
         });
         let orig_lo = lo.clone();
-        denoise_chroma_wavelet_rgb16_ex(&mut lo, hw, hh, iso, -1);
+        denoise_chroma_wavelet_rgb16_ex(&mut lo, hw, hh, iso, -1, 1.0);
         let cbcr = |p: &[u16], i: usize| -> (f32, f32) {
             let (r, g, b) = (p[i * 3] as f32, p[i * 3 + 1] as f32, p[i * 3 + 2] as f32);
             (-0.168_736 * r - 0.331_264 * g + 0.5 * b, 0.5 * r - 0.418_688 * g - 0.081_312 * b)
@@ -2674,6 +2778,45 @@ mod chroma_streak_tests {
             }
         }
         worst
+    }
+
+    /// Sharp luma edge between two different hues: a darker bluish-grey field (left) against a
+    /// brighter warm field (right). Returns the worst chroma/luma ratio drift from each side's
+    /// own colour within 3..60px of the edge — chroma bled across the edge shows up here.
+    fn edge_bleed(iso: u32) -> (f32, f32) {
+        let (w, h) = (1024usize, 256usize);
+        let side = |x: usize| -> (f32, f32, f32) { if x < w / 2 { (3000.0, 500.0, -150.0) } else { (12000.0, -1500.0, 2200.0) } };
+        let mut input = vec![0u16; w * h * 3];
+        for y in 0..h { for x in 0..w {
+            let (yl, cb, cr) = side(x);
+            let i = (y * w + x) * 3;
+            input[i] = (yl + 1.402 * cr).round() as u16;
+            input[i + 1] = (yl - 0.344_136 * cb - 0.714_136 * cr).round() as u16;
+            input[i + 2] = (yl + 1.772 * cb).round() as u16;
+        } }
+        let mut out = input.clone();
+        denoise_chroma_wavelet_rgb16(&mut out, w, h, iso);
+        let ratio = |px: &[u16], i: usize| { let (yl, cb, cr) = ycc(px[i] as f32, px[i + 1] as f32, px[i + 2] as f32); (cb / yl, cr / yl) };
+        let (mut before, mut after) = (0f32, 0f32);
+        for y in (0..h).step_by(8) { for x in (w / 2 - 60..w / 2 - 3).chain(w / 2 + 3..w / 2 + 60) {
+            let (yl, cb, cr) = side(x);
+            let (rb, rr) = (cb / yl, cr / yl);
+            let i = (y * w + x) * 3;
+            let (ib, ir) = ratio(&input, i);
+            let (ob, or) = ratio(&out, i);
+            before = before.max((ib - rb).abs()).max((ir - rr).abs());
+            after = after.max((ob - rb).abs()).max((or - rr).abs());
+        } }
+        (before, after)
+    }
+
+    #[test]
+    fn chroma_wavelet_does_not_bleed_chroma_across_a_sharp_luma_edge() {
+        for iso in [6400u32, 12800] {
+            let (before, after) = edge_bleed(iso);
+            eprintln!("ISO {iso}: worst chroma/luma drift near the edge: input {before:.4}, denoised {after:.4}");
+            assert!(after <= before + 0.02, "ISO {iso}: chroma bled across the luma edge: drift {after:.4} (input {before:.4})");
+        }
     }
 
     #[test]
