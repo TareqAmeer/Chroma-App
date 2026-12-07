@@ -1110,6 +1110,9 @@ pub fn decode_rw2_input(
     //    the next decode. Off entirely reproduces the untouched decode, for comparison or if a
     //    photo needs its own manual grain/detail instead. Fast and High both run these two
     //    passes identically (only High additionally ran the neural pass above, before this).
+    //    Measured 2026-12 (__TM8072, ISO 12800): running these two at 25% after the High model
+    //    left visibly more chroma mottle on skin (Lab a/b std +24%, flat wall +36%, shadows +40%)
+    //    with no saturation gain, so High keeps them at full strength.
     if nr != NrTier::Off && !fast {
         // Diagnostic escape hatch (mirrors CS_NO_CHROMA_NR inside the wavelet pass): lets the
         // calib harness isolate each pass's contribution — CS_NO_CHROMA_NR only disables the
@@ -1339,13 +1342,7 @@ pub(crate) fn denoise_shadows_rgb16(rgb: &mut [u16], w: usize, h: usize) {
 /// `levels`/`strength` scale with ISO: 0 below ISO 1600 (no cost for clean files), moderate at
 /// 3200-6400, strong at ≥12800 where the packets are coarsest.
 pub(crate) fn denoise_chroma_wavelet_rgb16(rgb: &mut [u16], w: usize, h: usize, iso: u32) {
-    denoise_chroma_wavelet_rgb16_ex(rgb, w, h, iso, 0, 1.0)
-}
-
-/// High tier: the neural model has already removed most chroma noise, so the wavelet only runs
-/// as a light finishing pass — `mix` (0..1) of its chroma change is applied.
-pub(crate) fn denoise_chroma_wavelet_rgb16_mix(rgb: &mut [u16], w: usize, h: usize, iso: u32, mix: f32) {
-    denoise_chroma_wavelet_rgb16_ex(rgb, w, h, iso, 0, mix)
+    denoise_chroma_wavelet_rgb16_ex(rgb, w, h, iso, 0)
 }
 
 /// Interactive-open tier (NrTier::Chroma) only; export/full cleanup, batch cache and the Full-cleanup
@@ -1373,7 +1370,7 @@ fn denoise_chroma_half_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32, level_d
         for x in 0..hw { for c in 0..3 { row[x * 3 + c] = box_avg(y, x, c); } }
     });
     sub_stage("chroma_half_downsample", &mut st);
-    denoise_chroma_wavelet_rgb16_ex(&mut lo, hw, hh, iso, level_delta, 1.0);
+    denoise_chroma_wavelet_rgb16_ex(&mut lo, hw, hh, iso, level_delta);
     sub_stage("chroma_half_wavelet", &mut st);
     // per-half-res-pixel chroma DELTA (denoised - original), computed ONCE per half-res pixel
     // (it used to be recomputed for each of the 4 bilinear taps of every full-res pixel — 16
@@ -1421,7 +1418,7 @@ fn denoise_chroma_half_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32, level_d
     sub_stage("chroma_half_upsample", &mut st);
 }
 
-fn denoise_chroma_wavelet_rgb16_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32, level_delta: i32, mix: f32) {
+fn denoise_chroma_wavelet_rgb16_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32, level_delta: i32) {
     // Diagnostic escape hatch for A/B validation via the dump_rw2 example (CS_NO_CHROMA_NR=1
     // reproduces the pre-wavelet decode exactly). Not a user-facing setting.
     if std::env::var_os("CS_NO_CHROMA_NR").is_some() {
@@ -1809,7 +1806,6 @@ fn denoise_chroma_wavelet_rgb16_ex(rgb: &mut [u16], w: usize, h: usize, iso: u32
         let ys = y + RATIO_EPS;
         let b = cb[i] * ys * (1.0 - hl) + cb_o * hl;
         let r = cr[i] * ys * (1.0 - hl) + cr_o * hl;
-        let (b, r) = (cb_o + mix * (b - cb_o), cr_o + mix * (r - cr_o));
         px[0] = (y + 1.402 * r).round().clamp(0.0, 65535.0) as u16;
         px[1] = (y - 0.344_136 * b - 0.714_136 * r).round().clamp(0.0, 65535.0) as u16;
         px[2] = (y + 1.772 * b).round().clamp(0.0, 65535.0) as u16;
@@ -2600,7 +2596,7 @@ mod open_speed_tests {
             } }
         });
         let orig_lo = lo.clone();
-        denoise_chroma_wavelet_rgb16_ex(&mut lo, hw, hh, iso, -1, 1.0);
+        denoise_chroma_wavelet_rgb16_ex(&mut lo, hw, hh, iso, -1);
         let cbcr = |p: &[u16], i: usize| -> (f32, f32) {
             let (r, g, b) = (p[i * 3] as f32, p[i * 3 + 1] as f32, p[i * 3 + 2] as f32);
             (-0.168_736 * r - 0.331_264 * g + 0.5 * b, 0.5 * r - 0.418_688 * g - 0.081_312 * b)
