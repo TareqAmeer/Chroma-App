@@ -396,6 +396,11 @@ function fxSection(name,noSheet){
   // Desktop: Input & Prints and Film Negative stay folded when their stage opens (a sub-tab click opens them).
   cards.forEach(c=>{if(!mob&&(c.dataset.fxsec==='inprint'||c.dataset.fxsec==='filmneg'))return;if(c.classList.contains('fx-sec-collapsed')&&typeof fxSecToggle==='function')fxSecToggle(c);});
   if(mob&&!noSheet){document.body.classList.add('sheet-open');fxLiveFit(360);hapt();}
+  // Simple is the phone default, and Simple hides most tool cards (CSS). The phone Tools grid, the sheet's
+  // tool strip and the quick bar still list those tools, so picking one opened an empty sheet. A tool the user
+  // picks is shown for now, the same way the command palette reveals it (csLevelReveal adds .lvl-peek).
+  // Programmatic re-selects (noSheet) leave the level alone.
+  if(mob&&!noSheet&&typeof csLevelReveal==='function')members.forEach(k=>{if(csLevelCardHidden(k))csLevelReveal(k);});
   if(mob){const ab=document.querySelector('#fx-secnav .fx-sec-btn.on');if(ab&&ab.scrollIntoView)try{ab.scrollIntoView({inline:'center',block:'nearest',behavior:'smooth'});}catch(e){}}
   if(wasClosed){fxLiveFit(240);requestAnimationFrame(()=>window.dispatchEvent(new Event('resize')));} // photo reflows narrower when the panel reopens — live-fit tracks the transition, see the panel-close branch above
   if(members.includes('curves')&&typeof drawCurveEditor==='function')setTimeout(drawCurveEditor,0); // canvas sizes from clientWidth (0 while hidden)
