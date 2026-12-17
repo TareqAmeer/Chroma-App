@@ -23,7 +23,11 @@
     background:linear-gradient(90deg,#e5484d,#f08a3c,#a8a8b8,#7cc576,#2fbf71,#ff4fa3)}
   input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--thumb,#fff);cursor:grab;box-shadow:0 1px 6px #0008}
   input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--thumb,#fff);cursor:grab}
-  .ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px}
+  .scale{position:relative;height:34px;margin-top:4px}
+  .tick{position:absolute;top:0;width:1px;height:8px;background:#5a5380;transform:translateX(-.5px)}
+  .zone{position:absolute;top:11px;transform:translateX(-50%);font-size:10px;line-height:1.1;text-align:center;color:var(--muted);width:13.5%;transition:color .15s}
+  .zone.on{color:var(--c);font-weight:700}
+  @media(max-width:480px){.zone{font-size:8px}}
   .reset{display:block;margin:24px auto 0;background:none;border:1px solid #3b355a;color:var(--muted);padding:8px 16px;border-radius:8px;cursor:pointer}
   .reset:hover{color:var(--text)}
 </style>
@@ -46,10 +50,12 @@ const PEOPLE = [
   {id:'h3', hidden:true},
   {id:'h4', hidden:true}
 ];
-const LEVELS = [ // [max value inclusive, label, colour]
-  [10,'Enemy','#e5484d'],[25,'Rival','#f08a3c'],[40,'Frenemy','#d9a441'],
-  [55,'Neutral','#a8a8b8'],[70,'Friend','#7cc576'],[88,'Close friend','#2fbf71'],[100,'BFF','#ff4fa3']
+const LEVELS = [ // [upper bound of zone (0-100), label, colour] - seven equal zones
+  [100/7,'Enemy','#e5484d'],[200/7,'Rival','#f08a3c'],[300/7,'Frenemy','#d9a441'],
+  [400/7,'Neutral','#a8a8b8'],[500/7,'Friend','#7cc576'],[600/7,'Close friend','#2fbf71'],[100,'BFF','#ff4fa3']
 ];
+// slider thumb centre runs from 12px to (width-12px), so place marks the same way
+const pos = pct => `calc(12px + (100% - 24px) * ${pct/100})`;
 const KEY = 'friendship-tracker-v1';
 let state = {};
 try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e) {}
@@ -66,11 +72,19 @@ PEOPLE.forEach(p => {
      <div class="body">
        <div class="top"><span class="name">${p.hidden ? '???' : p.name}</span><span class="label"></span></div>
        <input type="range" min="0" max="100" value="${v}" aria-label="${p.hidden ? 'Hidden person' : p.name}">
-       <div class="ends"><span>Enemy</span><span>BFF</span></div>
+       <div class="scale"></div>
      </div>`;
   const input = card.querySelector('input'), label = card.querySelector('.label');
+  const scale = card.querySelector('.scale'), zones = [];
+  LEVELS.forEach((l, i) => {
+    const lo = i ? LEVELS[i-1][0] : 0;
+    if (i) { const t = document.createElement('i'); t.className = 'tick'; t.style.left = pos(lo); scale.appendChild(t); }
+    const z = document.createElement('span'); z.className = 'zone'; z.textContent = l[1];
+    z.style.left = pos((lo + l[0]) / 2); z.style.setProperty('--c', l[2]); scale.appendChild(z); zones.push(z);
+  });
   const update = () => {
     const val = +input.value, l = level(val);
+    zones.forEach((z, i) => z.classList.toggle('on', LEVELS[i] === l));
     label.textContent = l[1]; label.style.color = l[2]; input.style.setProperty('--thumb', l[2]);
   };
   input.addEventListener('input', () => {
