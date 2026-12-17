@@ -34,7 +34,7 @@
 </head>
 <body>
 <h1>Friendship Tracker</h1>
-<p class="sub">Drag each slider from Enemy to BFF. Saved in this browser only.</p>
+<p class="sub">Drag each slider from Enemy to Lover. Saved in this browser only.</p>
 <div class="list" id="list"></div>
 <button class="reset" id="reset">Reset all</button>
 
@@ -51,9 +51,10 @@ const PEOPLE = [
   {id:'h4', hidden:true}
 ];
 const LEVELS = [ // [upper bound of zone (0-100), label, colour] - seven equal zones
-  [100/7,'Enemy','#e5484d'],[200/7,'Rival','#f08a3c'],[300/7,'Frenemy','#d9a441'],
-  [400/7,'Neutral','#a8a8b8'],[500/7,'Friend','#7cc576'],[600/7,'Close friend','#2fbf71'],[100,'BFF','#ff4fa3']
+  [100/7,'Enemy','#e5484d'],[200/7,'Stranger','#8e8aa3'],[300/7,'Acquaintance','#d9a441'],
+  [400/7,'Friend','#7cc576'],[500/7,'Close friend','#2fbf71'],[600/7,'BFF','#4aa3ff'],[100,'Lover','#ff4fa3']
 ];
+const START = 200/14; // new people start in the middle of "Stranger"
 // slider thumb centre runs from 12px to (width-12px), so place marks the same way
 const pos = pct => `calc(12px + (100% - 24px) * ${pct/100})`;
 const KEY = 'friendship-tracker-v1';
@@ -64,14 +65,14 @@ const level = v => LEVELS.find(l => v <= l[0]);
 const list = document.getElementById('list');
 
 PEOPLE.forEach(p => {
-  const v = state[p.id] ?? 50;
+  const v = state[p.id] ?? START;
   const card = document.createElement('div');
   card.className = 'card' + (p.hidden ? ' hidden' : '');
   card.innerHTML =
     `<div class="avatar" style="background:${p.color||'#2d2846'}">${p.hidden ? '?' : p.icon}</div>
      <div class="body">
        <div class="top"><span class="name">${p.hidden ? '???' : p.name}</span><span class="label"></span></div>
-       <input type="range" min="0" max="100" value="${v}" aria-label="${p.hidden ? 'Hidden person' : p.name}">
+       <input type="range" min="0" max="100" step="any" value="${v}" aria-label="${p.hidden ? 'Hidden person' : p.name}">
        <div class="scale"></div>
      </div>`;
   const input = card.querySelector('input'), label = card.querySelector('.label');
@@ -87,17 +88,18 @@ PEOPLE.forEach(p => {
     zones.forEach((z, i) => z.classList.toggle('on', LEVELS[i] === l));
     label.textContent = l[1]; label.style.color = l[2]; input.style.setProperty('--thumb', l[2]);
   };
+  input.style.background = 'linear-gradient(90deg,' + LEVELS.map((l,i) => l[2] + ' ' + ((i ? LEVELS[i-1][0] : 0) + l[0]) / 2 + '%').join(',') + ')';
   input.addEventListener('input', () => {
     update(); state[p.id] = +input.value;
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {}
   });
-  card._reset = () => { input.value = 50; update(); };
+  card._reset = () => { input.value = START; update(); };
   update();
   list.appendChild(card);
 });
 
 document.getElementById('reset').onclick = () => {
-  if (!confirm('Reset everyone to Neutral?')) return;
+  if (!confirm('Reset everyone to Stranger?')) return;
   state = {}; try { localStorage.removeItem(KEY); } catch(e) {}
   [...list.children].forEach(c => c._reset());
 };
