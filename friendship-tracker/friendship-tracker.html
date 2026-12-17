@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Friendship Tracker</title>
+<style>
+  :root{--bg:#14121f;--card:#1f1b33;--text:#f2eefc;--muted:#9a93b8}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:24px 16px 48px}
+  h1{text-align:center;margin:0 0 4px;font-size:28px}
+  .sub{text-align:center;color:var(--muted);margin:0 0 24px;font-size:14px}
+  .list{max-width:640px;margin:0 auto;display:grid;gap:14px}
+  .card{background:var(--card);border-radius:16px;padding:16px;display:flex;gap:16px;align-items:center}
+  .avatar{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:34px;transition:background .2s}
+  .hidden .avatar{background:#2d2846!important;color:var(--muted);font-size:30px;font-weight:700;filter:grayscale(1)}
+  .body{flex:1;min-width:0}
+  .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
+  .name{font-weight:700;font-size:18px}
+  .hidden .name{letter-spacing:3px;color:var(--muted)}
+  .label{font-size:13px;font-weight:700;transition:color .2s;white-space:nowrap}
+  input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:5px;outline:none;margin:0;
+    background:linear-gradient(90deg,#e5484d,#f08a3c,#a8a8b8,#7cc576,#2fbf71,#ff4fa3)}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:#fff;border:3px solid var(--thumb,#fff);cursor:grab;box-shadow:0 1px 6px #0008}
+  input[type=range]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#fff;border:3px solid var(--thumb,#fff);cursor:grab}
+  .ends{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px}
+  .reset{display:block;margin:24px auto 0;background:none;border:1px solid #3b355a;color:var(--muted);padding:8px 16px;border-radius:8px;cursor:pointer}
+  .reset:hover{color:var(--text)}
+</style>
+</head>
+<body>
+<h1>Friendship Tracker</h1>
+<p class="sub">Drag each slider from Enemy to BFF. Saved in this browser only.</p>
+<div class="list" id="list"></div>
+<button class="reset" id="reset">Reset all</button>
+
+<script>
+// Edit this list to add/remove people. hidden:true masks the name and icon.
+const PEOPLE = [
+  {id:'zainab', name:'Zainab', icon:'🌸', color:'#f7a8c8'},
+  {id:'tejo',   name:'Tejo',   icon:'🦊', color:'#f5b574'},
+  {id:'peiyi',  name:'Peiyi',  icon:'🍵', color:'#9fd8a0'},
+  {id:'bolaji', name:'Bolaji', icon:'🦁', color:'#f2d36b'},
+  {id:'h1', hidden:true},
+  {id:'h2', hidden:true},
+  {id:'h3', hidden:true},
+  {id:'h4', hidden:true}
+];
+const LEVELS = [ // [max value inclusive, label, colour]
+  [10,'Enemy','#e5484d'],[25,'Rival','#f08a3c'],[40,'Frenemy','#d9a441'],
+  [55,'Neutral','#a8a8b8'],[70,'Friend','#7cc576'],[88,'Close friend','#2fbf71'],[100,'BFF','#ff4fa3']
+];
+const KEY = 'friendship-tracker-v1';
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e) {}
+
+const level = v => LEVELS.find(l => v <= l[0]);
+const list = document.getElementById('list');
+
+PEOPLE.forEach(p => {
+  const v = state[p.id] ?? 50;
+  const card = document.createElement('div');
+  card.className = 'card' + (p.hidden ? ' hidden' : '');
+  card.innerHTML =
+    `<div class="avatar" style="background:${p.color||'#2d2846'}">${p.hidden ? '?' : p.icon}</div>
+     <div class="body">
+       <div class="top"><span class="name">${p.hidden ? '???' : p.name}</span><span class="label"></span></div>
+       <input type="range" min="0" max="100" value="${v}" aria-label="${p.hidden ? 'Hidden person' : p.name}">
+       <div class="ends"><span>Enemy</span><span>BFF</span></div>
+     </div>`;
+  const input = card.querySelector('input'), label = card.querySelector('.label');
+  const update = () => {
+    const val = +input.value, l = level(val);
+    label.textContent = l[1]; label.style.color = l[2]; input.style.setProperty('--thumb', l[2]);
+  };
+  input.addEventListener('input', () => {
+    update(); state[p.id] = +input.value;
+    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {}
+  });
+  card._reset = () => { input.value = 50; update(); };
+  update();
+  list.appendChild(card);
+});
+
+document.getElementById('reset').onclick = () => {
+  if (!confirm('Reset everyone to Neutral?')) return;
+  state = {}; try { localStorage.removeItem(KEY); } catch(e) {}
+  [...list.children].forEach(c => c._reset());
+};
+</script>
+</body>
+</html>
