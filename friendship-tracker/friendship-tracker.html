@@ -31,7 +31,17 @@
   .tick{position:absolute;top:0;width:1px;height:8px;background:#5a5380;transform:translateX(-.5px)}
   .zone{position:absolute;top:11px;transform:translateX(-50%);font-size:10px;line-height:1.1;text-align:center;color:var(--muted);width:13.5%;transition:color .15s}
   .zone.on{color:var(--c);font-weight:700}
-  @media(max-width:480px){.zone{font-size:8px}}
+  @media(max-width:480px){
+    body{padding:20px 10px 40px}
+    h1{font-size:24px}
+    .card{padding:12px;gap:10px}
+    .avatar{width:40px;height:40px;font-size:22px}
+    .hidden .avatar{font-size:10px}
+    .name{font-size:16px}
+    .scale{height:40px}
+    .zone{font-size:9px;white-space:nowrap;width:auto}
+    .zone:nth-of-type(even){top:25px} /* stagger labels onto two rows so neighbours never collide */
+  }
   .reset{display:block;margin:24px auto 0;background:none;border:1px solid #3b355a;color:var(--muted);padding:8px 16px;border-radius:8px;cursor:pointer}
   .reset:hover{color:var(--text)}
 </style>
