@@ -50,10 +50,10 @@ const PEOPLE = [
   {id:'h3', hidden:true},
   {id:'h4', hidden:true}
 ];
-const LEVELS = [ // [upper bound of zone (0-100), label, colour] - seven equal zones
-  [100/7,'Enemy','#e5484d'],[200/7,'Stranger','#8e8aa3'],[300/7,'Acquaintance','#d9a441'],
-  [400/7,'Friend','#7cc576'],[500/7,'Close friend','#2fbf71'],[600/7,'BFF','#4aa3ff'],[100,'Lover','#ff4fa3']
-];
+const NAMES = ['Enemy','Stranger','Acquaintance','Friend','Close friend','BFF','Lover'];
+const GREY = [142,138,163], RED = [229,72,77]; // zone colours blend from grey (Enemy) to red (Lover)
+const mix = t => 'rgb(' + GREY.map((g, i) => Math.round(g + (RED[i] - g) * t)).join(',') + ')';
+const LEVELS = NAMES.map((n, i) => [100 * (i + 1) / 7, n, mix(i / 6)]); // [upper bound, label, colour]
 const START = 200/14; // new people start in the middle of "Stranger"
 // slider thumb centre runs from 12px to (width-12px), so place marks the same way
 const pos = pct => `calc(12px + (100% - 24px) * ${pct/100})`;
