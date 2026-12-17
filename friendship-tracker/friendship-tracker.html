@@ -19,7 +19,8 @@
   .body{flex:1;min-width:0}
   .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}
   .name{font-weight:700;font-size:18px}
-  .tag{font-size:13px;font-weight:600;color:#f08a3c}
+  .right{display:flex;align-items:baseline;gap:10px}
+  .tag{font-size:13px;font-weight:700;color:#f5a524;white-space:nowrap}
   .hidden .name{color:var(--muted)}
   .label{font-size:13px;font-weight:700;transition:color .2s;white-space:nowrap}
   input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:5px;outline:none;margin:0;
@@ -86,7 +87,7 @@ PEOPLE.forEach(p => {
   card.innerHTML =
     `<div class="avatar" style="background:${p.color}">${p.icon}</div>
      <div class="body">
-       <div class="top"><span class="name">${p.name}${p.tag ? ` <small class="tag">(${p.tag})</small>` : ''}</span><span class="label"></span></div>
+       <div class="top"><span class="name">${p.name}</span><span class="right">${p.tag ? `<span class="tag">⚠️ ${p.tag}</span>` : ''}<span class="label"></span></span></div>
        <input type="range" min="0" max="100" step="any" value="${v}" aria-label="${p.name}">
        <div class="scale"></div>
      </div>`;
