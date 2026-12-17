@@ -43,10 +43,10 @@
 <script>
 // Edit this list to add/remove people. hidden:true blurs the name and makes the slider private.
 const PEOPLE = [
-  {id:'zainab', name:'Zainab', icon:'🌸', color:'#f7a8c8'},
-  {id:'tejo',   name:'Tejo',   icon:'🦊', color:'#f5b574'},
-  {id:'peiyi',  name:'Peiyi',  icon:'🍵', color:'#9fd8a0'},
-  {id:'bolaji', name:'Bolaji', icon:'🦁', color:'#f2d36b'},
+  {id:'zainab', start:'Stranger', name:'Zainab', icon:'🌸', color:'#f7a8c8'},
+  {id:'tejo', start:'Acquaintance',   name:'Tejo',   icon:'🦊', color:'#f5b574'},
+  {id:'peiyi', start:'Enemy',  name:'Peiyi',  icon:'🍵', color:'#9fd8a0'},
+  {id:'bolaji', start:'Close friend', name:'Bolaji', icon:'🦁', color:'#f2d36b'},
   {id:'h1', name:'Paul', hidden:true},
   {id:'h2', name:'Jess', hidden:true},
   {id:'h3', name:'Someone', hidden:true}, // placeholder: give me the real name
@@ -56,10 +56,10 @@ const NAMES = ['Enemy','Stranger','Acquaintance','Friend','Close friend','BFF','
 const GREY = [142,138,163], RED = [229,72,77]; // zone colours blend from grey (Enemy) to red (Lover)
 const mix = t => 'rgb(' + GREY.map((g, i) => Math.round(g + (RED[i] - g) * t)).join(',') + ')';
 const LEVELS = NAMES.map((n, i) => [100 * (i + 1) / 7, n, mix(i / 6)]); // [upper bound, label, colour]
-const START = 200/14; // new people start in the middle of "Stranger"
+const startOf = p => 100 * (NAMES.indexOf(p.start) + 0.5) / 7; // middle of the person's starting zone
 // slider thumb centre runs from 12px to (width-12px), so place marks the same way
 const pos = pct => `calc(12px + (100% - 24px) * ${pct/100})`;
-const KEY = 'friendship-tracker-v1';
+const KEY = 'friendship-tracker-v2';
 let state = {};
 try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e) {}
 
@@ -80,7 +80,7 @@ PEOPLE.forEach(p => {
     list.appendChild(card);
     return;
   }
-  const v = state[p.id] ?? START;
+  const v = state[p.id] ?? startOf(p);
   card.className = 'card';
   card.innerHTML =
     `<div class="avatar" style="background:${p.color}">${p.icon}</div>
@@ -107,13 +107,13 @@ PEOPLE.forEach(p => {
     update(); state[p.id] = +input.value;
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {}
   });
-  card._reset = () => { input.value = START; update(); };
+  card._reset = () => { input.value = startOf(p); update(); };
   update();
   list.appendChild(card);
 });
 
 document.getElementById('reset').onclick = () => {
-  if (!confirm('Reset everyone to Stranger?')) return;
+  if (!confirm('Reset everyone to their starting levels?')) return;
   state = {}; try { localStorage.removeItem(KEY); } catch(e) {}
   [...list.children].forEach(c => c._reset());
 };
