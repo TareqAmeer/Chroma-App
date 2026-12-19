@@ -10,3 +10,7 @@ if (!/_catalogRescanNext/.test(reg[1])) fail('needsScan ignores the post-import 
 const imp = src.match(/cleanup\(\);\s*\n([^\n]*\n)?\s*await importDroppedFolder\(dest\);/);
 if (!imp || !/_catalogRescanNext = true/.test(imp[0])) fail('card import does not request a rescan before reopening the destination');
 console.log('PASS import forces a catalog rescan');
+// Launch that restores a catalog view (no openFolder) must still scan the library roots.
+const boot = src.match(/if \(!window\._lastCatalogRegisterPromise\) \{[\s\S]{0,900}?catalogRunBackgroundPhases/);
+if (!boot || !/invoke\('catalog_scan'/.test(boot[0])) fail('launch without openFolder never calls catalog_scan');
+console.log('PASS launch scan for restored catalog views');

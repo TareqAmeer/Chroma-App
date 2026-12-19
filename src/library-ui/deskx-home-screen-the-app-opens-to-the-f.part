@@ -67,7 +67,16 @@
       // openFolder after a catalog_scan. A launch that restores a catalog view (All Photos, a
       // date, a keyword) never calls openFolder, so the chain never started: "Tagged X of Y"
       // sat frozen forever with the app idle. Start it here when openFolder didn't.
-      if (!window._lastCatalogRegisterPromise) catalogRunBackgroundPhases();
+      if (!window._lastCatalogRegisterPromise) {
+        // ⚠️ A launch that restores a catalog view never reaches catalogRegisterFolder, so NOTHING
+        // scanned the library roots: photos added on disk since the last session (imports, copies
+        // from Finder) stayed invisible until the user happened to open a folder. Scan every root
+        // here (directory-mtime skip makes an unchanged library near-free), then refresh the view.
+        invoke('catalog_scan', { volumeId: null }).then((r) => {
+          refreshCatalogCounts();
+          if (r && (r.added > 0 || r.marked_absent > 0) && state.source === 'catalog') openCatalogView(state.catalogScope);
+        }).catch((e) => console.error('launch catalog_scan', e)).finally(() => catalogRunBackgroundPhases());
+      }
       refreshHqOfflineIndex().then(() => hqOfflineDrainLoop());
     });
   }
