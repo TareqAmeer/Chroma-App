@@ -436,7 +436,7 @@ pub struct ScanProgress {
 pub async fn scan_card(app: tauri::AppHandle, path: String, dest_root: Option<String>) -> Result<Vec<CardFile>, String> {
     tauri::async_runtime::spawn_blocking(move || {
         use tauri::Emitter;
-        scan_card_run(path, dest_root, &mut |p| { let _ = app.emit("scan-progress", p); })
+        scan_card_run_with(path, dest_root, &mut |p| { let _ = app.emit("scan-progress", p); }, Some(&catalog_lookup(&app)))
     })
     .await
     .map_err(|e| format!("scan_card task panicked: {e}"))?
@@ -447,6 +447,9 @@ pub async fn scan_card(app: tauri::AppHandle, path: String, dest_root: Option<St
 /// this logic and a test, and a real SD card's file layout is exactly the part worth testing
 /// against real files rather than reasoning about.
 pub fn scan_card_run(path: String, dest_root: Option<String>, progress: &mut dyn FnMut(ScanProgress)) -> Result<Vec<CardFile>, String> {
+    scan_card_run_with(path, dest_root, progress, None)
+}
+fn scan_card_run_with(path: String, dest_root: Option<String>, progress: &mut dyn FnMut(ScanProgress), lookup: Option<CatalogLookup>) -> Result<Vec<CardFile>, String> {
     let root = PathBuf::from(&path);
     if !root.is_dir() {
         return Err(format!("not a folder: {path}"));
@@ -487,7 +490,7 @@ pub fn scan_card_run(path: String, dest_root: Option<String>, progress: &mut dyn
 
     // Preserve the name/size fast path; renamed copies use bounded content matching.
     if let Some(dest) = dest_root.filter(|d| !d.is_empty()) {
-        let existing = index_destination(Path::new(&dest));
+        let existing = index_for(Path::new(&dest), &DupScope::of(&files), lookup);
         for (i, f) in files.iter_mut().enumerate() {
             // Name+size only. Content matching of renamed copies hashes dest candidates (a
             // 200k-file library has tens of thousands of same-size RW2s) and stalled the dialog;
@@ -517,10 +520,14 @@ pub(crate) fn media_hash(path: &Path) -> Option<blake3::Hash> {
     hash.update_reader(&mut file).ok()?;
     Some(hash.finalize())
 }
+#[cfg(test)]
+thread_local! { static SIG_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) }; }
 /// Cheap signature: size-bound hash of the first and last 64 KB. Same-size RAWs (fixed-size RW2)
 /// almost never collide here, so full-file hashing only happens for real duplicate candidates.
 fn media_sig(path: &Path) -> Option<blake3::Hash> {
     use std::io::{Read, Seek, SeekFrom};
+    #[cfg(test)]
+    SIG_READS.with(|c| c.set(c.get() + 1));
     let mut file = std::fs::File::open(path).ok()?;
     let len = file.metadata().ok()?.len();
     let mut hash = blake3::Hasher::new();
@@ -553,7 +560,39 @@ impl DestinationIndex {
         })
     }
 }
-fn index_destination(dest: &Path) -> DestinationIndex {
+/// What the selected import files can possibly match. The destination walk keeps only entries a
+/// selected file could collide with (same name, or same size for renamed-copy detection), so a
+/// 60k-file library no longer fills a map and hash-candidate lists with rows nothing will query.
+struct DupScope {
+    names: std::collections::HashSet<String>,
+    sizes: std::collections::HashSet<u64>,
+}
+impl DupScope {
+    fn of(files: &[CardFile]) -> Self {
+        DupScope { names: files.iter().map(|f| f.name.to_lowercase()).collect(), sizes: files.iter().map(|f| f.size).collect() }
+    }
+}
+/// Optional fast path: an indexed catalog lookup standing in for the destination walk.
+type CatalogLookup<'a> = &'a dyn Fn(&Path, &DupScope) -> Option<DestinationIndex>;
+fn index_for(dest: &Path, scope: &DupScope, lookup: Option<CatalogLookup>) -> DestinationIndex {
+    lookup.and_then(|f| f(dest, scope)).unwrap_or_else(|| index_destination(dest, scope))
+}
+fn catalog_lookup(app: &tauri::AppHandle) -> impl Fn(&Path, &DupScope) -> Option<DestinationIndex> + '_ {
+    move |dest, scope| {
+        use tauri::Manager;
+        let state = app.try_state::<crate::catalog::CatalogState>()?;
+        let t = Instant::now();
+        let hits = crate::catalog::known_files_in_dir(&state, dest, &scope.names, &scope.sizes)?;
+        crate::diag::log("info", format!("DUP_LOOKUP catalog hits={} selected_names={} ms={}", hits.len(), scope.names.len(), t.elapsed().as_millis()));
+        let mut index = DestinationIndex::default();
+        for (path, name, size) in hits {
+            if scope.names.contains(&name) { index.names.insert(name, size); }
+            index.candidates.entry((size, ext_lower(&path))).or_default().push(path);
+        }
+        Some(index)
+    }
+}
+fn index_destination(dest: &Path, scope: &DupScope) -> DestinationIndex {
     let mut index = DestinationIndex::default();
     let mut stack = vec![dest.to_path_buf()];
     while let Some(dir) = stack.pop() {
@@ -564,9 +603,12 @@ fn index_destination(dest: &Path) -> DestinationIndex {
             if kind.is_dir() { stack.push(p); }
             else if kind.is_file() && media_kind(&ext_lower(&p)).is_some() {
                 let Ok(metadata) = entry.metadata() else { continue };
-                let name = entry.file_name().to_string_lossy().into_owned();
-                index.names.insert(name.to_lowercase(), metadata.len());
-                index.candidates.entry((metadata.len(), ext_lower(&p))).or_default().push(p);
+                let name = entry.file_name().to_string_lossy().to_lowercase();
+                let size = metadata.len();
+                let name_hit = scope.names.contains(&name);
+                let size_hit = scope.sizes.contains(&size);
+                if name_hit { index.names.insert(name, size); }
+                if size_hit { index.candidates.entry((size, ext_lower(&p))).or_default().push(p); }
             }
         }
     }
@@ -665,21 +707,22 @@ pub(crate) fn planned_unique_dest(dir: &Path, name: &str, reserved: &mut std::co
     }
 }
 
-fn preview_names(files: Vec<CardFile>, options: IngestOptions, duplicate_root: Option<String>) -> Result<Vec<IngestNamePreview>, String> {
+fn preview_names(files: Vec<CardFile>, options: IngestOptions, duplicate_root: Option<String>, lookup: Option<CatalogLookup>) -> Result<Vec<IngestNamePreview>, String> {
     if let Some(template) = options.filename_template.as_deref().filter(|t| !t.is_empty()) {
         validate_filename_template(template)?;
     }
     let primary_root = PathBuf::from(&options.dest_root);
     if options.dest_root.is_empty() { return Err("no destination chosen".into()); }
     let trust_duplicate_flags = duplicate_root.as_deref() == Some(options.dest_root.as_str());
-    let mut duplicate_index = if trust_duplicate_flags { None } else { Some(index_destination(&primary_root)) };
     let backup_root = options.backup_root.clone().filter(|s| !s.is_empty()).map(PathBuf::from);
     let folder_tpl = options.folder_template.as_deref().unwrap_or("{YYYY}/{YYYY-MM-DD}");
     let mut primary_reserved = std::collections::HashSet::new();
     let mut backup_reserved = std::collections::HashSet::new();
+    let only: std::collections::HashSet<&str> = options.only.iter().map(String::as_str).collect();
     let selected: Vec<_> = files.into_iter()
-        .filter(|f| options.only.is_empty() || options.only.iter().any(|p| p == &f.path))
+        .filter(|f| only.is_empty() || only.contains(f.path.as_str()))
         .collect();
+    let mut duplicate_index = if trust_duplicate_flags { None } else { Some(index_for(&primary_root, &DupScope::of(&selected), lookup)) };
     let mut rows = Vec::with_capacity(selected.len());
     let mut sequence = 0usize;
     for f in selected {
@@ -710,8 +753,8 @@ fn preview_names(files: Vec<CardFile>, options: IngestOptions, duplicate_root: O
 }
 
 #[tauri::command]
-pub async fn ingest_preview(files: Vec<CardFile>, options: IngestOptions, duplicate_root: Option<String>) -> Result<Vec<IngestNamePreview>, String> {
-    tauri::async_runtime::spawn_blocking(move || preview_names(files, options, duplicate_root))
+pub async fn ingest_preview(app: tauri::AppHandle, files: Vec<CardFile>, options: IngestOptions, duplicate_root: Option<String>) -> Result<Vec<IngestNamePreview>, String> {
+    tauri::async_runtime::spawn_blocking(move || preview_names(files, options, duplicate_root, Some(&catalog_lookup(&app))))
         .await.map_err(|e| format!("ingest_preview task panicked: {e}"))?
 }
 
@@ -818,7 +861,7 @@ pub async fn ingest_copy(app: tauri::AppHandle, state: tauri::State<'_, IngestSt
     let worker_job_id = job_id.clone();
     let joined = tauri::async_runtime::spawn_blocking(move || {
         use tauri::Emitter;
-        ingest_run_cancellable(files, options, &worker_job_id, &cancel, &mut |p| { let _ = app.emit("ingest-progress", p); })
+        ingest_run_cancellable(files, options, &worker_job_id, &cancel, &mut |p| { let _ = app.emit("ingest-progress", p); }, Some(&catalog_lookup(&app)))
     }).await;
     if let Ok(mut jobs) = registry.lock() { jobs.remove(&job_id); }
     match joined {
@@ -845,7 +888,7 @@ pub fn ingest_run(
     options: IngestOptions,
     progress: &mut dyn FnMut(IngestProgress),
 ) -> Result<IngestResult, String> {
-    ingest_run_cancellable(files, options, "", &AtomicBool::new(false), progress)
+    ingest_run_cancellable(files, options, "", &AtomicBool::new(false), progress, None)
 }
 
 fn ingest_run_cancellable(
@@ -854,6 +897,7 @@ fn ingest_run_cancellable(
     job_id: &str,
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(IngestProgress),
+    lookup: Option<CatalogLookup>,
 ) -> Result<IngestResult, String> {
     let dest_root = PathBuf::from(&options.dest_root);
     if options.dest_root.is_empty() {
@@ -866,8 +910,10 @@ fn ingest_run_cancellable(
 
     // Duplicate flags are re-verified against the destination NOW, not trusted from whatever
     // scan produced `files` — see the doc comment above.
-    let mut existing = index_destination(&dest_root);
-    let mut all = files;
+    // Scoped to the SELECTED files only: unselected card files are never hashed or indexed against.
+    let only: std::collections::HashSet<&str> = options.only.iter().map(String::as_str).collect();
+    let mut all: Vec<CardFile> = files.into_iter().filter(|f| only.is_empty() || only.contains(f.path.as_str())).collect();
+    let mut existing = index_for(&dest_root, &DupScope::of(&all), lookup);
     let check_total = all.len();
     for (ci, f) in all.iter_mut().enumerate() {
         if check_total > 200 && ci % 100 == 0 {
@@ -877,10 +923,7 @@ fn ingest_run_cancellable(
         f.duplicate = existing.is_duplicate(f);
     }
 
-    let after_only: Vec<CardFile> = all
-        .into_iter()
-        .filter(|f| options.only.is_empty() || options.only.iter().any(|p| p == &f.path))
-        .collect();
+    let after_only = all;
     let duplicates_skipped = after_only.iter().filter(|f| options.skip_duplicates && f.duplicate).count();
     let wanted: Vec<CardFile> = after_only
         .into_iter()
@@ -1004,16 +1047,16 @@ mod tests {
         let first = ingest_run(files.clone(), options(), &mut |_| {}).unwrap();
         assert_eq!(first.copied, 1);
         assert!(backup.join("2026-10-08/job_0001.jpg").is_file());
-        let preview = preview_names(files.clone(), options(), None).unwrap();
+        let preview = preview_names(files.clone(), options(), None, None).unwrap();
         assert!(preview[0].skipped);
         let repeat = ingest_run(files.clone(), options(), &mut |_| {}).unwrap();
         assert_eq!(repeat.copied, 0);
         assert_eq!(repeat.duplicates_skipped, 1);
         std::fs::write(&source, b"other photo content").unwrap();
-        assert!(!preview_names(files.clone(), options(), None).unwrap()[0].skipped, "same-size different content must import");
+        assert!(!preview_names(files.clone(), options(), None, None).unwrap()[0].skipped, "same-size different content must import");
         std::fs::remove_file(&first.completed_files[0]).unwrap();
         std::fs::write(&source, b"first photo content").unwrap();
-        assert!(!preview_names(files.clone(), options(), None).unwrap()[0].skipped, "missing primary cannot suppress import");
+        assert!(!preview_names(files.clone(), options(), None, None).unwrap()[0].skipped, "missing primary cannot suppress import");
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -1158,6 +1201,7 @@ mod tests {
                 // The second progress tick is at the boundary between file one and file two.
                 if p.done == 1 { cancel.store(true, Ordering::Release); }
             },
+            None,
         ).unwrap();
 
         assert!(result.cancelled);
@@ -1477,7 +1521,7 @@ mod tests {
             folder_template: Some("{YYYY-MM-DD}".into()), filename_template: Some("collision".into()),
             sequence_start: Some(7), skip_duplicates: true, only: Vec::new(), metadata: Default::default(),
         };
-        let rows = preview_names(files, options, None).unwrap();
+        let rows = preview_names(files, options, None, None).unwrap();
         assert_eq!(rows.len(), 3);
         assert!(rows[0].primary_path.as_deref().unwrap().ends_with("collision (3).jpg"));
         assert!(rows[1].primary_path.as_deref().unwrap().ends_with("collision (4).jpg"));
@@ -1486,5 +1530,66 @@ mod tests {
         assert!(rows[2].duplicate && rows[2].skipped);
         assert!(rows[2].primary_path.is_none() && rows[2].backup_path.is_none());
         std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// Duplicate checking is scoped to the files selected for import: unselected card files are
+    /// never read, and the destination index keeps only entries a selected file could match.
+    #[test]
+    fn duplicate_check_only_touches_the_selected_files() {
+        let root = std::env::temp_dir().join(format!("cs_dupscope_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let card = root.join("card");
+        let dest = root.join("dest");
+        std::fs::create_dir_all(&card).unwrap();
+        std::fs::create_dir_all(dest.join("2026")).unwrap();
+        // Three same-size files already at the destination (the hash candidates).
+        for i in 0..3u8 { std::fs::write(dest.join("2026").join(format!("old{i}.rw2")), vec![i; 4096]).unwrap(); }
+        let mut files = Vec::new();
+        for i in 0..50u8 {
+            let p = card.join(format!("new{i}.rw2"));
+            std::fs::write(&p, vec![100 + i; 4096]).unwrap();
+            files.push(CardFile { path: p.to_string_lossy().into_owned(), name: format!("new{i}.rw2"), size: 4096, kind: "raw".into(), date: Some("2026-12-17".into()), camera: None, duplicate: false });
+        }
+        let only = vec![files[0].path.clone(), files[1].path.clone()];
+        let options = IngestOptions { dest_root: dest.to_string_lossy().into_owned(), backup_root: None, folder_template: Some("2026".into()), filename_template: None, sequence_start: None, skip_duplicates: true, only, metadata: Default::default() };
+        SIG_READS.with(|c| c.set(0));
+        let res = ingest_run(files, options, &mut |_| {}).unwrap();
+        let reads = SIG_READS.with(|c| c.get());
+        assert_eq!(res.copied, 2);
+        // 2 selected sources + 3 candidates (each hashed once) = 5; 50 + 3 before scoping.
+        assert!(reads <= 5, "signature reads should be scoped to the selection, got {reads}");
+        std::fs::remove_dir_all(&root).ok();
+    }
+
+    /// Manual bench (real card + real library + the real catalog DB):
+    /// `cargo test --release bench_scoped_dup -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn bench_scoped_dup_check_on_real_library() {
+        let (card, dest) = ("/Volumes/Crucial/PHOTOS/2026/2026-12-06", "/Volumes/Crucial/PHOTOS");
+        let files = scan_card_run(card.into(), None, &mut |_| {}).unwrap();
+        let sel: Vec<CardFile> = files.iter().take(20).cloned().collect();
+        let db = dirs_catalog_db();
+        let state = crate::catalog::test_state_for(&db);
+        let lookup = |d: &Path, sc: &DupScope| -> Option<DestinationIndex> {
+            let hits = crate::catalog::known_files_in_dir(&state, d, &sc.names, &sc.sizes)?;
+            let mut index = DestinationIndex::default();
+            for (path, name, size) in hits {
+                if sc.names.contains(&name) { index.names.insert(name, size); }
+                index.candidates.entry((size, ext_lower(&path))).or_default().push(path);
+            }
+            Some(index)
+        };
+        for (label, set, use_catalog) in [("OLD: all card files, filesystem walk", &files, false), ("walk, 20 selected", &sel, false), ("NEW: 20 selected, catalog lookup", &sel, true)] {
+            let t = std::time::Instant::now();
+            let scope = DupScope::of(set);
+            let mut idx = index_for(Path::new(dest), &scope, if use_catalog { Some(&lookup) } else { None });
+            let t_idx = t.elapsed();
+            let dups = set.iter().filter(|f| idx.is_duplicate(f)).count();
+            println!("{label}: files={} index={:?} total={:?} dups={dups}", set.len(), t_idx, t.elapsed());
+        }
+    }
+    fn dirs_catalog_db() -> PathBuf {
+        PathBuf::from(std::env::var("HOME").unwrap()).join("Library/Application Support/com.tareq.chromasmith/catalog.db")
     }
 }

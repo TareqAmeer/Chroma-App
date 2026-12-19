@@ -16,7 +16,6 @@
   "catalog-paging.part",
   "decoded-thumbnail-cache-keyed-by-path-mt.part",
   "star-ratings-built-then-switched-off-use.part",
-  "options-for-a-select-populated-with-the.part",
   "base64-json-helpers-for-the-edit-recipe.part",
   "single-flight-latest-wins-without-this-c.part",
   "photo-reveal-frame-first-transition-when.part",
@@ -79,361 +78,356 @@
   {
    "file": "head.part",
    "firstLine": 1,
-   "lines": 1157
+   "lines": 1172
   },
   {
    "file": "friendlyrawerror-maps-ugly-raw-dcp-decod.part",
-   "firstLine": 1158,
+   "firstLine": 1173,
    "lines": 15
   },
   {
    "file": "decoded-image-cache-reopening-a-photo-yo.part",
-   "firstLine": 1173,
+   "firstLine": 1188,
    "lines": 249
   },
   {
    "file": "styles.part",
-   "firstLine": 1422,
-   "lines": 1447
+   "firstLine": 1437,
+   "lines": 1472
   },
   {
    "file": "dom-scaffold.part",
-   "firstLine": 2869,
-   "lines": 470
+   "firstLine": 2909,
+   "lines": 471
   },
   {
    "file": "provisional-preview-while-a-raw-s-full-n.part",
-   "firstLine": 3339,
-   "lines": 323
+   "firstLine": 3380,
+   "lines": 333
   },
   {
    "file": "helpers.part",
-   "firstLine": 3662,
+   "firstLine": 3713,
    "lines": 113
   },
   {
    "file": "chr-303-finder-drop-library-folder-drive.part",
-   "firstLine": 3775,
+   "firstLine": 3826,
    "lines": 114
   },
   {
    "file": "native-os-file-drag-drop-bridge.part",
-   "firstLine": 3889,
+   "firstLine": 3940,
    "lines": 51
   },
   {
    "file": "quick-access-jump-straight-to-a-folder-u.part",
-   "firstLine": 3940,
+   "firstLine": 3991,
    "lines": 31
   },
   {
    "file": "recent-folders-mru-capped-a-drk-style-qu.part",
-   "firstLine": 3971,
+   "firstLine": 4022,
    "lines": 122
   },
   {
    "file": "catalog-paging.part",
-   "firstLine": 4093,
-   "lines": 413
+   "firstLine": 4144,
+   "lines": 453
   },
   {
    "file": "decoded-thumbnail-cache-keyed-by-path-mt.part",
-   "firstLine": 4506,
-   "lines": 469
+   "firstLine": 4597,
+   "lines": 472
   },
   {
    "file": "star-ratings-built-then-switched-off-use.part",
-   "firstLine": 4975,
-   "lines": 174
-  },
-  {
-   "file": "options-for-a-select-populated-with-the.part",
-   "firstLine": 5149,
-   "lines": 8
+   "firstLine": 5069,
+   "lines": 175
   },
   {
    "file": "base64-json-helpers-for-the-edit-recipe.part",
-   "firstLine": 5157,
+   "firstLine": 5244,
    "lines": 14
   },
   {
    "file": "single-flight-latest-wins-without-this-c.part",
-   "firstLine": 5171,
+   "firstLine": 5258,
    "lines": 21
   },
   {
    "file": "photo-reveal-frame-first-transition-when.part",
-   "firstLine": 5192,
-   "lines": 302
+   "firstLine": 5279,
+   "lines": 305
   },
   {
    "file": "reveal-lab-live-tuning-panel-for-the-tra.part",
-   "firstLine": 5494,
-   "lines": 890
+   "firstLine": 5584,
+   "lines": 931
   },
   {
    "file": "auto-persist-any-edit-to-a-library-opene.part",
-   "firstLine": 6384,
+   "firstLine": 6515,
    "lines": 14
   },
   {
    "file": "refresh-a-card-s-grid-thumbnail-from-the.part",
-   "firstLine": 6398,
-   "lines": 164
+   "firstLine": 6529,
+   "lines": 170
   },
   {
    "file": "folder-tree.part",
-   "firstLine": 6562,
+   "firstLine": 6699,
    "lines": 63
   },
   {
    "file": "grid.part",
-   "firstLine": 6625,
-   "lines": 42
+   "firstLine": 6762,
+   "lines": 77
   },
   {
    "file": "c2-duplicate-detection-perceptual-hash-c.part",
-   "firstLine": 6667,
+   "firstLine": 6839,
    "lines": 159
   },
   {
    "file": "c3-google-photos-synced-badge.part",
-   "firstLine": 6826,
+   "firstLine": 6998,
    "lines": 37
   },
   {
    "file": "scroll-position-persistence.part",
-   "firstLine": 6863,
-   "lines": 385
+   "firstLine": 7035,
+   "lines": 435
   },
   {
    "file": "sort.part",
-   "firstLine": 7248,
+   "firstLine": 7470,
    "lines": 128
   },
   {
    "file": "flag-mutation-factored-so-both-the-per-c.part",
-   "firstLine": 7376,
-   "lines": 151
+   "firstLine": 7598,
+   "lines": 197
   },
   {
    "file": "lightroom-edit-in-handoff.part",
-   "firstLine": 7527,
+   "firstLine": 7795,
    "lines": 121
   },
   {
    "file": "multi-select-cmd-ctrl-toggles-one-card-s.part",
-   "firstLine": 7648,
+   "firstLine": 7916,
    "lines": 138
   },
   {
    "file": "roadmap-r13-part-2-astro-stacking-a-tiny.part",
-   "firstLine": 7786,
+   "firstLine": 8054,
    "lines": 30
   },
   {
    "file": "roadmap-r13-part-1-collage-a-small-fixed.part",
-   "firstLine": 7816,
+   "firstLine": 8084,
    "lines": 775
   },
   {
    "file": "neighbour-warm-up-after-a-photo-has-been.part",
-   "firstLine": 8591,
-   "lines": 55
+   "firstLine": 8859,
+   "lines": 60
   },
   {
    "file": "background-preview-building-lightroom-s.part",
-   "firstLine": 8646,
+   "firstLine": 8919,
    "lines": 212
   },
   {
    "file": "shared-edit-recipe-actions.part",
-   "firstLine": 8858,
+   "firstLine": 9131,
    "lines": 253
   },
   {
    "file": "rotate-flip-on-stored-recipes-unopened-p.part",
-   "firstLine": 9111,
-   "lines": 200
+   "firstLine": 9384,
+   "lines": 201
   },
   {
    "file": "chr-188-option-drag-a-thumbnail-or-the-w.part",
-   "firstLine": 9311,
-   "lines": 905
+   "firstLine": 9585,
+   "lines": 913
   },
   {
    "file": "grid-title-see-lib-grid-title.part",
-   "firstLine": 10216,
-   "lines": 690
+   "firstLine": 10498,
+   "lines": 699
   },
   {
    "file": "c1-compare-pair-mode.part",
-   "firstLine": 10906,
+   "firstLine": 11197,
    "lines": 592
   },
   {
    "file": "cull-sources.part",
-   "firstLine": 11498,
+   "firstLine": 11789,
    "lines": 117
   },
   {
    "file": "pre-draw-render-views-the-user-is-about.part",
-   "firstLine": 11615,
+   "firstLine": 11906,
    "lines": 210
   },
   {
    "file": "roadmap-12-saved-filter-sort-views.part",
-   "firstLine": 11825,
+   "firstLine": 12116,
    "lines": 297
   },
   {
    "file": "wiring.part",
-   "firstLine": 12122,
-   "lines": 256
+   "firstLine": 12413,
+   "lines": 242
   },
   {
    "file": "quick-look-space.part",
-   "firstLine": 12378,
-   "lines": 674
+   "firstLine": 12655,
+   "lines": 686
   },
   {
    "file": "edited-look-previews-for-quick-look-spac.part",
-   "firstLine": 13052,
+   "firstLine": 13341,
    "lines": 134
   },
   {
    "file": "edited-looks-on-grid-cards.part",
-   "firstLine": 13186,
+   "firstLine": 13475,
    "lines": 137
   },
   {
    "file": "filters-panel-toggle-button-active-filte.part",
-   "firstLine": 13323,
-   "lines": 188
+   "firstLine": 13612,
+   "lines": 196
   },
   {
    "file": "view-options-view-mode-sort-thumb-size-m.part",
-   "firstLine": 13511,
+   "firstLine": 13808,
    "lines": 69
   },
   {
    "file": "sort-pill-popover-design-transplant-libr.part",
-   "firstLine": 13580,
+   "firstLine": 13877,
    "lines": 76
   },
   {
    "file": "gear-view-menu-popover-design-transplant.part",
-   "firstLine": 13656,
+   "firstLine": 13953,
    "lines": 137
   },
   {
    "file": "all-fx-export-design-transplant-library.part",
-   "firstLine": 13793,
+   "firstLine": 14090,
    "lines": 23
   },
   {
    "file": "top-bar-icon-only-collapse-in-full-mode.part",
-   "firstLine": 13816,
+   "firstLine": 14113,
    "lines": 18
   },
   {
    "file": "deskx-only-same-width-threshold-fold-as.part",
-   "firstLine": 13834,
-   "lines": 49
+   "firstLine": 14131,
+   "lines": 65
   },
   {
    "file": "docked-filmstrip-library-develop-tabs-ic.part",
-   "firstLine": 13883,
+   "firstLine": 14196,
    "lines": 29
   },
   {
    "file": "sidebar-drag-resize-design-transplant-li.part",
-   "firstLine": 13912,
+   "firstLine": 14225,
    "lines": 35
   },
   {
    "file": "docked-filmstrip-drag-resize-deskx-not-f.part",
-   "firstLine": 13947,
+   "firstLine": 14260,
    "lines": 217
   },
   {
    "file": "list-view-column-widths-drag-handles-per.part",
-   "firstLine": 14164,
+   "firstLine": 14477,
    "lines": 150
   },
   {
    "file": "drk-style-sidebar-smart-collections-abov.part",
-   "firstLine": 14314,
+   "firstLine": 14627,
    "lines": 14
   },
   {
    "file": "catalog-all-photos-library-catalog-plan.part",
-   "firstLine": 14328,
+   "firstLine": 14641,
    "lines": 20
   },
   {
    "file": "collapsible-top-level-sidebar-sections-c.part",
-   "firstLine": 14348,
+   "firstLine": 14661,
    "lines": 762
   },
   {
    "file": "people-editor-for-selected-photos-grid-r.part",
-   "firstLine": 15110,
+   "firstLine": 15423,
    "lines": 145
   },
   {
    "file": "people-pets-grid-click-the-sidebar-secti.part",
-   "firstLine": 15255,
+   "firstLine": 15568,
    "lines": 73
   },
   {
    "file": "review-mode-people-pets-wireframes-scree.part",
-   "firstLine": 15328,
-   "lines": 789
+   "firstLine": 15641,
+   "lines": 800
   },
   {
    "file": "guaranteed-offline-tier-hq-offline-last.part",
-   "firstLine": 16117,
+   "firstLine": 16441,
    "lines": 152
   },
   {
    "file": "activity-indicator.part",
-   "firstLine": 16269,
-   "lines": 722
+   "firstLine": 16593,
+   "lines": 719
   },
   {
    "file": "n3-3-shared-blocking-wait-modal-the-fall.part",
-   "firstLine": 16991,
-   "lines": 245
+   "firstLine": 17312,
+   "lines": 248
   },
   {
    "file": "devices-card-import-ingest-rs.part",
-   "firstLine": 17236,
-   "lines": 650
+   "firstLine": 17560,
+   "lines": 651
   },
   {
    "file": "cloud-sources-approved-wireframe-adobe-l.part",
-   "firstLine": 17886,
+   "firstLine": 18211,
    "lines": 276
   },
   {
    "file": "albums-user-made-collections-that-link-t.part",
-   "firstLine": 18162,
+   "firstLine": 18487,
    "lines": 582
   },
   {
    "file": "marquee-drag-rectangle-multi-select-over.part",
-   "firstLine": 18744,
+   "firstLine": 19069,
    "lines": 402
   },
   {
    "file": "deskx-home-screen-the-app-opens-to-the-f.part",
-   "firstLine": 19146,
+   "firstLine": 19471,
    "lines": 79
   },
   {
    "file": "photo-preview-chr-224-wall-chr-210-drift.part",
-   "firstLine": 19225,
+   "firstLine": 19550,
    "lines": 293
   }
  ]

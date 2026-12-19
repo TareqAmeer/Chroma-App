@@ -4295,4 +4295,40 @@ mod tests {
         assert_eq!(name, "shot_0001.jpg", "catalog row keeps its id and gets the new name");
         std::fs::remove_dir_all(&dir).ok();
     }
+
+    /// Card-import duplicate lookup answers from indexed catalog rows (no destination walk), only
+    /// for a walked root, and re-verifies hits on disk.
+    #[test]
+    fn known_files_in_dir_answers_from_the_catalog_and_falls_back_when_unscanned() {
+        let dir = std::env::temp_dir().join(format!("cs_catalog_{}_{}", std::process::id(), gen_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("catalog.db");
+        let state = CatalogState {
+            conn: Mutex::new(open_and_migrate(&db_path).unwrap()),
+            read_conn: Mutex::new(open_and_migrate(&db_path).unwrap()),
+            cancel: AtomicBool::new(false),
+            hq_offline_active: AtomicBool::new(false),
+            ai_worker: Mutex::new(None),
+        };
+        let photos = scratch_photos_dir("known_files");
+        std::fs::create_dir_all(photos.join("2026-12-16")).unwrap();
+        std::fs::write(photos.join("2026-12-16/A.RW2"), vec![1u8; 300]).unwrap();
+        std::fs::write(photos.join("2026-12-16/B.RW2"), vec![2u8; 400]).unwrap();
+        std::fs::write(photos.join("2026-12-16/C.RW2"), vec![3u8; 500]).unwrap();
+        let root = add_root_run(&state.conn.lock().unwrap(), &photos.to_string_lossy(), None).unwrap();
+        let names: std::collections::HashSet<String> = ["a.rw2".to_string()].into();
+        let sizes: std::collections::HashSet<u64> = [400u64].into();
+        // Root registered but never walked: no answer, so the caller walks the filesystem.
+        assert!(known_files_in_dir(&state, &photos, &names, &sizes).is_none());
+        scan_run_scoped(&state, Some(root.volume_id), &mut |_| {}, &AtomicBool::new(false)).unwrap();
+        let mut hits = known_files_in_dir(&state, &photos.join("2026-12-16"), &names, &sizes).unwrap();
+        hits.sort();
+        let got: Vec<(String, u64)> = hits.iter().map(|(_, n, s)| (n.clone(), *s)).collect();
+        assert_eq!(got, vec![("a.rw2".into(), 300), ("b.rw2".into(), 400)], "name hit + size hit, C excluded");
+        // A row whose file vanished is dropped by the on-disk re-check.
+        std::fs::remove_file(photos.join("2026-12-16/B.RW2")).unwrap();
+        assert_eq!(known_files_in_dir(&state, &photos, &names, &sizes).unwrap().len(), 1);
+        // Outside any catalogued root: fall back.
+        assert!(known_files_in_dir(&state, &std::env::temp_dir(), &names, &sizes).is_none());
+    }
 }

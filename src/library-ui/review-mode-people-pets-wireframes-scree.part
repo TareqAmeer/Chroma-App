@@ -551,6 +551,9 @@
   // actually exists — calling firstPaintReady() from here instead would just resolve instantly
   // (nothing queued yet) and be no fix at all.
   let _catalogBgPending = false;
+  // Set after an import copies new files into an already-scanned root: the once-per-session scan
+  // dedupe above would otherwise skip the rescan, and the catalog-backed grid never showed them.
+  let _catalogRescanNext = false;
   function catalogRegisterFolder(path) {
     // 'browse' (set by Choose folder / drop / recent-folder jump) makes the new root transient:
     // it replaces the previous browsed root and is only kept via the storage menu's "Keep in library".
@@ -558,7 +561,8 @@
     return invoke('catalog_add_root', { path, kind })
       .then((root) => {
         if (!root) return null;
-        const needsScan = !_catalogScannedRoots.has(root.id);
+        const needsScan = _catalogRescanNext || !_catalogScannedRoots.has(root.id);
+        _catalogRescanNext = false;
         if (needsScan) _catalogScannedRoots.add(root.id);
         // L1: resolves as soon as the root is registered (cheap). The scan is returned UN-awaited as
         // `scan` (null when this root was already scanned this session) so openFolder can paint

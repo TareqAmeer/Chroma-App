@@ -438,6 +438,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
         CREATE INDEX IF NOT EXISTS ix_photos_iso      ON photos(iso);
         CREATE INDEX IF NOT EXISTS ix_photos_kind     ON photos(kind);
         CREATE INDEX IF NOT EXISTS ix_photos_name     ON photos(name_lc);
+        CREATE INDEX IF NOT EXISTS ix_photos_size     ON photos(size);
         CREATE INDEX IF NOT EXISTS ix_photos_present  ON photos(present, volume_id);
         CREATE INDEX IF NOT EXISTS ix_photos_phash    ON photos(phash);
         CREATE INDEX IF NOT EXISTS ix_photos_blurry   ON photos(blurry);
@@ -1679,6 +1680,77 @@ pub struct ScanResult {
     pub added: usize,
     pub marked_absent: usize,
 }
+
+/// Test/bench helper: a CatalogState over an existing DB file.
+#[cfg(test)]
+pub(crate) fn test_state_for(db_path: &Path) -> CatalogState {
+    CatalogState {
+        conn: Mutex::new(open_and_migrate(db_path).unwrap()),
+        read_conn: Mutex::new(open_and_migrate(db_path).unwrap()),
+        cancel: AtomicBool::new(false),
+        hq_offline_active: AtomicBool::new(false),
+        ai_worker: Mutex::new(None),
+    }
+}
+
+/// Indexed duplicate lookup for card import: catalog rows under `dest` whose name or size equals
+/// one of the selected files', as `(absolute path, lowercase name, size)`. This replaces walking
+/// and stat-ing the whole destination tree (27 s for 59k files on an exFAT drive) with two indexed
+/// queries plus one stat per hit. Returns `None` — caller falls back to the filesystem walk —
+/// unless `dest` sits inside a root that has completed a walk, so an unscanned folder is never
+/// treated as empty. Hits are re-checked on disk (exists, same size), so a stale row can only make
+/// a duplicate go undetected, never invent one.
+pub fn known_files_in_dir(
+    state: &CatalogState,
+    dest: &Path,
+    names: &std::collections::HashSet<String>,
+    sizes: &std::collections::HashSet<u64>,
+) -> Option<Vec<(PathBuf, String, u64)>> {
+    let canon = dunce::canonicalize(dest).ok()?;
+    let conn = state.read_conn.lock().ok()?;
+    // Same volume/rel_path derivation as add_root_run, so the strings agree with stored rows.
+    let (uuid, mount, is_local) = volume_identity(&canon);
+    let volume_id: i64 = conn.query_row("SELECT id FROM volumes WHERE uuid = ?1", params![uuid], |r| r.get(0)).ok()?;
+    let canon_str = canon.to_string_lossy().into_owned();
+    let rel = canon_str.strip_prefix(&mount).unwrap_or(&canon_str).trim_start_matches(['/', '\\']).replace('\\', "/");
+    let roots: Vec<(i64, String)> = conn
+        .prepare("SELECT id, rel_path FROM roots WHERE volume_id = ?1").ok()?
+        .query_map(params![volume_id], |r| Ok((r.get(0)?, r.get(1)?))).ok()?
+        .flatten().collect();
+    let covered = roots.iter().any(|(id, root)| {
+        let inside = root.is_empty() || rel == *root || rel.starts_with(&format!("{root}/"));
+        inside && conn.query_row("SELECT 1 FROM walked_dirs WHERE root_id = ?1 LIMIT 1", params![id], |_| Ok(())).is_ok()
+    });
+    if !covered { return None; }
+    let prefix = if rel.is_empty() { String::new() } else { format!("{rel}/") };
+    let mut hits: std::collections::HashMap<String, (String, u64)> = std::collections::HashMap::new();
+    let names: Vec<&String> = names.iter().collect();
+    let sizes: Vec<u64> = sizes.iter().copied().collect();
+    for chunk in names.chunks(400) {
+        let marks = vec!["?"; chunk.len()].join(",");
+        let sql = format!("SELECT rel_path, name_lc, size FROM photos WHERE volume_id = ? AND present = 1 AND name_lc IN ({marks})");
+        let mut st = conn.prepare(&sql).ok()?;
+        let mut args: Vec<rusqlite::types::Value> = vec![volume_id.into()];
+        args.extend(chunk.iter().map(|n| rusqlite::types::Value::from((*n).clone())));
+        let rows = st.query_map(rusqlite::params_from_iter(args), |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))).ok()?;
+        for (p, n, sz) in rows.flatten() { if p.starts_with(&prefix) { hits.insert(p, (n, sz as u64)); } }
+    }
+    for chunk in sizes.chunks(400) {
+        let marks = vec!["?"; chunk.len()].join(",");
+        let sql = format!("SELECT rel_path, name_lc, size FROM photos WHERE volume_id = ? AND present = 1 AND size IN ({marks})");
+        let mut st = conn.prepare(&sql).ok()?;
+        let mut args: Vec<rusqlite::types::Value> = vec![volume_id.into()];
+        args.extend(chunk.iter().map(|n| rusqlite::types::Value::from(*n as i64)));
+        let rows = st.query_map(rusqlite::params_from_iter(args), |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, i64>(2)?))).ok()?;
+        for (p, n, sz) in rows.flatten() { if p.starts_with(&prefix) { hits.insert(p, (n, sz as u64)); } }
+    }
+    drop(conn);
+    Some(hits.into_iter().filter_map(|(p, (n, sz))| {
+        let abs = PathBuf::from(abs_path(&mount, is_local, &p));
+        (std::fs::metadata(&abs).ok()?.len() == sz).then_some((abs, n, sz))
+    }).collect())
+}
+
 
 #[cfg_attr(not(test), allow(dead_code))]
 /// Walks every root on `volume_id` (or every root, if `None`), upserts what it finds, then
@@ -14635,5 +14707,41 @@ mod tests {
         let name: String = conn.query_row("SELECT name FROM photos WHERE id=?1", params![id_a], |r| r.get(0)).unwrap();
         assert_eq!(name, "shot_0001.jpg", "catalog row keeps its id and gets the new name");
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Card-import duplicate lookup answers from indexed catalog rows (no destination walk), only
+    /// for a walked root, and re-verifies hits on disk.
+    #[test]
+    fn known_files_in_dir_answers_from_the_catalog_and_falls_back_when_unscanned() {
+        let dir = std::env::temp_dir().join(format!("cs_catalog_{}_{}", std::process::id(), gen_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("catalog.db");
+        let state = CatalogState {
+            conn: Mutex::new(open_and_migrate(&db_path).unwrap()),
+            read_conn: Mutex::new(open_and_migrate(&db_path).unwrap()),
+            cancel: AtomicBool::new(false),
+            hq_offline_active: AtomicBool::new(false),
+            ai_worker: Mutex::new(None),
+        };
+        let photos = scratch_photos_dir("known_files");
+        std::fs::create_dir_all(photos.join("2026-12-16")).unwrap();
+        std::fs::write(photos.join("2026-12-16/A.RW2"), vec![1u8; 300]).unwrap();
+        std::fs::write(photos.join("2026-12-16/B.RW2"), vec![2u8; 400]).unwrap();
+        std::fs::write(photos.join("2026-12-16/C.RW2"), vec![3u8; 500]).unwrap();
+        let root = add_root_run(&state.conn.lock().unwrap(), &photos.to_string_lossy(), None).unwrap();
+        let names: std::collections::HashSet<String> = ["a.rw2".to_string()].into();
+        let sizes: std::collections::HashSet<u64> = [400u64].into();
+        // Root registered but never walked: no answer, so the caller walks the filesystem.
+        assert!(known_files_in_dir(&state, &photos, &names, &sizes).is_none());
+        scan_run_scoped(&state, Some(root.volume_id), &mut |_| {}, &AtomicBool::new(false)).unwrap();
+        let mut hits = known_files_in_dir(&state, &photos.join("2026-12-16"), &names, &sizes).unwrap();
+        hits.sort();
+        let got: Vec<(String, u64)> = hits.iter().map(|(_, n, s)| (n.clone(), *s)).collect();
+        assert_eq!(got, vec![("a.rw2".into(), 300), ("b.rw2".into(), 400)], "name hit + size hit, C excluded");
+        // A row whose file vanished is dropped by the on-disk re-check.
+        std::fs::remove_file(photos.join("2026-12-16/B.RW2")).unwrap();
+        assert_eq!(known_files_in_dir(&state, &photos, &names, &sizes).unwrap().len(), 1);
+        // Outside any catalogued root: fall back.
+        assert!(known_files_in_dir(&state, &std::env::temp_dir(), &names, &sizes).is_none());
     }
 }

@@ -171,3 +171,4 @@
     sidecarRepaint(path);
     return sidecarWriteSoon(path, cur, opts && opts.immediate);
   }
+

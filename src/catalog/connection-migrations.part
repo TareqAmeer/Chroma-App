@@ -277,6 +277,7 @@ fn migrate(conn: &Connection) -> rusqlite::Result<()> {
         CREATE INDEX IF NOT EXISTS ix_photos_iso      ON photos(iso);
         CREATE INDEX IF NOT EXISTS ix_photos_kind     ON photos(kind);
         CREATE INDEX IF NOT EXISTS ix_photos_name     ON photos(name_lc);
+        CREATE INDEX IF NOT EXISTS ix_photos_size     ON photos(size);
         CREATE INDEX IF NOT EXISTS ix_photos_present  ON photos(present, volume_id);
         CREATE INDEX IF NOT EXISTS ix_photos_phash    ON photos(phash);
         CREATE INDEX IF NOT EXISTS ix_photos_blurry   ON photos(blurry);
