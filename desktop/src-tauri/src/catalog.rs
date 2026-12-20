@@ -14958,6 +14958,8 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
+// ── Import duplicate lookup + incremental indexing tests ────────────────────────────────
+
     /// Card-import duplicate lookup answers from indexed catalog rows (no destination walk), only
     /// for a walked root, and re-verifies hits on disk.
     #[test]

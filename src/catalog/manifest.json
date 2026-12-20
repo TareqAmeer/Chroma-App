@@ -32,7 +32,8 @@
   "rebuild.part",
   "delete.part",
   "stacking.part",
-  "keyword-tree.part"
+  "keyword-tree.part",
+  "import-duplicate-lookup-incremental-inde.part"
  ],
  "info": [
   {
@@ -188,7 +189,12 @@
   {
    "file": "keyword-tree.part",
    "firstLine": 10663,
-   "lines": 4375
+   "lines": 4298
+  },
+  {
+   "file": "import-duplicate-lookup-incremental-inde.part",
+   "firstLine": 14961,
+   "lines": 79
   }
  ]
 }
