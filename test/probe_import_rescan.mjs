@@ -7,4 +7,6 @@ need(/if \(res\.copied > 0\) await catalogQuickIndex\([^\n]*\n\s*await importDro
 need(/listen\('tauri:\/\/focus', onAppFocus\)/, 'window focus does not quick-index (Finder copies)');
 need(/if \(!window\._lastCatalogRegisterPromise\) \{[\s\S]{0,900}?catalogQuickIndex\(\)/, 'launch on a restored view does not index');
 need(/listen\('catalog-changed'/, 'view is not refreshed after metadata for new photos');
+need(/data-catalog="added"[\s\S]{0,300}Recently added/, 'no Recently added row next to Recents');
+need(/recentlyAdded: scope === 'added'/, 'Recently added scope not sent to the catalog');
 console.log('PASS');

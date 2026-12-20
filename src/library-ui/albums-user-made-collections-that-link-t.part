@@ -303,7 +303,11 @@
       <div class="lib-coll-row${state.source === c.name ? ' on' : ''}" data-coll="${c.name}" role="button" tabindex="0">
         <span class="lib-coll-ic">${c.icon}</span><span class="lib-coll-lb">${c.label}</span>
         <span class="lib-coll-count">${collectionCounts[c.name] ?? ''}</span>
-      </div>`).join('') + reviewRowHtml() + facesPendingRowHtml() + dropWaitingRowHtml() + rawVideoShortcutRows();
+      </div>` + (c.name === 'recents' ? `
+      <div class="lib-coll-row${state.source === 'catalog' && state.catalogScope === 'added' ? ' on' : ''}" data-catalog="added" role="button" tabindex="0" title="Photos added to the library in the last 30 days, newest first">
+        <span class="lib-coll-ic">${ic('image', 14)}</span><span class="lib-coll-lb">Recently added</span>
+        <span class="lib-coll-count">${fmtN(catalogCounts.recently_added ?? '')}</span>
+      </div>` : '')).join('') + reviewRowHtml() + facesPendingRowHtml() + dropWaitingRowHtml() + rawVideoShortcutRows();
     // Sidebar section order (UI_SPEC.md wireframe order): All Photos (catalogSectionHtml) →
     // By Date (dateSectionHtml, its own top-level section) → Collections → People & Pets →
     // Albums → Drives → Devices → Folders → Cloud. Each section function supplies its OWN

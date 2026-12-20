@@ -1909,7 +1909,9 @@ fn index_root_changes(src: &ConnSrc, root_id: i64, volume_id: i64, mount: &Path,
                      VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,-1,?11,1)
                      ON CONFLICT(volume_id, rel_path) DO UPDATE SET
                         size = excluded.size, mtime = excluded.mtime,
-                        sidecar_mtime = excluded.sidecar_mtime, present = 1",
+                        sidecar_mtime = excluded.sidecar_mtime,
+                        added = CASE WHEN photos.present = 0 THEN excluded.added ELSE photos.added END,
+                        present = 1",
                     params![volume_id, f.rel_path, f.rel_dir, f.name, f.name.to_lowercase(), f.ext, f.kind,
                         f.size as i64, f.mtime as i64, f.sidecar_mtime as i64, now_secs() as i64],
                 )
@@ -2200,6 +2202,7 @@ fn scan_run_impl(
                          ON CONFLICT(volume_id, rel_path) DO UPDATE SET
                             size = excluded.size, mtime = excluded.mtime,
                             sidecar_mtime = excluded.sidecar_mtime,
+                            added = CASE WHEN photos.present = 0 THEN excluded.added ELSE photos.added END,
                             scan_gen = excluded.scan_gen, present = 1",
                         params![
                             volume_id,
@@ -7979,6 +7982,10 @@ pub struct CatalogQuery {
     /// posture as phash duplicate clustering: flag for the user, never auto-act.
     #[serde(default)]
     pub blurry_only: bool,
+    /// "Recently added" scope: only rows added to the catalog in the last RECENTLY_ADDED_DAYS,
+    /// newest first (import, drag-and-drop, Finder copy or folder scan alike).
+    #[serde(default)]
+    pub recently_added: bool,
     /// When set, ignore every other filter and return exactly the present members of this ONE
     /// stack (leader first, then derivatives newest-first) — the "expand in place" behavior a
     /// stack's badge triggers. Takes a leader's `photos.id` (== that stack's `stack_id`).
@@ -8075,6 +8082,7 @@ pub struct FolderScope {
 impl Default for CatalogQuery {
     fn default() -> Self {
         CatalogQuery {
+            recently_added: false,
             kind: None, text: None, include_offline: true, limit: None, smart_album_id: None, year: None, month: None, day: None,
             no_date: false, blurry_only: false, expand_stack: None, keywords: Vec::new(), person_id: None, photo_ids: None,
             folder: None, camera: None, lens: None, iso: None, faces: None,
@@ -8246,6 +8254,9 @@ pub fn query_run(conn: &Connection, q: CatalogQuery) -> Result<CatalogPage, Stri
         }
         // Date-browser scope. `month`/`day` are meaningless without `year` (there's no "every
         // March" cross-year view in this design), so they're only applied once year is set.
+        if q.recently_added {
+            where_parts.push(format!("p.added >= {}", recently_added_cutoff()));
+        }
         if q.blurry_only {
             // Excludes anything the user already dismissed via catalog_dismiss_review — a
             // "Not blurry" click that still shows the photo on the very next visit would read
@@ -8323,6 +8334,8 @@ pub fn query_run(conn: &Connection, q: CatalogQuery) -> Result<CatalogPage, Stri
     // subqueries are harmless but unused by the frontend there (see `stack_n: 0` override below).
     let order_by = if q.expand_stack.is_some() {
         "ORDER BY (p.id != p.stack_id) ASC, p.mtime DESC"
+    } else if q.recently_added {
+        "ORDER BY p.added DESC, p.captured DESC, p.mtime DESC"
     } else {
         "ORDER BY p.captured DESC, p.mtime DESC"
     };
@@ -8445,8 +8458,17 @@ pub fn catalog_counts(state: tauri::State<CatalogState>) -> Result<std::collecti
 /// plain `&Connection` is testable without standing up a `tauri::State`, which is what lets
 /// `query_run_faces_filter_matches_catalog_counts_predicate_exactly` assert the two functions
 /// agree instead of just trusting they were written to match.
+const RECENTLY_ADDED_DAYS: i64 = 30;
+fn recently_added_cutoff() -> i64 {
+    now_secs() as i64 - RECENTLY_ADDED_DAYS * 86_400
+}
+
 pub fn catalog_counts_run(conn: &Connection) -> Result<std::collections::HashMap<String, u64>, String> {
     let mut m = std::collections::HashMap::new();
+    let added: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM photos WHERE present = 1 AND (stack_id IS NULL OR stack_id = id) AND added >= ?1",
+        params![recently_added_cutoff()], |r| r.get(0)).map_err(|e| e.to_string())?;
+    m.insert("recently_added".to_string(), added as u64);
     // `(stack_id IS NULL OR stack_id = id)` matches query_run's own grouped-view predicate — the
     // "All Photos" row must count exactly what the grid shows when you click it (top-level
     // leaders/unstacked photos only), not every stacked derivative underneath (see
@@ -15034,5 +15056,29 @@ mod tests {
         std::fs::remove_dir_all(photos.join("2026-12-19")).unwrap();
         std::fs::remove_file(photos.join("old/a.jpg")).unwrap();
         assert_eq!(index_changed_dirs(&state, None).unwrap().marked_absent, 2);
+    }
+
+    #[test]
+    fn recently_added_lists_new_and_returning_files_newest_first() {
+        let dir = std::env::temp_dir().join(format!("cs_catalog_{}_{}", std::process::id(), gen_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let state = test_state_for(&dir.join("catalog.db"));
+        let photos = scratch_photos_dir("recently_added");
+        std::fs::write(photos.join("old.jpg"), b"o").unwrap();
+        std::fs::write(photos.join("back.jpg"), b"b").unwrap();
+        let root = add_root_run(&state.conn.lock().unwrap(), &photos.to_string_lossy(), None).unwrap();
+        scan_run_scoped(&state, Some(root.volume_id), &mut |_| {}, &AtomicBool::new(false)).unwrap();
+        state.conn.lock().unwrap().execute("UPDATE photos SET added = 1000", []).unwrap();
+        std::fs::remove_file(photos.join("back.jpg")).unwrap();
+        index_changed_dirs(&state, None).unwrap();
+        std::fs::write(photos.join("back.jpg"), b"b").unwrap();
+        std::fs::write(photos.join("dropped.jpg"), b"d").unwrap();
+        index_changed_dirs(&state, None).unwrap();
+        let conn = state.conn.lock().unwrap();
+        let q: CatalogQuery = serde_json::from_value(serde_json::json!({ "recentlyAdded": true, "includeOffline": true })).unwrap();
+        let mut names: Vec<String> = query_run(&conn, q).unwrap().entries.iter().map(|e| e.name.clone()).collect();
+        names.sort();
+        assert_eq!(names, vec!["back.jpg", "dropped.jpg"]);
+        assert_eq!(catalog_counts_run(&conn).unwrap()["recently_added"], 2);
     }
 }

@@ -92,6 +92,10 @@ pub struct CatalogQuery {
     /// posture as phash duplicate clustering: flag for the user, never auto-act.
     #[serde(default)]
     pub blurry_only: bool,
+    /// "Recently added" scope: only rows added to the catalog in the last RECENTLY_ADDED_DAYS,
+    /// newest first (import, drag-and-drop, Finder copy or folder scan alike).
+    #[serde(default)]
+    pub recently_added: bool,
     /// When set, ignore every other filter and return exactly the present members of this ONE
     /// stack (leader first, then derivatives newest-first) — the "expand in place" behavior a
     /// stack's badge triggers. Takes a leader's `photos.id` (== that stack's `stack_id`).
@@ -188,6 +192,7 @@ pub struct FolderScope {
 impl Default for CatalogQuery {
     fn default() -> Self {
         CatalogQuery {
+            recently_added: false,
             kind: None, text: None, include_offline: true, limit: None, smart_album_id: None, year: None, month: None, day: None,
             no_date: false, blurry_only: false, expand_stack: None, keywords: Vec::new(), person_id: None, photo_ids: None,
             folder: None, camera: None, lens: None, iso: None, faces: None,
@@ -359,6 +364,9 @@ pub fn query_run(conn: &Connection, q: CatalogQuery) -> Result<CatalogPage, Stri
         }
         // Date-browser scope. `month`/`day` are meaningless without `year` (there's no "every
         // March" cross-year view in this design), so they're only applied once year is set.
+        if q.recently_added {
+            where_parts.push(format!("p.added >= {}", recently_added_cutoff()));
+        }
         if q.blurry_only {
             // Excludes anything the user already dismissed via catalog_dismiss_review — a
             // "Not blurry" click that still shows the photo on the very next visit would read
@@ -436,6 +444,8 @@ pub fn query_run(conn: &Connection, q: CatalogQuery) -> Result<CatalogPage, Stri
     // subqueries are harmless but unused by the frontend there (see `stack_n: 0` override below).
     let order_by = if q.expand_stack.is_some() {
         "ORDER BY (p.id != p.stack_id) ASC, p.mtime DESC"
+    } else if q.recently_added {
+        "ORDER BY p.added DESC, p.captured DESC, p.mtime DESC"
     } else {
         "ORDER BY p.captured DESC, p.mtime DESC"
     };
@@ -558,8 +568,17 @@ pub fn catalog_counts(state: tauri::State<CatalogState>) -> Result<std::collecti
 /// plain `&Connection` is testable without standing up a `tauri::State`, which is what lets
 /// `query_run_faces_filter_matches_catalog_counts_predicate_exactly` assert the two functions
 /// agree instead of just trusting they were written to match.
+const RECENTLY_ADDED_DAYS: i64 = 30;
+fn recently_added_cutoff() -> i64 {
+    now_secs() as i64 - RECENTLY_ADDED_DAYS * 86_400
+}
+
 pub fn catalog_counts_run(conn: &Connection) -> Result<std::collections::HashMap<String, u64>, String> {
     let mut m = std::collections::HashMap::new();
+    let added: i64 = conn.query_row(
+        "SELECT COUNT(*) FROM photos WHERE present = 1 AND (stack_id IS NULL OR stack_id = id) AND added >= ?1",
+        params![recently_added_cutoff()], |r| r.get(0)).map_err(|e| e.to_string())?;
+    m.insert("recently_added".to_string(), added as u64);
     // `(stack_id IS NULL OR stack_id = id)` matches query_run's own grouped-view predicate — the
     // "All Photos" row must count exactly what the grid shows when you click it (top-level
     // leaders/unstacked photos only), not every stacked derivative underneath (see

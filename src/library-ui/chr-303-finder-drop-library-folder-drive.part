@@ -72,6 +72,7 @@
     if (r.copied.length) await indexDroppedDest([...new Set(r.copied.map(([, d]) => dropDirOf(d)))]);
     if (r.staged.length) {
       await refreshDropQueue();
+      if (dropQueue.staging_dir) await catalogQuickIndex([dropQueue.staging_dir]);
       if (!r.copied.length && dropQueue.staging_dir) await openFolder(dropQueue.staging_dir);
     }
   }

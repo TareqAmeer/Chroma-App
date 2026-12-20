@@ -479,7 +479,9 @@ fn index_root_changes(src: &ConnSrc, root_id: i64, volume_id: i64, mount: &Path,
                      VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,-1,?11,1)
                      ON CONFLICT(volume_id, rel_path) DO UPDATE SET
                         size = excluded.size, mtime = excluded.mtime,
-                        sidecar_mtime = excluded.sidecar_mtime, present = 1",
+                        sidecar_mtime = excluded.sidecar_mtime,
+                        added = CASE WHEN photos.present = 0 THEN excluded.added ELSE photos.added END,
+                        present = 1",
                     params![volume_id, f.rel_path, f.rel_dir, f.name, f.name.to_lowercase(), f.ext, f.kind,
                         f.size as i64, f.mtime as i64, f.sidecar_mtime as i64, now_secs() as i64],
                 )
@@ -770,6 +772,7 @@ fn scan_run_impl(
                          ON CONFLICT(volume_id, rel_path) DO UPDATE SET
                             size = excluded.size, mtime = excluded.mtime,
                             sidecar_mtime = excluded.sidecar_mtime,
+                            added = CASE WHEN photos.present = 0 THEN excluded.added ELSE photos.added END,
                             scan_gen = excluded.scan_gen, present = 1",
                         params![
                             volume_id,

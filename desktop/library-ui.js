@@ -3897,6 +3897,7 @@
     if (r.copied.length) await indexDroppedDest([...new Set(r.copied.map(([, d]) => dropDirOf(d)))]);
     if (r.staged.length) {
       await refreshDropQueue();
+      if (dropQueue.staging_dir) await catalogQuickIndex([dropQueue.staging_dir]);
       if (!r.copied.length && dropQueue.staging_dir) await openFolder(dropQueue.staging_dir);
     }
   }
@@ -7527,6 +7528,9 @@
     }
   }
   function sortEntries(list) {
+    // "Recently added" arrives newest-added first from the catalog; the default date sort would
+    // reorder it by capture date. Any other sort the user picks still applies.
+    if (state.source === 'catalog' && state.catalogScope === 'added' && state.sortBy === 'date') return list;
     const dir = state.sortDir === 'desc' ? -1 : 1;
     // Decorate-sort: compute each entry's sort key once up front instead of re-deriving it
     // (map lookups + string/number coercion) on every comparator call during the O(n log n) sort.
@@ -10564,6 +10568,7 @@
       if (kind === 'kw') return rest.join(':');
       if (kind === 'search') return `“${rest.join(':')}”`;
       if (kind === 'blurry') return 'Needs review';
+      if (kind === 'added') return 'Recently added';
       if (kind === 'all') return state.typeFilter === 'raw' ? 'Raw' : state.typeFilter === 'video' ? 'Videos' : 'All Photos';
     }
     // Title names what's shown — the unscoped catalog view is "All Photos" (the sidebar's own
@@ -17396,7 +17401,7 @@
       const smartAlbumId = scope && scope.startsWith('smart:') ? scope.slice(6) : null;
       const q = { text: null, includeOffline: true, limit: CATALOG_PAGE_SIZE, offset: 0,
         year: dateParts ? dateParts[0] : null, month: dateParts ? (dateParts[1] || null) : null, day: dateParts ? (dateParts[2] || null) : null,
-        noDate: scope === 'date-nodate', blurryOnly: scope === 'blurry', keywords: kwPath ? [kwPath] : [], personId, smartAlbumId,
+        noDate: scope === 'date-nodate', blurryOnly: scope === 'blurry', recentlyAdded: scope === 'added', keywords: kwPath ? [kwPath] : [], personId, smartAlbumId,
         ...catalogFilterFields() };
       updateBootSplashProgress({ phase: 'metadata', done: 0, total: 0 }); // a restored catalog view has no scan events — step the splash itself (no-op once it's gone)
       page = await invoke('catalog_query', { q });
@@ -18817,7 +18822,11 @@
       <div class="lib-coll-row${state.source === c.name ? ' on' : ''}" data-coll="${c.name}" role="button" tabindex="0">
         <span class="lib-coll-ic">${c.icon}</span><span class="lib-coll-lb">${c.label}</span>
         <span class="lib-coll-count">${collectionCounts[c.name] ?? ''}</span>
-      </div>`).join('') + reviewRowHtml() + facesPendingRowHtml() + dropWaitingRowHtml() + rawVideoShortcutRows();
+      </div>` + (c.name === 'recents' ? `
+      <div class="lib-coll-row${state.source === 'catalog' && state.catalogScope === 'added' ? ' on' : ''}" data-catalog="added" role="button" tabindex="0" title="Photos added to the library in the last 30 days, newest first">
+        <span class="lib-coll-ic">${ic('image', 14)}</span><span class="lib-coll-lb">Recently added</span>
+        <span class="lib-coll-count">${fmtN(catalogCounts.recently_added ?? '')}</span>
+      </div>` : '')).join('') + reviewRowHtml() + facesPendingRowHtml() + dropWaitingRowHtml() + rawVideoShortcutRows();
     // Sidebar section order (UI_SPEC.md wireframe order): All Photos (catalogSectionHtml) →
     // By Date (dateSectionHtml, its own top-level section) → Collections → People & Pets →
     // Albums → Drives → Devices → Folders → Cloud. Each section function supplies its OWN

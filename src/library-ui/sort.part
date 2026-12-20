@@ -26,6 +26,9 @@
     }
   }
   function sortEntries(list) {
+    // "Recently added" arrives newest-added first from the catalog; the default date sort would
+    // reorder it by capture date. Any other sort the user picks still applies.
+    if (state.source === 'catalog' && state.catalogScope === 'added' && state.sortBy === 'date') return list;
     const dir = state.sortDir === 'desc' ? -1 : 1;
     // Decorate-sort: compute each entry's sort key once up front instead of re-deriving it
     // (map lookups + string/number coercion) on every comparator call during the O(n log n) sort.

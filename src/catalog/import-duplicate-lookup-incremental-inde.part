@@ -75,4 +75,28 @@
         std::fs::remove_file(photos.join("old/a.jpg")).unwrap();
         assert_eq!(index_changed_dirs(&state, None).unwrap().marked_absent, 2);
     }
+
+    #[test]
+    fn recently_added_lists_new_and_returning_files_newest_first() {
+        let dir = std::env::temp_dir().join(format!("cs_catalog_{}_{}", std::process::id(), gen_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let state = test_state_for(&dir.join("catalog.db"));
+        let photos = scratch_photos_dir("recently_added");
+        std::fs::write(photos.join("old.jpg"), b"o").unwrap();
+        std::fs::write(photos.join("back.jpg"), b"b").unwrap();
+        let root = add_root_run(&state.conn.lock().unwrap(), &photos.to_string_lossy(), None).unwrap();
+        scan_run_scoped(&state, Some(root.volume_id), &mut |_| {}, &AtomicBool::new(false)).unwrap();
+        state.conn.lock().unwrap().execute("UPDATE photos SET added = 1000", []).unwrap();
+        std::fs::remove_file(photos.join("back.jpg")).unwrap();
+        index_changed_dirs(&state, None).unwrap();
+        std::fs::write(photos.join("back.jpg"), b"b").unwrap();
+        std::fs::write(photos.join("dropped.jpg"), b"d").unwrap();
+        index_changed_dirs(&state, None).unwrap();
+        let conn = state.conn.lock().unwrap();
+        let q: CatalogQuery = serde_json::from_value(serde_json::json!({ "recentlyAdded": true, "includeOffline": true })).unwrap();
+        let mut names: Vec<String> = query_run(&conn, q).unwrap().entries.iter().map(|e| e.name.clone()).collect();
+        names.sort();
+        assert_eq!(names, vec!["back.jpg", "dropped.jpg"]);
+        assert_eq!(catalog_counts_run(&conn).unwrap()["recently_added"], 2);
+    }
 }

@@ -57,7 +57,7 @@
       const smartAlbumId = scope && scope.startsWith('smart:') ? scope.slice(6) : null;
       const q = { text: null, includeOffline: true, limit: CATALOG_PAGE_SIZE, offset: 0,
         year: dateParts ? dateParts[0] : null, month: dateParts ? (dateParts[1] || null) : null, day: dateParts ? (dateParts[2] || null) : null,
-        noDate: scope === 'date-nodate', blurryOnly: scope === 'blurry', keywords: kwPath ? [kwPath] : [], personId, smartAlbumId,
+        noDate: scope === 'date-nodate', blurryOnly: scope === 'blurry', recentlyAdded: scope === 'added', keywords: kwPath ? [kwPath] : [], personId, smartAlbumId,
         ...catalogFilterFields() };
       updateBootSplashProgress({ phase: 'metadata', done: 0, total: 0 }); // a restored catalog view has no scan events — step the splash itself (no-op once it's gone)
       page = await invoke('catalog_query', { q });

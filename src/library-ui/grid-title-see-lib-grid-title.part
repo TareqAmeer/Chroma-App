@@ -35,6 +35,7 @@
       if (kind === 'kw') return rest.join(':');
       if (kind === 'search') return `“${rest.join(':')}”`;
       if (kind === 'blurry') return 'Needs review';
+      if (kind === 'added') return 'Recently added';
       if (kind === 'all') return state.typeFilter === 'raw' ? 'Raw' : state.typeFilter === 'video' ? 'Videos' : 'All Photos';
     }
     // Title names what's shown — the unscoped catalog view is "All Photos" (the sidebar's own
