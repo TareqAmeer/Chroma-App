@@ -335,29 +335,9 @@ pub async fn catalog_scan(app: tauri::AppHandle, volume_id: Option<i64>) -> Resu
         let t_c = std::time::Instant::now();
         let sr = sidecar_run_scoped(&state, &mut emit, &state.cancel)?;
         crate::diag::log("info", format!("SCAN_TIMING phase_B_ms={} read={} phase_C_ms={} read={} catalog_scan_total_ms={}", (t_c - t_b).as_millis(), mr.read, t_c.elapsed().as_millis(), sr.read, t_scan.elapsed().as_millis()));
-        // Background: notice in-place sidecar rewrites (rating/label edits) library-wide without
-        // making this call — and so the pill — wait for ~45k sidecar stats. Single-flight.
-        static SWEEP_RUNNING: AtomicBool = AtomicBool::new(false);
-        if !SWEEP_RUNNING.swap(true, Ordering::AcqRel) {
-            let app2 = app.clone();
-            tauri::async_runtime::spawn_blocking(move || {
-                use tauri::{Emitter, Manager};
-                let st = app2.state::<CatalogState>();
-                let cancel = AtomicBool::new(false);
-                let t = std::time::Instant::now();
-                match sidecar_sweep_scoped(&st, volume_id, &cancel) {
-                    Ok(r) => {
-                        crate::diag::log("info", format!("SCAN_TIMING sidecar_sweep_ms={} dirs={} changed={} paused={}", t.elapsed().as_millis(), r.dirs, r.changed, bg_is_paused()));
-                        if r.changed > 0 {
-                            let mut emit = |p: ScanProgress| { let _ = app2.emit("catalog-scan", p); };
-                            let _ = sidecar_run_scoped(&st, &mut emit, &cancel);
-                        }
-                    }
-                    Err(e) => crate::diag::log("warn", format!("sidecar sweep failed: {e}")),
-                }
-                SWEEP_RUNNING.store(false, Ordering::Release);
-            });
-        }
+        // No library-wide sidecar sweep here: it listed every folder and stat-ed tens of thousands
+        // of .xmp files on each launch. In-place sidecar rewrites are synced per opened folder
+        // (catalog_sync_sidecars).
         Ok(result)
     })
     .await

@@ -4331,4 +4331,44 @@ mod tests {
         // Outside any catalogued root: fall back.
         assert!(known_files_in_dir(&state, &std::env::temp_dir(), &names, &sizes).is_none());
     }
+
+    /// Quick index picks up files copied into new and existing folders, and removals, without a full walk.
+    #[test]
+    fn index_changed_dirs_applies_only_what_moved() {
+        let dir = std::env::temp_dir().join(format!("cs_catalog_{}_{}", std::process::id(), gen_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let state = test_state_for(&dir.join("catalog.db"));
+        let photos = scratch_photos_dir("quick_index");
+        std::fs::create_dir_all(photos.join("old")).unwrap();
+        std::fs::write(photos.join("old/a.jpg"), b"a").unwrap();
+        let root = add_root_run(&state.conn.lock().unwrap(), &photos.to_string_lossy(), None).unwrap();
+        scan_run_scoped(&state, Some(root.volume_id), &mut |_| {}, &AtomicBool::new(false)).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::create_dir_all(photos.join("2026-12-19")).unwrap();
+        std::fs::write(photos.join("2026-12-19/b.jpg"), b"b").unwrap();
+        let old_mtime = std::fs::metadata(photos.join("old")).unwrap().modified().unwrap();
+        std::fs::write(photos.join("old/c.jpg"), b"c").unwrap();
+        // exFAT never moves a folder's mtime; detection must not depend on it.
+        std::fs::File::open(photos.join("old")).unwrap().set_modified(old_mtime).unwrap();
+        let r = index_changed_dirs(&state, None).unwrap();
+        assert_eq!((r.added, r.marked_absent), (2, 0));
+        let dated: i64 = state.conn.lock().unwrap().query_row("SELECT COUNT(*) FROM photos WHERE name = 'b.jpg' AND cap_y IS NOT NULL", [], |r| r.get(0)).unwrap();
+        assert_eq!(dated, 1);
+        let again = index_changed_dirs(&state, None).unwrap();
+        assert_eq!((again.added, again.walked_roots), (0, 0));
+        // A full catalog_scan of an already-walked root is incremental too: a change in one folder
+        // must not sweep or re-read files elsewhere (old/a.jpg is deleted-in-db to prove it is not revisited).
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::create_dir_all(photos.join("new/deeper")).unwrap();
+        std::fs::write(photos.join("new/deeper/d.jpg"), b"d").unwrap();
+        state.conn.lock().unwrap().execute("UPDATE photos SET size = 999 WHERE name = 'a.jpg'", []).unwrap();
+        let full = scan_run_scoped(&state, Some(root.volume_id), &mut |p| assert_ne!(p.phase, "walk", "no walk events on an indexed root"), &AtomicBool::new(false)).unwrap();
+        assert_eq!((full.added, full.marked_absent, full.walked_roots), (1, 0, 0));
+        let size: i64 = state.conn.lock().unwrap().query_row("SELECT size FROM photos WHERE name = 'a.jpg'", [], |r| r.get(0)).unwrap();
+        assert_eq!(size, 999, "a file in an unchanged folder must not be re-statted");
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        std::fs::remove_dir_all(photos.join("2026-12-19")).unwrap();
+        std::fs::remove_file(photos.join("old/a.jpg")).unwrap();
+        assert_eq!(index_changed_dirs(&state, None).unwrap().marked_absent, 2);
+    }
 }

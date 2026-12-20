@@ -63,132 +63,132 @@
   {
    "file": "scan-phase-a-walk-stat-upsert-deletion-t.part",
    "firstLine": 1431,
-   "lines": 556
+   "lines": 824
   },
   {
    "file": "sidecar-sweep-notice-in-place-xmp-rewrit.part",
-   "firstLine": 1987,
-   "lines": 183
+   "firstLine": 2255,
+   "lines": 184
   },
   {
    "file": "scan-phase-b-exif-metadata.part",
-   "firstLine": 2170,
+   "firstLine": 2439,
    "lines": 92
   },
   {
    "file": "video-capture-date.part",
-   "firstLine": 2262,
+   "firstLine": 2531,
    "lines": 444
   },
   {
    "file": "scan-phase-c-sidecar-contents.part",
-   "firstLine": 2706,
-   "lines": 366
+   "firstLine": 2975,
+   "lines": 346
   },
   {
    "file": "scan-phase-e-content-hash-integrity.part",
-   "firstLine": 3072,
+   "firstLine": 3321,
    "lines": 174
   },
   {
    "file": "face-detection-ai-stack-phase-a-see-scrf.part",
-   "firstLine": 3246,
+   "firstLine": 3495,
    "lines": 511
   },
   {
    "file": "pet-detection-people-pets-wireframes-scr.part",
-   "firstLine": 3757,
+   "firstLine": 4006,
    "lines": 1317
   },
   {
    "file": "face-embedding-ai-stack-phase-b-part-1-a.part",
-   "firstLine": 5074,
+   "firstLine": 5323,
    "lines": 196
   },
   {
    "file": "clustering-ai-stack-phase-b-part-2-phase.part",
-   "firstLine": 5270,
+   "firstLine": 5519,
    "lines": 549
   },
   {
    "file": "find-more-of-this-person-suggestions.part",
-   "firstLine": 5819,
+   "firstLine": 6068,
    "lines": 275
   },
   {
    "file": "google-photos-import-takeout.part",
-   "firstLine": 6094,
+   "firstLine": 6343,
    "lines": 472
   },
   {
    "file": "portable-people-pets-sidecar-people-pets.part",
-   "firstLine": 6566,
+   "firstLine": 6815,
    "lines": 317
   },
   {
    "file": "natural-language-search-ai-stack-phase-d.part",
-   "firstLine": 6883,
+   "firstLine": 7132,
    "lines": 756
   },
   {
    "file": "query.part",
-   "firstLine": 7639,
+   "firstLine": 7888,
    "lines": 614
   },
   {
    "file": "date-browser.part",
-   "firstLine": 8253,
+   "firstLine": 8502,
    "lines": 65
   },
   {
    "file": "scan-phase-d-offline-thumbnails.part",
-   "firstLine": 8318,
+   "firstLine": 8567,
    "lines": 30
   },
   {
    "file": "cache-budget.part",
-   "firstLine": 8348,
+   "firstLine": 8597,
    "lines": 155
   },
   {
    "file": "per-root-cache-usage-clearing.part",
-   "firstLine": 8503,
+   "firstLine": 8752,
    "lines": 308
   },
   {
    "file": "guaranteed-offline-tier-hq-offline.part",
-   "firstLine": 8811,
+   "firstLine": 9060,
    "lines": 476
   },
   {
    "file": "focus-sharpness-out-of-focus-review.part",
-   "firstLine": 9287,
+   "firstLine": 9536,
    "lines": 233
   },
   {
    "file": "offline-edit-queue-n1a.part",
-   "firstLine": 9520,
+   "firstLine": 9769,
    "lines": 172
   },
   {
    "file": "rebuild.part",
-   "firstLine": 9692,
+   "firstLine": 9941,
    "lines": 62
   },
   {
    "file": "delete.part",
-   "firstLine": 9754,
+   "firstLine": 10003,
    "lines": 13
   },
   {
    "file": "stacking.part",
-   "firstLine": 9767,
+   "firstLine": 10016,
    "lines": 647
   },
   {
    "file": "keyword-tree.part",
-   "firstLine": 10414,
-   "lines": 4335
+   "firstLine": 10663,
+   "lines": 4375
   }
  ]
 }

@@ -51,11 +51,27 @@ struct WalkedFile {
 /// percentage, which would need a total this phase genuinely doesn't have yet) matches ordinary
 /// progress-UX guidance for an unknown-total operation: show what's known instead of nothing.
 fn walk_root(volume_mount: &Path, root_rel: &str, on_found: &mut dyn FnMut(usize)) -> Vec<WalkedFile> {
-    let root_abs = volume_mount.join(root_rel);
     let mut out = Vec::new();
-    let mut stack = vec![root_abs];
+    let mut stack = vec![volume_mount.join(root_rel)];
     while let Some(dir) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&dir) else { continue };
+        let Some((files, subdirs)) = list_media_dir(volume_mount, &dir) else { continue };
+        stack.extend(subdirs);
+        for f in files {
+            out.push(f);
+            if out.len() % 500 == 0 {
+                on_found(out.len());
+            }
+        }
+    }
+    out
+}
+
+/// One directory's direct media files (with sidecar mtimes) and its sub-directories. `None` when
+/// it can't be read, so callers never treat an unreadable directory as empty.
+fn list_media_dir(volume_mount: &Path, dir: &Path) -> Option<(Vec<WalkedFile>, Vec<PathBuf>)> {
+        let rd = std::fs::read_dir(dir).ok()?;
+        let mut out = Vec::new();
+        let mut stack = Vec::new();
         // Collected once per directory (not per file) so the .xmp lookup below is a HashMap hit
         // instead of a second `stat` syscall per photo — see its comment. `file_type()` comes
         // from readdir's own d_type on the platforms this app ships for, so the is_dir() check
@@ -127,12 +143,8 @@ fn walk_root(volume_mount: &Path, root_rel: &str, on_found: &mut dyn FnMut(usize
                 mtime,
                 sidecar_mtime,
             });
-            if out.len() % 500 == 0 {
-                on_found(out.len());
-            }
         }
-    }
-    out
+    Some((out, stack))
 }
 
 /// Enumerates every DIRECTORY under `root_rel` (mtime included) — deliberately NOT the media
@@ -186,26 +198,6 @@ fn walk_dirs_only(volume_mount: &Path, root_rel: &str) -> Vec<(String, u64)> {
 fn is_xmp_rel(rel: &str) -> bool {
     let b = rel.as_bytes();
     b.len() >= 4 && b[b.len() - 4..].eq_ignore_ascii_case(b".xmp")
-}
-
-/// True if `walk_dirs_only`'s fresh result is IDENTICAL (same directories, same mtimes) to what
-/// was recorded on this root's last full walk — i.e. nothing that would change what walk_root
-/// finds has happened since. A brand-new root (no stored rows yet) always returns false, so the
-/// very first scan of any root always does the full walk, as it must.
-fn tree_unchanged_since_last_walk(conn: &Connection, root_id: i64, fresh: &[(String, u64)]) -> Result<bool, String> {
-    let stored: std::collections::HashMap<String, u64> = conn
-        .prepare("SELECT rel_dir, mtime FROM walked_dirs WHERE root_id = ?1")
-        .map_err(|e| e.to_string())?
-        .query_map(params![root_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as u64)))
-        .map_err(|e| e.to_string())?
-        .collect::<Result<_, _>>()
-        .map_err(|e| e.to_string())?;
-    let stored_dirs = stored.iter().filter(|(k, _)| !is_xmp_rel(k)).count();
-    let fresh_dirs = fresh.iter().filter(|(k, _)| !is_xmp_rel(k)).count();
-    if stored_dirs == 0 || stored_dirs != fresh_dirs {
-        return Ok(false);
-    }
-    Ok(fresh.iter().filter(|(k, _)| !is_xmp_rel(k)).all(|(rel, mtime)| stored.get(rel) == Some(mtime)))
 }
 
 /// Persists `fresh` as the new baseline for this root — wholesale replace, since a directory
@@ -322,6 +314,294 @@ pub fn known_files_in_dir(
 }
 
 
+#[derive(Default, Debug)]
+struct Incremental {
+    dirs_checked: usize,
+    dirs_read: usize,
+    files_statted: usize,
+    added: usize,
+    marked_absent: usize,
+}
+
+/// Incremental scan of one already-walked root. ⚠️ Directory mtimes are NOT usable: exFAT (the
+/// library drive, via macOS fskit) never updates a folder's mtime when files are added, removed or
+/// sub-folders created, so comparing them finds nothing. Instead each known folder is LISTED (names
+/// only, no per-file stat), compared with its catalog rows, and only new names are stat-ed; new
+/// sub-folders are followed; only listed or vanished folders are swept, so a file in an unvisited
+/// folder is never marked absent. `only` restricts the pass to those folders (card import).
+/// `None` when the root has no baseline (needs a full walk). New rows get a provisional capture
+/// date from mtime so date views show them before the metadata phase (which overrides it).
+fn index_root_changes(src: &ConnSrc, root_id: i64, volume_id: i64, mount: &Path, only: Option<&[String]>) -> Result<Option<Incremental>, String> {
+    let stored: std::collections::HashMap<String, u64> = src.with(|conn| {
+        // One-off migration: drop the legacy per-sidecar baseline rows (dead weight now).
+        let _ = conn.execute("DELETE FROM walked_dirs WHERE root_id = ?1 AND rel_dir LIKE '%.xmp'", params![root_id]);
+        let mut st = conn.prepare("SELECT rel_dir, mtime FROM walked_dirs WHERE root_id = ?1").map_err(|e| e.to_string())?;
+        let rows = st
+            .query_map(params![root_id], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)? as u64)))
+            .map_err(|e| e.to_string())?
+            .filter_map(Result::ok)
+            .filter(|(k, _)| !is_xmp_rel(k))
+            .collect();
+        Ok(rows)
+    })?;
+    if stored.is_empty() {
+        return Ok(None);
+    }
+    let mut r = Incremental::default();
+    // One indexed query per folder, then filesystem work with no lock held.
+    let mut queue: Vec<String> = match only {
+        Some(dirs) => dirs.to_vec(),
+        None => stored.keys().cloned().collect(),
+    };
+    // rel_path -> stored sidecar mtime, per folder.
+    let mut known: std::collections::HashMap<String, std::collections::HashMap<String, i64>> = src.with(|conn| {
+        let mut st = conn.prepare("SELECT rel_path, sidecar_mtime FROM photos WHERE volume_id = ?1 AND rel_dir = ?2 AND present = 1").map_err(|e| e.to_string())?;
+        let mut out = std::collections::HashMap::new();
+        for d in &queue {
+            let rows = st.query_map(params![volume_id, d], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())?.collect::<Result<_, _>>().map_err(|e| e.to_string())?;
+            out.insert(d.clone(), rows);
+        }
+        Ok(out)
+    })?;
+    // (dir, mtime, new files, gone rel_paths, sidecar updates)
+    let mut changed: Vec<(String, u64, Vec<WalkedFile>, Vec<String>, Vec<(String, u64)>)> = Vec::new();
+    let mut removed: Vec<String> = Vec::new();
+    while let Some(rel) = queue.pop() {
+        r.dirs_checked += 1;
+        // Where the filesystem does move folder mtimes (APFS/HFS+/NTFS), a moved one also means
+        // "re-check this folder's sidecars" (an atomic .xmp rewrite). On exFAT it never moves.
+        let mtime = std::fs::metadata(mount.join(&rel)).ok().and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_nanos() as u64).unwrap_or(0);
+        let dir_moved = stored.get(&rel) != Some(&mtime);
+        let entries = match std::fs::read_dir(mount.join(&rel)) {
+            Ok(rd) => rd.collect::<Result<Vec<_>, _>>(),
+            Err(e) => Err(e),
+        };
+        let entries = match entries {
+            Ok(e) => e,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                if stored.contains_key(&rel) {
+                    removed.push(rel);
+                }
+                continue;
+            }
+            Err(_) => continue, // unreadable is not empty
+        };
+        let mut before = known.remove(&rel).unwrap_or_default();
+        let mut fresh: Vec<(String, std::fs::DirEntry, &'static str, String)> = Vec::new();
+        let mut xmp: std::collections::HashMap<String, PathBuf> = std::collections::HashMap::new();
+        let mut same: Vec<(String, PathBuf, i64)> = Vec::new();
+        for entry in entries {
+            let name = entry.file_name().to_string_lossy().into_owned();
+            if name.starts_with('.') {
+                continue;
+            }
+            let p = entry.path();
+            let rel_path = if rel.is_empty() { name.clone() } else { format!("{rel}/{name}") };
+            if entry.file_type().map(|t| t.is_dir()).unwrap_or_else(|_| p.is_dir()) {
+                if !stored.contains_key(&rel_path) && !queue.contains(&rel_path) {
+                    known.insert(rel_path.clone(), Default::default());
+                    queue.push(rel_path);
+                }
+                continue;
+            }
+            let ext = ext_lower(&p);
+            if ext == "xmp" {
+                if let Some(stem) = p.file_stem() {
+                    xmp.insert(stem.to_string_lossy().to_lowercase(), p);
+                }
+                continue;
+            }
+            let Some(kind) = media_kind(&ext) else { continue };
+            match before.remove(&rel_path) {
+                Some(old) => same.push((rel_path, p, old)),
+                None => fresh.push((rel_path, entry, kind, ext)),
+            }
+        }
+        // Sidecars of already-known photos: only a .xmp that appeared or vanished is stat-ed
+        // (in-place rewrites are synced per opened folder), unless the folder mtime moved.
+        let sidecars: Vec<(String, u64)> = same
+            .into_iter()
+            .filter_map(|(rel_path, p, old)| {
+                let found = p.file_stem().and_then(|s| xmp.get(&s.to_string_lossy().to_lowercase()));
+                if !dir_moved && found.is_some() == (old > 0) {
+                    return None;
+                }
+                let new = found.map(|x| sidecar_mtime_of(x)).unwrap_or(0);
+                (new as i64 != old).then_some((rel_path, new))
+            })
+            .collect();
+        let files: Vec<WalkedFile> = fresh
+            .into_iter()
+            .map(|(rel_path, entry, kind, ext)| {
+                let meta = entry.metadata().ok();
+                let p = entry.path();
+                WalkedFile {
+                    rel_path,
+                    rel_dir: rel.clone(),
+                    name: entry.file_name().to_string_lossy().into_owned(),
+                    ext,
+                    kind,
+                    size: meta.as_ref().map(|m| m.len()).unwrap_or(0),
+                    mtime: meta.and_then(|m| m.modified().ok()).and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0),
+                    sidecar_mtime: p.file_stem().and_then(|s| xmp.get(&s.to_string_lossy().to_lowercase())).map(|x| sidecar_mtime_of(x)).unwrap_or(0),
+                }
+            })
+            .collect();
+        r.files_statted += files.len();
+        let content = !files.is_empty() || !before.is_empty() || !sidecars.is_empty();
+        if content {
+            r.dirs_read += 1;
+        }
+        if content || dir_moved {
+            changed.push((rel, mtime, files, before.into_keys().collect(), sidecars));
+        }
+    }
+    if changed.is_empty() && removed.is_empty() {
+        return Ok(Some(r));
+    }
+    src.with(|conn| {
+        let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+        for (dir, mtime, files, gone, sidecars) in &changed {
+            for (rel_path, new) in sidecars {
+                tx.execute("UPDATE photos SET sidecar_mtime = ?1 WHERE volume_id = ?2 AND rel_path = ?3", params![*new as i64, volume_id, rel_path])
+                    .map_err(|e| e.to_string())?;
+            }
+            for f in files {
+                let was: Option<i64> = tx
+                    .query_row("SELECT present FROM photos WHERE volume_id = ?1 AND rel_path = ?2", params![volume_id, f.rel_path], |r| r.get(0))
+                    .optional()
+                    .map_err(|e| e.to_string())?;
+                // scan_gen -1: added incrementally; a full walk already in flight must not sweep it.
+                tx.execute(
+                    "INSERT INTO photos
+                        (volume_id, rel_path, rel_dir, name, name_lc, ext, kind, size, mtime,
+                         sidecar_mtime, scan_gen, added, present)
+                     VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,-1,?11,1)
+                     ON CONFLICT(volume_id, rel_path) DO UPDATE SET
+                        size = excluded.size, mtime = excluded.mtime,
+                        sidecar_mtime = excluded.sidecar_mtime, present = 1",
+                    params![volume_id, f.rel_path, f.rel_dir, f.name, f.name.to_lowercase(), f.ext, f.kind,
+                        f.size as i64, f.mtime as i64, f.sidecar_mtime as i64, now_secs() as i64],
+                )
+                .map_err(|e| e.to_string())?;
+                if was.is_none() {
+                    tx.execute(
+                        "UPDATE photos SET captured = mtime,
+                            cap_y = CAST(strftime('%Y', mtime, 'unixepoch', 'localtime') AS INTEGER),
+                            cap_m = CAST(strftime('%m', mtime, 'unixepoch', 'localtime') AS INTEGER),
+                            cap_d = CAST(strftime('%d', mtime, 'unixepoch', 'localtime') AS INTEGER)
+                         WHERE volume_id = ?1 AND rel_path = ?2",
+                        params![volume_id, f.rel_path],
+                    )
+                    .map_err(|e| e.to_string())?;
+                }
+                r.added += 1;
+            }
+            for g in gone {
+                r.marked_absent += tx
+                    .execute("UPDATE photos SET present = 0 WHERE volume_id = ?1 AND rel_path = ?2", params![volume_id, g])
+                    .map_err(|e| e.to_string())?;
+            }
+            tx.execute("DELETE FROM walked_dirs WHERE root_id = ?1 AND rel_dir = ?2", params![root_id, dir]).map_err(|e| e.to_string())?;
+            tx.execute("INSERT INTO walked_dirs (root_id, rel_dir, mtime) VALUES (?1, ?2, ?3)", params![root_id, dir, *mtime as i64])
+                .map_err(|e| e.to_string())?;
+        }
+        for dir in &removed {
+            // Every stored sub-folder of a removed folder is itself in `removed`, so only the
+            // folder's own rows are swept here.
+            r.marked_absent += tx
+                .execute("UPDATE photos SET present = 0 WHERE volume_id = ?1 AND rel_dir = ?2 AND present = 1", params![volume_id, dir])
+                .map_err(|e| e.to_string())?;
+            tx.execute("DELETE FROM walked_dirs WHERE root_id = ?1 AND rel_dir = ?2", params![root_id, dir]).map_err(|e| e.to_string())?;
+        }
+        tx.commit().map_err(|e| e.to_string())
+    })?;
+    Ok(Some(r))
+}
+
+fn log_incremental(root_id: i64, ms: u128, r: &Incremental) {
+    crate::diag::log("info", format!(
+        "SCAN_TIMING root={root_id} incremental_ms={ms} dirs_listed={} dirs_changed={} files_statted={} added={} absent={}",
+        r.dirs_checked, r.dirs_read, r.files_statted, r.added, r.marked_absent));
+}
+
+/// Quick index over every walked root (roots never walked are left to the full scan). Deliberately
+/// does NOT wait on the full scan's serial lock.
+pub fn index_changed_dirs(state: &CatalogState, dirs: Option<&[String]>) -> Result<ScanResult, String> {
+    let roots: Vec<(i64, i64, String, String)> = {
+        let conn = state.read_conn.lock().map_err(|e| e.to_string())?;
+        let mut st = conn
+            .prepare("SELECT r.id, r.volume_id, r.rel_path, v.last_path FROM roots r JOIN volumes v ON v.id = r.volume_id")
+            .map_err(|e| e.to_string())?;
+        let rows = st
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .map_err(|e| e.to_string())?
+            .collect::<Result<_, _>>()
+            .map_err(|e| e.to_string())?;
+        rows
+    };
+    let mut result = ScanResult::default();
+    for (root_id, volume_id, root_rel, mount_point) in roots {
+        let mount = PathBuf::from(&mount_point);
+        if !mount.join(&root_rel).is_dir() {
+            continue;
+        }
+        let t = std::time::Instant::now();
+        // Restrict to the given absolute folders that fall inside this root.
+        let only: Option<Vec<String>> = dirs.map(|ds| {
+            ds.iter()
+                .filter_map(|d| {
+                    let canon = dunce::canonicalize(d).ok()?;
+                    let rel = canon.strip_prefix(&mount).ok()?.to_string_lossy().replace('\\', "/");
+                    let rel = rel.trim_matches('/').to_string();
+                    (root_rel.is_empty() || rel == root_rel || rel.starts_with(&format!("{root_rel}/"))).then_some(rel)
+                })
+                .collect()
+        });
+        if only.as_ref().is_some_and(|o| o.is_empty()) {
+            continue;
+        }
+        let Some(r) = index_root_changes(&ConnSrc::Locked(state), root_id, volume_id, &mount, only.as_deref())? else { continue };
+        if r.dirs_read > 0 || r.marked_absent > 0 {
+            log_incremental(root_id, t.elapsed().as_millis(), &r);
+        }
+        result.added += r.added;
+        result.marked_absent += r.marked_absent;
+        result.scanned += r.files_statted;
+    }
+    Ok(result)
+}
+
+/// Single-flight quick index. Returns as soon as the rows are in; EXIF and sidecars for them are
+/// read in the background, then `catalog-changed` asks the UI to refresh once more.
+#[tauri::command]
+pub async fn catalog_index_changes(app: tauri::AppHandle, dirs: Option<Vec<String>>) -> Result<ScanResult, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        use tauri::{Emitter, Manager};
+        static QUICK: Mutex<()> = Mutex::new(());
+        let _one = QUICK.lock().unwrap_or_else(|e| e.into_inner());
+        let t = std::time::Instant::now();
+        let result = index_changed_dirs(&app.state::<CatalogState>(), dirs.as_deref())?;
+        {
+            crate::diag::log("info", format!("QUICK_INDEX ms={} added={} absent={}", t.elapsed().as_millis(), result.added, result.marked_absent));
+        }
+        if result.added > 0 {
+            let app2 = app.clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                let state = app2.state::<CatalogState>();
+                let cancel = AtomicBool::new(false);
+                let mut emit = |p: ScanProgress| { let _ = app2.emit("catalog-scan", p); };
+                let _ = metadata_run_scoped(&state, &mut emit, &cancel);
+                let _ = sidecar_run_scoped(&state, &mut emit, &cancel);
+                let _ = app2.emit("catalog-changed", ());
+            });
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|e| format!("catalog_index_changes task panicked: {e}"))?
+}
+
 #[cfg_attr(not(test), allow(dead_code))]
 /// Walks every root on `volume_id` (or every root, if `None`), upserts what it finds, then
 /// marks anything not touched by this pass `present = 0` — UPDATE, never DELETE, so ratings and
@@ -423,39 +703,26 @@ fn scan_run_impl(
             continue;
         }
 
-        // Directory-mtime pre-check: cheap (measured near-zero for ~80 directories vs ~9s for
-        // ~30,000 files on a real external drive) and — unlike checking only the root's own
-        // mtime — CORRECT for a nested tree, since every directory that could have gained or
-        // lost a file is checked individually. If nothing changed, skip the expensive per-file
-        // walk AND the mark-absent sweep below entirely (that sweep keys off scan_gen, which
-        // only advances for rows the walk actually touches — running it without a walk would
-        // wrongly mark every photo under this root absent).
-        let t_dirs = std::time::Instant::now();
-        let fresh_dirs = walk_dirs_only(&mount, root_rel); // filesystem — no lock
-        let dirs_ms = t_dirs.elapsed().as_millis();
-        let t_check = std::time::Instant::now();
-        let unchanged_count: Option<i64> = src.with(|conn| {
-            if !tree_unchanged_since_last_walk(conn, *root_id, &fresh_dirs)? {
-                return Ok(None);
-            }
-            // One-off migration: drop the legacy per-sidecar baseline rows (dead weight now).
-            let _ = conn.execute("DELETE FROM walked_dirs WHERE root_id = ?1 AND rel_dir LIKE '%.xmp'", params![root_id]);
-            Ok(Some(
-                conn.query_row(
-                    "SELECT COUNT(*) FROM photos WHERE volume_id = ?1 AND (rel_dir = ?2 OR rel_dir LIKE ?3) AND present = 1",
-                    params![volume_id, root_rel, format!("{root_rel}/%")],
-                    |r| r.get(0),
-                )
-                .unwrap_or(0),
-            ))
-        })?;
-        crate::diag::log("info", format!("SCAN_TIMING root={root_id} dirs_walk_ms={dirs_ms} entries={} tree_check_ms={} unchanged={}", fresh_dirs.len(), t_check.elapsed().as_millis(), unchanged_count.is_some()));
-        if let Some(unchanged_count) = unchanged_count {
-            // No "walk" progress event here: a sub-second directory check must not raise the
-            // "Scanning" pill. The closing "done" event below is still sent.
-            result.scanned += unchanged_count as usize;
+        // Already-walked root: incremental only (changed folders), never a library walk. A full
+        // walk happens once, for a root with no baseline.
+        let t_inc = std::time::Instant::now();
+        if let Some(r) = index_root_changes(src, *root_id, *volume_id, &mount, None)? {
+            log_incremental(*root_id, t_inc.elapsed().as_millis(), &r);
+            result.added += r.added;
+            result.marked_absent += r.marked_absent;
+            let present: i64 = src.with(|conn| {
+                Ok(conn
+                    .query_row(
+                        "SELECT COUNT(*) FROM photos WHERE volume_id = ?1 AND (rel_dir = ?2 OR rel_dir LIKE ?3) AND present = 1",
+                        params![volume_id, root_rel, format!("{root_rel}/%")],
+                        |r| r.get(0),
+                    )
+                    .unwrap_or(0))
+            })?;
+            result.scanned += present as usize;
             continue;
         }
+        let fresh_dirs = walk_dirs_only(&mount, root_rel); // filesystem — no lock
 
         // Live count while the walk itself is still running (total unknown — see walk_root's
         // own comment) — this is the event that makes the activity pill appear within a second
@@ -463,6 +730,7 @@ fn scan_run_impl(
         let mut walk_progress = |found: usize| {
             progress(ScanProgress { phase: "walk".into(), done: found, total: 0, current: root_rel.clone() });
         };
+        let walk_started = now_secs() as i64;
         let t_walk = std::time::Instant::now();
         result.walked_roots += 1;
         let files = walk_root(&mount, root_rel, &mut walk_progress); // filesystem — no lock
@@ -537,8 +805,8 @@ fn scan_run_impl(
             let changed = tx
                 .execute(
                     "UPDATE photos SET present = 0
-                     WHERE volume_id = ?1 AND (rel_dir = ?2 OR rel_dir LIKE ?3) AND scan_gen != ?4 AND present = 1",
-                    params![volume_id, root_rel, dir_prefix, scan_gen],
+                     WHERE volume_id = ?1 AND (rel_dir = ?2 OR rel_dir LIKE ?3) AND scan_gen != ?4 AND present = 1 AND NOT (scan_gen = -1 AND added >= ?5)",
+                    params![volume_id, root_rel, dir_prefix, scan_gen, walk_started],
                 )
                 .map_err(|e| e.to_string())?;
             tx.commit().map_err(|e| e.to_string())?;

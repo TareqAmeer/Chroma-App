@@ -72,9 +72,8 @@
         // scanned the library roots: photos added on disk since the last session (imports, copies
         // from Finder) stayed invisible until the user happened to open a folder. Scan every root
         // here (directory-mtime skip makes an unchanged library near-free), then refresh the view.
-        invoke('catalog_scan', { volumeId: null }).then((r) => {
-          refreshCatalogCounts();
-          if (r && (r.added > 0 || r.marked_absent > 0) && state.source === 'catalog') openCatalogView(state.catalogScope);
+        catalogQuickIndex().then(() => invoke('catalog_scan', { volumeId: null })).then(async (r) => {
+          if (r && (r.added > 0 || r.marked_absent > 0)) await catalogRefreshShown();
         }).catch((e) => console.error('launch catalog_scan', e)).finally(() => catalogRunBackgroundPhases());
       }
       refreshHqOfflineIndex().then(() => hqOfflineDrainLoop());

@@ -634,7 +634,7 @@
           catch (e) { if (typeof toast === 'function') toast('Import finished, but the card would not eject', false); }
         }
         cleanup();
-        if (res.copied > 0) _catalogRescanNext = true; // new files on disk: force a real catalog scan
+        if (res.copied > 0) await catalogQuickIndex([...new Set((res.completed_files || []).map(dropDirOf))]); // only the copied files' folders
         await importDroppedFolder(dest);
       } catch (e) {
         if (unlisten) unlisten();

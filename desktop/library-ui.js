@@ -3861,6 +3861,7 @@
       </div>`;
   }
   async function indexDroppedDest(dirs) {
+    await catalogQuickIndex(dirs);
     for (const dir of dirs) {
       try {
         const root = await invoke('catalog_add_root', { path: dir, kind: 'browse' });
@@ -7301,6 +7302,32 @@
     await Promise.all(Array.from({ length: Math.min(PREFETCH_CONCURRENCY, total) }, worker));
     return { done, attempted, total };
   }
+  /// Indexes folders whose contents changed (import, drop, Finder copy) and refreshes what is shown.
+  async function catalogQuickIndex(dirs) {
+    if (LIBTEST) return;
+    try {
+      const r = await invoke('catalog_index_changes', { dirs: dirs || null });
+      if (r && (r.added > 0 || r.marked_absent > 0)) await catalogRefreshShown();
+    } catch (e) { console.error('catalog_index_changes', e); }
+  }
+  async function catalogRefreshShown() {
+    refreshCatalogCounts();
+    if (!state._catalogPaged || !state._catalogBaseQuery || (state.source !== 'folder' && state.source !== 'catalog')) return;
+    const token = state._openToken, source = state.source, scope = state.catalogScope, folder = state.currentFolder;
+    await catalogRequeryInPlace(() => state._openToken === token && state.source === source && state.catalogScope === scope && state.currentFolder === folder);
+  }
+  // Files added outside the app (Finder copy) are picked up when the window regains focus.
+  // ⚠️ DOM 'focus' does not fire when macOS activates the app (WKWebView keeps its own focus),
+  // so listen to Tauri's native window event as well.
+  let _quickIndexAt = 0;
+  const onAppFocus = () => {
+    if (Date.now() - _quickIndexAt < 5000) return;
+    _quickIndexAt = Date.now();
+    catalogQuickIndex();
+  };
+  window.addEventListener('focus', onAppFocus);
+  if (!LIBTEST && window.__TAURI__) window.__TAURI__.event.listen('tauri://focus', onAppFocus);
+  if (!LIBTEST && window.__TAURI__) window.__TAURI__.event.listen('catalog-changed', () => catalogRefreshShown());
   /// L1: the scan that ran in the background after openFolder painted from the existing catalog
   /// rows. When it added or removed photos, re-query the same view (same filters, at least as many
   /// rows as are loaded) and swap the entries in; renderGrid keeps the scroll position (first-visible
@@ -7310,6 +7337,11 @@
     if (!r || !same()) return;
     if (_catalogBgPending) { _catalogBgPending = false; firstPaintReady(15000).then(() => catalogRunBackgroundPhases()); }
     if (!(r.added > 0 || r.marked_absent > 0)) return;
+    await catalogRequeryInPlace(same);
+  }
+  /// Re-queries the current catalog-backed view (folder or date/All Photos) and swaps the entries
+  /// in; scroll and selection survive. `same` guards against the view changing mid-await.
+  async function catalogRequeryInPlace(same) {
     try {
       const q = { ...state._catalogBaseQuery, offset: 0, limit: Math.max(CATALOG_PAGE_SIZE, state.entries.length) };
       const page = await invoke('catalog_query', { q });
@@ -16191,9 +16223,6 @@
   // actually exists — calling firstPaintReady() from here instead would just resolve instantly
   // (nothing queued yet) and be no fix at all.
   let _catalogBgPending = false;
-  // Set after an import copies new files into an already-scanned root: the once-per-session scan
-  // dedupe above would otherwise skip the rescan, and the catalog-backed grid never showed them.
-  let _catalogRescanNext = false;
   function catalogRegisterFolder(path) {
     // 'browse' (set by Choose folder / drop / recent-folder jump) makes the new root transient:
     // it replaces the previous browsed root and is only kept via the storage menu's "Keep in library".
@@ -16201,8 +16230,7 @@
     return invoke('catalog_add_root', { path, kind })
       .then((root) => {
         if (!root) return null;
-        const needsScan = _catalogRescanNext || !_catalogScannedRoots.has(root.id);
-        _catalogRescanNext = false;
+        const needsScan = !_catalogScannedRoots.has(root.id);
         if (needsScan) _catalogScannedRoots.add(root.id);
         // L1: resolves as soon as the root is registered (cheap). The scan is returned UN-awaited as
         // `scan` (null when this root was already scanned this session) so openFolder can paint
@@ -18193,7 +18221,7 @@
           catch (e) { if (typeof toast === 'function') toast('Import finished, but the card would not eject', false); }
         }
         cleanup();
-        if (res.copied > 0) _catalogRescanNext = true; // new files on disk: force a real catalog scan
+        if (res.copied > 0) await catalogQuickIndex([...new Set((res.completed_files || []).map(dropDirOf))]); // only the copied files' folders
         await importDroppedFolder(dest);
       } catch (e) {
         if (unlisten) unlisten();
@@ -19542,9 +19570,8 @@
         // scanned the library roots: photos added on disk since the last session (imports, copies
         // from Finder) stayed invisible until the user happened to open a folder. Scan every root
         // here (directory-mtime skip makes an unchanged library near-free), then refresh the view.
-        invoke('catalog_scan', { volumeId: null }).then((r) => {
-          refreshCatalogCounts();
-          if (r && (r.added > 0 || r.marked_absent > 0) && state.source === 'catalog') openCatalogView(state.catalogScope);
+        catalogQuickIndex().then(() => invoke('catalog_scan', { volumeId: null })).then(async (r) => {
+          if (r && (r.added > 0 || r.marked_absent > 0)) await catalogRefreshShown();
         }).catch((e) => console.error('launch catalog_scan', e)).finally(() => catalogRunBackgroundPhases());
       }
       refreshHqOfflineIndex().then(() => hqOfflineDrainLoop());

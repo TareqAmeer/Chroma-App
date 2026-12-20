@@ -147,6 +147,7 @@ pub fn sidecar_sweep_run(conn: &Connection, only_volume_id: Option<i64>, cancel:
 }
 
 /// Live background sweep (whole library, one directory per writer-lock step, paused-aware).
+#[allow(dead_code)]
 pub fn sidecar_sweep_scoped(state: &CatalogState, only_volume_id: Option<i64>, cancel: &AtomicBool) -> Result<SidecarSweepResult, String> {
     crate::bgwork::mark_current_thread_background();
     sidecar_sweep_impl(&ConnSrc::Locked(state), only_volume_id, None, Some(&VERIFIED_SIDECAR_DIRS), None, cancel)

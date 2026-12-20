@@ -36,6 +36,7 @@
       </div>`;
   }
   async function indexDroppedDest(dirs) {
+    await catalogQuickIndex(dirs);
     for (const dir of dirs) {
       try {
         const root = await invoke('catalog_add_root', { path: dir, kind: 'browse' });

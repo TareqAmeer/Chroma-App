@@ -267,6 +267,32 @@
     await Promise.all(Array.from({ length: Math.min(PREFETCH_CONCURRENCY, total) }, worker));
     return { done, attempted, total };
   }
+  /// Indexes folders whose contents changed (import, drop, Finder copy) and refreshes what is shown.
+  async function catalogQuickIndex(dirs) {
+    if (LIBTEST) return;
+    try {
+      const r = await invoke('catalog_index_changes', { dirs: dirs || null });
+      if (r && (r.added > 0 || r.marked_absent > 0)) await catalogRefreshShown();
+    } catch (e) { console.error('catalog_index_changes', e); }
+  }
+  async function catalogRefreshShown() {
+    refreshCatalogCounts();
+    if (!state._catalogPaged || !state._catalogBaseQuery || (state.source !== 'folder' && state.source !== 'catalog')) return;
+    const token = state._openToken, source = state.source, scope = state.catalogScope, folder = state.currentFolder;
+    await catalogRequeryInPlace(() => state._openToken === token && state.source === source && state.catalogScope === scope && state.currentFolder === folder);
+  }
+  // Files added outside the app (Finder copy) are picked up when the window regains focus.
+  // ⚠️ DOM 'focus' does not fire when macOS activates the app (WKWebView keeps its own focus),
+  // so listen to Tauri's native window event as well.
+  let _quickIndexAt = 0;
+  const onAppFocus = () => {
+    if (Date.now() - _quickIndexAt < 5000) return;
+    _quickIndexAt = Date.now();
+    catalogQuickIndex();
+  };
+  window.addEventListener('focus', onAppFocus);
+  if (!LIBTEST && window.__TAURI__) window.__TAURI__.event.listen('tauri://focus', onAppFocus);
+  if (!LIBTEST && window.__TAURI__) window.__TAURI__.event.listen('catalog-changed', () => catalogRefreshShown());
   /// L1: the scan that ran in the background after openFolder painted from the existing catalog
   /// rows. When it added or removed photos, re-query the same view (same filters, at least as many
   /// rows as are loaded) and swap the entries in; renderGrid keeps the scroll position (first-visible
@@ -276,6 +302,11 @@
     if (!r || !same()) return;
     if (_catalogBgPending) { _catalogBgPending = false; firstPaintReady(15000).then(() => catalogRunBackgroundPhases()); }
     if (!(r.added > 0 || r.marked_absent > 0)) return;
+    await catalogRequeryInPlace(same);
+  }
+  /// Re-queries the current catalog-backed view (folder or date/All Photos) and swaps the entries
+  /// in; scroll and selection survive. `same` guards against the view changing mid-await.
+  async function catalogRequeryInPlace(same) {
     try {
       const q = { ...state._catalogBaseQuery, offset: 0, limit: Math.max(CATALOG_PAGE_SIZE, state.entries.length) };
       const page = await invoke('catalog_query', { q });
