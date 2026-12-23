@@ -54,7 +54,7 @@
 <script>
 // Edit this list to add/remove people. hidden:true blurs the name and makes the slider private.
 const PEOPLE = [
-  {id:'zainab', start:'Stranger', name:'Zainab', icon:'🦩', color:'#f7a8c8'},
+  {id:'zainab', start:'Friend', tag:'1 day trial', name:'Zainab', icon:'🦩', color:'#f7a8c8'},
   {id:'tejo', start:'Acquaintance',   name:'Tejo',   icon:'🐷', color:'#f5b574'},
   {id:'peiyi', start:'Enemy',  name:'Peiyi',  icon:'🐑', color:'#9fd8a0'},
   {id:'bolaji', start:'Close friend', name:'Bolaji', tag:'at risk', icon:'🐧', color:'#f2d36b'},
@@ -74,6 +74,7 @@ const KEY = 'friendship-tracker-v2';
 let state = {};
 try { state = JSON.parse(localStorage.getItem(KEY)) || {}; } catch(e) {}
 
+if (!state.zainabMoved) { delete state.zainab; state.zainabMoved = 1; } // one-time: apply Zainab's new starting level over any saved value
 const level = v => LEVELS.find(l => v <= l[0]);
 const list = document.getElementById('list');
 
