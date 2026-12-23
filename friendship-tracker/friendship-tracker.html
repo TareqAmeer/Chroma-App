@@ -57,7 +57,7 @@ const PEOPLE = [
   {id:'zainab', start:'Friend', tag:'1 day trial', name:'Zainab', icon:'🦩', color:'#f7a8c8'},
   {id:'tejo', start:'Acquaintance',   name:'Tejo',   icon:'🐷', color:'#f5b574'},
   {id:'peiyi', start:'Enemy',  name:'Peiyi',  icon:'🐑', color:'#9fd8a0'},
-  {id:'bolaji', start:'Close friend', name:'Bolaji', tag:'at risk', icon:'🐧', color:'#f2d36b'},
+  {id:'bolaji', start:'Close friend', name:'Bolaji', tag:'at risk', tagIcon:'⚠️ ', icon:'🐧', color:'#f2d36b'},
   {id:'h1', name:'Paul', hidden:true},
   {id:'h2', name:'Jess', hidden:true},
   {id:'h3', name:'Someone', hidden:true}, // placeholder: give me the real name
@@ -97,7 +97,7 @@ PEOPLE.forEach(p => {
   card.innerHTML =
     `<div class="avatar" style="background:${p.color}">${p.icon}</div>
      <div class="body">
-       <div class="top"><span class="name">${p.name}</span><span class="right">${p.tag ? `<span class="tag">⚠️ ${p.tag}</span>` : ''}<span class="label"></span></span></div>
+       <div class="top"><span class="name">${p.name}</span><span class="right">${p.tag ? `<span class="tag">${p.tagIcon || ''}${p.tag}</span>` : ''}<span class="label"></span></span></div>
        <input type="range" min="0" max="100" step="any" value="${v}" aria-label="${p.name}">
        <div class="scale"></div>
      </div>`;
