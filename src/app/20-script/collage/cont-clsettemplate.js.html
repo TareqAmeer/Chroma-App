@@ -1,3 +1,37 @@
+function clSetTemplate(idx,reset){
+  CL.templateIdx=idx;CL.tree=clClone(CL.templates[idx]);
+  const lc=clLeafCount(CL.tree);
+  if(reset||!CL.assign.length){CL.assign=[];for(let i=0;i<lc;i++)CL.assign.push(i<CL.photos.length?i:null);}
+  else{while(CL.assign.length<lc)CL.assign.push(CL.assign.length<CL.photos.length?CL.assign.length:null);CL.assign.length=lc;}
+  CL.cells=[];for(let i=0;i<lc;i++)CL.cells.push({scale:1,ox:0,oy:0});
+  CL.sel=-1;clHideCellPanel();clMarkShapes();clRenderFrame();
+}
+function clRebuildShapes(){
+  const host=document.getElementById('cl-shapes');if(!host)return;host.innerHTML='';
+  const hint=document.getElementById('cl-shape-hint');
+  if(!CL.photos.length){if(hint)hint.textContent='Add photos to see layout options.';return;}
+  if(hint)hint.textContent=CL.photos.length+' photo'+(CL.photos.length>1?'s':'')+' — pick an arrangement.';
+  CL.templates.forEach((t,i)=>{
+    const rects=clLayoutRects(clClone(t),0,0,100,100,3,null);
+    const svg='<svg viewBox="0 0 100 100">'+rects.map(r=>`<rect x="${r.x}" y="${r.y}" width="${Math.max(0,r.w)}" height="${Math.max(0,r.h)}" rx="2" fill="currentColor" opacity=".5"/>`).join('')+'</svg>';
+    const b=document.createElement('div');b.className='cl-shape'+(i===CL.templateIdx?' on':'');b.style.color=t._saved?'var(--acc)':'var(--mut)';b.innerHTML=svg;
+    if(t._saved){b.title=t._saved+' — saved layout (right-click to delete)';b.oncontextmenu=e=>{e.preventDefault();confirmModal(`Delete saved layout "${t._saved}"?`,'Delete').then(ok=>{if(ok)clDeleteLayout(t._saved);});};}
+    b.onclick=()=>{if(t._saved)clApplySavedOpts(t._saved);clSetTemplate(i,false);};host.appendChild(b);
+  });
+}
+function clMarkShapes(){document.querySelectorAll('#cl-shapes .cl-shape').forEach((el,i)=>el.classList.toggle('on',i===CL.templateIdx));}
+function clRenderTray(){
+  const tray=document.getElementById('cl-tray');if(!tray)return;tray.innerHTML='';
+  CL.photos.forEach((p,i)=>{
+    const t=document.createElement('div');t.className='cl-thumb';t.draggable=true;t.setAttribute('role','button');t.tabIndex=0;t.setAttribute('aria-label',`Add ${p.name||'photo'} to scrapbook`);
+    t.innerHTML=`<img src="${p.url}" alt=""><div class="cl-thumb-x" title="Remove">${icon('close',12)}</div>`;
+    t.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain','photo:'+i);e.dataTransfer.effectAllowed='copy';});
+    t.addEventListener('click',e=>{if(e.target.closest('.cl-thumb-x'))return;if(CL.mode==='freeform')clFreeAddPhoto(i);});
+    t.addEventListener('keydown',e=>{if(CL.mode==='freeform'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();clFreeAddPhoto(i);}});
+    t.querySelector('.cl-thumb-x').onclick=e=>{e.stopPropagation();clRemovePhoto(i);};
+    tray.appendChild(t);
+  });
+}
 function clRemovePhoto(i){
   const selectedPhoto=CL.freeItems[CL.freeSel]?.photo;
   clRevokePhoto(CL.photos[i]);CL.photos.splice(i,1);
@@ -214,40 +248,3 @@ function clWireCell(cell,i,r){
     else if(d.indexOf('photo:')===0){CL.assign[i]=+d.slice(6);CL.cells[i]={scale:1,ox:0,oy:0};clRenderFrame();}
   });
 }
-function clWireDivider(el,d){
-  el.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();try{el.setPointerCapture(e.pointerId);}catch(_){}
-    const ch=d.parent.children,s0i=ch[d.i].size,s0j=ch[d.i+1].size,combined=s0i+s0j,factor=d.total/d.avail,minS=combined*0.12;
-    const start=d.axis==='v'?e.clientX:e.clientY;
-    const mv=ev=>{const cur=d.axis==='v'?ev.clientX:ev.clientY;let ni=s0i+(cur-start)*factor;ni=Math.min(combined-minS,Math.max(minS,ni));ch[d.i].size=ni;ch[d.i+1].size=combined-ni;clRenderFrame();};
-    const up=()=>{document.removeEventListener('pointermove',mv);document.removeEventListener('pointerup',up);};
-    document.addEventListener('pointermove',mv);document.addEventListener('pointerup',up);
-  });
-}
-function clSelectCell(i){CL.sel=i;
-  document.querySelectorAll('#cl-frame .cl-cell').forEach((el,j)=>{el.classList.toggle('sel',j===i);el.draggable=false;});
-  document.getElementById('cl-cellpanel').classList.add('cl-has-sel');clSyncZoom();
-  {const ci=document.getElementById('cl-caption'),p=CL.photos[CL.assign[i]];if(ci)ci.value=(p&&p.caption)||'';}
-  if(document.body.classList.contains('mobile-cl')){clBuildNav();clSection('sel');}
-}
-function clHideCellPanel(){const p=document.getElementById('cl-cellpanel');if(p)p.classList.remove('cl-has-sel');if(document.body.classList.contains('mobile-cl'))clBuildNav();}
-function clSyncZoom(){const c=CL.cells[CL.sel];if(!c)return;const z=Math.round(c.scale*100);document.getElementById('cl-zoom').value=z;document.getElementById('cl-zoom-v').textContent=z;}
-function clCellZoom(v){const c=CL.cells[CL.sel];if(!c)return;c.scale=v/100;document.getElementById('cl-zoom-v').textContent=v;const im=document.querySelector('#cl-frame .cl-cell.sel img');const[iw,ih]=clNat(CL.sel);if(im)clApplyTransform(im,c,iw,ih);}
-function clCellReset(){const c=CL.cells[CL.sel];if(!c)return;c.scale=1;c.ox=0;c.oy=0;clSyncZoom();clRenderFrame();}
-function clCellClear(){if(CL.sel<0)return;CL.assign[CL.sel]=null;clRenderFrame();}
-function clReplaceSelected(){
-  if(CL.sel<0)return;
-  const inp=document.createElement('input');inp.type='file';inp.accept='image/*';
-  inp.onchange=()=>{const f=inp.files[0];if(!f)return;const url=URL.createObjectURL(f),img=new Image();
-    img.onload=()=>{CL.photos.push({img,url,name:f.name,orig:{img,url},mtime:f.lastModified||0,exif:null});CL.assign[CL.sel]=CL.photos.length-1;CL.cells[CL.sel]={scale:1,ox:0,oy:0};if(CL.oneLook&&CL.edits)clRegrade(true);clRenderTray();clRenderFrame();};img.src=url;};
-  inp.click();
-}
-function clSet(p,v){CL[p]=v;const el=document.getElementById('cl-'+p+'-v');if(el)el.textContent=v;if(p==='bg'){const b=document.getElementById('cl-bg');if(b)b.value=v;}clRenderFrame();}
-function clSetAspect(k){const a=CL_ASPECTS.find(x=>x[0]===k);if(a){CL.aspect=a;if(CL.preset){CL.preset='';const ps=document.getElementById('cl-preset');if(ps)ps.value='';clSyncPresetNote();}clRenderFrame();}}
-// CHR-218: export size. A preset fixes the pixel size exactly (social) or computes it from the
-// print size and DPI (capped at 8000 px a side so a 600 dpi A-size cannot exhaust memory);
-// otherwise the long-side picker applies.
-const CL_MAX_PX=8000;
-function clPresetDims(v){const m=/^(px|in):(\d+)x(\d+)$/.exec(v||'');if(!m)return null;const w=+m[2],h=+m[3];
-  if(m[1]==='px')return{w,h,px:true};const k=CL.dpi||300;let W=Math.round(w*k),H=Math.round(h*k),cap=1;
-  const big=Math.max(W,H);if(big>CL_MAX_PX){cap=CL_MAX_PX/big;W=Math.round(W*cap);H=Math.round(H*cap);}
-  return{w:W,h:H,inW:w,inH:h,capped:cap<1,px:false};}

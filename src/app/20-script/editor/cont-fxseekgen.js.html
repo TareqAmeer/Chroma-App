@@ -252,36 +252,3 @@ function _fxPlayClose(){
   if(i&&i.return){try{i.return();}catch(e){}}
 }
 // Returns the frame index presented, or -1 when no new frame was due.
-async function _fxPlayAdvance(it,tS){
-  const fps=it.fps||30;
-  if(_fxPlayItem!==it||!_fxPlayIter){
-    _fxPlayClose();
-    _fxPlayIter=fxVideoPvSink(it).samples(Math.max(0,tS))[Symbol.asyncIterator]();_fxPlayItem=it;
-  }
-  const iter=_fxPlayIter;
-  let best=null;
-  const eps=0.5/fps; // a frame is due once the clock is within half a frame of its timestamp
-  for(;;){
-    if(!_fxPlayAhead){
-      const r=await iter.next();
-      if(iter!==_fxPlayIter||curItem()!==it){if(r&&r.value)try{r.value.close();}catch(e){}if(best)best.close();return -1;}
-      if(r.done)break;
-      _fxPlayAhead=r.value;
-    }
-    if(_fxPlayAhead.timestamp<=tS+eps){
-      if(best)best.close();
-      best=_fxPlayAhead;_fxPlayAhead=null;
-      if(tS-best.timestamp>_FX_PLAY_RESYNC_S){ // hopelessly behind: jump to the clock
-        _fxPlayClose();_fxPlayIter=fxVideoPvSink(it).samples(tS)[Symbol.asyncIterator]();_fxPlayItem=it;
-        const r=await _fxPlayIter.next();
-        if(r.value){best.close();best=r.value;}
-        break;
-      }
-    }else break; // lookahead is in the future — keep it for a later tick
-  }
-  if(!best)return -1;
-  const fi=Math.min(it.frameCount-1,Math.max(0,Math.round(best.timestamp*fps)));
-  _fxVideoPresent(it,best,fi);
-  best.close();
-  return fi;
-}

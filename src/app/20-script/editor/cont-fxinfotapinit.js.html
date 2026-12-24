@@ -133,6 +133,13 @@ const _FIRST_EDIT_STAGE_KEY='chromasmith-first-edit-stage-v1';
 function tourHtml(){
   const browseLabel=window.chromasmithToggleLibrary?'Browse a folder':window.chromasmithOpenGallery?'Browse the Gallery':'';
   const sampleCredit='Sample photo by Tareq Ameer'; // credited in design/prototypes/splash-v2/index.html
+  // Browsers and phones: two choices. Everything else on the desktop version is reachable later (View menu, Guide).
+  if(!window.__TAURI__)return `<p style="margin:0 0 14px;color:var(--mut);font-size:13px">Give your photos a film look. They stay on this device.</p>
+    <div class="cs-tour-two">
+      <button type="button" class="btn bpri" data-tour-action="open">Open a photo</button>
+      <button type="button" class="btn bgh" data-tour-action="sample">Try a sample</button>
+    </div>
+    <p style="margin:12px 0 0;color:var(--mut);font-size:11px">${sampleCredit}.</p>`;
   return `<p style="margin:0 0 14px;color:var(--mut);font-size:13px">Start with one photo. Your edits stay on this device; connecting Google Photos is optional and separate.</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">
       <button type="button" class="btn bpri" data-tour-action="open">Open a photo</button>
@@ -156,6 +163,7 @@ function tourBind(){
   ov.querySelectorAll('.cs-level-pick [data-level]').forEach(x=>x.onclick=()=>csLevelSet(x.dataset.level));
   const folder=ov.querySelector('[data-tour-action="folder"]');
   if(folder)folder.onclick=()=>csTourBrowseFolder();
+  if(!ov.querySelector('[data-tour-action="guide"]')){ov.querySelector('#cs-modal-x')?.addEventListener('click',csFirstEditSkip);return;} // short version: X is its "Skip for now"
   ov.querySelector('[data-tour-action="guide"]').onclick=()=>{
     try{localStorage.setItem(_FIRST_EDIT_GUIDE_KEY,'1');localStorage.removeItem(_FIRST_EDIT_STAGE_KEY);}catch(e){}
     close();csFirstEditBegin();

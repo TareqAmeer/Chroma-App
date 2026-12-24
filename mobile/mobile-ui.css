@@ -378,3 +378,35 @@ body:not(.mobile-fx) #phone-looks-find{min-width:28px;min-height:28px}
 #phone-standin img{max-width:100%;max-height:100%;object-fit:contain;display:block}
 #phone-standin.out{opacity:0}
 @media (prefers-reduced-motion:reduce){#phone-standin{transition:none}}
+
+/* Export sheet: one clear primary action, the app's own accent on the slider. */
+.phone-dialog .mm-export{display:flex;flex-direction:column;gap:12px}
+.phone-dialog .mm-export .mm-presets{display:flex;gap:8px;margin:0}
+.phone-dialog .mm-export .mm-presets button{flex:1;min-width:0;border:1px solid var(--bdr,#444);color:inherit}
+.phone-dialog .mm-export .mm-presets button.on{border-color:var(--k-color-accent-a,#ff3b1f);box-shadow:inset 0 -2px 0 var(--k-color-accent-a,#ff3b1f)}
+.phone-dialog .mm-export select{margin-bottom:0}
+.phone-dialog .mm-export [data-options]{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.phone-dialog .mm-quality{grid-column:1/-1;display:grid;grid-template-columns:1fr auto;align-items:center}
+.phone-dialog .mm-quality input[type=range]{grid-column:1/-1;grid-row:2;min-height:44px;margin:0;padding:0;border:0;background:transparent;accent-color:var(--k-color-accent-a,#ff3b1f)}
+.phone-dialog .mm-quality output{grid-column:2;grid-row:1;font-variant-numeric:tabular-nums}
+.phone-dialog .mm-export .mm-est{text-align:left;margin:0}
+.phone-dialog .mm-export .mm-go{width:100%;min-height:56px;border:0;background:color-mix(in srgb,var(--k-color-accent-a,#ff3b1f) 80%,#000);color:#fff;font-weight:600}
+.phone-dialog .mm-export .mm-note{margin:0;font-size:.85em;opacity:.75}
+
+/* Gallery on a computer: a centred sheet, a bigger grid, and photo actions on hover. */
+body.deskx .phone-dialog{align-items:center;justify-content:center}
+body.deskx .phone-dialog section{max-width:520px;max-height:84vh;padding-bottom:16px}
+body.deskx #mlib .grid{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;padding:0 12px 12px}
+body.deskx #mlib .filters{display:block}
+body.deskx #mlib .mh,body.deskx #mlib .selbar{justify-content:flex-end}
+body.deskx #mlib .mh button,body.deskx #mlib .mh .pri{flex:0 0 200px}
+@media (hover:hover){
+ #mlib:not(.selecting) .photo-tile:hover .photo-menu,#mlib .photo-menu:focus-visible{right:4px;top:4px;width:36px;height:36px;clip-path:none;background:rgba(0,0,0,.75);color:#fff;z-index:1}
+ #mlib .photo-tile:hover .badge{visibility:hidden}
+}
+body.deskx #phone-queue{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:4px;background:var(--k-color-bg);border:1px solid var(--bdr);font:14px var(--sans)}
+body.deskx #phone-queue[hidden]{display:none}
+body.deskx #phone-queue button{border:0;min-height:36px;min-width:36px}
+body.deskx #phone-queue button:disabled{opacity:.4}
+body.deskx #phone-queue span{flex:none;padding:0 4px;white-space:nowrap}
+#ni-continue{display:block;min-height:48px;margin:4px auto;padding:0 16px;background:none;border:1px solid var(--bdr);color:var(--k-color-ink,var(--txt));font:15px var(--sans);cursor:pointer;pointer-events:auto}

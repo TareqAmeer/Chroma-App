@@ -47,8 +47,8 @@
   "20-script/color-raw/prophoto-rgb-srgb-conversion-iso-22028-3.js.html",
   "20-script/color-raw/panasonic-rw2-and-other-raw-input-via-li.js.html",
   "20-script/editor/cont-fxseekgen.js.html",
-  "20-script/editor/cont-fxvideolooptoggle.js.html",
-  "20-script/editor/cont-fxvideotrimchanged.js.html",
+  "20-script/editor/cont-fxplayadvance.js.html",
+  "20-script/editor/native-video-playback-hardware-decode.js.html",
   "20-script/color-raw/dcp-adobe-dng-camera-profile-rendering-m.js.html",
   "20-script/editor/cont-cpuworker.js.html",
   "20-script/editor/cont-parsedngembeddedprofile.js.html",
@@ -135,9 +135,9 @@
   "20-script/editor/one-tap-looks-gallery-live-thumbnails-of.js.html",
   "20-script/shell-ui/hold-to-compare-before-after.js.html",
   "20-script/color-raw/super-resolution-chr-249-desktop-only-re.js.html",
-  "20-script/editor/cont-chromasmithsavetolightroom.js.html",
+  "20-script/export-io/cont-syncexportscopeui.js.html",
   "20-script/editor/cont-videocomposebordermatte.js.html",
-  "20-script/history-presets/cont-allfx.js.html",
+  "20-script/export-io/video-export-queue.js.html",
   "20-script/history-presets/all-fx-recipe-the-user-chooses-which-par.js.html",
   "20-script/export-io/capacitor-native-save-path-the-ios-app-s.js.html",
   "20-script/export-io/tauri-native-save-path-the-desktop-shell.js.html",
@@ -156,10 +156,10 @@
   "20-script/shell-ui/responsive-layout-switch-mobile-pinned-e.js.html",
   "20-script/editor/cont-dustmodebuildchips.js.html",
   "20-script/shell-ui/accessibility-make-every-custom-clickabl.js.html",
-  "20-script/editor/cont-cssynccontrolunit.js.html",
-  "20-script/collage/cont-clremovephoto.js.html",
-  "20-script/collage/cont-cltargetsize.js.html",
-  "20-script/collage/cont-cathoversheet.js.html",
+  "20-script/editor/cont-cs-control-unit-specs.js.html",
+  "20-script/collage/cont-clsettemplate.js.html",
+  "20-script/collage/cont-clwiredivider.js.html",
+  "20-script/collage/cont-clbookclose.js.html",
   "21-script.js.html",
   "22-html.html",
   "23-script.js.html",
@@ -211,966 +211,966 @@
    "file": "06-html.html",
    "kind": "html",
    "firstLine": 44,
-   "lines": 3342
+   "lines": 3345
   },
   {
    "file": "07-script.js.html",
    "kind": "script",
-   "firstLine": 3386,
+   "firstLine": 3389,
    "lines": 11
   },
   {
    "file": "08-script.js.html",
    "kind": "script",
-   "firstLine": 3397,
-   "lines": 19
+   "firstLine": 3400,
+   "lines": 20
   },
   {
    "file": "09-script.js.html",
    "kind": "script",
-   "firstLine": 3416,
+   "firstLine": 3420,
    "lines": 90
   },
   {
    "file": "10-script.js.html",
    "kind": "script",
-   "firstLine": 3506,
+   "firstLine": 3510,
    "lines": 147
   },
   {
    "file": "11-script.js.html",
    "kind": "script",
-   "firstLine": 3653,
+   "firstLine": 3657,
    "lines": 51
   },
   {
    "file": "12-script.js.html",
    "kind": "script",
-   "firstLine": 3704,
+   "firstLine": 3708,
    "lines": 82
   },
   {
    "file": "13-html.html",
    "kind": "html",
-   "firstLine": 3786,
+   "firstLine": 3790,
    "lines": 46
   },
   {
    "file": "14-script.js.html",
    "kind": "script",
-   "firstLine": 3832,
+   "firstLine": 3836,
    "lines": 28
   },
   {
    "file": "15-script.js.html",
    "kind": "script",
-   "firstLine": 3860,
+   "firstLine": 3864,
    "lines": 211
   },
   {
    "file": "16-html.html",
    "kind": "html",
-   "firstLine": 4071,
-   "lines": 1702
+   "firstLine": 4075,
+   "lines": 1704
   },
   {
    "file": "17-script.js.html",
    "kind": "script",
-   "firstLine": 5773,
+   "firstLine": 5779,
    "lines": 5
   },
   {
    "file": "18-script.js.html",
    "kind": "script",
-   "firstLine": 5778,
+   "firstLine": 5784,
    "lines": 1651
   },
   {
    "file": "19-script.js.html",
    "kind": "script",
-   "firstLine": 7429,
+   "firstLine": 7435,
    "lines": 258
   },
   {
    "file": "20-script/head.js.html",
    "kind": "script",
-   "firstLine": 7687,
+   "firstLine": 7693,
    "lines": 52
   },
   {
    "file": "20-script/shell-ui/about-the-new-home-for-the-build-id-the.js.html",
    "kind": "script",
-   "firstLine": 7739,
-   "lines": 57
+   "firstLine": 7745,
+   "lines": 55
   },
   {
    "file": "20-script/google-photos/google-photos-oauth-callback-runs-in-the.js.html",
    "kind": "script",
-   "firstLine": 7796,
+   "firstLine": 7800,
    "lines": 257
   },
   {
    "file": "20-script/editor/cont-propfill.js.html",
    "kind": "script",
-   "firstLine": 8053,
+   "firstLine": 8057,
    "lines": 252
   },
   {
    "file": "20-script/shell-ui/cont-cpsampleaverage.js.html",
    "kind": "script",
-   "firstLine": 8305,
+   "firstLine": 8309,
    "lines": 254
   },
   {
    "file": "20-script/color-raw/cont-genblindlut.js.html",
    "kind": "script",
-   "firstLine": 8559,
-   "lines": 332
+   "firstLine": 8563,
+   "lines": 337
   },
   {
    "file": "20-script/renderer/hlg-bt-2100-rec-709.js.html",
    "kind": "script",
-   "firstLine": 8891,
+   "firstLine": 8900,
    "lines": 1180
   },
   {
    "file": "20-script/renderer/cont-mat3.js.html",
    "kind": "script",
-   "firstLine": 10071,
-   "lines": 1253
+   "firstLine": 10080,
+   "lines": 1355
   },
   {
    "file": "20-script/renderer/calibrated-halation-bloom-constants-meas.js.html",
    "kind": "script",
-   "firstLine": 11324,
-   "lines": 284
+   "firstLine": 11435,
+   "lines": 320
   },
   {
    "file": "20-script/shell-ui/export-version-history-library-only-reci.js.html",
    "kind": "script",
-   "firstLine": 11608,
+   "firstLine": 11755,
    "lines": 35
   },
   {
    "file": "20-script/editor/auto-lens-profile-correction-desktop-onl.js.html",
    "kind": "script",
-   "firstLine": 11643,
+   "firstLine": 11790,
    "lines": 73
   },
   {
    "file": "20-script/editor/manual-lens-override-desktop-only-for-ma.js.html",
    "kind": "script",
-   "firstLine": 11716,
+   "firstLine": 11863,
    "lines": 77
   },
   {
    "file": "20-script/color-raw/native-rust-raw-noise-reduction-tier-des.js.html",
    "kind": "script",
-   "firstLine": 11793,
-   "lines": 107
+   "firstLine": 11940,
+   "lines": 105
   },
   {
    "file": "20-script/color-raw/raw-demosaic-algorithm-desktop-only-same.js.html",
    "kind": "script",
-   "firstLine": 11900,
-   "lines": 110
+   "firstLine": 12045,
+   "lines": 113
   },
   {
    "file": "20-script/editor/chr-288-highlight-reconstruction-cores-p.js.html",
    "kind": "script",
-   "firstLine": 12010,
+   "firstLine": 12158,
    "lines": 126
   },
   {
    "file": "20-script/editor/chr-289-retinex-style-dynamic-range-comp.js.html",
    "kind": "script",
-   "firstLine": 12136,
+   "firstLine": 12284,
    "lines": 117
   },
   {
    "file": "20-script/export-io/dpi-read-write-metadata-preservation-exi.js.html",
    "kind": "script",
-   "firstLine": 12253,
+   "firstLine": 12401,
    "lines": 51
   },
   {
    "file": "20-script/export-io/splice-the-source-s-metadata-segments-ch.js.html",
    "kind": "script",
-   "firstLine": 12304,
+   "firstLine": 12452,
    "lines": 100
   },
   {
    "file": "20-script/export-io/icc-embedding-for-tiff-sources-whose-pro.js.html",
    "kind": "script",
-   "firstLine": 12404,
+   "firstLine": 12552,
    "lines": 49
   },
   {
    "file": "20-script/export-io/recipe-metadata-look-print-profile-into.js.html",
    "kind": "script",
-   "firstLine": 12453,
+   "firstLine": 12601,
    "lines": 153
   },
   {
    "file": "20-script/color-raw/lut-chart-self-serve-lightroom-preset-lu.js.html",
    "kind": "script",
-   "firstLine": 12606,
+   "firstLine": 12754,
    "lines": 81
   },
   {
    "file": "20-script/color-raw/built-in-preset-bytes-inline-core-looks.js.html",
    "kind": "script",
-   "firstLine": 12687,
+   "firstLine": 12835,
    "lines": 177
   },
   {
    "file": "20-script/color-raw/prophoto-rgb-srgb-conversion-iso-22028-3.js.html",
    "kind": "script",
-   "firstLine": 12864,
+   "firstLine": 13012,
    "lines": 142
   },
   {
    "file": "20-script/color-raw/panasonic-rw2-and-other-raw-input-via-li.js.html",
    "kind": "script",
-   "firstLine": 13006,
+   "firstLine": 13154,
    "lines": 333
   },
   {
    "file": "20-script/editor/cont-fxseekgen.js.html",
    "kind": "script",
-   "firstLine": 13339,
-   "lines": 263
-  },
-  {
-   "file": "20-script/editor/cont-fxvideolooptoggle.js.html",
-   "kind": "script",
-   "firstLine": 13602,
+   "firstLine": 13487,
    "lines": 254
   },
   {
-   "file": "20-script/editor/cont-fxvideotrimchanged.js.html",
+   "file": "20-script/editor/cont-fxplayadvance.js.html",
    "kind": "script",
-   "firstLine": 13856,
-   "lines": 54
+   "firstLine": 13741,
+   "lines": 108
+  },
+  {
+   "file": "20-script/editor/native-video-playback-hardware-decode.js.html",
+   "kind": "script",
+   "firstLine": 13849,
+   "lines": 437
   },
   {
    "file": "20-script/color-raw/dcp-adobe-dng-camera-profile-rendering-m.js.html",
    "kind": "script",
-   "firstLine": 13910,
+   "firstLine": 14286,
    "lines": 250
   },
   {
    "file": "20-script/editor/cont-cpuworker.js.html",
    "kind": "script",
-   "firstLine": 14160,
+   "firstLine": 14536,
    "lines": 279
   },
   {
    "file": "20-script/editor/cont-parsedngembeddedprofile.js.html",
    "kind": "script",
-   "firstLine": 14439,
+   "firstLine": 14815,
    "lines": 493
   },
   {
    "file": "20-script/editor/cont-installfximages.js.html",
    "kind": "script",
-   "firstLine": 14932,
-   "lines": 306
+   "firstLine": 15308,
+   "lines": 308
   },
   {
    "file": "20-script/editor/cont-bwdetectdone.js.html",
    "kind": "script",
-   "firstLine": 15238,
-   "lines": 80
+   "firstLine": 15616,
+   "lines": 79
   },
   {
    "file": "20-script/editor/live-preview-feedback-while-a-control-is.js.html",
    "kind": "script",
-   "firstLine": 15318,
-   "lines": 144
+   "firstLine": 15695,
+   "lines": 135
   },
   {
    "file": "20-script/history-presets/chr-203-versions-panel.js.html",
    "kind": "script",
-   "firstLine": 15462,
+   "firstLine": 15830,
    "lines": 257
   },
   {
    "file": "20-script/editor/cont-fxresetcurvesall.js.html",
    "kind": "script",
-   "firstLine": 15719,
-   "lines": 231
+   "firstLine": 16087,
+   "lines": 260
   },
   {
    "file": "20-script/color-raw/hue-population-histogram-how-much-of-the.js.html",
    "kind": "script",
-   "firstLine": 15950,
+   "firstLine": 16347,
    "lines": 148
   },
   {
    "file": "20-script/masks/pointer-photo-pixel-mapping-borders-matt.js.html",
    "kind": "script",
-   "firstLine": 16098,
-   "lines": 207
+   "firstLine": 16495,
+   "lines": 202
   },
   {
    "file": "20-script/shell-ui/editor-workspace-background-colour-via-r.js.html",
    "kind": "script",
-   "firstLine": 16305,
+   "firstLine": 16697,
    "lines": 264
   },
   {
    "file": "20-script/editor/cont-fxinfotapinit.js.html",
    "kind": "script",
-   "firstLine": 16569,
-   "lines": 243
+   "firstLine": 16961,
+   "lines": 251
   },
   {
    "file": "20-script/editor/editor-level-simple-standard-pro-docs-pl.js.html",
    "kind": "script",
-   "firstLine": 16812,
+   "firstLine": 17212,
    "lines": 76
   },
   {
    "file": "20-script/shell-ui/first-timer-aids.js.html",
    "kind": "script",
-   "firstLine": 16888,
+   "firstLine": 17288,
    "lines": 57
   },
   {
    "file": "20-script/shell-ui/command-palette-k-a-fuzzy-list-over-tabs.js.html",
    "kind": "script",
-   "firstLine": 16945,
-   "lines": 377
+   "firstLine": 17345,
+   "lines": 392
   },
   {
    "file": "20-script/shell-ui/app-height-owner-layout-safety-nets.js.html",
    "kind": "script",
-   "firstLine": 17322,
+   "firstLine": 17737,
    "lines": 293
   },
   {
    "file": "20-script/masks/a19-capability-flags-instead-of-comparin.js.html",
    "kind": "script",
-   "firstLine": 17615,
+   "firstLine": 18030,
    "lines": 30
   },
   {
    "file": "20-script/color-raw/oklab-bj-rn-ottosson-js-mirror-of-glsl-o.js.html",
    "kind": "script",
-   "firstLine": 17645,
-   "lines": 95
+   "firstLine": 18060,
+   "lines": 107
   },
   {
    "file": "20-script/masks/copy-on-write-so-undo-history-can-share.js.html",
    "kind": "script",
-   "firstLine": 17740,
+   "firstLine": 18167,
    "lines": 188
   },
   {
    "file": "20-script/masks/a18-one-source-of-truth-for-a-new-mask-s.js.html",
    "kind": "script",
-   "firstLine": 17928,
+   "firstLine": 18355,
    "lines": 396
   },
   {
    "file": "20-script/masks/landscape-mask-desktop-landscape-rs-uper.js.html",
    "kind": "script",
-   "firstLine": 18324,
+   "firstLine": 18751,
    "lines": 80
   },
   {
    "file": "20-script/masks/ai-brush-select-edgesam-multi-point-prom.js.html",
    "kind": "script",
-   "firstLine": 18404,
-   "lines": 437
+   "firstLine": 18831,
+   "lines": 427
   },
   {
    "file": "20-script/subjects-ai/named-subjects-remember-this-dog-then-fi.js.html",
    "kind": "script",
-   "firstLine": 18841,
+   "firstLine": 19258,
    "lines": 18
   },
   {
    "file": "20-script/subjects-ai/export-import-the-whole-taught-subjects.js.html",
    "kind": "script",
-   "firstLine": 18859,
+   "firstLine": 19276,
    "lines": 91
   },
   {
    "file": "20-script/subjects-ai/small-client-side-thumbnails-for-subject.js.html",
    "kind": "script",
-   "firstLine": 18950,
+   "firstLine": 19367,
    "lines": 220
   },
   {
    "file": "20-script/subjects-ai/scan-every-loaded-photo-for-a-taught-sub.js.html",
    "kind": "script",
-   "firstLine": 19170,
+   "firstLine": 19587,
    "lines": 86
   },
   {
    "file": "20-script/subjects-ai/more-than-one-instance-of-a-taught-subje.js.html",
    "kind": "script",
-   "firstLine": 19256,
+   "firstLine": 19673,
    "lines": 218
   },
   {
    "file": "20-script/subjects-ai/face-feature-auto-exclusion-roadmap-item.js.html",
    "kind": "script",
-   "firstLine": 19474,
+   "firstLine": 19891,
    "lines": 56
   },
   {
    "file": "20-script/subjects-ai/depth-estimation-roadmap-r7-desktop-only.js.html",
    "kind": "script",
-   "firstLine": 19530,
+   "firstLine": 19947,
    "lines": 260
   },
   {
    "file": "20-script/masks/face-parse-skin-selector-roadmap-mask-sy.js.html",
    "kind": "script",
-   "firstLine": 19790,
+   "firstLine": 20207,
    "lines": 53
   },
   {
    "file": "20-script/subjects-ai/confirm-reject-a-find-result.js.html",
    "kind": "script",
-   "firstLine": 19843,
+   "firstLine": 20260,
    "lines": 408
   },
   {
    "file": "20-script/masks/painted-sky-raster-masks-up-to-4-packed.js.html",
    "kind": "script",
-   "firstLine": 20251,
+   "firstLine": 20668,
    "lines": 74
   },
   {
    "file": "20-script/masks/a15-one-cached-photo-at-mask-resolution.js.html",
    "kind": "script",
-   "firstLine": 20325,
+   "firstLine": 20742,
    "lines": 426
   },
   {
    "file": "20-script/masks/brush-painting-pointer-drag-stamps-a-sof.js.html",
    "kind": "script",
-   "firstLine": 20751,
+   "firstLine": 21168,
    "lines": 394
   },
   {
    "file": "20-script/editor/cont-msk-group-defaults.js.html",
    "kind": "script",
-   "firstLine": 21145,
+   "firstLine": 21562,
    "lines": 262
   },
   {
    "file": "20-script/masks/cont-mskcompositionmenuclose.js.html",
    "kind": "script",
-   "firstLine": 21407,
+   "firstLine": 21824,
    "lines": 71
   },
   {
    "file": "20-script/masks/guided-skin-tone.js.html",
    "kind": "script",
-   "firstLine": 21478,
+   "firstLine": 21895,
    "lines": 14
   },
   {
    "file": "20-script/masks/coat-pair-coat-creates-a-coat-mask-and-o.js.html",
    "kind": "script",
-   "firstLine": 21492,
+   "firstLine": 21909,
    "lines": 42
   },
   {
    "file": "20-script/masks/eye-detection-classical-not-learned.js.html",
    "kind": "script",
-   "firstLine": 21534,
+   "firstLine": 21951,
    "lines": 407
   },
   {
    "file": "20-script/color-raw/auto-seed-the-colour-samples-from-the-se.js.html",
    "kind": "script",
-   "firstLine": 21941,
+   "firstLine": 22358,
    "lines": 229
   },
   {
    "file": "20-script/subjects-ai/c4-one-skin-rendering-across-a-whole-sho.js.html",
    "kind": "script",
-   "firstLine": 22170,
+   "firstLine": 22587,
    "lines": 663
   },
   {
    "file": "20-script/masks/cont-mskhowto.js.html",
    "kind": "script",
-   "firstLine": 22833,
-   "lines": 51
+   "firstLine": 23250,
+   "lines": 38
   },
   {
    "file": "20-script/masks/mask-list-management-order-name-mute.js.html",
    "kind": "script",
-   "firstLine": 22884,
+   "firstLine": 23288,
    "lines": 3
   },
   {
    "file": "20-script/masks/per-mask-tone-curve-editor.js.html",
    "kind": "script",
-   "firstLine": 22887,
+   "firstLine": 23291,
    "lines": 107
   },
   {
    "file": "20-script/masks/on-canvas-mask-shape-overlay-an-svg-size.js.html",
    "kind": "script",
-   "firstLine": 22994,
+   "firstLine": 23398,
    "lines": 304
   },
   {
    "file": "20-script/masks/detection-list-raster-clean-up-helpers-d.js.html",
    "kind": "script",
-   "firstLine": 23298,
+   "firstLine": 23702,
    "lines": 295
   },
   {
    "file": "20-script/masks/auto-detect-people-animals-objects-sky-w.js.html",
    "kind": "script",
-   "firstLine": 23593,
+   "firstLine": 23997,
    "lines": 139
   },
   {
    "file": "20-script/editor/people-panel-per-person-part-checklist-o.js.html",
    "kind": "script",
-   "firstLine": 23732,
+   "firstLine": 24136,
    "lines": 61
   },
   {
    "file": "20-script/masks/edit-pins.js.html",
    "kind": "script",
-   "firstLine": 23793,
+   "firstLine": 24197,
    "lines": 321
   },
   {
    "file": "20-script/masks/selective-paste-darktable-idiom-choose-w.js.html",
    "kind": "script",
-   "firstLine": 24114,
-   "lines": 206
+   "firstLine": 24518,
+   "lines": 205
   },
   {
    "file": "20-script/history-presets/b2-human-readable-per-step-label-diffed.js.html",
    "kind": "script",
-   "firstLine": 24320,
-   "lines": 306
+   "firstLine": 24723,
+   "lines": 333
   },
   {
    "file": "20-script/history-presets/b3-split-source-menu-original-pinned-his.js.html",
    "kind": "script",
-   "firstLine": 24626,
-   "lines": 103
+   "firstLine": 25056,
+   "lines": 94
   },
   {
    "file": "20-script/history-presets/b2-3-1-3-3-1-4-in-session-edit-history-t.js.html",
    "kind": "script",
-   "firstLine": 24729,
+   "firstLine": 25150,
    "lines": 176
   },
   {
    "file": "20-script/color-raw/item-8-gamut-warning-preview-only-mirror.js.html",
    "kind": "script",
-   "firstLine": 24905,
-   "lines": 216
+   "firstLine": 25326,
+   "lines": 240
   },
   {
    "file": "20-script/editor/crisp-view-webkit.js.html",
    "kind": "script",
-   "firstLine": 25121,
-   "lines": 352
+   "firstLine": 25566,
+   "lines": 395
   },
   {
    "file": "20-script/masks/wb-eyedropper.js.html",
    "kind": "script",
-   "firstLine": 25473,
+   "firstLine": 25961,
    "lines": 11
   },
   {
    "file": "20-script/masks/range-mask-sampling-drag-an-area-luminan.js.html",
    "kind": "script",
-   "firstLine": 25484,
+   "firstLine": 25972,
    "lines": 56
   },
   {
    "file": "20-script/masks/eyedropper-hover-pipette-cursor-live-col.js.html",
    "kind": "script",
-   "firstLine": 25540,
+   "firstLine": 26028,
    "lines": 82
   },
   {
    "file": "20-script/subjects-ai/film-negative-chr-262.js.html",
    "kind": "script",
-   "firstLine": 25622,
+   "firstLine": 26110,
    "lines": 287
   },
   {
    "file": "20-script/color-raw/auto-enhance.js.html",
    "kind": "script",
-   "firstLine": 25909,
+   "firstLine": 26397,
    "lines": 48
   },
   {
    "file": "20-script/color-raw/auto-enhance-v3-rawtherapee-style-histog.js.html",
    "kind": "script",
-   "firstLine": 25957,
+   "firstLine": 26445,
    "lines": 80
   },
   {
    "file": "20-script/history-presets/styles-named-reusable-re-editable-recipe.js.html",
    "kind": "script",
-   "firstLine": 26037,
+   "firstLine": 26525,
    "lines": 306
   },
   {
    "file": "20-script/export-io/named-export-presets-file-encoding-contr.js.html",
    "kind": "script",
-   "firstLine": 26343,
+   "firstLine": 26831,
    "lines": 129
   },
   {
    "file": "20-script/history-presets/chr-197-one-presets-manager-for-the-thre.js.html",
    "kind": "script",
-   "firstLine": 26472,
+   "firstLine": 26960,
    "lines": 92
   },
   {
    "file": "20-script/history-presets/session-save-restore.js.html",
    "kind": "script",
-   "firstLine": 26564,
+   "firstLine": 27052,
    "lines": 125
   },
   {
    "file": "20-script/export-io/exif-parser-jpeg-only.js.html",
    "kind": "script",
-   "firstLine": 26689,
+   "firstLine": 27177,
    "lines": 276
   },
   {
    "file": "20-script/editor/cont-fxrenderautotags.js.html",
    "kind": "script",
-   "firstLine": 26965,
+   "firstLine": 27453,
    "lines": 260
   },
   {
    "file": "20-script/editor/cont-fxrefpickfile.js.html",
    "kind": "script",
-   "firstLine": 27225,
-   "lines": 286
+   "firstLine": 27713,
+   "lines": 291
   },
   {
    "file": "20-script/editor/cont-fxwrapinner.js.html",
    "kind": "script",
-   "firstLine": 27511,
+   "firstLine": 28004,
    "lines": 104
   },
   {
    "file": "20-script/renderer/full-res-1-1-tile-cache.js.html",
    "kind": "script",
-   "firstLine": 27615,
+   "firstLine": 28108,
    "lines": 200
   },
   {
    "file": "20-script/renderer/b1-shared-snapshot-render-primitive-phas.js.html",
    "kind": "script",
-   "firstLine": 27815,
-   "lines": 35
+   "firstLine": 28308,
+   "lines": 36
   },
   {
    "file": "20-script/editor/render-only-instance-csrender-1-the-libr.js.html",
    "kind": "script",
-   "firstLine": 27850,
+   "firstLine": 28344,
    "lines": 42
   },
   {
    "file": "20-script/history-presets/b3-shared-snapshot-source-resolver-plain.js.html",
    "kind": "script",
-   "firstLine": 27892,
-   "lines": 317
+   "firstLine": 28386,
+   "lines": 322
   },
   {
    "file": "20-script/editor/canvas-matte-ins-style-put-the-bordered.js.html",
    "kind": "script",
-   "firstLine": 28209,
+   "firstLine": 28708,
    "lines": 74
   },
   {
    "file": "20-script/shell-ui/slider-fill-painting.js.html",
    "kind": "script",
-   "firstLine": 28283,
-   "lines": 274
+   "firstLine": 28782,
+   "lines": 273
   },
   {
    "file": "20-script/export-io/cont-exportresample.js.html",
    "kind": "script",
-   "firstLine": 28557,
+   "firstLine": 29055,
    "lines": 256
   },
   {
    "file": "20-script/editor/cont-borderlayersizes.js.html",
    "kind": "script",
-   "firstLine": 28813,
+   "firstLine": 29311,
    "lines": 23
   },
   {
    "file": "20-script/editor/layered-border-preview.js.html",
    "kind": "script",
-   "firstLine": 28836,
+   "firstLine": 29334,
    "lines": 205
   },
   {
    "file": "20-script/editor/multi-photo-filmstrip-switch-which-loade.js.html",
    "kind": "script",
-   "firstLine": 29041,
-   "lines": 316
+   "firstLine": 29539,
+   "lines": 317
   },
   {
    "file": "20-script/editor/chr-288-chr-289-stage-wiring.js.html",
    "kind": "script",
-   "firstLine": 29357,
+   "firstLine": 29856,
    "lines": 340
   },
   {
    "file": "20-script/editor/manual-roi-box-item-7-16-constrains-wher.js.html",
    "kind": "script",
-   "firstLine": 29697,
+   "firstLine": 30196,
    "lines": 282
   },
   {
    "file": "20-script/masks/retouch-interaction.js.html",
    "kind": "script",
-   "firstLine": 29979,
-   "lines": 405
+   "firstLine": 30478,
+   "lines": 401
   },
   {
    "file": "20-script/editor/interactive-crop-overlay.js.html",
    "kind": "script",
-   "firstLine": 30384,
+   "firstLine": 30879,
    "lines": 232
   },
   {
    "file": "20-script/editor/one-tap-looks-gallery-live-thumbnails-of.js.html",
    "kind": "script",
-   "firstLine": 30616,
-   "lines": 225
+   "firstLine": 31111,
+   "lines": 251
   },
   {
    "file": "20-script/shell-ui/hold-to-compare-before-after.js.html",
    "kind": "script",
-   "firstLine": 30841,
+   "firstLine": 31362,
    "lines": 45
   },
   {
    "file": "20-script/color-raw/super-resolution-chr-249-desktop-only-re.js.html",
    "kind": "script",
-   "firstLine": 30886,
-   "lines": 271
+   "firstLine": 31407,
+   "lines": 262
   },
   {
-   "file": "20-script/editor/cont-chromasmithsavetolightroom.js.html",
+   "file": "20-script/export-io/cont-syncexportscopeui.js.html",
    "kind": "script",
-   "firstLine": 31157,
-   "lines": 767
+   "firstLine": 31669,
+   "lines": 791
   },
   {
    "file": "20-script/editor/cont-videocomposebordermatte.js.html",
    "kind": "script",
-   "firstLine": 31924,
-   "lines": 372
+   "firstLine": 32460,
+   "lines": 399
   },
   {
-   "file": "20-script/history-presets/cont-allfx.js.html",
+   "file": "20-script/export-io/video-export-queue.js.html",
    "kind": "script",
-   "firstLine": 32296,
-   "lines": 1
+   "firstLine": 32859,
+   "lines": 62
   },
   {
    "file": "20-script/history-presets/all-fx-recipe-the-user-chooses-which-par.js.html",
    "kind": "script",
-   "firstLine": 32297,
+   "firstLine": 32921,
    "lines": 349
   },
   {
    "file": "20-script/export-io/capacitor-native-save-path-the-ios-app-s.js.html",
    "kind": "script",
-   "firstLine": 32646,
-   "lines": 95
+   "firstLine": 33270,
+   "lines": 97
   },
   {
    "file": "20-script/export-io/tauri-native-save-path-the-desktop-shell.js.html",
    "kind": "script",
-   "firstLine": 32741,
+   "firstLine": 33367,
    "lines": 402
   },
   {
    "file": "20-script/google-photos/pkce-helpers-rfc-7636-the-desktop-loopba.js.html",
    "kind": "script",
-   "firstLine": 33143,
+   "firstLine": 33769,
    "lines": 119
   },
   {
    "file": "20-script/google-photos/import-picker-api-session-flow.js.html",
    "kind": "script",
-   "firstLine": 33262,
+   "firstLine": 33888,
    "lines": 206
   },
   {
    "file": "20-script/google-photos/export-upload-into-the-app-created-chrom.js.html",
    "kind": "script",
-   "firstLine": 33468,
+   "firstLine": 34094,
    "lines": 252
   },
   {
    "file": "20-script/editor/cont-lrrenditionblob.js.html",
    "kind": "script",
-   "firstLine": 33720,
-   "lines": 238
+   "firstLine": 34346,
+   "lines": 235
   },
   {
    "file": "20-script/shell-ui/fx-editor-section-model-mobile-strip-des.js.html",
    "kind": "script",
-   "firstLine": 33958,
+   "firstLine": 34581,
    "lines": 2
   },
   {
    "file": "20-script/shell-ui/deskx-overflow-menu-with-the-web-header.js.html",
    "kind": "script",
-   "firstLine": 33960,
+   "firstLine": 34583,
    "lines": 250
   },
   {
    "file": "20-script/shell-ui/cont-csworkspacemove.js.html",
    "kind": "script",
-   "firstLine": 34210,
-   "lines": 384
+   "firstLine": 34833,
+   "lines": 383
   },
   {
    "file": "20-script/editor/cont-icon.js.html",
    "kind": "script",
-   "firstLine": 34594,
+   "firstLine": 35216,
    "lines": 180
   },
   {
    "file": "20-script/export-io/plain-export-choices-live-file-size-esti.js.html",
    "kind": "script",
-   "firstLine": 34774,
-   "lines": 423
+   "firstLine": 35396,
+   "lines": 416
   },
   {
    "file": "20-script/shell-ui/live-fit-while-the-bottom-sheet-animates.js.html",
    "kind": "script",
-   "firstLine": 35197,
-   "lines": 116
+   "firstLine": 35812,
+   "lines": 127
   },
   {
    "file": "20-script/shell-ui/sheet-drag-to-dismiss-grab-the-handle-an.js.html",
    "kind": "script",
-   "firstLine": 35313,
+   "firstLine": 35939,
    "lines": 147
   },
   {
    "file": "20-script/shell-ui/light-dark-theme.js.html",
    "kind": "script",
-   "firstLine": 35460,
+   "firstLine": 36086,
    "lines": 131
   },
   {
    "file": "20-script/shell-ui/responsive-layout-switch-mobile-pinned-e.js.html",
    "kind": "script",
-   "firstLine": 35591,
+   "firstLine": 36217,
    "lines": 256
   },
   {
    "file": "20-script/editor/cont-dustmodebuildchips.js.html",
    "kind": "script",
-   "firstLine": 35847,
+   "firstLine": 36473,
    "lines": 256
   },
   {
    "file": "20-script/shell-ui/accessibility-make-every-custom-clickabl.js.html",
    "kind": "script",
-   "firstLine": 36103,
-   "lines": 252
+   "firstLine": 36729,
+   "lines": 258
   },
   {
-   "file": "20-script/editor/cont-cssynccontrolunit.js.html",
+   "file": "20-script/editor/cont-cs-control-unit-specs.js.html",
    "kind": "script",
-   "firstLine": 36355,
-   "lines": 256
-  },
-  {
-   "file": "20-script/collage/cont-clremovephoto.js.html",
-   "kind": "script",
-   "firstLine": 36611,
-   "lines": 253
-  },
-  {
-   "file": "20-script/collage/cont-cltargetsize.js.html",
-   "kind": "script",
-   "firstLine": 36864,
+   "firstLine": 36987,
    "lines": 259
   },
   {
-   "file": "20-script/collage/cont-cathoversheet.js.html",
+   "file": "20-script/collage/cont-clsettemplate.js.html",
    "kind": "script",
-   "firstLine": 37123,
-   "lines": 234
+   "firstLine": 37246,
+   "lines": 250
+  },
+  {
+   "file": "20-script/collage/cont-clwiredivider.js.html",
+   "kind": "script",
+   "firstLine": 37496,
+   "lines": 251
+  },
+  {
+   "file": "20-script/collage/cont-clbookclose.js.html",
+   "kind": "script",
+   "firstLine": 37747,
+   "lines": 264
   },
   {
    "file": "21-script.js.html",
    "kind": "script",
-   "firstLine": 37357,
+   "firstLine": 38011,
    "lines": 187
   },
   {
    "file": "22-html.html",
    "kind": "html",
-   "firstLine": 37544,
+   "firstLine": 38198,
    "lines": 2
   },
   {
    "file": "23-script.js.html",
    "kind": "script",
-   "firstLine": 37546,
+   "firstLine": 38200,
    "lines": 25
   },
   {
    "file": "24-script.js.html",
    "kind": "script",
-   "firstLine": 37571,
+   "firstLine": 38225,
    "lines": 29
   },
   {
    "file": "25-script.js.html",
    "kind": "script",
-   "firstLine": 37600,
-   "lines": 145
+   "firstLine": 38254,
+   "lines": 134
   },
   {
    "file": "26-script.js.html",
    "kind": "script",
-   "firstLine": 37745,
+   "firstLine": 38388,
    "lines": 1
   },
   {
    "file": "27-script.js.html",
    "kind": "script",
-   "firstLine": 37746,
+   "firstLine": 38389,
    "lines": 1
   },
   {
    "file": "28-script.js.html",
    "kind": "script",
-   "firstLine": 37747,
+   "firstLine": 38390,
    "lines": 1
   },
   {
    "file": "29-html.html",
    "kind": "html",
-   "firstLine": 37748,
+   "firstLine": 38391,
    "lines": 3
   }
  ]

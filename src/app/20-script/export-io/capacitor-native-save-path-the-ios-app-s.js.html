@@ -91,5 +91,7 @@ if(capAndroid()){
   let t=0;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(sync,300);}).observe(document.documentElement,{attributes:true,subtree:true,attributeFilter:['class','style']});
   setTimeout(sync,500);setTimeout(sync,2500);}
 setTimeout(capUpdateCheck,4000);
-// Phone gallery (mobile/mobile-library.js): native shells only, or ?mlib=1 to try it in a browser.
-if(capNative()||/[?&]mlib=1/.test(location.search)){const sc=document.createElement('script');sc.src='mobile/mobile-library.js';document.head.appendChild(sc);}
+// Gallery (mobile/mobile-library.js): the phone shells and every browser, where it also keeps opened photos through a
+// refresh. Not the desktop app or its ?libtest=1 test page (those have the desktop Library). ?mlib=1 runs the phone-app
+// flow in a browser; ?mlib=0 switches the gallery off.
+if(!window.__TAURI__&&!/[?&](libtest=1|mlib=0)/.test(location.search)){const sc=document.createElement('script');sc.src='mobile/mobile-library.js';document.head.appendChild(sc);}

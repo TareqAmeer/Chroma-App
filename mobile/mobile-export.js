@@ -10,10 +10,12 @@ function choose(){return new Promise(resolve=>{
 window.chromasmithChooseExportDestination=choose;
 window.fxMobileExportSheet=function(){
   if(!fxImages.length){toast('Open a photo first');return;}
-  const s=MobileUI.sheet('Export photo','<div class="mm-export"><label>Destination<select data-destination><option value="photos">Photos · Chromasmith album</option><option value="files">Files · Documents/Chromasmith</option><option value="share">Share</option></select></label><div data-presets></div><div data-options></div><button data-go>Export photo</button><p>Sharing hands the file to another app; a save is not confirmed.</p></div>',(el,close)=>{
+  // Only the installed app can write to the Photos album or Files. A browser shares or downloads, so it gets no destination to pick.
+  const app=native(),shares=!app&&typeof useShareSheet==='function'&&useShareSheet()&&!!navigator.canShare;
+  const s=MobileUI.sheet('Export photo','<div class="mm-export">'+(app?'<label>Destination<select data-destination><option value="photos">Photos · Chromasmith album</option><option value="files">Files · Documents/Chromasmith</option><option value="share">Share</option></select></label>':'')+'<div data-presets></div><div data-options></div><button data-go class="mm-go">Export photo</button><p class="mm-note">'+(app?'Sharing hands the file to another app; a save is not confirmed.':shares?'Next, choose Save Image or another app.':'The photo goes to your browser downloads.')+'</p></div>',(el,close)=>{
     const root=el.querySelector('.mm-export'),selector=el.querySelector('[data-destination]');
-    selector.value=MobileUI.pref('exportDestination','photos');window.chromasmithMobileExportDestination=selector.value;
-    selector.onchange=()=>{window.chromasmithMobileExportDestination=selector.value;MobileUI.setPref('exportDestination',selector.value);};
+    if(selector){selector.value=MobileUI.pref('exportDestination','photos');window.chromasmithMobileExportDestination=selector.value;
+    selector.onchange=()=>{window.chromasmithMobileExportDestination=selector.value;MobileUI.setPref('exportDestination',selector.value);};}
     csExportPresets(el.querySelector('[data-presets]'));
     el.querySelectorAll('.mm-presets button').forEach(b=>{if(b.textContent==='Original')b.textContent='Full resolution';});
     for(const [label,id]of [['Size','sel-exp-size'],['Format','sel-exp-fmt']]){
@@ -21,9 +23,9 @@ window.fxMobileExportSheet=function(){
       const select=document.createElement('select');select.innerHTML=src.innerHTML;select.value=src.value;
       select.setAttribute('aria-label',label);select.onchange=()=>{src.value=select.value;src.dispatchEvent(new Event('change',{bubbles:true}));};row.appendChild(select);el.querySelector('[data-options]').appendChild(row);
     }
-    const q=document.getElementById('sl-exp-q'),row=document.createElement('label');row.textContent='Quality';
+    const q=document.getElementById('sl-exp-q'),row=document.createElement('label');row.className='mm-quality';row.textContent='Quality';
     const range=document.createElement('input');range.type='range';range.min=q.min;range.max=q.max;range.value=q.value;range.setAttribute('aria-label','Export quality');
-    const out=document.createElement('output');out.textContent=q.value;range.oninput=()=>{q.value=range.value;q.dispatchEvent(new Event('input',{bubbles:true}));out.textContent=q.value;};row.append(range,out);el.querySelector('[data-options]').appendChild(row);csExportEstimate(root);
+    const out=document.createElement('output');out.textContent=q.value;range.oninput=()=>{q.value=range.value;q.dispatchEvent(new Event('input',{bubbles:true}));out.textContent=q.value;};row.append(range,out);el.querySelector('[data-options]').appendChild(row);csExportEstimate(root);root.querySelector('.mm-est')&&root.querySelector('[data-go]').before(root.querySelector('.mm-est'));
     el.querySelector('[data-go]').onclick=async()=>{try{await window.MobileLibrary?.flush();close();await exportFX();}catch(e){toast(e.message);}};
   });return s;
 };

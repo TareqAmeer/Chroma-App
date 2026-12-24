@@ -35,7 +35,7 @@ try {
   await page.keyboard.press('Shift+Tab');
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'cs-modal-x', 'reverse tab should reach the dialog close control');
   await page.keyboard.press('Shift+Tab');
-  assert.equal(await page.evaluate(() => document.activeElement?.dataset.tourAction), 'close', 'Shift+Tab should stay within the guide');
+  assert.equal(await page.evaluate(() => document.activeElement?.dataset.tourAction), 'sample', 'Shift+Tab should stay within the guide');
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement?.id), 'cs-modal-x', 'Tab should wrap to the first dialog control');
   await page.keyboard.press('Escape');
@@ -45,7 +45,7 @@ try {
   const welcome = await page.locator('#cs-modal-ov').innerText();
   assert.match(welcome, /Open a photo/);
   assert.match(welcome, /Try a sample/);
-  assert.match(welcome, /optional and separate/i);
+  assert.equal(await page.locator('#cs-modal-ov .cs-modal button:visible').count(), 3, 'a browser gets two choices and a close button');
   assert.match(welcome, /Sample photo by Tareq Ameer/);
   assert.equal(await page.locator('body').evaluate((el) => el.classList.contains('cs-adv-hidden')), true);
   const panelFits = async () => {
@@ -67,8 +67,12 @@ try {
     chooseFolder.hidden = true;
     chooseFolder.onclick = () => { window.__onboardingFolderClicked = true; };
     document.body.appendChild(chooseFolder);
+    window.__TAURI__ = {}; // the desktop app keeps the full welcome screen, and has no phone gallery
+    delete window.chromasmithOpenGallery;
     window.chromasmithShowTour();
+    delete window.__TAURI__;
   });
+  assert.match(await page.locator('#cs-modal-ov').innerText(), /optional and separate/i);
   assert.match(await page.locator('#cs-modal-ov').innerText(), /Browse a folder/);
   await page.locator('#cs-modal-ov [data-tour-action="folder"]').click();
   await page.waitForFunction(() => window.__onboardingFolderClicked === true);

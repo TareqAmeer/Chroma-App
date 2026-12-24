@@ -1310,7 +1310,8 @@ body.mobile-fx #row-lut-mix{position:sticky;bottom:0;z-index:3;background:var(--
 @keyframes lkFlash{0%,60%{box-shadow:inset 0 0 0 2px var(--acc)}100%{box-shadow:none}}
 .look-cell:hover .look-nm{white-space:normal}
 #fx-more-menu .mm-scope{gap:8px}#fx-more-menu .mm-scope .btn{flex:1}
-#cs-install{position:fixed;left:12px;right:12px;bottom:calc(84px + var(--sab));z-index:var(--z-overlay);display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--sur2);color:var(--txt);border:1px solid var(--bdr);border-radius:12px;font:13px var(--sans)}
+#cs-install{position:fixed;left:12px;right:12px;top:calc(68px + env(safe-area-inset-top));max-width:560px;margin:0 auto;z-index:var(--z-overlay);display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--sur2);color:var(--txt);border:1px solid var(--bdr);border-radius:12px;font:13px var(--sans)}
+.cs-tour-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cs-tour-two .btn{min-height:48px;justify-content:center;text-align:center}
 #cs-install span{flex:1}#cs-install button{min-height:40px}
 /* Phone turned sideways: photo left, tool sheet right, nav as a slim right column. */
 @media (orientation:landscape) and (max-height:500px){

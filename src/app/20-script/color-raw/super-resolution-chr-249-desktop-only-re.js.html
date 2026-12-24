@@ -260,25 +260,3 @@ function syncBatchScopeStatus(){
   if(el.getAttribute('aria-label')!==detail)el.setAttribute('aria-label',detail);
   el.style.display='inline-flex';
 }
-function syncExportScopeUI(){
-  const n=fxImages.length,row=document.getElementById('fx-export-scope-row');
-  if(row)row.style.display=n>1?'block':'none';
-  // Same "only with a batch" rule as the export scope — matching one photo to itself is a no-op.
-  const mrow=document.getElementById('fx-match-series-row');
-  if(mrow)mrow.style.display=n>1?'block':'none';
-  const lb=document.getElementById('fx-export-scope-lb');if(lb)lb.textContent=`Export scope (${n} photos loaded)`;
-  const bAll=document.getElementById('btn-scope-all'),bCur=document.getElementById('btn-scope-cur');
-  if(bAll)bAll.className='btn '+(fxExportScope==='all'?'bsec':'bgh');
-  if(bCur)bCur.className='btn '+(fxExportScope==='current'?'bsec':'bgh');
-  const scope=n>1?fxExportScope:'all';
-  const btn=document.getElementById('btn-fx-export');if(!btn)return;
-  btn.innerHTML='Export'+(n>1?(scope==='current'?' current photo':` all (${n})`):'');
-  syncBatchScopeStatus();
-}
-// Lightroom "Edit In" handoff — see library-ui.js's window.chromasmithEditInPath wiring and
-// the write-back redirect inside exportFX's save phase below. Just arms the flag and reuses
-// the normal export path so it gets the exact same render pipeline as a real export.
-// window.chromasmithEditInPath is EITHER a single path string (one photo handed off — scope
-// forced to 'current', matching the export index against the single result) OR an array (a
-// multi-select Lightroom Edit-In — scope forced to 'all' so every handed-off photo gets
-// written back, in the same order it was opened).

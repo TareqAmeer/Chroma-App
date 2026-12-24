@@ -1,3 +1,40 @@
+const CS_CONTROL_UNIT_SPECS={
+  'cp-str':'%','cp-sh':'%','cp-md':'%','cp-hl':'%','sl-lut-mix':'%',
+  'sl-adj-exp':{unit:' EV',scale:.05,precision:2,sign:true},
+  'sl-adj-con':'%','sl-adj-hi':'%','sl-adj-sh':'%','sl-adj-wh':'%','sl-adj-bl':'%',
+  'sl-adj-vib':'%','sl-adj-sat':'%','sl-adj-skin':'%','sl-adj-clarity':'%','sl-adj-sharp':'%','sl-adj-sharp-detail':'%','sl-adj-sharp-mask':'%','sl-adj-dehaze':'%','sl-adj-texture':'%','sl-adj-drc-sh':'%','sl-adj-drc-hl':'%',
+  'sl-nr-high-strength':'%','sl-nr-lum':'%','sl-nr-col':'%','sl-nr-det':'%','sl-nr-con':'%','sl-nr-color-detail':'%','sl-nr-smooth':'%','sl-nr-hldesat':'%','sl-deconv-amt':'%',
+  'sl-deconv-rad':{unit:' px',map:'deconv-radius',precision:1},
+  'sl-crv-s':'%','sl-crv-d':'%','sl-crv-l':'%','sl-crv-h':'%',
+  'sl-hsl-h':'%','sl-hsl-s':'%','sl-hsl-l':'%','sl-wheel-lift-l':'%','sl-wheel-gamma-l':'%','sl-wheel-gain-l':'%',
+  'sl-pc-h':'%','sl-pc-s':'%','sl-pc-l':'%','sl-pc-r':'%','sl-pc-sm':'%',
+  'sl-msk-selview-opacity':'%',
+  'sl-lens-dist':'%','sl-lens-vig':'%','sl-lens-ca':'%','sl-lens-pv':'%','sl-lens-ph':'%',
+  'sl-lens-rot':{unit:'°',scale:.1,precision:1,sign:true},'sl-lens-scale':'%','sl-lens-asp':'%','sl-lens-ox':'%','sl-lens-oy':'%','sl-lens-defr':'%',
+  'sl-straighten':'°',
+  'sl-grain-a':'%','sl-grain-motion':'%','sl-gate-weave':'%','sl-film-breath':'%',
+  'sl-art-du':'%','sl-art-sc':'%','sl-art-lk':'%','sl-hal-a':'%','sl-hal-p':'%','sl-bloom-a':'%','sl-bloom-th':'%','sl-vig':'%',
+  'sl-hal-r':' px','sl-bloom-r':' px',
+  'sl-b1-t':'%','sl-b1-g':'%','sl-b1-pos':'%','sl-b1-glow':'%','sl-b2-t':'%','sl-b2-g':'%','sl-b2-pos':'%','sl-b2-glow':'%',
+  'sl-heal-size':'%','sl-heal-feather':'%','sl-heal-opacity':'%',
+  'sl-canvas-z':'%','sl-canvas-blur':'%','sl-exp-q':'%','sl-exp-wm-op':'%','sl-preset-str':'%',
+  'fx-zoom-slider':'%','cl-inner':' px','cl-outer':' px','cl-radius':' px','cl-titleSize':' px','cl-capSize':' px','cl-zoom':'%','cl-q':'%'
+};
+function csFormatControlUnit(id,value,display){
+  const rawSpec=CS_CONTROL_UNIT_SPECS[id];if(!rawSpec)return String(display==null?value:display);
+  const spec=typeof rawSpec==='string'?{unit:rawSpec}:rawSpec,unit=spec.unit,old=String(display==null?value:display).trim();
+  let base=old.endsWith(unit.trim())?old.slice(0,-unit.trim().length).trim():old;
+  if(spec.scale!=null||spec.map){let n=Number(value);if(spec.map==='deconv-radius')n=1.5+n*.065;if(spec.scale!=null)n*=spec.scale;
+    base=(spec.sign&&n>0?'+':'')+n.toFixed(spec.precision||0);}
+  return base+(unit.startsWith(' ')?' ':'')+unit.trim();
+}
+// Inverse of csFormatControlUnit: a number typed in DISPLAY units (EV, degrees, px...) back to the raw slider value.
+function csTypedToRaw(id,n){
+  const raw=CS_CONTROL_UNIT_SPECS[id];if(!raw||typeof raw==='string')return n;
+  if(raw.map==='deconv-radius')n=(n-1.5)/.065;
+  if(raw.scale!=null)n=n/raw.scale;
+  return n;
+}
 function csSyncControlUnit(input){
   if(!input||!CS_CONTROL_UNIT_SPECS[input.id])return;
   const row=input.closest('.fx-row,.vrow,.fx-row')||input.parentElement;
@@ -219,38 +256,4 @@ function clPhotosChanged(){
   document.getElementById('cl-empty').style.display=has?'none':'flex';
   document.getElementById('cl-frame').style.display=has?'block':'none';
   document.getElementById('cl-dz').classList.toggle('hot',!has);
-}
-function clSetTemplate(idx,reset){
-  CL.templateIdx=idx;CL.tree=clClone(CL.templates[idx]);
-  const lc=clLeafCount(CL.tree);
-  if(reset||!CL.assign.length){CL.assign=[];for(let i=0;i<lc;i++)CL.assign.push(i<CL.photos.length?i:null);}
-  else{while(CL.assign.length<lc)CL.assign.push(CL.assign.length<CL.photos.length?CL.assign.length:null);CL.assign.length=lc;}
-  CL.cells=[];for(let i=0;i<lc;i++)CL.cells.push({scale:1,ox:0,oy:0});
-  CL.sel=-1;clHideCellPanel();clMarkShapes();clRenderFrame();
-}
-function clRebuildShapes(){
-  const host=document.getElementById('cl-shapes');if(!host)return;host.innerHTML='';
-  const hint=document.getElementById('cl-shape-hint');
-  if(!CL.photos.length){if(hint)hint.textContent='Add photos to see layout options.';return;}
-  if(hint)hint.textContent=CL.photos.length+' photo'+(CL.photos.length>1?'s':'')+' — pick an arrangement.';
-  CL.templates.forEach((t,i)=>{
-    const rects=clLayoutRects(clClone(t),0,0,100,100,3,null);
-    const svg='<svg viewBox="0 0 100 100">'+rects.map(r=>`<rect x="${r.x}" y="${r.y}" width="${Math.max(0,r.w)}" height="${Math.max(0,r.h)}" rx="2" fill="currentColor" opacity=".5"/>`).join('')+'</svg>';
-    const b=document.createElement('div');b.className='cl-shape'+(i===CL.templateIdx?' on':'');b.style.color=t._saved?'var(--acc)':'var(--mut)';b.innerHTML=svg;
-    if(t._saved){b.title=t._saved+' — saved layout (right-click to delete)';b.oncontextmenu=e=>{e.preventDefault();confirmModal(`Delete saved layout "${t._saved}"?`,'Delete').then(ok=>{if(ok)clDeleteLayout(t._saved);});};}
-    b.onclick=()=>{if(t._saved)clApplySavedOpts(t._saved);clSetTemplate(i,false);};host.appendChild(b);
-  });
-}
-function clMarkShapes(){document.querySelectorAll('#cl-shapes .cl-shape').forEach((el,i)=>el.classList.toggle('on',i===CL.templateIdx));}
-function clRenderTray(){
-  const tray=document.getElementById('cl-tray');if(!tray)return;tray.innerHTML='';
-  CL.photos.forEach((p,i)=>{
-    const t=document.createElement('div');t.className='cl-thumb';t.draggable=true;t.setAttribute('role','button');t.tabIndex=0;t.setAttribute('aria-label',`Add ${p.name||'photo'} to scrapbook`);
-    t.innerHTML=`<img src="${p.url}" alt=""><div class="cl-thumb-x" title="Remove">${icon('close',12)}</div>`;
-    t.addEventListener('dragstart',e=>{e.dataTransfer.setData('text/plain','photo:'+i);e.dataTransfer.effectAllowed='copy';});
-    t.addEventListener('click',e=>{if(e.target.closest('.cl-thumb-x'))return;if(CL.mode==='freeform')clFreeAddPhoto(i);});
-    t.addEventListener('keydown',e=>{if(CL.mode==='freeform'&&(e.key==='Enter'||e.key===' ')){e.preventDefault();clFreeAddPhoto(i);}});
-    t.querySelector('.cl-thumb-x').onclick=e=>{e.stopPropagation();clRemovePhoto(i);};
-    tray.appendChild(t);
-  });
 }

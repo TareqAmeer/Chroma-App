@@ -43,10 +43,10 @@ try{if(new URLSearchParams(location.search).has('deskx')){document.body.classLis
 // the class there, including on a narrower window where deskx should still apply).
 try{
   if(!window.__TAURI__){
-    const _mqDeskx=window.matchMedia('(min-width:701px) and (not ((max-height:500px) and (pointer:coarse)))');
+    const _mqDeskx=window.matchMedia('(min-width:701px) and (not ((max-height:500px) and (pointer:coarse))) and (not ((max-width:1100px) and (pointer:coarse)))'); // same test as the first-paint one at the top of <body>
     const _applyDeskxWidth=()=>{
       if(new URLSearchParams(location.search).has('deskx'))return; // explicit override always wins
-      document.body.classList.toggle('deskx',_mqDeskx.matches);
+      document.body.classList.toggle('deskx',_mqDeskx.matches&&!window.Capacitor?.isNativePlatform?.());
       if(typeof applyFxLayout==='function')applyFxLayout();
     };
     _applyDeskxWidth();

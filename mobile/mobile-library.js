@@ -1,5 +1,7 @@
-/* Native phone/tablet gallery. Existing v1 IndexedDB originals and recipes remain compatible.
- * A selection is an editing queue, not shared global FX: each photo loads its own recipe. */
+/* Phone/tablet gallery, also used by browsers. Existing v1 IndexedDB originals and recipes remain compatible.
+ * A selection is an editing queue, not shared global FX: each photo loads its own recipe.
+ * Browsers (WEB) keep the editor's normal open flow, filmstrip included, and store what was opened in the
+ * background; a refresh reopens it. See docs/ios-shell.md "Gallery in browsers". */
 (function(){
 'use strict';
 const UI=()=>window.MobileUI,$=s=>document.querySelector(s),esc=s=>UI().esc(s);
@@ -9,6 +11,11 @@ const id=()=>('p'+Date.now().toString(36)+Math.random().toString(36).slice(2,9))
 let database,root,grid,openedId=null,queue=[],restoring=false,opening=false,selecting=false,filter='all',search='',collection='',urls=new Map(),thumbObs=null,gridKey='',thumbBlobs=new Map();
 const selected=new Set(),pending=new Map(),known=new Map();let saveTimer,inputTimer,writing=Promise.resolve(),renderKey=0,saveFailed=false;
 const origLoad=window.loadFXImages;
+const WEB=!(typeof capNative==='function'&&capNative())&&!/[?&]mlib=1/.test(location.search);
+// WEB only. group: stored ids parallel to fxImages (null = not stored). Every photo of a batch carries the same
+// batch key in its recipe, which marks that their shared settings belong together.
+const SESSION='cs-web-open';let group=null,batchKey='',loadToken=0,storing=0,unkept=false,groupTimer,othersDirty=false;const replaced=new Map();
+const keepPhotos=()=>UI().pref('keepPhotos',true);
 function db(){return database||(database=new Promise((res,rej)=>{
   const r=indexedDB.open(DBN,1);r.onupgradeneeded=()=>{for(const name of ['photos','blobs'])if(!r.result.objectStoreNames.contains(name))r.result.createObjectStore(name,{keyPath:'id'});};
   r.onsuccess=()=>res(r.result);r.onerror=()=>{database=null;rej(r.error);};
@@ -43,22 +50,50 @@ function status(text,error=false){build();const e=root.querySelector('.status');
 function saveStatus(text,error=false){if(saveFailed&&text==='Saving…'){text='Save failed · Retry';error=true;}const e=$('#phone-save-status');if(e){e.textContent=text;e.classList.toggle('phone-error',error);e.disabled=!error;e.setAttribute('aria-label',error?'Save failed. Retry saving':text);}}
 function journal(){try{if(pending.size)localStorage.setItem(JOURNAL,JSON.stringify([...pending]));else localStorage.removeItem(JOURNAL);}catch(e){/* IndexedDB holds full masks; the small emergency journal is best effort. */}}
 function capture(snap){
-  if(!openedId||restoring||opening)return;const recipe=b64(snap);if(known.get(openedId)===recipe&&!pending.has(openedId))return;
+  if(!openedId||restoring||opening)return;if(isBatch())snap={...snap,batch:batchInfo(curItem())};
+  const recipe=b64(snap);if(known.get(openedId)===recipe&&!pending.has(openedId))return;
+  if(isBatch())markOthers();
   pending.set(openedId,{recipe,edited:Date.now()});journal();saveStatus('Saving…');clearTimeout(saveTimer);saveTimer=setTimeout(()=>safe(()=>flush(false)),200);
 }
 async function flush(captureLive=true){
   clearTimeout(saveTimer);clearTimeout(inputTimer);
   // Capture before changing the photo: the editor history debounce has not necessarily fired.
   if(captureLive&&openedId&&!restoring&&!opening&&typeof getUISnapshot==='function')capture(getUISnapshot());
+  if(captureLive&&othersDirty)captureOthers();
   clearTimeout(saveTimer);const batch=[...pending];
   const task=async()=>{
-    for(const [i,value]of batch){const p=await getPhoto(i);if(!p)continue;await patchPhoto(i,{recipe:value.recipe,edited:value.edited});known.set(i,value.recipe);if(pending.get(i)===value)pending.delete(i);}
+    for(const [i,value]of batch){const p=await getPhoto(i);if(!p){pending.delete(i);continue;}
+      // Browser: a photo reopened inside a different batch starts fresh. Keep the edit it had as a version.
+      const old=replaced.get(i);await patchPhoto(i,{recipe:value.recipe,edited:value.edited},old?[{name:'Before batch edit',recipe:old,thumb:p.thumbEdited||p.thumb,ts:Date.now()}]:[]);
+      replaced.delete(i);known.set(i,value.recipe);if(pending.get(i)===value)pending.delete(i);}
     journal();saveFailed=false;saveStatus(pending.size?'Saving…':'Saved');
   };
   const next=writing.catch(()=>{}).then(task);writing=next;
   try{await next;}catch(e){saveFailed=true;saveStatus('Save failed · Retry',true);throw new Error('Edits could not be saved. Free up storage, then tap Retry.');}
 }
 window.chromasmithOnEdit=capture;
+const isBatch=()=>!!(WEB&&group&&group.length>1);
+// What one photo of a batch keeps for itself, plus the shared values a photo with its own section hides.
+const batchInfo=it=>({key:batchKey,sec:structuredClone(it?.secOverride||null),adj:structuredClone(it?.adjustOverride||null),sharedSec:structuredClone(fxState.sharedSec||{}),sharedAdjust:structuredClone(fxState.sharedAdjust||null)});
+// The complete recipe of any photo in the open batch: its own crop, masks, retouch and independent sections
+// swapped in the same way a batch export does it, read, and swapped straight back.
+function snapFor(k){
+  const it=fxImages[k];if(k===fxCurIdx)return {...getUISnapshot(),batch:batchInfo(it)};
+  const cur=fxCurIdx,masks=fxState.masks,adj=domAdjustVals(),undo=secScopeSwapIn(it);
+  try{fxCurIdx=k;fxState.masks=it.masks||[];applyAdjustVals(it.adjustOverride||fxState.sharedAdjust||adj);return {...getUISnapshot(),batch:batchInfo(it)};}
+  finally{fxCurIdx=cur;fxState.masks=masks;applyAdjustVals(adj);undo?.();}
+}
+// Shared settings change every photo of the batch. The visible one saves at once, the rest shortly after.
+function markOthers(){othersDirty=true;clearTimeout(groupTimer);groupTimer=setTimeout(()=>safe(()=>flush()),1200);}
+function captureOthers(){
+  clearTimeout(groupTimer);othersDirty=false;if(!isBatch()||restoring||opening)return;
+  group.forEach((i,k)=>{if(!i||k===fxCurIdx||!fxImages[k])return;const recipe=b64(snapFor(k));if(known.get(i)!==recipe)pending.set(i,{recipe,edited:Date.now()});});
+}
+function remember(){
+  const ids=group?.filter(Boolean);
+  try{if(ids?.length){const v=JSON.stringify({ids,cur:Math.max(0,ids.indexOf(openedId))});sessionStorage.setItem(SESSION,v);localStorage.setItem(LAST,v);}else sessionStorage.removeItem(SESSION);}catch(_){}
+}
+function setGroup(ids,key){group=ids;batchKey=key||id();openedId=ids?.[fxCurIdx]||null;queue=openedId?[openedId]:[];clearTimeout(groupTimer);othersDirty=false;remember();syncQueue();}
 async function thumb(src,w,h){const k=Math.min(1,360/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));c.getContext('2d').drawImage(src,0,0,c.width,c.height);return new Promise(r=>c.toBlob(r,'image/jpeg',.8));}
 // RAW files (RW2 etc.) can't be decoded by createImageBitmap, but each embeds full JPEG previews:
 // find the JPEG start markers, try the largest segments first and use the first that decodes.
@@ -78,7 +113,7 @@ async function editorThumb(){renderPreview();const bd=$('#fx-canvas-bd'),c=bd&&b
 async function refreshThumb(){if(!openedId||restoring)return;const i=openedId,t=await editorThumb();if(!t)return;await flush();const p=await getPhoto(i);if(!p)return;if(p.recipe)await patchPhoto(i,{thumbEdited:t});else if(!p.thumb)await patchPhoto(i,{thumb:t});}
 async function fingerprint(f){const bytes=await f.arrayBuffer();if(window.crypto?.subtle){const digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');}let hash=2166136261;for(const b of new Uint8Array(bytes))hash=Math.imul(hash^b,16777619);return 'fnv:'+bytes.byteLength+':'+(hash>>>0).toString(16);}
 async function identical(a,b){if(a.size!==b.size)return false;const x=new Uint8Array(await a.arrayBuffer()),y=new Uint8Array(await b.arrayBuffer());return x.every((v,i)=>v===y[i]);}
-async function importFiles(files){
+async function importFiles(files,{quiet=false,map=null}={}){
   await flush();const ids=[],issues=[],ps=await allPhotos();let duplicates=0;
   for(let n=0;n<files.length;n++){
     const f=files[n];status('Importing '+(n+1)+' of '+files.length+' · '+f.name);
@@ -88,17 +123,17 @@ async function importFiles(files){
       // Legacy imports and origins without Web Crypto use a byte-verified fallback hash.
       if(!existing)for(const p of ps.filter(p=>p.size===f.size&&p.hash!==hash)){
         const original=await getBlob(p.id);if(original&&await fingerprint(original)===hash&&(!hash.startsWith('fnv:')||await identical(f,original))){p.hash=hash;await patchPhoto(p.id,{hash});existing=p;break;}}
-      if(existing){const changes={},samePhotosAsset=!f.__csPhotosAssetIdentifier||!existing.photosAssetIdentifier||existing.photosAssetIdentifier===f.__csPhotosAssetIdentifier;if(f.__csPhotosAssetIdentifier&&samePhotosAsset){changes.photosAssetIdentifier=f.__csPhotosAssetIdentifier;changes.photosAssetRaw=!!f.__csPhotosAssetRaw;}if(f.__csLivePhotoIdentifier&&samePhotosAsset){changes.livePhoto=true;changes.livePhotoIdentifier=f.__csLivePhotoIdentifier;}if(existing.trashed)changes.trashed=undefined;if(Object.keys(changes).length)await patchPhoto(existing.id,changes);if(f.__csPairedVideo&&samePhotosAsset){const pairedVideoBytes=await f.__csPairedVideo.arrayBuffer();await tx('blobs','readwrite',t=>{const s=t.objectStore('blobs'),r=s.get(existing.id);r.onsuccess=()=>{if(r.result)s.put({...r.result,pairedVideoBytes,pairedVideoName:f.__csPairedVideoName,pairedVideoType:f.__csPairedVideoType||'video/quicktime'});};});}ids.push(existing.id);duplicates++;continue;}
+      if(existing){const changes={},samePhotosAsset=!f.__csPhotosAssetIdentifier||!existing.photosAssetIdentifier||existing.photosAssetIdentifier===f.__csPhotosAssetIdentifier;if(f.__csPhotosAssetIdentifier&&samePhotosAsset){changes.photosAssetIdentifier=f.__csPhotosAssetIdentifier;changes.photosAssetRaw=!!f.__csPhotosAssetRaw;}if(f.__csLivePhotoIdentifier&&samePhotosAsset){changes.livePhoto=true;changes.livePhotoIdentifier=f.__csLivePhotoIdentifier;}if(existing.trashed)changes.trashed=undefined;if(Object.keys(changes).length)await patchPhoto(existing.id,changes);if(f.__csPairedVideo&&samePhotosAsset){const pairedVideoBytes=await f.__csPairedVideo.arrayBuffer();await tx('blobs','readwrite',t=>{const s=t.objectStore('blobs'),r=s.get(existing.id);r.onsuccess=()=>{if(r.result)s.put({...r.result,pairedVideoBytes,pairedVideoName:f.__csPairedVideoName,pairedVideoType:f.__csPairedVideoType||'video/quicktime'});};});}ids.push(existing.id);map?.set(f,existing.id);duplicates++;continue;}
       const i=id(),p={id:i,name:f.name,type:f.type,size:f.size,hash,added:Date.now(),edited:0,recipe:null,versions:[],exports:[],thumb:null,thumbEdited:null,flag:null,collection:'',...(f.__csPhotosAssetIdentifier?{photosAssetIdentifier:f.__csPhotosAssetIdentifier,photosAssetRaw:!!f.__csPhotosAssetRaw}:{}),...(f.__csLivePhotoIdentifier?{livePhoto:true,livePhotoIdentifier:f.__csLivePhotoIdentifier}:{})};
       // Safari can reject a disk-backed File when IndexedDB clones it. Store its exact
       // bytes instead; getBlob also continues reading originals from the older Blob records.
       const bytes=await f.arrayBuffer(),devBytes=f.__csDev?await f.__csDev.arrayBuffer():undefined,pairedVideoBytes=f.__csPairedVideo?await f.__csPairedVideo.arrayBuffer():undefined;
       await tx(['photos','blobs'],'readwrite',t=>{t.objectStore('photos').put(p);t.objectStore('blobs').put({id:i,bytes,name:f.name,type:f.type,devBytes,...(pairedVideoBytes?{pairedVideoBytes,pairedVideoName:f.__csPairedVideoName,pairedVideoType:f.__csPairedVideoType||'video/quicktime'}:{})});});
-      ps.push(p);ids.push(i);status('Building thumbnail '+(n+1)+' of '+files.length);await patchPhoto(i,{thumb:await fileThumb(f.__csDev||f)});
+      ps.push(p);ids.push(i);map?.set(f,i);status('Building thumbnail '+(n+1)+' of '+files.length);await patchPhoto(i,{thumb:await fileThumb(f.__csDev||f)});
     }catch(e){issues.push({name:f.name,message:e.message});}
   }
   status(ids.length+' photo'+(ids.length===1?'':'s')+' ready'+(duplicates?' · '+duplicates+' duplicate'+(duplicates===1?'':'s')+' reused':''));
-  if(issues.length)showImportIssues(issues,files);
+  if(issues.length){if(quiet)throw Object.assign(new Error(issues[0].message),{issues});showImportIssues(issues,files);}
   return [...new Set(ids)];
 }
 function showImportIssues(issues,files){UI().sheet('Import results',issues.map(i=>'<p><b>'+esc(i.name)+'</b><br>'+esc(i.message)+'</p>').join('')+'<button data-retry>Retry failed files</button>',(el,close)=>el.querySelector('[data-retry]').onclick=()=>{close();safe(()=>importAndOpen(files.filter(f=>issues.some(i=>i.name===f.name))));});}
@@ -141,12 +176,101 @@ async function checkShared(){
 window.csCheckShared=()=>safe(checkShared);
 new MutationObserver(()=>applyPrefs()).observe(document.body,{attributes:true,attributeFilter:['class']});
 setTimeout(()=>window.csCheckShared(),1200);
-async function importAndOpen(files){const ids=await importFiles([...files]);if(!ids.length){await open();return;}queue=ids;await openPhoto(ids[0]);}
-window.loadFXImages=async function(files){if(window.__mlibOpening)return origLoad.apply(this,arguments);await importAndOpen([...files]);return curItem();};
+async function importAndOpen(files){if(WEB){const entry=await webLoad([...files]);if(entry)close();return;}const ids=await importFiles([...files]);if(!ids.length){await open();return;}queue=ids;await openPhoto(ids[0]);}
+window.loadFXImages=async function(files,opts){if(window.__mlibOpening||opts?.privateEntries)return origLoad.apply(this,arguments);if(WEB)return webLoad([...files],opts);await importAndOpen([...files]);return curItem();};
+// ---- Browser flow: open exactly as before, then keep a copy so a refresh or a later visit can carry on.
+const STILL=f=>f.type.startsWith('image/')||/\.(rw2|raw|dng|cr2|cr3|nef|arw|orf|raf|tiff?|heic|heif|jpe?g|png|webp|avif)$/i.test(f.name);
+const resetHistory=(snap,label)=>{clearTimeout(_fxHistPushTimer);fxHistory=[{j:JSON.stringify(snap),snap,rasters:fxState.masks.map(m=>m.px||null),label,ts:Date.now()}];fxHistIdx=0;fxSyncTopbarDisabled();};
+// fxImages carries no link to its File, and files that failed to decode are missing from it.
+function matchFiles(files){const rest=[...files];return fxImages.map(e=>{const n=rest.findIndex(f=>f.name.replace(/\.[^.]+$/,'')===e.name&&(!e.fileSize||e.fileSize===f.size));return n<0?null:rest.splice(n,1)[0];});}
+async function webLoad(files,opts){
+  while(opening)await new Promise(r=>setTimeout(r,50));
+  const prev={images:[...fxImages],group,key:batchKey,id:openedId,snap:fxImages.length?getUISnapshot():null,loadKey:_fxLoadKey};
+  await flush().catch(()=>{});const token=++loadToken;openedId=null;unkept=false;
+  const entry=await origLoad(files,opts);
+  if(!entry){ // Nothing opened: the loader already reset the controls, so put the outgoing photo's back.
+    if(token===loadToken&&prev.images.length&&fxImages[0]===prev.images[0]&&prev.snap){await applyUISnapshot(prev.snap);_fxLoadKey=prev.loadKey;fxUpdate();group=prev.group;batchKey=prev.key;openedId=prev.id;}
+    return entry;
+  }
+  if(token!==loadToken)return entry;
+  setGroup(null);if(!keepPhotos())return entry;
+  const byEntry=matchFiles(files),stills=byEntry.filter(f=>f&&STILL(f));if(!stills.length)return entry;
+  // The same file again: bring back the edit it had, instead of starting from zero.
+  let key='';const hits=new Map();
+  try{const ps=(await allPhotos()).filter(p=>p.recipe);
+    if(ps.length)for(const f of stills){const same=ps.filter(p=>p.size===f.size);if(!same.length)continue;const h=await fingerprint(f),p=same.find(p=>p.hash===h);if(p&&(!h.startsWith('fnv:')||await identical(f,await getBlob(p.id))))hits.set(f,p);}
+    if(token!==loadToken)return entry;
+    const recipes=byEntry.map(f=>hits.has(f)?unb64(hits.get(f).recipe):null);
+    if(fxImages.length===1&&recipes[0]){await applyUISnapshot(recipes[0]);fxUpdate();hits.clear();}
+    else if(recipes.every(r=>r?.batch?.key&&r.batch.key===recipes[0].batch.key)){key=recipes[0].batch.key;await applyBatch(recipes,0);hits.clear();}
+    if(!hits.size)resetHistory(getUISnapshot(),'Opened');
+  }catch(e){console.warn('Saved edit could not be restored:',e);}
+  if(token===loadToken)store(token,byEntry,stills,key,hits);
+  return entry;
+}
+// Put each photo's own part back first, then the visible photo's full recipe (which carries the shared part).
+async function applyBatch(recipes,cur){
+  const base=recipes[cur]||recipes.find(Boolean);if(!base)return;
+  restoring=true;
+  try{
+    recipes.forEach((r,k)=>{const it=fxImages[k];if(!r||!it)return;
+      for(const f of ['geom','heal','inpaint','redeye'])if(r[f])it[f]=structuredClone(r[f]);
+      if(k!==fxCurIdx)it.masks=(r.masks||[]).map(_mskFromSnap);
+      if(r.batch?.adj)it.adjustOverride=r.batch.adj;if(r.batch?.sec)it.secOverride=r.batch.sec;});
+    fxState.sharedSec=base.batch?.sharedSec||{};fxState.sharedAdjust=base.batch?.sharedAdjust||null;
+    if(cur!==fxCurIdx)select0(cur);
+    if(recipes[cur])await applyUISnapshot(recipes[cur]);
+    if(base.batch?.sharedAdjust)fxState.sharedAdjust=base.batch.sharedAdjust;
+    fxUpdate();buildFilmstrip();
+  }finally{restoring=false;}
+}
+async function store(token,byEntry,stills,key,hits){
+  storing++;saveStatus('Saving…');
+  // Settings as opened: only a later change counts as an edit.
+  batchKey=key||id();const many=fxImages.length>1,opened=byEntry.map((f,k)=>f&&STILL(f)?b64(many?snapFor(k):getUISnapshot()):null),map=new Map();
+  try{
+    const need=stills.reduce((n,f)=>n+f.size,0),room=await navigator.storage?.estimate?.().catch(()=>null);
+    if(room?.quota&&room.quota-room.usage<need*1.2)throw new Error('There is not enough browser storage left');
+    let issue=null;try{await importFiles(stills,{quiet:true,map});}catch(e){if(!map.size)throw e;issue=e;}
+    if(token!==loadToken)return;
+    const ids=byEntry.map(f=>map.get(f)||null);ids.forEach((i,k)=>{if(i)known.set(i,opened[k]);});
+    replaced.clear();hits.forEach((p,f)=>{const i=map.get(f);if(i)replaced.set(i,p.recipe);});
+    setGroup(ids,batchKey);status('');saveFailed=false;saveStatus('Saved');
+    if(issue)toast((ids.length-map.size)+' of '+ids.length+' photos could not be kept in this browser');
+    // Firefox answers this with a permission prompt; everywhere else it silently asks for the storage not to be cleared.
+    if(!/firefox/i.test(navigator.userAgent))navigator.storage?.persist?.().catch(()=>{});
+    await flush(); // picks up anything edited while the originals were being written
+  }catch(e){if(token===loadToken){unkept=true;saveStatus('Not saved',true);toast('This photo is not kept in the browser: '+e.message+'. Export before closing the page.');}}
+  finally{storing--;}
+}
+const select0=window.fxSelectImage;
+if(WEB)window.fxSelectImage=function(){
+  if(group&&!restoring&&openedId)capture(getUISnapshot());
+  const r=select0.apply(this,arguments);if(group&&!restoring){openedId=group[fxCurIdx]||null;queue=openedId?[openedId]:[];remember();}return r;
+};
+// Reopen what this tab had before a refresh.
+async function reopen({ids,cur=0}){
+  const ps=[];for(const i of ids){const p=await getPhoto(i);if(p&&!p.trashed)ps.push(p);}
+  if(!ps.length)return false;const at=Math.max(0,ps.findIndex(p=>p.id===ids[cur]));
+  const recipes=ps.map(p=>p.recipe?unb64(p.recipe):null),keys=new Set(recipes.filter(Boolean).map(r=>r.batch?.key||''));
+  if(ps.length===1||keys.size>1||keys.has('')){queue=ps.map(p=>p.id);return openPhoto(ps[at].id);}
+  opening=true;const token=++loadToken;let ok=false;
+  try{
+    const files=[];for(const p of ps)files.push(new File([await getBlob(p.id)],p.name,{type:p.type,lastModified:p.added}));
+    window.__mlibOpening=true;let entry;try{entry=await origLoad(files);}finally{window.__mlibOpening=false;}
+    if(!entry||token!==loadToken)return false;
+    const map=new Map(files.map((f,k)=>[f,ps[k]])),byEntry=matchFiles(files).map(f=>map.get(f)||null);
+    const cur1=Math.max(0,byEntry.findIndex(p=>p?.id===ps[at].id));
+    await applyBatch(byEntry.map(p=>p?.recipe?unb64(p.recipe):null),cur1);if(cur1!==fxCurIdx)select0(cur1);
+    batchKey=[...keys][0]||id();byEntry.forEach((p,k)=>{if(p)known.set(p.id,b64(snapFor(k)));});
+    resetHistory(getUISnapshot(),'Opened');setGroup(byEntry.map(p=>p?.id||null),batchKey);saveStatus('Saved');ok=true;
+  }finally{opening=false;}
+  return ok;
+}
 async function openPhoto(i,{recipe,original=false}={}){
   if(opening||document.body.classList.contains('fx-exporting'))return false;
-  const previous={id:openedId,images:[...fxImages],snap:getUISnapshot(),history:fxHistory,index:fxHistIdx,loadKey:_fxLoadKey,version:fxVersion};
-  if(openedId)capture(previous.snap);opening=true;restoring=true;status('Opening photo…');
+  const previous={group,key:batchKey,id:openedId,images:[...fxImages],snap:getUISnapshot(),history:fxHistory,index:fxHistIdx,loadKey:_fxLoadKey,version:fxVersion};
+  if(openedId){capture(previous.snap);if(othersDirty)captureOthers();}loadToken++;opening=true;restoring=true;status('Opening photo…');
   // Navigation cancels any in-flight neighbour pre-decode; a finished one for THIS photo is consumed below.
   const pre=nb.id===i?nb.work:null;nb.token++;nb.id=null;nb.work=null;
   try{
@@ -157,7 +281,7 @@ async function openPhoto(i,{recipe,original=false}={}){
     let entry;
     try{const dev=await getDev(i),file=dev?new File([dev],p.name.replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg',lastModified:p.added}):new File([blob],p.name,{type:p.type,lastModified:p.added});if(pre)file.__csWork=pre;entry=await origLoad([file]);}finally{window.__mlibOpening=false;window.__csLibOpen=false;}
     if(!entry)throw new Error('Could not decode '+p.name+'. Try another format or retry importing.');
-    openedId=i;if(!queue.includes(i))queue=[i];
+    openedId=i;if(!queue.includes(i))queue=[i];if(WEB){group=[i];othersDirty=false;clearTimeout(groupTimer);}
     let r=recipe??(!original&&p.recipe);
     if(!r&&!original&&p.photosAssetIdentifier){
       try{const nativeRecipe=await window.Capacitor?.Plugins?.PhotoPair?.readAdjustment?.({assetIdentifier:p.photosAssetIdentifier});
@@ -172,12 +296,12 @@ async function openPhoto(i,{recipe,original=false}={}){
     if(recipe!==undefined||original){await patchPhoto(i,{recipe:b64(snap),edited:Date.now(),thumbEdited:null});}
     fxHistory=[{j:JSON.stringify(snap),snap,rasters:fxState.masks.map(m=>m.px||null),label:'Opened',ts:Date.now()}];fxHistIdx=0;fxSyncTopbarDisabled();
     if(p.importError){await patchPhoto(i,{importError:undefined});}
-    localStorage.setItem(LAST,JSON.stringify({id:i,inEditor:true}));close();status('');saveStatus('Saved');syncQueue();endStandIn(true);prefetchNeighbour();return true;
+    if(WEB)remember();else localStorage.setItem(LAST,JSON.stringify({id:i,inEditor:true}));close();status('');saveStatus('Saved');syncQueue();endStandIn(true);prefetchNeighbour();return true;
   }catch(e){
     // The shared decoder resets controls before attempting a new image. Roll back both
     // pixels and recipe on failure, so a later autosave cannot persist those reset controls
     // over the outgoing photo. Keep its undo history and pending writes available too.
-    openedId=previous.id;endStandIn(false);
+    openedId=previous.id;group=previous.group;batchKey=previous.key;endStandIn(false);
     if(previous.images.length){if(fxImages[0]!==previous.images[0])installFXImages(previous.images,previous.loadKey);await applyUISnapshot(previous.snap);fxVersion=previous.version;fxUpdate();}
     else{fxImages=[];fxImg=null;fxWork=null;applyUISnapshot(previous.snap);}
     clearTimeout(_fxHistPushTimer);fxHistory=previous.history;fxHistIdx=previous.index;fxSyncTopbarDisabled();
@@ -253,7 +377,7 @@ async function photoActions(i){await flush();const p=await getPhoto(i);if(!p)ret
   });
 }
 async function moveCollection(ids){const n=await UI().name('Collection name');if(!n)return;for(const i of ids){const p=await getPhoto(i);if(p){await patchPhoto(i,{collection:n});}}await render();}
-async function trash(ids){await flush();for(const i of ids){const p=await getPhoto(i);if(p){await patchPhoto(i,{trashed:Date.now()});}if(openedId===i){openedId=null;queue=[];localStorage.removeItem(LAST);}}setSelecting(false);await render();toast('Moved to Trash. Restore any time from Gallery → Trash.');}
+async function trash(ids){await flush();for(const i of ids){const p=await getPhoto(i);if(p){await patchPhoto(i,{trashed:Date.now()});}if(openedId===i||group?.includes(i)){openedId=null;group=null;queue=[];localStorage.removeItem(LAST);if(WEB)remember();}}setSelecting(false);await render();toast('Moved to Trash. Restore any time from Gallery → Trash.');}
 async function restore(ids){for(const i of ids){const p=await getPhoto(i);if(p){await patchPhoto(i,{trashed:undefined});}}setSelecting(false);await render();toast('Photos restored');}
 async function removePermanently(ids){if(!await UI().ask('Delete permanently?','These originals, edits and versions will be removed from this app. Exported files stay on your device.','Delete permanently'))return;
   await tx(['photos','blobs'],'readwrite',t=>ids.forEach(i=>{t.objectStore('photos').delete(i);t.objectStore('blobs').delete(i);}));setSelecting(false);await render();}
@@ -284,7 +408,7 @@ function build(){
     if(b?.dataset.f){filter=b.dataset.f;setSelecting(false);safe(render);return;}
     const menu=e.target.closest('.photo-menu');if(menu){safe(()=>filter==='trash'?trashActions([menu.dataset.id]):photoActions(menu.dataset.id));return;}
     if(c){if(selecting){selected.has(c.dataset.id)?selected.delete(c.dataset.id):selected.add(c.dataset.id);c.classList.toggle('sel',selected.has(c.dataset.id));c.setAttribute('aria-pressed',String(selected.has(c.dataset.id)));selectionCount();}else if(filter==='trash')safe(()=>trashActions([c.dataset.id]));else safe(async()=>{queue=[c.dataset.id];await openPhoto(c.dataset.id);});return;}
-    if(!b)return;safe(async()=>{switch(b.dataset.a){case 'select':setSelecting(!selecting);break;case 'cancelsel':setSelecting(false);break;case 'import':if(!await importFromPhotos())root.querySelector('.import-file').click();break;case 'editor':if(openedId)close();else toast('Import or open a photo first');break;case 'settings':await settings();break;case 'edit':queue=[...selected];setSelecting(false);await openPhoto(queue[0]);break;case 'more':await selectionActions();break;case 'remove':filter==='trash'?await removePermanently([...selected]):await trash([...selected]);break;}});
+    if(!b)return;safe(async()=>{switch(b.dataset.a){case 'select':setSelecting(!selecting);break;case 'cancelsel':setSelecting(false);break;case 'import':if(!await importFromPhotos())root.querySelector('.import-file').click();break;case 'editor':if(openedId||WEB)close();else toast('Import or open a photo first');break;case 'settings':await settings();break;case 'edit':queue=[...selected];setSelecting(false);await openPhoto(queue[0]);break;case 'more':await selectionActions();break;case 'remove':filter==='trash'?await removePermanently([...selected]):await trash([...selected]);break;}});
   };
   ensureEditorChrome();
 }
@@ -305,7 +429,7 @@ async function saveCurrentEditToPhotos(){
   window.chromasmithMobilePhotoAdjustmentAsset=photo.photosAssetIdentifier;window.chromasmithMobileExportDestination='photos-adjustment';
   try{await exportFX();}finally{window.chromasmithMobilePhotoAdjustmentAsset=null;window.chromasmithMobileExportDestination=previous||'photos';}
 }
-function syncQueue(){ensureEditorChrome();const q=$('#phone-queue');q.hidden=queue.length<2;const n=queue.indexOf(openedId);q.querySelector('span').textContent=(n+1)+' / '+queue.length;q.querySelector('span').setAttribute('aria-label','Photo '+(n+1)+' of '+queue.length);q.querySelector('[data-q=prev]').disabled=n<=0;q.querySelector('[data-q=next]').disabled=n>=queue.length-1;q._measure?.();}
+function syncQueue(){ensureEditorChrome();const q=$('#phone-queue');if(WEB){const home=document.body.classList.contains('mobile-fx')&&$('#phone-context')||document.body;if(q.parentElement!==home)home.appendChild(q);}q.hidden=queue.length<2;const n=queue.indexOf(openedId);q.querySelector('span').textContent=(n+1)+' / '+queue.length;q.querySelector('span').setAttribute('aria-label','Photo '+(n+1)+' of '+queue.length);q.querySelector('[data-q=prev]').disabled=n<=0;q.querySelector('[data-q=next]').disabled=n>=queue.length-1;q._measure?.();}
 function setSelecting(on){selecting=on;selected.clear();root?.classList.toggle('selecting',on);if(root){root.querySelector('[data-a=select]')?.setAttribute('aria-pressed',String(on));root.querySelectorAll('.cell').forEach(c=>{c.classList.remove('sel');c.setAttribute('aria-pressed','false');});selectionCount();}}
 function selectionCount(){if(!root)return;root.querySelector('.n').textContent=selected.size+' selected';root.querySelectorAll('.selbar button:not([data-a=cancelsel])').forEach(b=>b.disabled=!selected.size);root.querySelector('[data-a=remove]').textContent=filter==='trash'?'Delete':'Trash';root.querySelector('[data-a=edit]').hidden=filter==='trash';}
 let backfilling=false;
@@ -355,6 +479,10 @@ async function restoreBackup(file){if(!file)file=await MobileProject.choose();if
 async function settings(){
   const p=prefs(),ps=await allPhotos();let used='';try{const e=await navigator.storage.estimate();used=Math.round(e.usage/1048576)+' MB used';}catch(_){}
   UI().sheet('Gallery settings','<label>Text size<select data-pref="textSize"><option value="1">Standard</option><option value="1.15">Larger</option><option value="1.3">Largest</option></select></label><label><input data-haptics type="checkbox" '+(UI().pref('haptics',true)?'checked':'')+'>Haptic feedback</label><label>Gallery background<select data-pref="bg">'+['auto',...Object.keys(BGS)].map(k=>'<option value="'+k+'"'+(k===p.bg?' selected':'')+'>'+(k==='auto'?'Match app theme':k)+'</option>').join('')+'</select></label><label>Thumbnail shape<select data-pref="aspect"><option value="square">Square</option><option value="original">Original shape</option></select></label><label><input data-names type="checkbox" '+(p.names?'checked':'')+'>Show photo names</label><label><input data-dates type="checkbox" '+(p.dates?'checked':'')+'>Show dates</label><button data-k="theme">Switch '+(document.body.classList.contains('light')?'to dark':'to light')+' theme</button><button data-k="guide">Welcome guide</button><button data-k="backup">Back up gallery / continue on desktop</button><button data-k="restore">Restore project</button><button data-k="free">Move exported photos to Trash</button><button data-k="empty">Empty Trash permanently</button><p>'+ps.length+' photos · '+esc(used)+'<br>Build '+esc(BUILD)+'</p>',(el,close)=>{
+    // The welcome screen no longer asks for this and phones have no View menu, so it lives here.
+    if(typeof csLevelPickHtml==='function'){const d=document.createElement('div');d.innerHTML='<p>Tools to show</p>'+csLevelPickHtml();el.querySelector('.phone-dialog-content').prepend(d);d.querySelectorAll('[data-level]').forEach(b=>b.onclick=()=>csLevelSet(b.dataset.level));}
+    if(WEB){const l=document.createElement('label');l.innerHTML='<input data-keep type="checkbox" '+(keepPhotos()?'checked':'')+'>Keep my photos in this browser';el.querySelector('.phone-dialog-content').prepend(l);
+      l.querySelector('input').onchange=e=>{UI().setPref('keepPhotos',e.target.checked);if(!e.target.checked){setGroup(null);localStorage.removeItem(LAST);}toast(e.target.checked?'Photos you open will be kept in this browser':'New photos will not be kept. Photos already here stay until you delete them.');};}
     el.querySelector('[data-pref=bg]').value=p.bg;el.querySelector('[data-pref=aspect]').value=p.aspect;el.querySelector('[data-pref=textSize]').value=UI().pref('textSize',1);
     el.querySelectorAll('[data-pref]').forEach(e=>e.onchange=()=>{if(e.dataset.pref==='textSize'){UI().setPref('textSize',+e.value);document.body.style.setProperty('--phone-text-scale',e.value);}else setGalleryPref(e.dataset.pref,e.value);});
     el.querySelector('[data-haptics]').onchange=e=>UI().setPref('haptics',e.target.checked);el.querySelector('[data-dates]').onchange=e=>setGalleryPref('dates',e.target.checked);el.querySelector('[data-names]').onchange=e=>setGalleryPref('names',e.target.checked);
@@ -365,7 +493,18 @@ let lastReceipt=[];window.chromasmithMobileSaveReceipt=receipts=>{lastReceipt=re
 window.chromasmithRecordExport=async function(version,snap,dest,context){const photoId=context?.id||openedId;if(!photoId)return;const p=await getPhoto(photoId);if(!p)return;const receipt=(context?.receipts||lastReceipt).find(r=>r.ok);if(!receipt&&typeof capNative==='function'&&capNative())return;
   await patchPhoto(photoId,{},[],[{version,recipe:b64(snap),ts:Date.now(),status:receipt?.status||'downloaded',path:receipt?.path||dest||''}]);};
 window.chromasmithGetExportHistory=async()=>openedId?(await getPhoto(openedId))?.exports||[]:[];
+// A browser allows one save per tap, so render everything first and hand the files over together.
+async function webExport(ids){
+  await flush();if(!await UI().ask('Export '+ids.length+' photo'+(ids.length===1?'':'s')+'?','Each photo uses its own saved edits.','Export'))return;
+  const current=openedId,one=window.saveFile,many=window.saveFiles,items=[],failed=[];
+  window.saveFile=async(content,fname,mime)=>{items.push({content,fname,mime});};window.saveFiles=async list=>{items.push(...list);return null;};
+  try{for(const i of ids){const n=items.length,p=await getPhoto(i);if(await openPhoto(i))await exportFX();if(items.length===n)failed.push(p?.name||'Photo');}}
+  finally{window.saveFile=one;window.saveFiles=many;if(current&&current!==openedId)await openPhoto(current);}
+  if(items.length)await saveFiles(items);
+  if(failed.length)UI().sheet('Some photos were not exported','<p>'+failed.map(esc).join('<br>')+'</p>');
+}
 async function exportQueue(){
+  if(WEB)return webExport([...queue]);
   const destination=await window.chromasmithChooseExportDestination?.();if(!destination)return;await flush();
   const ids=[...queue],current=openedId;window.chromasmithMobileExportDestination=destination;
   const opts=UI().sheet('Export selected photos','<p>Each photo uses its own saved edits.</p><button data-go>Export '+ids.length+' photos</button>',(el,close)=>el.querySelector('[data-go]').onclick=()=>{close();safe(async()=>{
@@ -374,17 +513,36 @@ async function exportQueue(){
     finally{await openPhoto(current);window.MobileExport?.endBatch();}
   });});return opts.closed;
 }
-async function open(doFlush=true){if(doFlush){await flush();await refreshThumb();}build();root.classList.add('open');document.querySelector('.fx-layout')?.setAttribute('inert','');await render();const last=openedId?{id:openedId,inEditor:false}:null;if(last)localStorage.setItem(LAST,JSON.stringify(last));}
-function closeGallery(){if(!openedId){toast('Open a photo first');return;}close();}
+async function open(doFlush=true){if(doFlush){await flush();await refreshThumb();}build();root.classList.add('open');document.querySelector('.fx-layout')?.setAttribute('inert','');await render();const last=!WEB&&openedId?{id:openedId,inEditor:false}:null;if(last)localStorage.setItem(LAST,JSON.stringify(last));}
+function closeGallery(){if(!openedId&&!WEB){toast('Open a photo first');return;}close();}
 function close(){root?.classList.remove('open');const layout=document.querySelector('.fx-layout');if(layout)layout.inert=!!UI().dialog;setSelecting(false);}
 window.chromasmithOpenGallery=()=>safe(()=>open());window.chromasmithToggleLibrary=()=>root?.classList.contains('open')?closeGallery():safe(()=>open());
 window.MobileLibrary={importPhotos:()=>safe(async()=>{if(!await importFromPhotos())root?.querySelector('.import-file')?.click();}),open,close,flush,isOpen:()=>!!root?.classList.contains('open'),cancelSelection:()=>{if(!selecting)return false;setSelecting(false);return true;},backup,restoreBackup,openPhoto,importFiles,getPhoto,allPhotos,getBlob,getPairedVideo,saveVersion,pasteTo,trash,restore,get isOpening(){return opening;},get currentId(){return openedId;},get queue(){return [...queue];}};
 window.fxMobileBack=()=>safe(()=>UI().back());
-function saveLeaving(){if(openedId&&!restoring&&!opening){capture(getUISnapshot());flush(false).catch(()=>{});}}
+function saveLeaving(){if(openedId&&!restoring&&!opening){capture(getUISnapshot());if(othersDirty)captureOthers();flush(false).catch(()=>{});}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveLeaving();});window.addEventListener('pagehide',saveLeaving);
 document.addEventListener('input',e=>{if(e.target.closest?.('.fx-panel')&&!restoring&&!opening&&openedId){saveStatus('Saving…');clearTimeout(inputTimer);inputTimer=setTimeout(()=>capture(getUISnapshot()),180);}});
+// A refresh continues where it was. A new visit starts on the usual home screen, with a way back in.
+async function launchWeb(){
+  if(fxImages.length)return;
+  let open=null;try{open=JSON.parse(sessionStorage.getItem(SESSION)||'null');}catch(_){}
+  if(open?.ids?.length&&keepPhotos()){try{if(await reopen(open))return;}catch(e){toast('Your last photo could not be reopened. It is still in the Gallery.');}}
+  let last=null;try{last=JSON.parse(localStorage.getItem(LAST)||'null');}catch(_){}
+  const guide=$('#fx-no-img .ni-guide'),p=last?.ids?.length?await getPhoto(last.ids[last.cur]||last.ids[0]):null;if(!guide||!p||p.trashed||$('#ni-continue'))return;
+  const a=document.createElement('button');a.type='button';a.id='ni-continue';a.textContent='Continue last photo';a.onclick=()=>safe(()=>reopen(last));guide.before(a);
+}
+if(WEB){
+  // Leaving is only risky while an original is still being written, or could not be.
+  window.addEventListener('beforeunload',e=>{if(fxImages.length&&fxHistIdx>0&&(storing||saveFailed||unkept)){e.preventDefault();e.returnValue='';}});
+  // The editor stays behind the gallery on a computer: its shortcuts must not edit a photo nobody can see.
+  window.addEventListener('keydown',e=>{if(!root?.classList.contains('open')||UI().dialog)return;
+    if(e.target.closest?.('input,select,textarea'))return;
+    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();if(selecting)setSelecting(false);else if(openedId)close();return;}
+    if(!root.contains(e.target)||!['Enter',' ','Tab'].includes(e.key))e.stopImmediatePropagation();},true);
+}
 async function launch(){
   build();try{const j=JSON.parse(localStorage.getItem(JOURNAL)||'[]');for(const [i,v]of j){unb64(v.recipe);pending.set(i,v);}await flush(false);}catch(e){status('Pending edits need saving. Tap Retry in the editor.',true);}
+  if(WEB){await launchWeb();return;}
   try{await navigator.storage?.persist?.();}catch(_){}
   let last;try{last=JSON.parse(localStorage.getItem(LAST)||'null');}catch(_){}
   if(last?.inEditor&&await getPhoto(last.id)){queue=[last.id];await openPhoto(last.id);}else await open(false);

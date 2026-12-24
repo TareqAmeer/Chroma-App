@@ -1,78 +1,3 @@
-function fxVideoLoopToggle(){
-  fxVideoLoop=!fxVideoLoop;
-  const btn=document.getElementById('btn-vid-loop');
-  if(btn)btn.classList.toggle('bsec',fxVideoLoop);
-}
-// In-playback audio: an AudioBufferSourceNode re-created on every play/seek-while-playing/loop —
-// a source node is one-shot by the Web Audio spec (can't be re-started or re-offset once
-// created), so "restart" always means stop the old one and make a fresh one. Once playing, its
-// own AudioContext clock (fxAudioCtx().currentTime) becomes the playback clock instead of
-// performance.now() — tighter A/V sync than a wall-clock RAF loop drifting independently of
-// whatever the audio hardware is actually doing.
-let fxVideoMuted=false,_fxPlayAudioSrc=null,_fxPlayAudioCtxStart=0;
-function _fxAudioStop(){
-  if(_fxPlayAudioSrc){try{_fxPlayAudioSrc.stop();}catch(e){}try{_fxPlayAudioSrc.disconnect();}catch(e){}}
-  _fxPlayAudioSrc=null;
-}
-function _fxAudioStart(it,offsetSec){
-  _fxAudioStop();
-  if(fxVideoMuted||!it._audioBuffer)return;
-  const ctx=fxAudioCtx();
-  if(ctx.state==='suspended')ctx.resume().catch(()=>{}); // a suspended context's clock never advances -> frozen picture
-  const src=ctx.createBufferSource();
-  src.buffer=it._audioBuffer;
-  src.connect(ctx.destination);
-  const clamped=Math.max(0,Math.min(it._audioBuffer.duration-0.001,offsetSec));
-  src.start(0,clamped);
-  src.onended=()=>{if(_fxPlayAudioSrc===src)_fxPlayAudioSrc=null;}; // clip runs past its own audio (video is usually a hair longer) — fine, just stop tracking it
-  _fxPlayAudioSrc=src;_fxPlayAudioCtxStart=ctx.currentTime; // elapsed = PLAYED time only; fxVideoPlayTick adds _fxPlayStartFrame itself (the old '-clamped' double-counted the start offset when playing from mid-clip)
-}
-function fxVideoAudioSelChanged(v){if((v==='mute')!==fxVideoMuted)fxVideoMuteToggle();}
-// One-line "what will this export produce" under the Output card's video controls. Mirrors the
-// size/fps/bitrate math in fxVideoExportSmall (same constants) so the line matches the file.
-function fxVideoExportSummary(){
-  const el=document.getElementById('vid-exp-summary');if(!el)return;
-  const it=curItem();
-  if(!it||it.kind!=='video'){el.textContent='';return;}
-  const g=id=>(document.getElementById(id)||{}).value;
-  const cap=g('sel-vid-resolution')==='source'?Infinity:parseInt(g('sel-vid-resolution'),10)||1080;
-  const gw=it.img.width,gh=it.img.height;
-  const sc=Math.min(1,cap/Math.max(gw,gh));
-  const ow=Math.max(2,Math.round(gw*sc/2)*2),oh=Math.max(2,Math.round(gh*sc/2)*2);
-  const srcFps=it.fps||30,fps=g('sel-vid-fps')==='source'?srcFps:Math.min(srcFps,parseInt(g('sel-vid-fps'),10)||srcFps);
-  const f0=it.trimInFrame||0,f1=it.trimOutFrame!=null?it.trimOutFrame:it.frameCount-1;
-  const dur=Math.max(1,f1-f0+1)/srcFps;
-  const mult={draft:0.3,standard:0.6,high:1.0,max:1.8}[g('sel-vid-quality')]||1;
-  const br=20e6*(ow*oh)/(1920*1080)*(fps/30)*mult;
-  const mb=br*dur/8/1048576;
-  el.textContent=`${ow}×${oh} · ${fps%1?fps.toFixed(2):fps} fps · ${dur.toFixed(1)} s · about ${mb<10?mb.toFixed(1):Math.round(mb)} MB`+(it.trimInFrame||f1<it.frameCount-1?' (trimmed)':'');
-}
-function fxVideoMuteToggle(){
-  fxVideoMuted=!fxVideoMuted;
-  {const sa=document.getElementById('sel-vid-audio');if(sa)sa.value=fxVideoMuted?'mute':'keep';}
-  const btn=document.getElementById('btn-vid-mute');if(btn)btn.innerHTML=icon(fxVideoMuted?'volumeOff':'volume',18);
-  const it=curItem();
-  if(_fxVe){_fxVe.v.muted=fxVideoMuted;return;} // native-<video> playback owns its own audio
-  if(_fxPlayRAF&&it&&it.kind==='video'){ // playing right now — apply immediately instead of waiting for the next play
-    if(fxVideoMuted)_fxAudioStop();
-    else _fxAudioStart(it,(+document.getElementById('vid-scrub').value||0)/(it.fps||30));
-  }
-}
-function fxVideoGuidesToggle(){
-  const ov=document.getElementById('fx-guides-overlay');if(!ov)return;
-  const on=ov.style.display==='none';
-  ov.style.display=on?'block':'none';fxPlacePhotoOverlay(ov);
-  const btn=document.getElementById('btn-vid-guides');if(btn)btn.classList.toggle('bsec',on);
-}
-// Live-preview-only resolution scale (see renderPreview's own hook) — export always renders at
-// full quality regardless of this setting.
-let fxVideoPreviewQuality=1,fxVideoPreviewQualityMode='auto'; // 'auto' = proxy source at <=1920; 'full' = full-res source; ½/¼ = proxy x quality
-function fxVideoPreviewQualityChanged(v){
-  fxVideoPreviewQualityMode=v==='full'?'full':(v==='auto'?'auto':'q');
-  fxVideoPreviewQuality=(v==='full'||v==='auto')?1:(+v||1);
-  const it=curItem();
-  if(it&&it.kind==='video'&&it._mbSampleSink){it._shownFrame=-1;fxVideoSeekTo(it,it.curFrame||0);}else renderPreview();
-}
 // ── Native <video> playback (hardware decode) ─────────────────────────────────────────────────────
 // The JS decode path (mediabunny/WebCodecs -> 2D canvas -> texture) costs ~150-400 ms per 4K frame on the Intel
 // Mac (decode alone 4.7 fps on 4K HEVC 10-bit), so no clock trick could reach the clip's frame rate. A hidden
@@ -456,3 +381,56 @@ function fxVideoSetTrimAtPlayhead(which){
 // stops at the opposite handle instead of swapping past it (Shotcut/Kdenlive convention). The
 // swap-after-the-fact fallback stays as a belt-and-braces guard for the (now unreachable in the
 // UI, but still possible via the keyboard Set-In/Out path) case of a still-inverted pair.
+function fxVideoTrimChanged(){
+  const it=curItem();if(!it||it.kind!=='video')return;
+  const trimIn=document.getElementById('vid-trim-in'),trimOut=document.getElementById('vid-trim-out');
+  let a=+trimIn.value,b=+trimOut.value;
+  if(a>b){[a,b]=[b,a];trimIn.value=a;trimOut.value=b;}
+  trimIn.max=b;trimOut.min=a;
+  it.trimInFrame=a;it.trimOutFrame=b;
+  fxVideoExportSummary();
+  const full=a===0&&b>=it.frameCount-1;
+  document.getElementById('vid-trim-lb').textContent=full?'full clip':`${fxVideoTimeLabel(a,it.fps)}–${fxVideoTimeLabel(b,it.fps)}`;
+  // Visual range fill on the scrub track — a background gradient from 0..a (dimmed, outside the
+  // trim) / a..b (normal, the playable/exported range) / b..end (dimmed again).
+  const scrub=document.getElementById('vid-scrub');
+  if(scrub){
+    const max=Math.max(1,+scrub.max||it.frameCount-1);
+    const p0=a/max*100,p1=b/max*100;
+    scrub.style.background=full?'':`linear-gradient(to right, var(--sur) 0%, var(--sur) ${p0}%, var(--acc) ${p0}%, var(--acc) ${p1}%, var(--sur) ${p1}%, var(--sur) 100%)`;
+  }
+}
+// Capture Frame (V2): exports the CURRENTLY DISPLAYED frame through the exact same full-res
+// still export path a photo uses (processToCanvas → toBlob) — the video already owns its own
+// full-res source canvas (it.img, kept current by fxVideoSeekTo), so this is just "export it
+// like a photo, once." getPixels() inside processToCanvas is fine here: it's a single still,
+// not the per-frame-in-a-loop pattern the video export path itself must avoid.
+async function fxVideoCaptureFrame(){
+  const it=curItem();
+  if(!it||it.kind!=='video'){toast('No video loaded',false);return;}
+  const P=getFXParams(it.adjustOverride||undefined);
+  if(it._imgStale&&it._mbSampleSink){ // preview shows a proxy: decode the shown frame at full res into it.img for the capture
+    for await(const s of it._mbSampleSink.samples((it.curFrame||0)/(it.fps||30))){const c=it.img.getContext('2d');c.clearRect(0,0,it.img.width,it.img.height);s.draw(c,0,0,it.img.width,it.img.height);s.close();break;}
+  }
+  const src=geomCanvas(it);
+  const iw=src.naturalWidth||src.width,ih=src.naturalHeight||src.height;
+  const proc=await processToCanvas(P,src,iw,ih);
+  const blob=await new Promise((resolve,reject)=>proc.toBlob(b=>b?resolve(b):reject(new Error('toBlob failed')),'image/png'));
+  await saveFile(blob,`${it.name}_frame${it.curFrame||0}.png`,'image/png');
+  toast('Frame captured ✓',true);
+}
+// Build the photo picker's accept list from the FORMAT REGISTRY (near loadTiff) rather than
+// hand-writing extensions in the HTML, which is exactly how the old accept="image/*,.tif,.tiff,
+// .rw2,.raw" went stale — it listed 2 of 8 RAW extensions the app already accepted, so the file
+// picker greyed out formats loadFXImages would happily open. RUST_ONLY_RE formats are listed on
+// EVERY platform, including web — better to accept-and-explain (unsupportedFormatMessage) than to
+// grey a file out, matching loadFXImages' own openable() policy. Video is appended separately,
+// only when this browser can actually grade it — never advertise a type the drop/pick path
+// would just reject.
+if(typeof window!=='undefined')window.addEventListener('DOMContentLoaded',()=>{
+  const inp=document.getElementById('in-fx-img');
+  if(!inp)return;
+  const exts=FMT_ALL.map(e=>'.'+e);
+  if(videoSupported())exts.push('video/*','.mp4','.mov','.m4v');
+  inp.setAttribute('accept',['image/*',...exts].join(','));
+});

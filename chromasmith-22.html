@@ -1353,7 +1353,8 @@ body.mobile-fx #row-lut-mix{position:sticky;bottom:0;z-index:3;background:var(--
 @keyframes lkFlash{0%,60%{box-shadow:inset 0 0 0 2px var(--acc)}100%{box-shadow:none}}
 .look-cell:hover .look-nm{white-space:normal}
 #fx-more-menu .mm-scope{gap:8px}#fx-more-menu .mm-scope .btn{flex:1}
-#cs-install{position:fixed;left:12px;right:12px;bottom:calc(84px + var(--sab));z-index:var(--z-overlay);display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--sur2);color:var(--txt);border:1px solid var(--bdr);border-radius:12px;font:13px var(--sans)}
+#cs-install{position:fixed;left:12px;right:12px;top:calc(68px + env(safe-area-inset-top));max-width:560px;margin:0 auto;z-index:var(--z-overlay);display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--sur2);color:var(--txt);border:1px solid var(--bdr);border-radius:12px;font:13px var(--sans)}
+.cs-tour-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cs-tour-two .btn{min-height:48px;justify-content:center;text-align:center}
 #cs-install span{flex:1}#cs-install button{min-height:40px}
 /* Phone turned sideways: photo left, tool sheet right, nav as a slim right column. */
 @media (orientation:landscape) and (max-height:500px){
@@ -3389,7 +3390,7 @@ body.sk2 .look-fav{min-width:var(--bs-hit);min-height:var(--bs-hit)}
 function sync(){var f=b.classList.contains('lib-full');L.classList.toggle('on',f);S.classList.toggle('on',!f);L.setAttribute('aria-pressed',f);S.setAttribute('aria-pressed',!f)}
 new MutationObserver(sync).observe(b,{attributes:true,attributeFilter:['class']});sync();
 function go(lib){if(b.classList.contains('lib-full')===lib)return;var t=document.getElementById(lib?'lib-side-tab-library':'lib-side-tab-develop');if(t)t.click();else if(window.chromasmithToggleLibrary)window.chromasmithToggleLibrary()}
-L.onclick=function(){if(!window.__TAURI__){window.open('https://github.com/TareqAmeer/Chroma-App/releases/latest','_blank','noopener');return}go(true)};S.onclick=function(){if(b.classList.contains('cs-page-other')&&typeof switchTab==='function')switchTab('fx');go(false)};
+L.onclick=function(){if(window.MobileLibrary){window.chromasmithOpenGallery();return}if(!window.__TAURI__){window.open('https://github.com/TareqAmeer/Chroma-App/releases/latest','_blank','noopener');return}go(true)};S.onclick=function(){if(b.classList.contains('cs-page-other')&&typeof switchTab==='function')switchTab('fx');go(false)};
 /* Both top bars pad themselves past the brand by --cs-brand-w. It used to be a hand-typed guess per breakpoint (four stacked overrides, all wrong at some width), so the search field slid under the gallery|studio switch. Measure the real brand instead. */
 var br=document.getElementById('cs-brand');
 function fit(){if(!br||!b.classList.contains('deskx'))return;var r=br.getBoundingClientRect();if(!r.width)return;var base=b.classList.contains('mac-titlebar-overlay')?84:12;b.style.setProperty('--cs-brand-w',Math.max(0,Math.ceil(r.right+16-base))+'px')}
@@ -3399,7 +3400,8 @@ new MutationObserver(fit).observe(b,{attributes:true,attributeFilter:['class']})
 <script>/* Swiss v2 — always on (web + desktop). Scopes the body.sk2 CSS block; the old design lives at git tag pre-swiss-v2. */
 (function(){var b=document.body;b.classList.add('sk2');
 // Pick the web layout on the first paint (applyFxLayout confirms it later), so the page never shows unlaid-out chrome.
-if(!window.__TAURI__&&matchMedia('(min-width:701px) and (not ((max-height:500px) and (pointer:coarse)))').matches)b.classList.add('deskx'); // a sideways phone keeps the phone layout
+// Sideways phones, touch tablets and the installed phone/tablet app keep the phone layout: applyFxLayout() gives them mobile-fx, and both at once draws two toolbars.
+if(!window.__TAURI__&&!window.Capacitor?.isNativePlatform?.()&&matchMedia('(min-width:701px) and (not ((max-height:500px) and (pointer:coarse))) and (not ((max-width:1100px) and (pointer:coarse)))').matches)b.classList.add('deskx');
 // Window buttons stay invisible until the pointer reaches the top-left corner (see #cs-win CSS).
 var br=document.getElementById('cs-brand'),w=document.getElementById('cs-win');
 document.addEventListener('pointermove',function(e){if(!br||!w||w.hidden)return;var r=w.getBoundingClientRect(),on=e.clientY<r.bottom+14&&e.clientX<r.right+18;
@@ -7691,7 +7693,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1220C';
+const BUILD='1.1224A';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -7785,10 +7787,10 @@ try{if(new URLSearchParams(location.search).has('deskx')){document.body.classLis
 // the class there, including on a narrower window where deskx should still apply).
 try{
   if(!window.__TAURI__){
-    const _mqDeskx=window.matchMedia('(min-width:701px) and (not ((max-height:500px) and (pointer:coarse)))');
+    const _mqDeskx=window.matchMedia('(min-width:701px) and (not ((max-height:500px) and (pointer:coarse))) and (not ((max-width:1100px) and (pointer:coarse)))'); // same test as the first-paint one at the top of <body>
     const _applyDeskxWidth=()=>{
       if(new URLSearchParams(location.search).has('deskx'))return; // explicit override always wins
-      document.body.classList.toggle('deskx',_mqDeskx.matches);
+      document.body.classList.toggle('deskx',_mqDeskx.matches&&!window.Capacitor?.isNativePlatform?.());
       if(typeof applyFxLayout==='function')applyFxLayout();
     };
     _applyDeskxWidth();
@@ -17091,6 +17093,13 @@ const _FIRST_EDIT_STAGE_KEY='chromasmith-first-edit-stage-v1';
 function tourHtml(){
   const browseLabel=window.chromasmithToggleLibrary?'Browse a folder':window.chromasmithOpenGallery?'Browse the Gallery':'';
   const sampleCredit='Sample photo by Tareq Ameer'; // credited in design/prototypes/splash-v2/index.html
+  // Browsers and phones: two choices. Everything else on the desktop version is reachable later (View menu, Guide).
+  if(!window.__TAURI__)return `<p style="margin:0 0 14px;color:var(--mut);font-size:13px">Give your photos a film look. They stay on this device.</p>
+    <div class="cs-tour-two">
+      <button type="button" class="btn bpri" data-tour-action="open">Open a photo</button>
+      <button type="button" class="btn bgh" data-tour-action="sample">Try a sample</button>
+    </div>
+    <p style="margin:12px 0 0;color:var(--mut);font-size:11px">${sampleCredit}.</p>`;
   return `<p style="margin:0 0 14px;color:var(--mut);font-size:13px">Start with one photo. Your edits stay on this device; connecting Google Photos is optional and separate.</p>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px">
       <button type="button" class="btn bpri" data-tour-action="open">Open a photo</button>
@@ -17114,6 +17123,7 @@ function tourBind(){
   ov.querySelectorAll('.cs-level-pick [data-level]').forEach(x=>x.onclick=()=>csLevelSet(x.dataset.level));
   const folder=ov.querySelector('[data-tour-action="folder"]');
   if(folder)folder.onclick=()=>csTourBrowseFolder();
+  if(!ov.querySelector('[data-tour-action="guide"]')){ov.querySelector('#cs-modal-x')?.addEventListener('click',csFirstEditSkip);return;} // short version: X is its "Skip for now"
   ov.querySelector('[data-tour-action="guide"]').onclick=()=>{
     try{localStorage.setItem(_FIRST_EDIT_GUIDE_KEY,'1');localStorage.removeItem(_FIRST_EDIT_STAGE_KEY);}catch(e){}
     close();csFirstEditBegin();
@@ -17614,6 +17624,19 @@ function fxMobileExportSheet(){
 // Add-to-Home-Screen hint: once, on a phone browser tab (not the installed app / iOS shell),
 // after the first photo opens. Android gives a real install prompt; iOS needs Share → Add.
 let _csInstallEvt=null;
+// Browser: pasting a copied picture opens it (or adds it to an open collage). The desktop app keeps its own clipboard use.
+document.addEventListener('paste',e=>{
+  if(window.__TAURI__||window.MobileUI&&window.MobileUI.dialog)return;
+  const t=e.target;if(t&&t.closest&&t.closest('input:not([type=range]):not([type=checkbox]),textarea,[contenteditable]:not([contenteditable="false"])'))return;
+  const files=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>f.type.startsWith('image/'));if(!files.length)return;
+  const collage=document.getElementById('panel-collage')?.classList.contains('active'),fx=document.getElementById('panel-fx')?.classList.contains('active');
+  if(!collage&&!fx)return;
+  e.preventDefault();const ov=document.getElementById('cs-modal-ov');if(ov){if(ov.__csClose)ov.__csClose(false);else ov.remove();}
+  // Browsers call every pasted picture "image.png": give each a name of its own.
+  const d=new Date(),z=n=>String(n).padStart(2,'0'),stamp=`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}.${z(d.getMinutes())}.${z(d.getSeconds())}`;
+  const named=files.map((f,i)=>/^image\.\w+$/i.test(f.name)||!f.name?new File([f],`Pasted ${stamp}${files.length>1?' '+(i+1):''}.${(f.type.split('/')[1]||'png').replace('jpeg','jpg')}`,{type:f.type,lastModified:+d}):f);
+  if(collage)clAddFiles(named);else loadFXImages(named);
+});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();_csInstallEvt=e;});
 function csInstallHint(){
   try{if(localStorage.getItem('cs_install_seen'))return;}catch(e){return;}
@@ -17621,6 +17644,8 @@ function csInstallHint(){
   if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return;
   const iOS=/iP(hone|ad|od)/.test(navigator.userAgent);
   if(!_csInstallEvt&&!iOS)return;
+  // Wait for the first-edit guide to be answered instead of sitting dimmed behind it.
+  if(document.getElementById('cs-modal-ov')){setTimeout(csInstallHint,3000);return;}
   try{localStorage.setItem('cs_install_seen','1');}catch(e){}
   const d=document.createElement('div');d.id='cs-install';
   d.innerHTML='<span></span><button class="btn bsec" type="button"></button><button class="btn bgh" type="button" aria-label="Dismiss">×</button>';
@@ -33335,8 +33360,10 @@ if(capAndroid()){
   let t=0;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(sync,300);}).observe(document.documentElement,{attributes:true,subtree:true,attributeFilter:['class','style']});
   setTimeout(sync,500);setTimeout(sync,2500);}
 setTimeout(capUpdateCheck,4000);
-// Phone gallery (mobile/mobile-library.js): native shells only, or ?mlib=1 to try it in a browser.
-if(capNative()||/[?&]mlib=1/.test(location.search)){const sc=document.createElement('script');sc.src='mobile/mobile-library.js';document.head.appendChild(sc);}
+// Gallery (mobile/mobile-library.js): the phone shells and every browser, where it also keeps opened photos through a
+// refresh. Not the desktop app or its ?libtest=1 test page (those have the desktop Library). ?mlib=1 runs the phone-app
+// flow in a browser; ?mlib=0 switches the gallery off.
+if(!window.__TAURI__&&!/[?&](libtest=1|mlib=0)/.test(location.search)){const sc=document.createElement('script');sc.src='mobile/mobile-library.js';document.head.appendChild(sc);}
 // ── Tauri-native save path (the desktop shell) ────────────────────────────────
 // The desktop shell used to fall through to the browser <a download> loop below, which after a
 // multi-minute full-res batch render has no user activation left: WKWebView silently dropped

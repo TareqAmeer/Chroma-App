@@ -21,12 +21,20 @@
   `NSPhotoLibraryAddUsageDescription` (share-sheet "Save Image" runs in-process and needs it).
 
 ## Phone gallery + Photos album (both shells)
-`mobile/mobile-library.js` (staged into `www/mobile/`, loaded only when `capNative()` or
-`?mlib=1`) is the phone counterpart of the desktop Library: originals kept untouched in IndexedDB
+`mobile/mobile-library.js` (staged into `www/mobile/`, full phone flow when `capNative()` or
+`?mlib=1`; browsers too, see "Gallery in browsers" below) is the phone counterpart of the desktop Library: originals kept untouched in IndexedDB
 `chromasmith-mlib`, recipes auto-saved through `chromasmithOnEdit`, export history through
 `chromasmithRecordExport`/`chromasmithGetExportHistory`, named versions, revert/open-original.
 The app launches into it; Back on the editor's home state returns to it. Exported images go to a
 "Chromasmith" album via `@capacitor-community/media` (`capAlbumId()`), share sheet as fallback.
+
+### Gallery in browsers
+`mobile-library.js` also loads on the website (not in the desktop app, `?libtest=1` or `?mlib=0`). There it runs in `WEB` mode:
+- Opening files works as before (filmstrip, batches, video); originals are then copied to `chromasmith-mlib` in the background. Videos are not stored.
+- `sessionStorage['cs-web-open']` = what this tab has open, so a refresh reopens it. A new visit starts on the home screen with "Continue last photo".
+- Opening a stored file again restores its edit. In a batch every recipe carries `batch` (key, own sections/adjust, shared values); only photos with the same key reopen together. A photo reused in a different batch starts fresh and keeps its old edit as the version "Before batch edit".
+- "Keep my photos in this browser" (gallery settings) turns storing off.
+- `?mlib=1` runs the phone-app flow in a browser instead (what `mobile_ux` / `mobile_edge_cases` test). Browser flow: `npm run web:gallery`.
 
 ## Share sheet (iOS Share Extension / Android SEND)
 - iOS: `ios/App/ShareExt/` is a Share Extension target (bundle `com.tareq.chromasmith.share`, embedded in the app's PlugIns). It copies shared images (RAW preferred) into the app group `group.com.tareq.chromasmith` (`shared/`), then opens `chromasmith://shared`; `PhotoPairPlugin.takeShared` moves them to temp and the web layer (`checkShared` in `mobile/mobile-library.js`) imports them. No app group (some sideload signers can't provide one) → it opens `chromasmith://import`, which launches the in-app Photos picker. Both targets carry `*.entitlements` with the group; the unsigned CI build ignores them, the signer decides. Not compiled on the dev Mac (no Xcode there) — CI is the first compile.

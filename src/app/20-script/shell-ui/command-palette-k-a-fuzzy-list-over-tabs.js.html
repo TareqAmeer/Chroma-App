@@ -280,6 +280,19 @@ function fxMobileExportSheet(){
 // Add-to-Home-Screen hint: once, on a phone browser tab (not the installed app / iOS shell),
 // after the first photo opens. Android gives a real install prompt; iOS needs Share → Add.
 let _csInstallEvt=null;
+// Browser: pasting a copied picture opens it (or adds it to an open collage). The desktop app keeps its own clipboard use.
+document.addEventListener('paste',e=>{
+  if(window.__TAURI__||window.MobileUI&&window.MobileUI.dialog)return;
+  const t=e.target;if(t&&t.closest&&t.closest('input:not([type=range]):not([type=checkbox]),textarea,[contenteditable]:not([contenteditable="false"])'))return;
+  const files=[...(e.clipboardData&&e.clipboardData.files||[])].filter(f=>f.type.startsWith('image/'));if(!files.length)return;
+  const collage=document.getElementById('panel-collage')?.classList.contains('active'),fx=document.getElementById('panel-fx')?.classList.contains('active');
+  if(!collage&&!fx)return;
+  e.preventDefault();const ov=document.getElementById('cs-modal-ov');if(ov){if(ov.__csClose)ov.__csClose(false);else ov.remove();}
+  // Browsers call every pasted picture "image.png": give each a name of its own.
+  const d=new Date(),z=n=>String(n).padStart(2,'0'),stamp=`${d.getFullYear()}-${z(d.getMonth()+1)}-${z(d.getDate())} ${z(d.getHours())}.${z(d.getMinutes())}.${z(d.getSeconds())}`;
+  const named=files.map((f,i)=>/^image\.\w+$/i.test(f.name)||!f.name?new File([f],`Pasted ${stamp}${files.length>1?' '+(i+1):''}.${(f.type.split('/')[1]||'png').replace('jpeg','jpg')}`,{type:f.type,lastModified:+d}):f);
+  if(collage)clAddFiles(named);else loadFXImages(named);
+});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();_csInstallEvt=e;});
 function csInstallHint(){
   try{if(localStorage.getItem('cs_install_seen'))return;}catch(e){return;}
@@ -287,6 +300,8 @@ function csInstallHint(){
   if(matchMedia('(display-mode: standalone)').matches||navigator.standalone)return;
   const iOS=/iP(hone|ad|od)/.test(navigator.userAgent);
   if(!_csInstallEvt&&!iOS)return;
+  // Wait for the first-edit guide to be answered instead of sitting dimmed behind it.
+  if(document.getElementById('cs-modal-ov')){setTimeout(csInstallHint,3000);return;}
   try{localStorage.setItem('cs_install_seen','1');}catch(e){}
   const d=document.createElement('div');d.id='cs-install';
   d.innerHTML='<span></span><button class="btn bsec" type="button"></button><button class="btn bgh" type="button" aria-label="Dismiss">×</button>';
