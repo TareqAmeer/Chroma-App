@@ -7693,7 +7693,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1224A';
+const BUILD='1.1224B';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -17258,7 +17258,7 @@ function csLevelReveal(key,fold){
   peek(card);peek(fold);
   document.querySelectorAll('.fx-rail-btn[data-sec="'+key+'"],.fx-rail-btn[data-sec="'+(FX_GROUP_OF[key]||'-')+'"],#sk2-sub button[data-k="'+key+'"]').forEach(peek);
   const need=(L==='standard')?'Pro, or automatically once a film negative is open':'Standard and Pro';
-  if(typeof toast==='function')toast((CS_NAMES[key]||key)+' is shown for now. The '+need+' level'+(L==='standard'?'':'s')+' show it always (View menu, Editor level).');
+  if(typeof toast==='function')toast((CS_NAMES[key]||key)+' is shown for now. The '+need+' level'+(L==='standard'?'':'s')+' show it always ('+(document.body.classList.contains('mobile-fx')?'Gallery settings, Tools to show':'View menu, Editor level')+').');
   return true;
 }
 function csLevelSet(level,opts){
@@ -35758,6 +35758,8 @@ function fxSection(name,noSheet){
   if(typeof mskOverlaySync==='function')setTimeout(mskOverlaySync,60);
   const mob=document.body.classList.contains('mobile-fx');
   if(mob){
+    // Phones start on Simple, which hides most cards, but the phone toolbar lists every tool: whatever is tapped must open, not an empty sheet.
+    cards.forEach(c=>{if(csLevelCardHidden(c.dataset.fxsec))c.classList.add('lvl-peek');});
     document.getElementById('fx-nav-looks')?.classList.toggle('on',name==='looks');
     document.getElementById('fx-nav-crop')?.classList.toggle('on',name==='crop');
     document.getElementById('fx-nav-tools')?.classList.toggle('on',name!=='looks'&&name!=='crop');

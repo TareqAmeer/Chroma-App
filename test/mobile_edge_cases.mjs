@@ -80,6 +80,10 @@ const check=async(label,fn)=>{if(process.env.CHROMA_EDGE_CASE&&!label.includes(p
    await page.evaluate(()=>fxSection('adjust'));await setExposure(40);const shown=await page.locator('#vl-adj-exp').textContent();await page.locator('#vl-adj-exp').click();assert.equal(await page.evaluate(()=>document.activeElement.id),'phone-number');assert.equal(Number(await page.locator('#phone-number').inputValue()),parseFloat(shown));await page.locator('.phone-close').click();
    await page.evaluate(()=>fxSection('straighten'));await page.locator('#vl-straighten').click();await page.locator('#phone-number').fill('-2.5');await page.locator('[data-apply]').click();assert.equal(await page.evaluate(()=>curItem().geom.angle),-2.5);
   });
+  await check('every tool in the phone toolbar opens a panel at the Simple level',async()=>{
+   const r=await page.evaluate(()=>{csLevelSet('simple');const keys=[...document.querySelectorAll('#fx-tool-grid .fx-sec-btn[data-sec]')].map(b=>b.dataset.sec),empty=[];for(const k of keys){fxSection(k,true);const c=document.querySelector('.fx-ctrl[data-fxsec="'+k+'"]');if(c&&getComputedStyle(c).display==='none')empty.push(k);}return {n:keys.length,level:document.body.dataset.level,empty};});
+   assert(r.n>15,'tools found: '+r.n);assert.equal(r.level,'simple');assert.deepEqual(r.empty,[]);
+  });
   await check('Files exports preserve existing and same-named outputs',async()=>{
    await page.evaluate(async()=>{window.chromasmithMobileExportDestination='files';window.savedFiles={};await capShareFiles([{fname:'same.jpg',content:new Uint8Array([1,2,3])}]);await capShareFiles([{fname:'same.jpg',content:new Uint8Array([4,5,6])}]);});
    const values=await page.evaluate(()=>Object.values(savedFiles));assert.equal(values.length,2);assert(values.includes('AQID')&&values.includes('BAUG'));

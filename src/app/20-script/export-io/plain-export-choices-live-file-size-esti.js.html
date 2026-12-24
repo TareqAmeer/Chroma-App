@@ -363,6 +363,8 @@ function fxSection(name,noSheet){
   if(typeof mskOverlaySync==='function')setTimeout(mskOverlaySync,60);
   const mob=document.body.classList.contains('mobile-fx');
   if(mob){
+    // Phones start on Simple, which hides most cards, but the phone toolbar lists every tool: whatever is tapped must open, not an empty sheet.
+    cards.forEach(c=>{if(csLevelCardHidden(c.dataset.fxsec))c.classList.add('lvl-peek');});
     document.getElementById('fx-nav-looks')?.classList.toggle('on',name==='looks');
     document.getElementById('fx-nav-crop')?.classList.toggle('on',name==='crop');
     document.getElementById('fx-nav-tools')?.classList.toggle('on',name!=='looks'&&name!=='crop');

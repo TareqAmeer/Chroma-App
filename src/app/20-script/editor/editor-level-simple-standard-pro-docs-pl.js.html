@@ -47,7 +47,7 @@ function csLevelReveal(key,fold){
   peek(card);peek(fold);
   document.querySelectorAll('.fx-rail-btn[data-sec="'+key+'"],.fx-rail-btn[data-sec="'+(FX_GROUP_OF[key]||'-')+'"],#sk2-sub button[data-k="'+key+'"]').forEach(peek);
   const need=(L==='standard')?'Pro, or automatically once a film negative is open':'Standard and Pro';
-  if(typeof toast==='function')toast((CS_NAMES[key]||key)+' is shown for now. The '+need+' level'+(L==='standard'?'':'s')+' show it always (View menu, Editor level).');
+  if(typeof toast==='function')toast((CS_NAMES[key]||key)+' is shown for now. The '+need+' level'+(L==='standard'?'':'s')+' show it always ('+(document.body.classList.contains('mobile-fx')?'Gallery settings, Tools to show':'View menu, Editor level')+').');
   return true;
 }
 function csLevelSet(level,opts){
