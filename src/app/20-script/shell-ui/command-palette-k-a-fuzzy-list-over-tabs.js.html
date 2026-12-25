@@ -312,6 +312,31 @@ function csInstallHint(){
   x.onclick=()=>d.remove();
   document.body.appendChild(d);setTimeout(()=>d.remove(),15000);
 }
+// Web only: the service worker opens the saved copy and downloads a newer version behind it
+// (coi-serviceworker.min.js). When that version is ready, offer a reload — never force one mid-edit.
+(function(){
+  const sw=navigator.serviceWorker;if(!sw||window.__TAURI__||(typeof capNative==='function'&&capNative()))return;
+  const url=location.origin+location.pathname;
+  sw.addEventListener('message',e=>{if(e.data&&e.data.type==='cs-app-update'&&e.data.url===url)csUpdatePrompt();});
+  if(sw.startMessages)sw.startMessages();
+  if(sw.controller)sw.controller.postMessage({type:'cs-update-check',url,since:performance.timeOrigin});
+  // A tab or installed app left open for days never relaunches: look again when it comes back, at most hourly.
+  let last=Date.now();
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden||!sw.controller||Date.now()-last<36e5)return;
+    last=Date.now();fetch(url).then(r=>r.body&&r.body.cancel()).catch(()=>{});
+  });
+})();
+function csUpdatePrompt(){
+  if(document.getElementById('cs-update'))return;
+  const d=document.createElement('div');d.id='cs-update';d.setAttribute('role','status');
+  d.innerHTML='<span>A new version is ready.</span><button class="btn bsec" type="button">Reload</button><button class="btn bgh" type="button" aria-label="Dismiss">×</button>';
+  const [go,x]=d.querySelectorAll('button');
+  // replace(), not reload(): a reload asks the network again, this opens the copy just saved.
+  go.onclick=()=>location.replace(location.href.split('#')[0]);
+  x.onclick=()=>d.remove();
+  document.body.appendChild(d);
+}
 // Phone: press and hold the photo to see the original (replaces the tiny overlay button).
 (function(){
   const w=document.getElementById('fx-wrap');if(!w)return;

@@ -1,6 +1,7 @@
 # Dev notes (moved out of CLAUDE.md §2)
 
 - **RAW support needs cross-origin isolation** (`SharedArrayBuffer` → COOP/COEP). GitHub Pages can't set those headers, so `coi-serviceworker.min.js` (first `<head>` script) enables isolation client-side and reloads once on first visit.
+- **Web launches open the saved copy first** (same service worker), then download a newer version behind it. When the app page changed, its cached scripts are refreshed before the page is saved, and open tabs show "A new version is ready" (`csUpdatePrompt`). A browser refresh goes to the network, so use it when developing on localhost. Check with `npm run sw:test`.
 - **Build stamp:** `chromasmith-22.html` has `const BUILD='YYYY-MM-DDx'` near the top of its
   `<script>`, shown in the header + startup log, so users can spot a stale Pages/Safari cache.
   A `PostToolUse` hook (`.claude/settings.json`) auto-bumps it to today's date on any Edit/Write
