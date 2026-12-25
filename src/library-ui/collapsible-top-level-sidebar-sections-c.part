@@ -189,6 +189,7 @@
 
   async function runClipTextSearch(text) {
     state.source = 'catalog';
+    state._catalogPaged = false; // ranked results, not a paged query: the previous view's next page must not be appended here
     state.catalogScope = `search:${text}`;
     state.selected.clear();
     // The AI query text lives in the SAME #lib-search box the live filename filter reads from

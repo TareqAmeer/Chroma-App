@@ -860,6 +860,12 @@
         scroller,
       };
     }
+    // Keep the grid's height while it is rebuilt: an emptied grid makes the browser clamp scrollTop to 0, and putting it
+    // back is a scroll the user did not make (it also cuts a trackpad fling short in WebKit).
+    if (scrollAnchor) { grid.style.alignContent = 'start'; grid.style.minHeight = grid.offsetHeight + 'px'; }
+    try { renderGridBody(scrollAnchor); } finally { grid.style.minHeight = ''; grid.style.alignContent = ''; }
+  }
+  function renderGridBody(scrollAnchor) {
     grid.innerHTML = '';
     thumbQueueReset(); // drop queued thumbnail jobs from the previous grid/folder
     const overlayEl = document.getElementById('lib-overlay');
@@ -883,7 +889,8 @@
     // keep exactly the code they had.
     state._virtAll = shown;
     state._virtPathIndex = navigationCache.index;
-    const virtOn = shown.length >= VIRT_MIN && !isList;
+    const wasStrip = !!_strip; _strip = null;
+    const virtOn = (docked && shown.length > 0) || (shown.length >= VIRT_MIN && !isList); // the filmstrip always: its rows change height as thumbnails arrive
     state._virtOn = virtOn;
     // Item 31: aspect-ratio thumbnails only below VIRT_MIN — virtualization's row/col windowing
     // (virtMetrics) assumes a uniform CSS grid, which the flex-wrap ragged-right layout is not.
@@ -904,7 +911,10 @@
       // Hidden filmstrip: nothing can be measured or seen, so keep to the first cards. The ResizeObserver below
       // measures and windows it (centred on the open photo) the moment the strip is shown.
       const stripHidden = docked && document.body.classList.contains('lib-dock-collapsed');
+      const strip = docked && !!grid.clientWidth;
+      if (strip) stripStart(grid, shown, scrollAnchor, wasStrip);
       const seed = stripHidden ? 24 : Math.max(24, 3 * ((state._virtMetrics || {}).cols || 20));
+      if (!strip) {
       renderCards(grid, shown.slice(0, seed), shown, isList, { offset: 0 });
       let seedMetrics = virtMetrics(grid);
       if (seedMetrics && seedMetrics.cols >= seed) { // not even one full row: measure with more cards
@@ -915,6 +925,8 @@
       state._virtMetrics = seedMetrics || (stripHidden ? null : state._virtMetrics) || null;
       state._virtRange = null;
       virtUpdate(false); // not forced: the cards just built for the measurement are current, keep them
+      }
+      if (docked && !grid._stripLoad) { grid._stripLoad = true; grid.addEventListener('load', stripThumbLoaded, true); }
       const scroller = grid.parentElement || document.documentElement;
       if (_virtScrollBound) _virtScrollBound.el.removeEventListener('scroll', _virtScrollBound.fn);
       // rAF-coalesced: a scroll fires far more often than a row boundary is crossed, and
@@ -932,6 +944,13 @@
         // on that mounted a fresh card set whose thumbnails then forced a ~100ms style recalc each, freezing a
         // 50k Library for minutes after entering Cull (test/library_cull_50k.mjs). Keep the last real metrics.
         if (!w) return;
+        if (docked) {
+          if (!stripShown()) { renderGrid(); return; } // the strip became the full Library without a rebuild
+          if (!_strip) { stripStart(grid, shown, null, false); if (state.openedPath) scrollLibraryToPath(state.openedPath, true); }
+          else if (!document.body.classList.contains('lib-dock-dragging')) stripResize();
+          roW = w;
+          return;
+        }
         const live = virtMetrics(grid), measured = state._virtMetrics;
         if (!measured) { // first real layout of a grid that was rendered while hidden
           roW = w;
@@ -949,9 +968,14 @@
     }
     renderGridTail(shown);
     if (!docked) { gridTitleIndex(shown); gridTitleUpdate(); } // the filmstrip has no title band
-    if (scrollAnchor && state._virtOn && state._virtMetrics) {
+    if (scrollAnchor && state._virtOn && state._virtMetrics && !_strip) {
       const index = (state._virtAll || []).findIndex((entry) => entry.path === scrollAnchor.path);
       if (index >= 0) {
+        const offsetNow = () => {
+          const c = grid.querySelector(`.lib-card[data-path="${CSS.escape(scrollAnchor.path)}"]`);
+          return c ? c.getBoundingClientRect().top - scrollAnchor.scroller.getBoundingClientRect().top : NaN;
+        };
+        if (Math.abs(offsetNow() - scrollAnchor.viewportOffset) < 1) return; // already in place: do not touch the scroll position
         // Reuse the Library's geometry-aware path scroll: a refresh can coincide with a dock
         // or width change, so the old pixel-to-row conversion may no longer match this grid.
         scrollLibraryToPath(scrollAnchor.path, false, true);
