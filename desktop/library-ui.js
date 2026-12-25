@@ -14408,13 +14408,23 @@
     // Fold in stages only while visible controls genuinely collide or leave the window. The bar's
     // own width/scrollWidth is useless under sk2 (its box is narrower than the controls it lays
     // out), which folded All FX/Export to icons even with hundreds of spare pixels.
+    // Measure where the groups will REST. Entering the gallery slides them in from 56px to the side
+    // (slideBar), and a rect includes that offset: the bar then read as running off the window, folded
+    // every stage, and stayed folded because nothing resizes it once the slide ends.
+    const slide = new Map([...libTop.children].map((g) => {
+      const t = getComputedStyle(g).transform;
+      return [g, t && t !== 'none' ? new DOMMatrixReadOnly(t).m41 : 0];
+    }));
     const collide = () => {
       // The search input must keep a usable floor (80px) until the last stage turns it into an
       // icon button (overflow5), where the input is intentionally zero-width until focused.
       const si = libTop.querySelector('#lib-search');
       if (si && !libTop.classList.contains('lib-top-overflow5') && si.getBoundingClientRect().width < 82) return true;
       const rs = [...libTop.querySelectorAll('button,.lib-search-wrap')].filter((el) => el.getClientRects().length && !el.closest('.lib-menu,#lib-view-menu') && !el.parentElement.closest('.lib-search-wrap'))
-        .map((el) => el.getBoundingClientRect()).filter((r) => r.width > 0).sort((a, b) => a.left - b.left);
+        .map((el) => {
+          const r = el.getBoundingClientRect(), dx = slide.get([...slide.keys()].find((g) => g.contains(el))) || 0;
+          return { left: r.left - dx, right: r.right - dx, top: r.top, bottom: r.bottom, width: r.width };
+        }).filter((r) => r.width > 0).sort((a, b) => a.left - b.left);
       return rs.some((r, i) => r.right > document.documentElement.clientWidth + 1 || (i && r.left < rs[i - 1].right - 1 && r.top < rs[i - 1].bottom && r.bottom > rs[i - 1].top));
     };
     for (const c of STAGES) { if (!collide()) break; libTop.classList.add(c); }
