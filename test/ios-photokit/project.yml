@@ -1,0 +1,30 @@
+# XcodeGen project for the PhotoKit save test (.github/workflows/ios-photokit.yml). Builds the app's real
+# PhotosEditSaver.swift into a small host app that edits photos in the simulator's own library.
+name: PhotoKitTest
+options: {bundleIdPrefix: com.tareq.chromasmith}
+settings: {SWIFT_VERSION: "5.0", IPHONEOS_DEPLOYMENT_TARGET: "15.0", CODE_SIGN_IDENTITY: "-", CODE_SIGN_STYLE: Manual, DEVELOPMENT_TEAM: ""}
+targets:
+  Host:
+    type: application
+    platform: iOS
+    sources:
+      - Host
+      - ../../ios/App/App/PhotosEditSaver.swift
+      - {path: generated/raw.dng, buildPhase: resources}
+    info:
+      path: generated/Host-Info.plist
+      properties:
+        NSPhotoLibraryUsageDescription: Tests saving edits to Photos.
+        NSPhotoLibraryAddUsageDescription: Tests saving edits to Photos.
+        UILaunchScreen: {}
+    settings: {PRODUCT_BUNDLE_IDENTIFIER: com.tareq.chromasmith.photokittest}
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{target: Host}]
+    settings: {GENERATE_INFOPLIST_FILE: "YES", PRODUCT_BUNDLE_IDENTIFIER: com.tareq.chromasmith.photokittest.ui}
+schemes:
+  PhotoKitTest:
+    build: {targets: {Host: all, UITests: [test]}}
+    test: {targets: [UITests]}

@@ -1,0 +1,59 @@
+name: iOS build + Apple Photos save test
+
+# Compiles the iOS app, then runs the app's real PhotosEditSaver.swift against the simulator's photo library:
+# still, RAW, RAW+JPEG and Live Photo edits must save, read back and revert (test/ios-photokit).
+on:
+  workflow_dispatch: {}
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'test/ios-photokit/**'
+      - '.github/workflows/ios-photokit.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  photokit:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run the Photos test in a simulator
+        run: |
+          cd test/ios-photokit
+          mkdir -p generated
+          python3 ../fixtures/make_dng.py generated/raw.dng
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[(k,x['udid']) for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]; print(sorted(c,key=lambda t:[int(n) for n in t[0].split('iOS-')[1].split('-')])[-1][1])")
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          set -o pipefail
+          xcodebuild test -project PhotoKitTest.xcodeproj -scheme PhotoKitTest -destination "id=$UDID" \
+            -derivedDataPath /tmp/pk -resultBundlePath /tmp/pk-result.xcresult 2>&1 | tee /tmp/pk.log | grep -E "error:|PHOTOKIT|^ok |^FAIL|^\[|^resources|^iOS|Test Case|\*\* TEST" 
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: photokit-result
+          path: |
+            /tmp/pk.log
+            /tmp/pk-result.xcresult
+
+      - uses: actions/setup-node@v4
+        if: always()
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Compile the iOS app (no signing)
+        if: always()
+        run: |
+          npm ci
+          npm run sync
+          cd ios/App
+          set -o pipefail
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | grep -E "error:|warning: .*(PhotosEditSaver|PhotoPairPlugin)|\*\* BUILD"
