@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { load } from './extract.mjs';
 
 const ae = load(['autoEnhanceRules', 'autoEnhanceFeatures', 'AUTO_FEATURE_NAMES', 'AUTO_MODEL', 'autoEnhanceParams',
-  'autoToneRender', 'autoToneStats', 'autoFitLook', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt'], { Uint8ClampedArray, Uint32Array });
+  'autoToneRender', 'autoToneStats', 'autoFitLook', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array });
 const W = 100, H = 80, N = W * H;
 const img = f => { const d = new Uint8ClampedArray(N * 4); for (let i = 0; i < N; i++) d.set([...f(i % W, (i / W) | 0), 255], i * 4); return d; };
 const map = (d, f) => { const o = Uint8ClampedArray.from(d); for (let i = 0; i < d.length; i += 4) [o[i], o[i + 1], o[i + 2]] = f(d[i], d[i + 1], d[i + 2]); return o; };
@@ -65,7 +65,7 @@ test('faces: only a face darker than its scene is lifted', () => {
 const cover = f => { const m = new Uint8ClampedArray(N); for (let i = 0; i < N; i++) m[i] = f(i % W, (i / W) | 0) ? 255 : 0; return m; };
 const top = (x, y) => y < 30, mid = (x, y) => x >= 40 && x < 60 && y >= 40 && y < 75;
 const shot = (sky, subj, rest) => img((x, y) => top(x, y) ? sky : mid(x, y) ? subj : rest);
-const plan = (d, s = cover(mid), k = cover(top)) => ae.autoSmartPlan(d, s, k, d);
+const plan = (d, s = cover(mid), k = cover(top)) => ae.autoSmartPlan(d, s, k, ae.autoBlownFn(d, d, zero));
 
 test('Smart Auto lifts a shaded subject, by no more than one stop', () => {
   const p = plan(shot([90, 130, 190], [30, 25, 20], [150, 150, 140]));
@@ -84,11 +84,16 @@ test('Smart Auto never darkens blown sky and never touches a sunset', () => {
   assert.equal(plan(shot([255, 255, 255], [150, 130, 120], [150, 150, 140])).sky, undefined);
   assert.equal(plan(shot([240, 150, 80], [150, 130, 120], [150, 150, 140])).sky, undefined);
 });
+test('sky that Auto itself pushed over the top counts as blown', () => {
+  const d = shot([200, 210, 225], [30, 25, 20], [90, 90, 90]), P = { ...zero, exp: 30 }, o = ae.autoToneRender(d, P);
+  const sky = ae.autoSmartPlan(o, cover(mid), cover(top), ae.autoBlownFn(d, d, P)).sky;
+  assert.ok(!sky || sky.exp === 0);
+});
 test('Smart Auto dims the background only when it outshines the subject', () => {
   assert.ok(plan(shot([90, 130, 190], [120, 100, 90], [220, 220, 215])).background.exp < 0);
   assert.equal(plan(shot([90, 130, 190], [160, 150, 140], [120, 120, 120])).background, undefined);
 });
-test('Smart Auto with no subject and no sky plans nothing', () => assert.equal(Object.keys(ae.autoSmartPlan(photo, null, null, photo)).length, 0));
+test('Smart Auto with no subject and no sky plans nothing', () => assert.equal(Object.keys(ae.autoSmartPlan(photo, null, null)).length, 0));
 test('coverage is averaged down, so thin areas survive', () => {
   const o = ae.autoCoverAt(new Uint8ClampedArray(64).map((_, i) => i % 8 === 0 ? 255 : 0), 8, 8, 2, 2);
   assert.deepEqual([...o], [64, 0, 64, 0]);

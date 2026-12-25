@@ -149,8 +149,9 @@ async function autoEnhanceFor(src,opt={}){
 // applied. subj/sky are coverage 0..255 at the same size, or null. Values are in mask units (exp in stops, rest
 // -1..1). An area that already looks right gets no mask. Follows CAPE (Kaufman/Lischinski/Werman 2012): lift a shaded
 // subject halfway to mid-tone, treat blue sky and cloud apart, leave sunsets alone.
-// px is the untouched photo: sky that is blown there has nothing to recover, and darkening it only turns white into flat grey.
-function autoSmartPlan(o,subj,sky,px){
+// blownAt(p) says a pixel is already clipped before the masks run (see autoBlownFn): it has nothing to recover, and
+// darkening it only turns white into flat grey.
+function autoSmartPlan(o,subj,sky,blownAt){
   const N=o.length>>2,inS=p=>!!subj&&subj[p]>127,inK=p=>!!sky&&sky[p]>127&&!inS(p);
   const lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},r2=v=>Math.round(v*100)/100;
   const S=autoToneStats(o,inS),K=autoToneStats(o,inK),B=autoToneStats(o,p=>!inS(p)&&!inK(p)),out={};
@@ -165,7 +166,7 @@ function autoSmartPlan(o,subj,sky,px){
   }
   if(K.n>N*0.04){
     let warm=0,blue=0,cr=0,blown=0;
-    for(let p=0;p<N;p++)if(inK(p)){const r=o[p*4],b=o[p*4+2];if(px&&Math.min(px[p*4],px[p*4+1],px[p*4+2])>=244)blown++;if(r>b+10)warm++;if(b>r+12){blue++;cr+=Math.max(r,o[p*4+1],b)-Math.min(r,o[p*4+1],b);}}
+    for(let p=0;p<N;p++)if(inK(p)){const r=o[p*4],b=o[p*4+2];if(blownAt&&blownAt(p))blown++;if(r>b+10)warm++;if(b>r+12){blue++;cr+=Math.max(r,o[p*4+1],b)-Math.min(r,o[p*4+1],b);}}
     const real=Math.max(0,1-blown/K.n/0.08);          // 1 = no blown sky, 0 = 8% or more of it is blown
     if(warm/K.n<0.25){                               // sunset or sunrise: hands off
       if(blue/K.n>0.4){
@@ -181,6 +182,11 @@ function autoSmartPlan(o,subj,sky,px){
     if(d>25)out.background={exp:-r2(Math.min(0.35,d/255)),sat:-0.06};
   }
   return out;
+}
+// Clipped in the photo itself, or pushed over the top by Auto's own exposure (masks run after that clip).
+function autoBlownFn(px,graded,P){
+  const g=Math.pow(2,(P.exp||0)/20),lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},lo=(d,p)=>Math.min(d[p*4],d[p*4+1],d[p*4+2]);
+  return p=>lo(px,p)>=244||lin(lo(graded,p))*g>=0.9;
 }
 // Coverage raster -> 0..255 at another size, box-averaged so thin subjects survive.
 function autoCoverAt(px,mw,mh,w,h){
@@ -234,8 +240,8 @@ async function autoSmart(){
     const P=await autoEnhanceFor(src,{faces:!R.subj}); // a subject mask does the lifting better than a global change
     if(curItem()!==item)return;
     const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),px=resizePx(src,w,h);
-    const{look,print}=autoLookFns(),drawn=autoToneRender(look?look(px):px,P),o=print?print(drawn):drawn;
-    const at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,plan=autoSmartPlan(o,at(R.subj),at(R.sky),px);
+    const{look,print}=autoLookFns(),graded=look?look(px):px,drawn=autoToneRender(graded,P),o=print?print(drawn):drawn;
+    const at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,plan=autoSmartPlan(o,at(R.subj),at(R.sky),autoBlownFn(px,graded,P));
     // Keep the user's own masks; replace only what an earlier Smart Auto left behind.
     const keep=fxState.masks.filter(m=>!m.smartAuto),add=[];
     if(plan.subject)add.push(_autoMask(item,'Auto '+(R.subj.label||'Subject'),R.subj,plan.subject,{aiSelectionMode:'matte'}));
