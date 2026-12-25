@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1225H';
+const BUILD='1.1225F';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -25634,6 +25634,7 @@ function fxCrispSuspend(){
   const cv=document.getElementById('fx-canvas-crisp');if(cv)cv.style.display='none';
   const bd=document.getElementById('fx-canvas-bd');if(bd)bd.style.opacity='';if(FX&&FX.cv)FX.cv.style.opacity='';
   const bf=document.getElementById('fx-canvas-bdfront');if(bf)bf.style.opacity='';
+  const fb=document.getElementById('fx-canvas-fullbase');if(fb)fb.style.opacity='';
   _fxCrispOn=false;
 }
 // Runs cb once every GL command issued so far has finished on the GPU, polled from timers.
@@ -25687,7 +25688,7 @@ function fxCrispDraw(){
   const wrap=document.getElementById('fx-wrap'),zw=document.getElementById('fx-zoom-wrap');
   const cur=typeof curItem==='function'?curItem():null;
   if(!wrap||!zw||!FX||!FX.ok||_fxPreviewInteracting||fxSplit||fxLoupe||cropMode||fxCompare||(cur&&cur.kind==='video')||
-     fxComparePreviousSnapshot!==null||zw.style.transition||window.__fxBorderCrop){fxCrispSuspend();return;}
+     fxComparePreviousSnapshot!==null||zw.style.transition){fxCrispSuspend();return;}
   const bd=document.getElementById('fx-canvas-bd');
   const src=(bd&&bd.style.display!=='none'&&bd.width)?bd:(FX.cv&&FX.cv.style.display!=='none'&&FX.cv.width?FX.cv:null);
   if(!src){fxCrispSuspend();return;}
@@ -25702,7 +25703,13 @@ function fxCrispDraw(){
   const org=cv.getBoundingClientRect(),ctx=cv.getContext('2d');
   // Layered borders (see _fxBorderLayered): copy back, live photo and front, each from its own rect.
   const front=document.getElementById('fx-canvas-bdfront');
-  const layers=(src===bd&&window.__fxBdLayered)?[bd,FX.cv].concat(front&&front.style.display!=='none'?[front]:[]):[src];
+  // Zoomed-in bordered view: the coarse composite with the photo's sharp tiles on top of it.
+  // The coarse pan underlay sits in the wrapper, ABOVE this copy: left visible it covered the sharp copy, so a still zoomed photo
+  // was softer than a moving one. It is hidden below, and only copied while some tiles are still missing (it fills their holes).
+  const base=document.getElementById('fx-canvas-fullbase'),view=window.__fxCrispView;
+  const layers=(src===bd&&window.__fxBdLayered)?[bd,FX.cv].concat(front&&front.style.display!=='none'?[front]:[])
+    :(src===bd&&window.__fxBorderCrop)?[bd,FX.cv]
+    :(view&&!view.complete&&base&&base.style.display!=='none')?[base,src]:[src];
   if(!src.getBoundingClientRect().width)return;
   ctx.clearRect(0,0,W,H);
   for(const el of layers){
@@ -25720,6 +25727,7 @@ function fxCrispDraw(){
   }
   // Only the active image canvases go transparent; a hidden one is left alone.
   for(const el of [bd,FX.cv,front])if(el)el.style.opacity=layers.includes(el)?'0':'';
+  if(base)base.style.opacity='0'; // also when it is not showing yet: it is rebuilt on idle, after this copy
   _fxCrispOn=true;_fxCrispSig=_fxCrispLayerSig();_fxCrispImg=typeof fxWork!=='undefined'?fxWork:null;
 }
 // The preview's on-screen size changed (tool sheet opened/resized, panel switched, re-render at a
