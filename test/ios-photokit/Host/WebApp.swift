@@ -35,7 +35,7 @@ final class WebApp: NSObject, WKScriptMessageHandler {
     window.picked=[{path:'data:image/jpeg;base64,'+still,name:'IMG_1.JPG',photosAssetIdentifier:id,livePhoto:true,livePhotoIdentifier:id,pairedVideoPath:'data:video/quicktime;base64,'+movie,pairedVideoName:'IMG_1.MOV'}];
     await MobileLibrary.importPhotos();await until('open',()=>!MobileLibrary.isOpening&&MobileLibrary.currentId);
     const s=document.getElementById('sl-adj-exp');s.value=20;s.dispatchEvent(new Event('input',{bubbles:true}));
-    curItem().geom={...defGeom(),crop:{x:0,y:0,w:.5,h:.5}};updateWork();fxUpdate();
+    curItem().geom={...defGeom(),crop:{x:.5,y:0,w:.5,h:.5}};updateWork();fxUpdate();
     let seen='';const watch=setInterval(()=>{const now=[document.getElementById('eo-txt')?.textContent||'-',JSON.stringify(calls)].join(' ');if(now!==seen)tell(Math.round((Date.now()-t)/1000)+' s: '+(seen=now));},3000);
     const t=Date.now();MobileLibrary.saveToPhotos();
     (await until('question',()=>document.querySelector('[data-answer=yes]'))).click();

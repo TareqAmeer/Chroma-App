@@ -95,7 +95,8 @@ final class Checks: ObservableObject {
         let a = asset(id), list = resources(id)
         expect(a.mediaSubtypes.contains(.photoLive) && a.pixelWidth == 240 && a.pixelHeight == 320, "cropped Live Photo \(a.pixelWidth)x\(a.pixelHeight), expected 240x320")
         guard let moving = list.first(where: { $0.type == .fullSizePairedVideo }) else { expect(false, "edited clip exists"); return }
-        let levels = try await clipLevels(export(moving)), before = try await clipLevels(movie)
+        // The clip is stored sideways: its green corner shows top right, inside the quarter the web app crops to.
+        let levels = try await clipLevels(export(moving), markX: 0.9), before = try await clipLevels(movie)
         note("clip levels \(before) -> \(levels)")
         for (i, frame) in levels.enumerated() {
             expect(frame.middle.g > before[i].middle.g + 10, "frame \(i) carries the edit")
@@ -157,14 +158,14 @@ final class Checks: ObservableObject {
     private static let sampled = [3, 15, 27]
 
     /// Colours at the top-left marker and the middle, for three moments of a fixture-length clip.
-    private func clipLevels(_ url: URL) async throws -> [(middle: (r: Int, g: Int, b: Int), mark: (r: Int, g: Int, b: Int), shape: CGFloat)] {
+    private func clipLevels(_ url: URL, markX: CGFloat = 0.1) async throws -> [(middle: (r: Int, g: Int, b: Int), mark: (r: Int, g: Int, b: Int), shape: CGFloat)] {
         let generator = AVAssetImageGenerator(asset: AVURLAsset(url: url))
         generator.appliesPreferredTrackTransform = true
         generator.requestedTimeToleranceBefore = .zero
         generator.requestedTimeToleranceAfter = .zero
         return try Self.sampled.map { i in
             let frame = CIImage(cgImage: try generator.copyCGImage(at: CMTime(value: CMTimeValue(i * 2 + 1), timescale: Fixtures.clipFPS * 2), actualTime: nil))
-            return (color(frame, x: 0.6, y: 0.4), color(frame, x: 0.1, y: 0.9), frame.extent.width / frame.extent.height)
+            return (color(frame, x: 0.6, y: 0.4), color(frame, x: markX, y: 0.9), frame.extent.width / frame.extent.height)
         }
     }
 
