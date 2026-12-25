@@ -17,7 +17,11 @@ permissions:
 jobs:
   photokit:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ios: [oldest, newest] # of the simulators this runner has
     steps:
       - uses: actions/checkout@v4
 
@@ -30,40 +34,44 @@ jobs:
           echo "3118116735d4f6dd01fd9d6a80ee9aac52a2c2debdc6dcd112bd5e3059044a55  canon.dng" | shasum -a 256 -c
           echo "c1d55f5f47b97ee2d8064924f3ac3f6e00dbbe47680ca1e85f3550974b24336e  panasonic.rw2" | shasum -a 256 -c
 
-      # On the oldest and the newest iOS this runner has, side by side.
-      - name: Run the Photos test in simulators
+      - name: Run the Photos test in a simulator
+        timeout-minutes: 20
         run: |
           python3 -m http.server 8123 --bind 127.0.0.1 >/dev/null 2>&1 &
           cd test/ios-photokit
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
-          xcrun simctl list devices available -j | python3 -c "
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
           import json,sys
           d=json.load(sys.stdin)['devices']
           c=sorted(([int(n) for n in k.split('iOS-')[1].split('-')],x['udid']) for k,v in d.items() if 'iOS-' in k for x in v if x['name'].startswith('iPhone'))
-          for u in dict.fromkeys([c[0][1],c[-1][1]]): print(u)" > /tmp/udids
-          DEST=(); for u in $(cat /tmp/udids); do xcrun simctl boot "$u" || true; DEST+=(-destination "id=$u"); done
-          for u in $(cat /tmp/udids); do xcrun simctl bootstatus "$u" >/dev/null; done
-          set -o pipefail
-          xcodebuild test -project PhotoKitTest.xcodeproj -scheme PhotoKitTest "${DEST[@]}" \
-            -derivedDataPath /tmp/pk -resultBundlePath /tmp/pk-result.xcresult 2>&1 | tee /tmp/pk.log | grep -E "error:|^PHOTOKIT|^ok |^FAIL|^\[[a-z]|^resources|^web app|^clip levels|^iOS|Test Case|\*\* TEST"
+          print(c[0 if '${{ matrix.ios }}'=='oldest' else -1][1])")
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" >/dev/null
+          run() { xcodebuild "$1" -project PhotoKitTest.xcodeproj -scheme PhotoKitTest -destination "id=$UDID" -derivedDataPath /tmp/pk "${@:2}" >> /tmp/pk.log 2>&1; }
+          run build-for-testing || { grep -E "error:" /tmp/pk.log; exit 1; }
+          run test-without-building -parallel-testing-enabled NO && ok=0 || ok=1
+          grep -E "error:|^PHOTOKIT|^ok |^FAIL|^\[[a-z]|^resources|^web app|^clip levels|^iOS|Test Case|\*\* TEST" /tmp/pk.log || true
+          [ $ok = 0 ] || { echo "--- end of the log"; tail -40 /tmp/pk.log; exit 1; }
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: photokit-result
-          path: |
-            /tmp/pk.log
-            /tmp/pk-result.xcresult
+          name: photokit-log-${{ matrix.ios }}
+          path: /tmp/pk.log
+
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4
-        if: always()
         with:
           node-version: 22
           cache: npm
 
       - name: Compile the iOS app (no signing)
-        if: always()
         run: |
           npm ci
           npm run sync
