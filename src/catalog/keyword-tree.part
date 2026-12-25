@@ -3735,6 +3735,40 @@ mod tests {
         assert_eq!(pages, 3, "25 rows at a page size of 10 must take exactly 3 pages (10, 10, 5)");
     }
 
+    /// Whatever the grid is sorted by, page 2 continues page 1: every page only ever adds photos after the ones
+    /// already shown.
+    #[test]
+    fn query_run_pages_follow_the_grid_sort() {
+        let conn = temp_db();
+        let vid = local_volume(&conn);
+        for i in 0..23i64 {
+            let none_or = |v: i64| if i % 7 == 0 { None } else { Some(v) };
+            conn.execute(
+                "INSERT INTO photos (volume_id, rel_path, rel_dir, name, name_lc, ext, kind, size, mtime, added, present,
+                                     captured, iso, shutter_sec, aperture_f, focal_mm, camera, edited, sidecar_mtime, rating)
+                 VALUES (?1, ?2, '', ?2, ?2, 'jpg', 'jpeg', 10, ?3, 0, 1, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                params![vid, format!("p{:02}.jpg", (i * 5) % 23), (i * 3) % 23, none_or((i * 11) % 23), none_or((i % 4) * 100),
+                    none_or(i % 5).map(|v| -1.0 / (v + 1) as f64), none_or(i % 3).map(|v| v as f64), none_or(i % 6).map(|v| v as f64),
+                    none_or(i % 2).map(|v| if v == 0 { "DC-S9" } else { "a7" }), i % 2, i % 4, i % 6],
+            ).unwrap();
+        }
+        let run = |sort: &str, dir: &str, limit, offset| -> Vec<CatalogEntry> {
+            query_run(&conn, CatalogQuery { sort: Some(sort.into()), sort_dir: Some(dir.into()), limit: Some(limit), offset: Some(offset), ..Default::default() }).unwrap().entries
+        };
+        for sort in ["date", "name", "mtime", "iso", "shutter", "aperture", "focal", "camera", "edited", "editedts", "rating", "'; DROP TABLE photos"] {
+            for dir in ["asc", "desc"] {
+                let whole: Vec<i64> = run(sort, dir, 100, 0).iter().map(|e| e.id).collect();
+                let paged: Vec<i64> = [0, 10, 20].iter().flat_map(|o| run(sort, dir, 10, *o)).map(|e| e.id).collect();
+                assert_eq!(whole.len(), 23);
+                assert_eq!(whole, paged, "{sort} {dir}");
+            }
+        }
+        let names: Vec<String> = run("name", "asc", 100, 0).into_iter().map(|e| e.name).collect();
+        assert!(names.windows(2).all(|w| w[0] < w[1]));
+        let oldest: Vec<Option<i64>> = run("date", "asc", 100, 0).into_iter().map(|e| e.captured).collect();
+        assert!(oldest.windows(2).all(|w| w[0] <= w[1]), "undated first, then oldest first");
+    }
+
     #[test]
     fn color_label_filter_is_distinct_and_applied_before_pagination() {
         let conn = temp_db();

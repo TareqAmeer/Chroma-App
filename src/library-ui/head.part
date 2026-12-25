@@ -951,6 +951,15 @@
           window.__libtestCatalogEntries = entries;
           // Server-side search (q.text): the real command filters by name, so the mock does too.
           const hit = q.text ? entries.filter((e) => e.name.toLowerCase().includes(String(q.text).toLowerCase())) : entries;
+          // ?libpage=N answers in pages and in the asked order like the real command, so paging can be tested.
+          const pageSize = parseInt((/[?&]libpage=(\d+)/.exec(location.search) || [])[1] || '0', 10);
+          if (pageSize) {
+            (window.__libtestPageQueries ||= []).push({ offset: q.offset || 0, sort: q.sort, sortDir: q.sortDir });
+            const key = q.sort === 'name' ? (e) => e.name.toLowerCase() : (e) => e.mtime, up = q.sortDir === 'asc' ? 1 : -1;
+            const rows = hit.slice().sort((a, b) => (key(a) < key(b) ? -up : key(a) > key(b) ? up : 0)), from = q.offset || 0;
+            const page = rows.slice(from, from + pageSize);
+            return new Promise((resolve) => setTimeout(() => resolve({ total: rows.length, capped: from + page.length < rows.length, entries: page }), 60));
+          }
           return Promise.resolve({ total: hit.length, capped: false, entries: hit });
         }
         if (!/[?&]libcat=1/.test(location.search)) return Promise.resolve({ total: 0, capped: false, entries: [] });
