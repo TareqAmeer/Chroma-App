@@ -234,22 +234,8 @@
     lrThumbPump(cards);
   }
   function buildCloudMenu(x, y, assets) {
-    closeContextMenu();
     const n = assets.length;
-    ctxMenu = document.createElement('div');
-    ctxMenu.style.cssText = 'position:fixed;z-index:9999;background:var(--glass-bg);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);border:1px solid var(--bdr);border-radius:8px;padding:4px;font-size:12px;color:var(--txt);font-family:var(--sans);min-width:180px;box-shadow:var(--lift-2)';
-    const item = (label, fn) => {
-      const el = document.createElement('div');
-      el.textContent = label;
-      el.style.cssText = 'padding:7px 10px;border-radius:5px;cursor:pointer';
-      el.onmouseenter = () => { el.style.background = 'var(--row-hover, rgba(128,128,128,.18))'; };
-      el.onmouseleave = () => { el.style.background = ''; };
-      el.onclick = async (ev) => { ev.stopPropagation(); closeContextMenu(); await fn(); };
-      ctxMenu.appendChild(el);
-    };
-    item(`Import ${n > 1 ? n + ' photos' : 'photo'}`, () => lrImportAssets(assets));
-    ctxMenu.style.left = x + 'px'; ctxMenu.style.top = y + 'px';
-    document.body.appendChild(ctxMenu);
+    popMenu(x, y, [[`Import ${n > 1 ? n + ' photos' : 'photo'}`, () => lrImportAssets(assets)]]);
   }
   window.addEventListener('lr-cloud-state', () => { if (!window.lrCloud || !window.lrCloud.connected()) { lrState.albums = null; lrState.album = null; } renderCollections(); });
   // Background full-size upgrade indicator (chromasmith-22.html's lrUpgradeToFullsize

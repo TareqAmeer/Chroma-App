@@ -67,7 +67,8 @@
     const need = paths.filter((p) => !state.meta.has(p));
     if (!need.length) return;
     try {
-      const ms = await invoke('get_meta_batch', { paths: need });
+      const known = new Map(state.entries.map((e) => [e.path, e]));
+      const ms = await invoke('get_meta_batch', { paths: need, stamps: need.map((p) => { const e = known.get(p); return [(e && e.mtime) || 0, (e && e.size) || 0]; }) });
       need.forEach((p, i) => state.meta.set(p, ms[i] || { camera: null, lens: null, date: null, iso: null }));
     } catch (e) {
       console.warn('get_meta_batch failed, falling back to per-file', e);

@@ -60,6 +60,10 @@ fn lens_model_from_exif(exif: &exif::Exif) -> Option<String> {
         exif::Value::Ascii(ref v) => v.first()?.as_slice(),
         _ => return None,
     };
+    clean_lens_model(raw)
+}
+
+fn clean_lens_model(raw: &[u8]) -> Option<String> {
     let cleaned = String::from_utf8_lossy(raw)
         .trim_matches(|c: char| c == '\0' || c.is_whitespace() || c == '"')
         .to_string();
@@ -67,7 +71,32 @@ fn lens_model_from_exif(exif: &exif::Exif) -> Option<String> {
 }
 
 pub fn exif_lens_model_fallback(bytes: &[u8]) -> Option<String> {
-    lens_model_from_exif(&read_patched_rw2_exif(bytes)?)
+    read_patched_rw2_exif(bytes).and_then(|e| lens_model_from_exif(&e)).or_else(|| rw2_lens_model_direct(bytes))
+}
+
+/// LensModel straight from the RW2's tables (IFD0 -> ExifIFD -> 0xA434). kamadak-exif refuses a
+/// partial file outright because the embedded previews' data lies past its end, although the lens
+/// name sits in the first few KB; this is what lets a peek at the start of the file answer.
+fn rw2_lens_model_direct(bytes: &[u8]) -> Option<String> {
+    if bytes.get(..4)? != [b'I', b'I', 0x55, 0x00] {
+        return None;
+    }
+    let u32_at = |o: usize| -> Option<u32> { Some(u32::from_le_bytes(bytes.get(o..o + 4)?.try_into().ok()?)) };
+    // (type, count, position of the 4-byte value/offset field) of `tag` in the IFD at `ifd`
+    let find = |ifd: usize, tag: u16| -> Option<(u16, usize, usize)> {
+        let n = u16::from_le_bytes(bytes.get(ifd..ifd + 2)?.try_into().ok()?) as usize;
+        let entries = bytes.get(ifd + 2..ifd + 2 + n.min(512) * 12)?;
+        let i = entries.chunks_exact(12).position(|e| u16::from_le_bytes([e[0], e[1]]) == tag)?;
+        let at = ifd + 2 + i * 12;
+        Some((u16::from_le_bytes([bytes[at + 2], bytes[at + 3]]), u32_at(at + 4)? as usize, at + 8))
+    };
+    let (_, _, exif_at) = find(u32_at(4)? as usize, 0x8769)?;
+    let (kind, len, at) = find(u32_at(exif_at)? as usize, 0xA434)?;
+    if kind != 2 || len > 1024 {
+        return None;
+    }
+    let start = if len <= 4 { at } else { u32_at(at)? as usize };
+    clean_lens_model(bytes.get(start..start + len)?.split(|b| *b == 0).next()?)
 }
 
 /// Panasonic PhotoStyle (docs/ROADMAP.md's F2) — reads makernote tag 0x0089 and returns its raw
@@ -107,7 +136,9 @@ pub fn panasonic_photo_style(bytes: &[u8]) -> Option<u32> {
         .map(|c| (u16::from_le_bytes([c[0], c[1]]), u16::from_le_bytes([c[2], c[3]]), u32::from_le_bytes([c[4], c[5], c[6], c[7]]), [c[8], c[9], c[10], c[11]]))
         .find(|e| e.0 == TAG_JPG_FROM_RAW)?;
     let jpg_off = u32::from_le_bytes(jpg_off_bytes) as usize;
-    let jpg = bytes.get(jpg_off..jpg_off + jpg_len as usize)?;
+    // Clamped, not required in full: the preview is 4-8 MB but its EXIF is the first segment, so the
+    // camera peek can answer from the start of the file.
+    let jpg = bytes.get(jpg_off..(jpg_off + jpg_len as usize).min(bytes.len()))?;
     if jpg.len() < 4 || jpg[0] != 0xff || jpg[1] != 0xd8 {
         return None; // not a JPEG SOI marker — this body's embedded-preview tag/shape differs
     }
@@ -173,6 +204,11 @@ pub fn exif_lens_model_fallback_path(path: &std::path::Path) -> Option<String> {
     let truncated = file_len > prefix.len();
     if truncated && ifd0_offset >= prefix.len() {
         return read_full_file_fallback(path);
+    }
+    // DC-S9 files always land here: their previews' data lies past the prefix, so kamadak-exif
+    // rejects it and every photo paid a whole-file read after all.
+    if let Some(lens) = rw2_lens_model_direct(&prefix) {
+        return Some(lens);
     }
     match patch_and_read(prefix) {
         Some(exif) => lens_model_from_exif(&exif),

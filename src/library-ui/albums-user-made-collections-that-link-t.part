@@ -197,23 +197,7 @@
         await refreshAlbums();
       }],
     ];
-    const menu = document.createElement('div');
-    menu.style.cssText = 'position:fixed;z-index:9999;background:var(--sur2);border:1px solid var(--bdr);'
-      + 'border-radius:7px;padding:4px;min-width:180px;box-shadow:none;font-size:12px';
-    items.forEach(([label, fn]) => {
-      const it = document.createElement('div');
-      it.textContent = label;
-      it.style.cssText = 'padding:7px 10px;border-radius:5px;cursor:pointer';
-      it.onmouseenter = () => { it.style.background = 'var(--row-hover, rgba(128,128,128,.18))'; };
-      it.onmouseleave = () => { it.style.background = ''; };
-      it.onclick = () => { menu.remove(); fn(); };
-      menu.appendChild(it);
-    });
-    document.body.appendChild(menu);
-    menu.style.left = Math.min(e.clientX, window.innerWidth - 200) + 'px';
-    menu.style.top = Math.min(e.clientY, window.innerHeight - 90) + 'px';
-    const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', close); } };
-    setTimeout(() => document.addEventListener('mousedown', close), 0);
+    popMenu(e.clientX, e.clientY, items);
   }
 
   /// Offline thumbnails split per-root once there's more than one root catalogued — a user
@@ -271,29 +255,7 @@
       catch (err) { toast(humanizeErr('clear the decode cache', err), 'err'); }
     }]);
 
-    const menu = document.createElement('div');
-    // HANDOVER §3.7: this popover had no class, id or role — invisible to assistive tech and
-    // unreachable by keyboard. The confirmModal each item already goes through is fine; this is
-    // just addressability for the trigger itself.
-    menu.setAttribute('role', 'menu');
-    menu.style.cssText = 'position:fixed;z-index:9999;background:var(--sur2);border:1px solid var(--bdr);'
-      + 'border-radius:7px;padding:4px;min-width:220px;max-width:320px;box-shadow:none;font-size:12px';
-    items.forEach(([label, fn]) => {
-      const it = document.createElement('div');
-      it.textContent = label;
-      it.setAttribute('role', 'menuitem');
-      it.tabIndex = 0;
-      it.style.cssText = 'padding:7px 10px;border-radius:5px;cursor:pointer';
-      it.onmouseenter = () => { it.style.background = 'var(--row-hover, rgba(128,128,128,.18))'; };
-      it.onmouseleave = () => { it.style.background = ''; };
-      it.onclick = () => { menu.remove(); fn(); };
-      menu.appendChild(it);
-    });
-    document.body.appendChild(menu);
-    menu.style.left = x + 'px';
-    menu.style.top = y + 'px';
-    const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', close); } };
-    setTimeout(() => document.addEventListener('mousedown', close), 0);
+    popMenu(x, y, items);
   }
 
   function renderCollections() {

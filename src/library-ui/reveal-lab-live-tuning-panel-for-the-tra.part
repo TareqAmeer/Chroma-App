@@ -50,6 +50,7 @@
     };
   };
   async function openInEditor(path) {
+    closeContextMenu();
     if (state.open && state.expanded_view && !state.unified_view) {
       rememberGalleryScrollPosition();
     }

@@ -176,10 +176,13 @@ pub(crate) fn catalog_db_path() -> PathBuf {
 /// (catalog_query/counts/date_counts/volumes/roots). WAL mode (already enabled below) is
 /// SPECIFICALLY designed for this — one writer and any number of concurrent readers, neither
 /// blocking the other — but only across genuinely separate connections, which is the part a
-/// single shared Mutex was quietly defeating.
+/// single shared Mutex was quietly defeating. `grid_conn` is a third, for what the user is looking
+/// at (the grid's rows and its thumbnails): on `read_conn` each visible thumbnail waited behind the
+/// sidebar's seven count queries, up to a second each while the app starts.
 pub struct CatalogState {
     pub conn: Mutex<Connection>,
     pub read_conn: Mutex<Connection>,
+    pub grid_conn: Mutex<Connection>,
     pub cancel: AtomicBool,
     /// True while the JS-side hq_offline drain loop is actively running (set/cleared by JS via
     /// `hq_offline_set_active`, not by `hq_offline_run` itself — a single batch call is too short
@@ -230,11 +233,11 @@ impl CatalogState {
             })
             .ok();
 
-        let (conn, read_conn) = match conn {
+        let (conn, read_conn, grid_conn) = match conn {
             Some(conn) => {
-                // A genuinely separate connection to the same on-disk file — this is what
+                // Genuinely separate connections to the same on-disk file — this is what
                 // actually gives reads their own lock, not a clone of the writer's.
-                let read_conn = open_and_migrate(&path).unwrap_or_else(|e| {
+                let reader = || open_and_migrate(&path).unwrap_or_else(|e| {
                     // Vanishingly unlikely (the same path was just opened successfully above),
                     // but if it happens, degrade to in-memory rather than fail startup — see
                     // the in-memory branch below for why that's always safe.
@@ -243,7 +246,7 @@ impl CatalogState {
                     migrate(&c).expect("migrate an in-memory sqlite must succeed");
                     c
                 });
-                (conn, read_conn)
+                (conn, reader(), reader())
             }
             None => {
                 crate::diag::log("error", "catalog: fresh file open also failed, falling back to an in-memory catalog for this session");
@@ -258,12 +261,15 @@ impl CatalogState {
                 migrate(&c1).expect("migrate an in-memory sqlite must succeed");
                 let c2 = Connection::open_in_memory().expect("in-memory sqlite must open");
                 migrate(&c2).expect("migrate an in-memory sqlite must succeed");
-                (c1, c2)
+                let c3 = Connection::open_in_memory().expect("in-memory sqlite must open");
+                migrate(&c3).expect("migrate an in-memory sqlite must succeed");
+                (c1, c2, c3)
             }
         };
         CatalogState {
             conn: Mutex::new(conn),
             read_conn: Mutex::new(read_conn),
+            grid_conn: Mutex::new(grid_conn),
             cancel: AtomicBool::new(false),
             hq_offline_active: AtomicBool::new(false),
             ai_worker: Mutex::new(None)
@@ -271,17 +277,23 @@ impl CatalogState {
     }
 }
 
+/// Per connection, and there are three. The map covers the whole file (a 66k-photo catalog is
+/// 670 MB): mapped pages are shared by all three and the system can drop them at any time, while
+/// everything past the old 256 MB map was copied into each connection's private 64 MB cache,
+/// ~190 MB of memory the app could never give back on an 8 GB Mac.
+const CATALOG_MMAP: i64 = 2_147_418_112; // SQLite's own upper limit
+const CATALOG_CACHE_KB: i64 = 16_384;
+
 pub(crate) fn open_and_migrate(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open(path)?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "synchronous", "NORMAL")?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
     // Per-connection read/sort performance (none of these change what is stored or its durability):
-    // 64 MiB page cache (negative = KiB; the default is ~2 MiB, far below a 57k-photo catalog's
-    // hot pages), 256 MiB memory-mapped reads, and temp tables/sorter spill kept in memory.
+    // page cache (negative = KiB), memory-mapped reads, and temp tables/sorter spill kept in memory.
     // Best-effort: a pragma the build rejects must never stop the catalog opening.
-    let _ = conn.pragma_update(None, "cache_size", -65536);
-    let _ = conn.pragma_update(None, "mmap_size", 268_435_456i64);
+    let _ = conn.pragma_update(None, "cache_size", -CATALOG_CACHE_KB);
+    let _ = conn.pragma_update(None, "mmap_size", CATALOG_MMAP);
     let _ = conn.pragma_update(None, "temp_store", "MEMORY");
     // Belt-and-suspenders, not a fix for a live bug: the writer connection is already the only
     // one ever used for writes, single-threaded via CatalogState's own Mutex<Connection>, so two
@@ -304,6 +316,7 @@ pub(crate) fn open_and_migrate(path: &Path) -> rusqlite::Result<Connection> {
 /// One-time data passes keyed on a marker table, run on EVERY open — not inside `migrate`, which
 /// returns early once `user_version` is current and so would skip them on an up-to-date catalog.
 fn one_time_passes(conn: &Connection) -> rusqlite::Result<()> {
+    speed_indexes(conn)?;
     // Smart albums are user-authored rule ASTs stored beside the indexed catalog. Keep this
     // additive table available even when an existing catalog is already at SCHEMA_VERSION;
     // one_time_passes runs on each open specifically for idempotent additive work.
@@ -349,6 +362,24 @@ fn one_time_passes(conn: &Connection) -> rusqlite::Result<()> {
         )?;
     }
     Ok(())
+}
+
+/// Covering indexes for the queries every launch repeats. ⚠️ Without `ix_photos_dir_scan` SQLite
+/// used `ix_photos_present` for the quick index's per-folder lookup, i.e. read every photo in the
+/// library once per folder: 21-24 s for 145 folders on a 60k-photo catalog, holding the writer lock
+/// the whole time; 45 ms with it. The sidebar's count queries fell from 670 to 122 ms. Measured on a
+/// copy of the real catalog (speed_indexes_bench). No ANALYZE on purpose: these are chosen without
+/// statistics, and with them the edited-photos query switched to a slower index. ⚠️ `ix_photos_stack`
+/// must exist alongside `ix_photos_counts`: it answers the per-photo stack lookups, which would
+/// otherwise pick the wide index and read the whole library once per photo.
+fn speed_indexes(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS ix_photos_size     ON photos(size);
+         CREATE INDEX IF NOT EXISTS ix_photos_dir_scan ON photos(volume_id, rel_dir, present, rel_path, sidecar_mtime);
+         CREATE INDEX IF NOT EXISTS ix_photos_stack    ON photos(stack_id, present, mtime, rel_path);
+         CREATE INDEX IF NOT EXISTS ix_photos_counts   ON photos(present, cap_y DESC, cap_m DESC, cap_d DESC, stack_id, kind, mtime, faces_scanned_at, added, blurry, place);
+         CREATE INDEX IF NOT EXISTS ix_photos_clip     ON photos(present, kind, clip_scanned_at, mtime) WHERE clip_embedding IS NOT NULL;",
+    )
 }
 
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {
@@ -1150,26 +1181,29 @@ pub fn sync_sidecar_fields_run(conn: &Connection, path: &str, rating: i32, label
 #[tauri::command(async)]
 pub fn catalog_volumes(state: tauri::State<CatalogState>) -> Result<Vec<VolumeRow>, String> {
     // Read-only — the dedicated read connection, so this never waits behind a running scan.
-    let conn = state.read_conn.lock().map_err(|e| e.to_string())?;
-    volumes_run(&conn)
+    let mut rows = volume_rows(&*state.read_conn.lock().map_err(|e| e.to_string())?)?;
+    // Drive checks run with the connection free: a sleeping external disk takes seconds to answer.
+    for v in &mut rows {
+        v.online = v.is_local || Path::new(&v.last_path).is_dir();
+    }
+    Ok(rows)
 }
 
-pub fn volumes_run(conn: &Connection) -> Result<Vec<VolumeRow>, String> {
+fn volume_rows(conn: &Connection) -> Result<Vec<VolumeRow>, String> {
     let mut stmt = conn
         .prepare("SELECT id, uuid, label, last_path, is_local, total_bytes FROM volumes ORDER BY is_local DESC, label")
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map([], |r| {
             let is_local: i64 = r.get(4)?;
-            let last_path: String = r.get(3)?;
             Ok(VolumeRow {
                 id: r.get(0)?,
                 uuid: r.get(1)?,
                 label: r.get(2)?,
-                last_path: last_path.clone(),
+                last_path: r.get(3)?,
                 is_local: is_local != 0,
                 total_bytes: r.get::<_, i64>(5)? as u64,
-                online: is_local != 0 || Path::new(&last_path).is_dir(),
+                online: false,
             })
         })
         .map_err(|e| e.to_string())?;
@@ -1679,6 +1713,7 @@ pub(crate) fn test_state_for(db_path: &Path) -> CatalogState {
     CatalogState {
         conn: Mutex::new(open_and_migrate(db_path).unwrap()),
         read_conn: Mutex::new(open_and_migrate(db_path).unwrap()),
+        grid_conn: Mutex::new(open_and_migrate(db_path).unwrap()),
         cancel: AtomicBool::new(false),
         hq_offline_active: AtomicBool::new(false),
         ai_worker: Mutex::new(None),
@@ -5226,7 +5261,7 @@ mod raw_face_detail_tests {
             conn
         };
         let state = CatalogState {
-            conn: Mutex::new(db()), read_conn: Mutex::new(db()), cancel: AtomicBool::new(false),
+            conn: Mutex::new(db()), read_conn: Mutex::new(db()), grid_conn: Mutex::new(db()), cancel: AtomicBool::new(false),
             hq_offline_active: AtomicBool::new(false), ai_worker: Mutex::new(None),
         };
         (state, root)
@@ -8095,14 +8130,15 @@ const QUERY_LIMIT_CAP: u32 = 50_000;
 
 #[tauri::command]
 pub async fn catalog_query(q: CatalogQuery, app: tauri::AppHandle) -> Result<CatalogPage, String> {
-    // Read-only — the dedicated read connection, so this never waits behind a running scan.
+    // Read-only — the grid's own connection, so this never waits behind a running scan or the
+    // sidebar's counts.
     // ⚠️ async + spawn_blocking: a sync command runs on the macOS MAIN thread, so any slow query
     // (or a wait on read_conn behind another one) froze the whole app — see
     // person_query_is_fast_and_stack_aware.
     tauri::async_runtime::spawn_blocking(move || {
         use tauri::Manager;
         let state = app.state::<CatalogState>();
-        let conn = state.read_conn.lock().map_err(|e| e.to_string())?;
+        let conn = state.grid_conn.lock().map_err(|e| e.to_string())?;
         query_run(&conn, q)
     })
     .await
@@ -8333,12 +8369,17 @@ pub fn query_run(conn: &Connection, q: CatalogQuery) -> Result<CatalogPage, Stri
     // full scan. In the expand-stack branch every row IS a member of the SAME stack, so both
     // subqueries are harmless but unused by the frontend there (see `stack_n: 0` override below).
     let order_by = if q.expand_stack.is_some() {
-        "ORDER BY (p.id != p.stack_id) ASC, p.mtime DESC"
+        "ORDER BY (p.id != p.stack_id) ASC, p.mtime DESC, p.id"
     } else if q.recently_added {
-        "ORDER BY p.added DESC, p.captured DESC, p.mtime DESC"
+        "ORDER BY p.added DESC, p.captured DESC, p.mtime DESC, p.id"
     } else {
-        "ORDER BY p.captured DESC, p.mtime DESC"
+        "ORDER BY p.captured DESC, p.mtime DESC, p.id"
     };
+    // `p.id` last: photos with equal times otherwise come back in whatever order the chosen index
+    // yields, which can differ between two pages of the same view.
+    // The inner SELECT picks the page's ids first; the per-row subqueries (stack size, newest
+    // export) then run for the rows returned, not for every photo in the scope.
+    // CROSS JOIN pins that order.
     let sql = format!(
         "SELECT p.id, p.name, p.rel_path, p.kind, p.mtime, p.size, p.sidecar_mtime,
                 v.last_path, v.is_local, v.label, p.color_label, p.sharpness, p.blurry,
@@ -8347,10 +8388,11 @@ pub fn query_run(conn: &Connection, q: CatalogQuery) -> Result<CatalogPage, Stri
                  ORDER BY p2.mtime DESC LIMIT 1),
                 p.stack_id, p.faces_scanned_at, p.place, p.captured,
                 p.rating, p.label, p.favorite, p.edited, (p.sidecar_mtime != p.sidecar_parsed_mtime)
-         FROM photos p JOIN volumes v ON v.id = p.volume_id
-         WHERE {where_clause}
-         {order_by}
-         LIMIT {limit} OFFSET {offset}"
+         FROM (SELECT p.id AS page_id FROM photos p JOIN volumes v ON v.id = p.volume_id
+               WHERE {where_clause} {order_by} LIMIT {limit} OFFSET {offset}) page
+         CROSS JOIN photos p ON p.id = page.page_id
+         CROSS JOIN volumes v ON v.id = p.volume_id
+         {order_by}"
     );
 
     let expanding = q.expand_stack.is_some();
@@ -8505,13 +8547,9 @@ pub fn catalog_counts_run(conn: &Connection) -> Result<std::collections::HashMap
     // reuses the same column rather than adding a new one.
     // Auto-tag progress for the Keywords sidebar ("Tagged X of Y"): same predicate clip_embed_run
     // uses to pick work (present, not video), so "done" here means exactly "nothing left to tag".
-    let (tag_done, tag_total): (i64, i64) = conn
-        .query_row(
-            "SELECT COUNT(CASE WHEN clip_embedding IS NOT NULL AND clip_scanned_at = mtime THEN 1 END), COUNT(*)
-             FROM photos WHERE present = 1 AND kind != 'video'",
-            [], |r| Ok((r.get(0)?, r.get(1)?))
-        )
-        .map_err(|e| e.to_string())?;
+    // Two queries, not one with a CASE: each is then answered from an index alone.
+    let tag_done: i64 = conn.query_row("SELECT COUNT(*) FROM photos WHERE present = 1 AND kind != 'video' AND clip_embedding IS NOT NULL AND clip_scanned_at = mtime", [], |r| r.get(0)).map_err(|e| e.to_string())?;
+    let tag_total: i64 = conn.query_row("SELECT COUNT(*) FROM photos WHERE present = 1 AND kind != 'video'", [], |r| r.get(0)).map_err(|e| e.to_string())?;
     m.insert("tag_done".to_string(), tag_done as u64);
     m.insert("tag_total".to_string(), tag_total as u64);
     let raw: i64 = conn.query_row("SELECT COUNT(*) FROM photos WHERE present = 1 AND kind = 'raw'", [], |r| r.get(0)).map_err(|e| e.to_string())?;
@@ -8633,7 +8671,7 @@ fn dir_size_recursive(dir: &Path) -> u64 {
         .sum()
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, serde::Deserialize, Clone)]
 pub struct CacheUsage {
     /// Never-pruned tier — an unplugged drive's whole reason to be browsable offline, so this
     /// number is the one worth watching; it only ever grows until the user clears it by hand.
@@ -8675,6 +8713,40 @@ static CACHE_USAGE_BUSY: AtomicBool = AtomicBool::new(false);
 /// Drops the memo so the next `cache_usage` call re-walks (called after a tier is cleared).
 fn invalidate_cache_usage() {
     *CACHE_USAGE_MEMO.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let _ = std::fs::remove_file(cache_usage_file());
+}
+
+/// The last measured sizes, kept across launches so the first `cache_usage` of a session shows
+/// them at once instead of measuring ~200,000 files while the Library is still loading.
+fn cache_usage_file() -> PathBuf {
+    if cfg!(test) {
+        return std::env::temp_dir().join(format!("cs-cache-usage-{}.json", std::process::id()));
+    }
+    catalog_dir().join("cache-usage.json")
+}
+
+fn store_cache_usage(v: &CacheUsage) {
+    *CACHE_USAGE_MEMO.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), v.clone()));
+    if let Ok(text) = serde_json::to_string(v) {
+        let _ = std::fs::write(cache_usage_file(), text);
+    }
+}
+
+/// Re-measures on ONE background thread, after `delay` (single-flight).
+fn refresh_cache_usage_in_background(delay: std::time::Duration) {
+    if CACHE_USAGE_BUSY.load(Ordering::Acquire) {
+        return;
+    }
+    let _ = std::thread::Builder::new().name("cs-cache-usage".into()).spawn(move || {
+        crate::bgwork::mark_current_thread_background();
+        std::thread::sleep(delay);
+        // Claimed only now, so a tier cleared during the delay can still be re-measured at once.
+        if CACHE_USAGE_BUSY.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        store_cache_usage(&compute_cache_usage());
+        CACHE_USAGE_BUSY.store(false, Ordering::Release);
+    });
 }
 
 /// ⚠️ Four recursive stat walks over ~60k+ thumbnail/decode-cache files, each costing tens of
@@ -8682,39 +8754,34 @@ fn invalidate_cache_usage() {
 /// (`max_blocking_threads(workers)` in main.rs), and the UI refreshes it on every folder open, so
 /// up to 3 concurrent walks parked most of that pool — live-sampled: every other IPC (get_meta,
 /// peek_raw_camera_path, get_display_decode_cache_path) queued behind them for 5-13 s. Now
-/// single-flight with a 90 s memo: a repeat call returns the memo (stale-while-revalidate, the
-/// refresh runs on ONE named background thread, never the pool); only the very first call walks
-/// inline, and concurrent callers during it get zeros rather than starting another walk.
+/// single-flight with a 30 min memo that also survives relaunch (cache_usage_file): a repeat call
+/// returns the memo (stale-while-revalidate, the refresh runs on ONE named background thread, never
+/// the pool); only the very first call ever, or the first after a tier is cleared, walks inline,
+/// and concurrent callers during it get zeros rather than starting another walk.
 #[tauri::command(async)]
 pub fn cache_usage() -> CacheUsage {
-    const TTL: std::time::Duration = std::time::Duration::from_secs(90);
+    const TTL: std::time::Duration = std::time::Duration::from_secs(30 * 60);
     let memo = CACHE_USAGE_MEMO.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    match memo {
-        Some((at, v)) if at.elapsed() < TTL => v,
-        Some((_, v)) => {
-            if !CACHE_USAGE_BUSY.swap(true, Ordering::AcqRel) {
-                let spawned = std::thread::Builder::new().name("cs-cache-usage".into()).spawn(|| {
-                    crate::bgwork::mark_current_thread_background();
-                    let fresh = compute_cache_usage();
-                    *CACHE_USAGE_MEMO.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), fresh));
-                    CACHE_USAGE_BUSY.store(false, Ordering::Release);
-                });
-                if spawned.is_err() {
-                    CACHE_USAGE_BUSY.store(false, Ordering::Release);
-                }
-            }
-            v
+    if let Some((at, v)) = memo {
+        if at.elapsed() >= TTL {
+            refresh_cache_usage_in_background(std::time::Duration::ZERO);
         }
-        None => {
-            if CACHE_USAGE_BUSY.swap(true, Ordering::AcqRel) {
-                return CacheUsage { offline_thumbs_bytes: 0, decode_cache_bytes: 0, working_thumbs_bytes: 0, hq_offline_bytes: 0, budget_bytes: 30 * 1024 * 1024 * 1024 };
-            }
-            let fresh = compute_cache_usage();
-            *CACHE_USAGE_MEMO.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), fresh.clone()));
-            CACHE_USAGE_BUSY.store(false, Ordering::Release);
-            fresh
-        }
+        return v;
     }
+    let saved = std::fs::read_to_string(cache_usage_file()).ok().and_then(|t| serde_json::from_str::<CacheUsage>(&t).ok());
+    if let Some(v) = saved {
+        *CACHE_USAGE_MEMO.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), v.clone()));
+        // Bring it up to date once the launch rush is over.
+        refresh_cache_usage_in_background(std::time::Duration::from_secs(90));
+        return v;
+    }
+    if CACHE_USAGE_BUSY.swap(true, Ordering::AcqRel) {
+        return CacheUsage { offline_thumbs_bytes: 0, decode_cache_bytes: 0, working_thumbs_bytes: 0, hq_offline_bytes: 0, budget_bytes: 30 * 1024 * 1024 * 1024 };
+    }
+    let fresh = compute_cache_usage();
+    store_cache_usage(&fresh);
+    CACHE_USAGE_BUSY.store(false, Ordering::Release);
+    fresh
 }
 
 /// Wipes one cache tier entirely (not per-root yet — the plan's original per-root
@@ -9777,15 +9844,13 @@ pub fn offline_thumb_bytes(conn: &Connection, path: &str) -> Option<Vec<u8>> {
 /// (edit, replace, or never generated) correctly falls through to the existing live-decode path,
 /// preserving the "always show the true, current thumbnail" guarantee via the mtime check instead
 /// of by unconditionally paying for a fresh decode on every call.
-pub fn offline_thumb_bytes_if_current(conn: &Connection, path: &str, live_mtime: u64) -> Option<Vec<u8>> {
+/// Returns the file's PATH, so the caller reads it after releasing the connection.
+pub fn offline_thumb_if_current(conn: &Connection, path: &str, live_mtime: u64) -> Option<PathBuf> {
     let id = find_photo_by_abs_path(conn, path)?;
     let (has_thumb, thumb_mtime): (bool, i64) = conn
         .query_row("SELECT thumb, thumb_mtime FROM photos WHERE id = ?1", params![id], |r| Ok((r.get::<_, i64>(0)? != 0, r.get(1)?)))
         .ok()?;
-    if !has_thumb || thumb_mtime as u64 != live_mtime {
-        return None;
-    }
-    std::fs::read(offline_thumb_path(id)).ok()
+    (has_thumb && thumb_mtime as u64 == live_mtime).then(|| offline_thumb_path(id))
 }
 
 // ── Offline edit queue (N1a) ────────────────────────────────────────────────────────────────
@@ -10252,15 +10317,24 @@ pub async fn catalog_stack(app: tauri::AppHandle) -> Result<StackResult, String>
 /// or the catalog has it as a hidden row (`present = 0`, i.e. its root was removed). Paths the
 /// catalog never indexed are kept: a browse-only folder's flags must still show.
 pub fn registry_paths_outside_library(conn: &Connection, paths: &[String]) -> std::collections::HashSet<String> {
+    registry_paths_split(conn, paths).0
+}
+
+/// The same lookup, plus the paths the catalog lists as present, each with its volume's root: for
+/// those "does the file exist" needs only "is that drive connected", not a stat per photo.
+pub fn registry_paths_split(
+    conn: &Connection, paths: &[String],
+) -> (std::collections::HashSet<String>, std::collections::HashMap<String, String>) {
     let mut out = std::collections::HashSet::new();
+    let mut indexed = std::collections::HashMap::new();
     let vols: Vec<(i64, String)> = match conn.prepare("SELECT id, last_path FROM volumes") {
         Ok(mut st) => st
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
             .map(|it| it.filter_map(Result::ok).collect())
             .unwrap_or_default(),
-        Err(_) => return out,
+        Err(_) => return (out, indexed),
     };
-    let Ok(mut st) = conn.prepare("SELECT present FROM photos WHERE volume_id = ?1 AND rel_path = ?2") else { return out };
+    let Ok(mut st) = conn.prepare("SELECT present FROM photos WHERE volume_id = ?1 AND rel_path = ?2") else { return (out, indexed) };
     for p in paths {
         if p.starts_with("/var/folders/") || p.starts_with("/private/var/folders/") || p.starts_with("/tmp/") || p.starts_with("/private/tmp/") {
             out.insert(p.clone());
@@ -10272,12 +10346,12 @@ pub fn registry_paths_outside_library(conn: &Connection, paths: &[String]) -> st
             let Ok(rel) = Path::new(norm).strip_prefix(Path::new(last_path.as_str())) else { continue };
             let rel = rel.to_string_lossy().replace('\\', "/");
             if let Ok(present) = st.query_row(params![vid, rel.as_str()], |r| r.get::<_, i64>(0)) {
-                if present == 0 { out.insert(p.clone()); }
+                if present == 0 { out.insert(p.clone()); } else { indexed.insert(p.clone(), last_path.clone()); }
                 break;
             }
         }
     }
-    out
+    (out, indexed)
 }
 
 pub(crate) fn find_photo_by_abs_path(conn: &Connection, path: &str) -> Option<i64> {
@@ -11415,6 +11489,7 @@ mod tests {
         let state = CatalogState {
             conn: Mutex::new(open_and_migrate(&db_path).unwrap()),
             read_conn: Mutex::new(open_and_migrate(&db_path).unwrap()),
+            grid_conn: Mutex::new(open_and_migrate(&db_path).unwrap()),
             cancel: AtomicBool::new(false),
             hq_offline_active: AtomicBool::new(false),
             ai_worker: Mutex::new(None),
@@ -14490,6 +14565,71 @@ mod tests {
         assert!(t.elapsed() < std::time::Duration::from_millis(200), "cache_usage walked the trees despite a fresh memo");
         invalidate_cache_usage();
         assert!(CACHE_USAGE_MEMO.lock().unwrap().is_none());
+        // A relaunch (empty memo) shows the last measured sizes without walking either.
+        store_cache_usage(&u);
+        *CACHE_USAGE_MEMO.lock().unwrap() = None;
+        let t = std::time::Instant::now();
+        assert_eq!(cache_usage().decode_cache_bytes, 456, "saved sizes not served after a relaunch");
+        assert!(t.elapsed() < std::time::Duration::from_millis(200), "relaunch walked the trees");
+        invalidate_cache_usage();
+        assert!(!cache_usage_file().exists(), "clearing a tier must drop the saved sizes");
+    }
+
+// ── Speed index bench, cache size and review tests ─────────────────────────────────────────
+
+    /// Times the queries the Library repeats against a COPY of a real catalog, as stored and then
+    /// with `speed_indexes`: CS_BENCH_DB=/path/copy.db cargo test speed_indexes_bench -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn speed_indexes_bench() {
+        let conn = Connection::open(std::env::var("CS_BENCH_DB").unwrap()).unwrap();
+        let env = |k: &str, d: i64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+        let pragmas = format!("PRAGMA cache_size=-{}; PRAGMA mmap_size={}; PRAGMA temp_store=MEMORY;", env("CS_BENCH_CACHE_KB", CATALOG_CACHE_KB), env("CS_BENCH_MMAP", CATALOG_MMAP));
+        println!("{pragmas}");
+        conn.execute_batch(&pragmas).unwrap();
+        let q = |v: serde_json::Value| -> CatalogQuery { serde_json::from_value(v).unwrap() };
+        let folder: (i64, String) = conn.query_row("SELECT volume_id, rel_dir FROM photos WHERE present=1 GROUP BY 1,2 ORDER BY COUNT(*) DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let person: i64 = conn.query_row("SELECT person_id FROM photo_faces WHERE person_id IS NOT NULL GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1", [], |r| r.get(0)).unwrap();
+        let cases = [
+            ("all", serde_json::json!({"limit": 4000})),
+            ("raw", serde_json::json!({"limit": 4000, "kind": "raw"})),
+            ("folder", serde_json::json!({"limit": 4000, "folder": {"volumeId": folder.0, "relDir": folder.1, "recursive": false}})),
+            ("folder_rec", serde_json::json!({"limit": 4000, "folder": {"volumeId": folder.0, "relDir": "PHOTOS", "recursive": true}})),
+            ("year", serde_json::json!({"limit": 4000, "year": 2026})),
+            ("day", serde_json::json!({"limit": 4000, "year": 2026, "month": 12, "day": 23})),
+            ("camera", serde_json::json!({"limit": 4000, "camera": "Sony DSC-RX100M5"})),
+            ("edited", serde_json::json!({"limit": 4000, "edited": true})),
+            ("person", serde_json::json!({"limit": 4000, "personId": person})),
+            ("text", serde_json::json!({"limit": 4000, "text": "london"})),
+            ("recent", serde_json::json!({"limit": 4000, "recentlyAdded": true})),
+        ];
+        let pass = |label: &str| -> Vec<(u64, Vec<i64>)> {
+            let mut out = Vec::new();
+            for (name, v) in &cases {
+                let _ = query_run(&conn, q(v.clone()));
+                let t = std::time::Instant::now();
+                let page = query_run(&conn, q(v.clone())).unwrap();
+                println!("{label:8} {name:12} {:5}ms total={}", t.elapsed().as_millis(), page.total);
+                out.push((page.total, page.entries.iter().map(|e| e.id).collect()));
+            }
+            let t = std::time::Instant::now();
+            let c = catalog_counts_run(&conn).unwrap();
+            println!("{label:8} counts       {:5}ms", t.elapsed().as_millis());
+            let mut c: Vec<_> = c.into_iter().collect();
+            c.sort();
+            println!("{label:8} {c:?}");
+            let t = std::time::Instant::now();
+            let _ = date_counts_run(&conn);
+            println!("{label:8} dates        {:5}ms", t.elapsed().as_millis());
+            out
+        };
+        let before = pass("stored");
+        let t = std::time::Instant::now();
+        speed_indexes(&conn).unwrap();
+        println!("speed_indexes {}ms", t.elapsed().as_millis());
+        for ((name, _), (b, a)) in cases.iter().zip(before.iter().zip(pass("indexed").iter())) {
+            assert!(b == a, "{name}: indexes must never change a result or its order");
+        }
     }
 
     #[test]
@@ -14992,6 +15132,7 @@ mod tests {
         let state = CatalogState {
             conn: Mutex::new(open_and_migrate(&db_path).unwrap()),
             read_conn: Mutex::new(open_and_migrate(&db_path).unwrap()),
+            grid_conn: Mutex::new(open_and_migrate(&db_path).unwrap()),
             cancel: AtomicBool::new(false),
             hq_offline_active: AtomicBool::new(false),
             ai_worker: Mutex::new(None),

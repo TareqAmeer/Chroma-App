@@ -215,15 +215,24 @@ pub async fn catalog_stack(app: tauri::AppHandle) -> Result<StackResult, String>
 /// or the catalog has it as a hidden row (`present = 0`, i.e. its root was removed). Paths the
 /// catalog never indexed are kept: a browse-only folder's flags must still show.
 pub fn registry_paths_outside_library(conn: &Connection, paths: &[String]) -> std::collections::HashSet<String> {
+    registry_paths_split(conn, paths).0
+}
+
+/// The same lookup, plus the paths the catalog lists as present, each with its volume's root: for
+/// those "does the file exist" needs only "is that drive connected", not a stat per photo.
+pub fn registry_paths_split(
+    conn: &Connection, paths: &[String],
+) -> (std::collections::HashSet<String>, std::collections::HashMap<String, String>) {
     let mut out = std::collections::HashSet::new();
+    let mut indexed = std::collections::HashMap::new();
     let vols: Vec<(i64, String)> = match conn.prepare("SELECT id, last_path FROM volumes") {
         Ok(mut st) => st
             .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
             .map(|it| it.filter_map(Result::ok).collect())
             .unwrap_or_default(),
-        Err(_) => return out,
+        Err(_) => return (out, indexed),
     };
-    let Ok(mut st) = conn.prepare("SELECT present FROM photos WHERE volume_id = ?1 AND rel_path = ?2") else { return out };
+    let Ok(mut st) = conn.prepare("SELECT present FROM photos WHERE volume_id = ?1 AND rel_path = ?2") else { return (out, indexed) };
     for p in paths {
         if p.starts_with("/var/folders/") || p.starts_with("/private/var/folders/") || p.starts_with("/tmp/") || p.starts_with("/private/tmp/") {
             out.insert(p.clone());
@@ -235,12 +244,12 @@ pub fn registry_paths_outside_library(conn: &Connection, paths: &[String]) -> st
             let Ok(rel) = Path::new(norm).strip_prefix(Path::new(last_path.as_str())) else { continue };
             let rel = rel.to_string_lossy().replace('\\', "/");
             if let Ok(present) = st.query_row(params![vid, rel.as_str()], |r| r.get::<_, i64>(0)) {
-                if present == 0 { out.insert(p.clone()); }
+                if present == 0 { out.insert(p.clone()); } else { indexed.insert(p.clone(), last_path.clone()); }
                 break;
             }
         }
     }
-    out
+    (out, indexed)
 }
 
 pub(crate) fn find_photo_by_abs_path(conn: &Connection, path: &str) -> Option<i64> {

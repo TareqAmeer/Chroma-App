@@ -239,9 +239,9 @@ fn encoder() -> Result<&'static Mutex<SamSession>, String> {
 }
 
 /// Builds the EdgeSAM sessions (ORT dylib load + two model parses) ahead of the first mask click.
-/// Called once, a few seconds after launch, from a single utility-QoS thread (main.rs setup), so
-/// the cold start that used to land inside the user's first AI Select happens while the grid is
-/// idle. Same OnceLocks the real calls use: a click that races the warm-up just waits for it.
+/// Called when the Masks panel opens (main.rs sam2_warm), so the cold start is over or well under
+/// way by the first AI Select, and a session that never masks never loads the models. Same
+/// OnceLocks the real calls use: a click that races the warm-up just waits for it.
 pub fn warm() {
     let _ = encoder();
     let _ = decoder();

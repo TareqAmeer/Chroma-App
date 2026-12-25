@@ -220,13 +220,11 @@ pub fn offline_thumb_bytes(conn: &Connection, path: &str) -> Option<Vec<u8>> {
 /// (edit, replace, or never generated) correctly falls through to the existing live-decode path,
 /// preserving the "always show the true, current thumbnail" guarantee via the mtime check instead
 /// of by unconditionally paying for a fresh decode on every call.
-pub fn offline_thumb_bytes_if_current(conn: &Connection, path: &str, live_mtime: u64) -> Option<Vec<u8>> {
+/// Returns the file's PATH, so the caller reads it after releasing the connection.
+pub fn offline_thumb_if_current(conn: &Connection, path: &str, live_mtime: u64) -> Option<PathBuf> {
     let id = find_photo_by_abs_path(conn, path)?;
     let (has_thumb, thumb_mtime): (bool, i64) = conn
         .query_row("SELECT thumb, thumb_mtime FROM photos WHERE id = ?1", params![id], |r| Ok((r.get::<_, i64>(0)? != 0, r.get(1)?)))
         .ok()?;
-    if !has_thumb || thumb_mtime as u64 != live_mtime {
-        return None;
-    }
-    std::fs::read(offline_thumb_path(id)).ok()
+    (has_thumb && thumb_mtime as u64 == live_mtime).then(|| offline_thumb_path(id))
 }

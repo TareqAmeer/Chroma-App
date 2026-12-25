@@ -227,6 +227,10 @@
   /// thumbnail size, the dock state, the window width and whether titles are shown — deriving
   /// them by hand would be a second source of truth that drifts the moment any of that changes.
   function virtMetrics(gridEl) {
+    // A grid with no layout box (collapsed filmstrip, Cull/Survey on top) reads every offsetTop as 0, i.e.
+    // "one endless row, 16px pitch": windowing on that mounted the whole Library (4,000 cards / 73k nodes)
+    // and froze the app on the first photo opened with the filmstrip hidden. No box = no measurement.
+    if (!gridEl.clientWidth) return null;
     const cards = gridEl.querySelectorAll('.lib-card');
     if (cards.length < 2) return null;
     const top0 = cards[0].offsetTop;
@@ -258,7 +262,12 @@
   /// height. Spacers span the full row (`grid-column:1/-1`) so the CSS grid's auto-fill column
   /// maths is untouched — the alternative, absolutely positioning cards, would mean
   /// reimplementing the responsive layout this file already gets from the browser.
-  function virtUpdate(force) {
+  // A jump (fast fling, view switch, rebuild) has nothing mounted to reuse, so it first mounts the screen plus one
+  // screen each way and fills in the rest of the budget once scrolling rests: building all 180 cards on every frame
+  // of a fling is what made it stutter. A normal scroll keeps shifting the full window row by row.
+  const VIRT_FILL_MS = 140;
+  let _virtFillTimer = 0;
+  function virtUpdate(force, fill) {
     const gridEl = document.getElementById('lib-grid');
     if (!gridEl || !state._virtOn) return;
     const all = state._virtAll || [];
@@ -269,9 +278,20 @@
     const viewTop = Math.max(0, (scroller.scrollTop || 0) - gridEl.offsetTop);
     const viewH = scroller.clientHeight || window.innerHeight;
     const totalRows = Math.ceil(all.length / m.cols);
-    const over = virtOverscanRows(m, viewH);
-    const firstRow = Math.max(0, Math.floor(viewTop / m.rowH) - over);
-    const lastRow = Math.min(totalRows - 1, Math.ceil((viewTop + viewH) / m.rowH) + over);
+    const topRow = Math.floor(viewTop / m.rowH), endRow = Math.ceil((viewTop + viewH) / m.rowH);
+    let over = virtOverscanRows(m, viewH);
+    if (!fill) {
+      const a = Math.max(0, topRow - over), b = Math.min(totalRows - 1, endRow + over);
+      const had = force ? null : state._virtRange;
+      const kept = had ? Math.min(b, had[1]) - Math.max(a, had[0]) + 1 : 0;
+      clearTimeout(_virtFillTimer);
+      if (kept * 2 < b - a + 1) {
+        over = Math.min(over, Math.max(VIRT_MIN_OVERSCAN_ROWS, endRow - topRow));
+        _virtFillTimer = setTimeout(() => virtUpdate(false, true), VIRT_FILL_MS);
+      }
+    }
+    const firstRow = Math.max(0, topRow - over);
+    const lastRow = Math.min(totalRows - 1, endRow + over);
     if (!force && state._virtRange && state._virtRange[0] === firstRow && state._virtRange[1] === lastRow) return;
     state._virtRange = [firstRow, lastRow];
     // Within 3 rows of the end of what's actually been FETCHED (not just what's been scrolled
@@ -331,6 +351,7 @@
     // beat later: freshly laid-out cards read 40px against a real 279px), but the column count
     // and card width are. So scale the last good height by the width ratio and take the gap from the fresh layout (row pitch minus card height is right
     // even while thumbs are unloaded).
+    // Only the geometry changed, so the mounted cards are reused (virtUpdate(false)) instead of rebuilt up to three times.
     _virtRmTimer = setTimeout(() => {
       const g = document.getElementById('lib-grid');
       let anchor = _virtAnchor; _virtAnchor = null;
@@ -349,7 +370,7 @@
       }
       if (!g.clientWidth) return; // hidden while the settle timer ran: see the ResizeObserver guard
       const raw = virtMetrics(g);
-      if (!raw || !o.cardW) { if (raw) { state._virtMetrics = raw; state._virtRange = null; virtUpdate(true); } return; }
+      if (!raw || !o.cardW) { if (raw) { state._virtMetrics = raw; state._virtRange = null; virtUpdate(false); } return; }
       // Same card width = not a resize: the live row pitch IS the truth. Scaling the old height
       // by a 1.0 ratio kept a stale first-mount measurement (184.75px vs a real 192.5px row)
       // forever, so every window shift moved content against the spacers and the scroller
@@ -360,15 +381,15 @@
       if (fresh.cols === o.cols && Math.abs(fresh.rowH - o.rowH) < 0.5) return;
       state._virtMetrics = fresh; state._virtRange = null;
       // Spacers first (right scrollHeight), then scroll, then re-window.
-      virtUpdate(true);
+      virtUpdate(false);
       scroller.scrollTop = g.offsetTop + anchor / fresh.cols * fresh.rowH;
       state._virtRange = null;
-      virtUpdate(true);
+      virtUpdate(false);
       if (seen) { // exact: put that same card back at the same offset
         const idx = (state._virtAll || []).findIndex((e) => e.path === seen.path);
         if (idx >= 0) {
           scroller.scrollTop = g.offsetTop + Math.floor(idx / fresh.cols) * fresh.rowH - seen.off;
-          state._virtRange = null; virtUpdate(true);
+          state._virtRange = null; virtUpdate(false);
           const card = g.querySelector(`.lib-card[data-path="${CSS.escape(seen.path)}"]`);
           if (card) { scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - seen.off; virtUpdate(false); }
         }
@@ -397,7 +418,7 @@
   /// directly (same coordinate space virtUpdate reads: scroller.scrollTop - gridEl.offsetTop),
   /// then forces a virtUpdate so the row actually mounts. Non-virtualized grids fall back to a
   /// plain scrollIntoView on the existing card.
-  function scrollLibraryToPath(path, center) {
+  function scrollLibraryToPath(path, center, cardsCurrent) { // cardsCurrent: just rebuilt by the caller, so reuse them
     if (!path) return;
     const gridEl = document.getElementById('lib-grid');
     if (!gridEl) return;
@@ -424,7 +445,7 @@
       const row = Math.floor(idx / state._virtMetrics.cols);
       const targetTop = gridEl.offsetTop + row * state._virtMetrics.rowH;
       scroller.scrollTop = Math.max(0, targetTop - scroller.clientHeight / 2 + state._virtMetrics.rowH / 2);
-      virtUpdate(true);
+      virtUpdate(!cardsCurrent);
       return;
     }
     const card = gridEl.querySelector(`.lib-card[data-path="${CSS.escape(path)}"]`);

@@ -205,14 +205,15 @@ const QUERY_LIMIT_CAP: u32 = 50_000;
 
 #[tauri::command]
 pub async fn catalog_query(q: CatalogQuery, app: tauri::AppHandle) -> Result<CatalogPage, String> {
-    // Read-only — the dedicated read connection, so this never waits behind a running scan.
+    // Read-only — the grid's own connection, so this never waits behind a running scan or the
+    // sidebar's counts.
     // ⚠️ async + spawn_blocking: a sync command runs on the macOS MAIN thread, so any slow query
     // (or a wait on read_conn behind another one) froze the whole app — see
     // person_query_is_fast_and_stack_aware.
     tauri::async_runtime::spawn_blocking(move || {
         use tauri::Manager;
         let state = app.state::<CatalogState>();
-        let conn = state.read_conn.lock().map_err(|e| e.to_string())?;
+        let conn = state.grid_conn.lock().map_err(|e| e.to_string())?;
         query_run(&conn, q)
     })
     .await
@@ -443,12 +444,17 @@ pub fn query_run(conn: &Connection, q: CatalogQuery) -> Result<CatalogPage, Stri
     // full scan. In the expand-stack branch every row IS a member of the SAME stack, so both
     // subqueries are harmless but unused by the frontend there (see `stack_n: 0` override below).
     let order_by = if q.expand_stack.is_some() {
-        "ORDER BY (p.id != p.stack_id) ASC, p.mtime DESC"
+        "ORDER BY (p.id != p.stack_id) ASC, p.mtime DESC, p.id"
     } else if q.recently_added {
-        "ORDER BY p.added DESC, p.captured DESC, p.mtime DESC"
+        "ORDER BY p.added DESC, p.captured DESC, p.mtime DESC, p.id"
     } else {
-        "ORDER BY p.captured DESC, p.mtime DESC"
+        "ORDER BY p.captured DESC, p.mtime DESC, p.id"
     };
+    // `p.id` last: photos with equal times otherwise come back in whatever order the chosen index
+    // yields, which can differ between two pages of the same view.
+    // The inner SELECT picks the page's ids first; the per-row subqueries (stack size, newest
+    // export) then run for the rows returned, not for every photo in the scope.
+    // CROSS JOIN pins that order.
     let sql = format!(
         "SELECT p.id, p.name, p.rel_path, p.kind, p.mtime, p.size, p.sidecar_mtime,
                 v.last_path, v.is_local, v.label, p.color_label, p.sharpness, p.blurry,
@@ -457,10 +463,11 @@ pub fn query_run(conn: &Connection, q: CatalogQuery) -> Result<CatalogPage, Stri
                  ORDER BY p2.mtime DESC LIMIT 1),
                 p.stack_id, p.faces_scanned_at, p.place, p.captured,
                 p.rating, p.label, p.favorite, p.edited, (p.sidecar_mtime != p.sidecar_parsed_mtime)
-         FROM photos p JOIN volumes v ON v.id = p.volume_id
-         WHERE {where_clause}
-         {order_by}
-         LIMIT {limit} OFFSET {offset}"
+         FROM (SELECT p.id AS page_id FROM photos p JOIN volumes v ON v.id = p.volume_id
+               WHERE {where_clause} {order_by} LIMIT {limit} OFFSET {offset}) page
+         CROSS JOIN photos p ON p.id = page.page_id
+         CROSS JOIN volumes v ON v.id = p.volume_id
+         {order_by}"
     );
 
     let expanding = q.expand_stack.is_some();
@@ -615,13 +622,9 @@ pub fn catalog_counts_run(conn: &Connection) -> Result<std::collections::HashMap
     // reuses the same column rather than adding a new one.
     // Auto-tag progress for the Keywords sidebar ("Tagged X of Y"): same predicate clip_embed_run
     // uses to pick work (present, not video), so "done" here means exactly "nothing left to tag".
-    let (tag_done, tag_total): (i64, i64) = conn
-        .query_row(
-            "SELECT COUNT(CASE WHEN clip_embedding IS NOT NULL AND clip_scanned_at = mtime THEN 1 END), COUNT(*)
-             FROM photos WHERE present = 1 AND kind != 'video'",
-            [], |r| Ok((r.get(0)?, r.get(1)?))
-        )
-        .map_err(|e| e.to_string())?;
+    // Two queries, not one with a CASE: each is then answered from an index alone.
+    let tag_done: i64 = conn.query_row("SELECT COUNT(*) FROM photos WHERE present = 1 AND kind != 'video' AND clip_embedding IS NOT NULL AND clip_scanned_at = mtime", [], |r| r.get(0)).map_err(|e| e.to_string())?;
+    let tag_total: i64 = conn.query_row("SELECT COUNT(*) FROM photos WHERE present = 1 AND kind != 'video'", [], |r| r.get(0)).map_err(|e| e.to_string())?;
     m.insert("tag_done".to_string(), tag_done as u64);
     m.insert("tag_total".to_string(), tag_total as u64);
     let raw: i64 = conn.query_row("SELECT COUNT(*) FROM photos WHERE present = 1 AND kind = 'raw'", [], |r| r.get(0)).map_err(|e| e.to_string())?;

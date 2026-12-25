@@ -88,6 +88,7 @@
   // opened — only the I key (which does toggle, below) could. Toggle here too.
   overlay.querySelector('#lib-info-btn').onclick = () => window.__libInfo(!state.showInfo);
   function toggleExpandedView(force) {
+    closeContextMenu();
     const goingFull = force !== undefined ? force : !state.expanded_view;
     const leavingGallery = state.open && state.expanded_view && !goingFull;
     const enteringGallery = state.open && goingFull && !state.expanded_view;
@@ -106,16 +107,21 @@
       // --dock-w-user lives on <body>: chromasmith-22.html resolves --dock-w on body, so a value
       // set on .fx-layout never reached the grid track (strip 188px wide, track 120px).
       const fxLayoutEl = document.body;
+      // Not carried: a hidden strip (its width is not on screen) and a strip the user made narrower
+      // than a readable sidebar. Both used to leave the Library sidebar at 150px with every label
+      // cut off ("All Pho…"), again after each photo opened; each side keeps its own width instead.
+      const readable = 200, stripHidden = document.body.classList.contains('lib-dock-collapsed');
       if (goingFull) {
         const dockW = fxLayoutEl ? parseInt(getComputedStyle(fxLayoutEl).getPropertyValue('--dock-w-user'), 10) : NaN;
-        if (dockW) {
-          const w = Math.max(150, Math.min(420, dockW));
+        if (dockW >= readable && !stripHidden) {
+          const w = Math.min(420, dockW);
           overlay.style.setProperty('--lib-side-w', w + 'px');
           localStorage.setItem('chromasmith_lib_side_w', w);
         }
       } else {
         const sideW = parseInt(getComputedStyle(overlay).getPropertyValue('--lib-side-w'), 10);
-        if (fxLayoutEl && sideW) {
+        const ownW = parseInt(getComputedStyle(fxLayoutEl).getPropertyValue('--dock-w-user'), 10);
+        if (sideW && !stripHidden && !(ownW < readable)) {
           const w = Math.max(90, Math.min(420, sideW));
           fxLayoutEl.style.setProperty('--dock-w-user', w + 'px');
           localStorage.setItem('chromasmith_lib_dock_w', w);

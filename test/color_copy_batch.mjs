@@ -50,7 +50,7 @@ try {
     }, paths.slice(0, 3));
     for (let i = 0; i < 3; i++) await cards.nth(i).click({ modifiers: i ? ['Control'] : [] });
     await cards.nth(1).click({ button: 'right' });
-    await page.getByText('Edit (3)', { exact: true }).hover();
+    await page.getByText('Edits (3)', { exact: true }).hover();
     await page.getByText('Colour Copy: match selection (3)…', { exact: true }).click();
     await page.waitForFunction(() => typeof ST !== 'undefined' && ST.cpTargetPaths?.length === 3 && document.querySelector('#panel-copy')?.classList.contains('active'));
 

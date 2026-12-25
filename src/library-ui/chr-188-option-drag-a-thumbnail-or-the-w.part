@@ -263,6 +263,42 @@
   let ctxMenu = null;
   function closeContextMenu() { if (ctxMenu) { ctxMenu.remove(); ctxMenu = null; } }
   document.addEventListener('click', closeContextMenu);
+  window.addEventListener('blur', closeContextMenu);
+  // On window + capture: Escape belongs to the open menu, before the Editor's own global Escape
+  // handler or the Library's (which would leave the full-window Library instead).
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !ctxMenu) return;
+    closeContextMenu(); e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  /// Plain list menu (album, person, storage, cloud rows): items = [[label, fn], …]. Same look and
+  /// same ways to close as the photo menu, and always fully inside the window.
+  function popMenu(x, y, items) {
+    closeContextMenu();
+    const menu = document.createElement('div');
+    menu.className = 'cs-ctx';
+    menu.setAttribute('role', 'menu');
+    menu.style.cssText = 'position:fixed;z-index:9999;background:var(--sur2);border:1px solid var(--bdr);'
+      + 'border-radius:7px;padding:4px;min-width:180px;max-width:320px;box-shadow:none;font-size:12px;color:var(--txt);font-family:var(--sans)';
+    items.forEach(([label, fn]) => {
+      const it = document.createElement('div');
+      it.className = 'cs-ctx-it';
+      it.textContent = label;
+      it.setAttribute('role', 'menuitem');
+      it.tabIndex = 0;
+      it.style.cssText = 'padding:7px 10px;border-radius:5px;cursor:pointer';
+      it.onmouseenter = () => { it.style.background = 'var(--row-hover, rgba(128,128,128,.18))'; };
+      it.onmouseleave = () => { it.style.background = ''; };
+      it.onclick = (ev) => { ev.stopPropagation(); closeContextMenu(); fn(); };
+      it.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); it.click(); } };
+      menu.appendChild(it);
+    });
+    document.body.appendChild(menu);
+    const b = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - b.width - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - b.height - 8)) + 'px';
+    // Next tick: the click that opened this menu is still on its way to the document's close handler.
+    setTimeout(() => { closeContextMenu(); if (menu.isConnected) ctxMenu = menu; }, 0);
+  }
   async function showContextMenu(e, entry, shown) {
     e.preventDefault();
     if (!state.selected.has(entry.path)) {
@@ -405,7 +441,11 @@
         pop.style.display = 'block';
         pop.dataset.csPop = '1';
         row.style.background = 'var(--row-hover, rgba(128,128,128,.18))';
+        pop.style.setProperty('top', '-7px', 'important');
         const r = pop.getBoundingClientRect();
+        // Near the bottom of a small window: slide up so every row is on screen.
+        const over = r.bottom - (window.innerHeight - 8);
+        if (over > 0) pop.style.setProperty('top', (-7 - Math.min(over, Math.max(0, r.top - 8))) + 'px', 'important');
         if (r.right > window.innerWidth - 8) { pop.style.left = 'auto'; pop.style.right = '100%'; pop.style.marginLeft = '0'; pop.style.marginRight = '4px'; }
       };
       const scheduleClose = () => { closeT = setTimeout(() => { pop.style.display = 'none'; }, 180); };
@@ -513,7 +553,7 @@
 
     // ── Versions & edit ▸ — copy/paste/virtual copies/reset, everything about the RECIPE
     // rather than the file itself.
-    const verMenu = submenu(`Edit${n > 1 ? ` (${n})` : ''}`); // 3.2.2 rename (was "Versions & edit") — see "Undo last reset" below for the other half of this item
+    const verMenu = submenu(`Edits${n > 1 ? ` (${n})` : ''}`); // 3.2.2 rename (was "Versions & edit") — see "Undo last reset" below for the other half of this item
     verMenu.subItem('Copy edit', () => libCopyEdit(paths), kbd('shift', 'C'));
     // CHR-178: pin this photo (original file) as the Editor's floating reference.
     if (n === 1 && typeof window.chromasmithSetReference === 'function') {
@@ -861,10 +901,20 @@
       // Mount one screenful first so the live grid can be MEASURED (column count and row pitch
       // both come from the browser's own auto-fill layout — see virtMetrics), then window to the
       // real scroll position.
-      renderCards(grid, shown.slice(0, Math.min(shown.length, 60)), shown, isList, { offset: 0 });
-      state._virtMetrics = virtMetrics(grid);
+      // Hidden filmstrip: nothing can be measured or seen, so keep to the first cards. The ResizeObserver below
+      // measures and windows it (centred on the open photo) the moment the strip is shown.
+      const stripHidden = docked && document.body.classList.contains('lib-dock-collapsed');
+      const seed = stripHidden ? 24 : Math.max(24, 3 * ((state._virtMetrics || {}).cols || 20));
+      renderCards(grid, shown.slice(0, seed), shown, isList, { offset: 0 });
+      let seedMetrics = virtMetrics(grid);
+      if (seedMetrics && seedMetrics.cols >= seed) { // not even one full row: measure with more cards
+        renderCards(grid, shown.slice(0, seed * 4), shown, isList, { offset: 0 });
+        seedMetrics = virtMetrics(grid);
+      }
+      // Grid covered by Cull/Survey: window with the last real measurement, so its scroll position survives.
+      state._virtMetrics = seedMetrics || (stripHidden ? null : state._virtMetrics) || null;
       state._virtRange = null;
-      virtUpdate(true);
+      virtUpdate(false); // not forced: the cards just built for the measurement are current, keep them
       const scroller = grid.parentElement || document.documentElement;
       if (_virtScrollBound) _virtScrollBound.el.removeEventListener('scroll', _virtScrollBound.fn);
       // rAF-coalesced: a scroll fires far more often than a row boundary is crossed, and
@@ -883,6 +933,11 @@
         // 50k Library for minutes after entering Cull (test/library_cull_50k.mjs). Keep the last real metrics.
         if (!w) return;
         const live = virtMetrics(grid), measured = state._virtMetrics;
+        if (!measured) { // first real layout of a grid that was rendered while hidden
+          roW = w;
+          if (live) { state._virtMetrics = live; state._virtRange = null; virtUpdate(true); if (state.openedPath) scrollLibraryToPath(state.openedPath, true); }
+          return;
+        }
         const geometryChanged = live && measured && (live.cols !== measured.cols || Math.abs(live.rowH - measured.rowH) > 0.5);
         if (((roW >= 0 && w !== roW) || geometryChanged) && !document.body.classList.contains('lib-dock-dragging')) virtRemeasure();
         roW = w;
@@ -893,19 +948,18 @@
       _virtScrollBound = null;
     }
     renderGridTail(shown);
-    gridTitleIndex(shown);
-    gridTitleUpdate();
+    if (!docked) { gridTitleIndex(shown); gridTitleUpdate(); } // the filmstrip has no title band
     if (scrollAnchor && state._virtOn && state._virtMetrics) {
       const index = (state._virtAll || []).findIndex((entry) => entry.path === scrollAnchor.path);
       if (index >= 0) {
         // Reuse the Library's geometry-aware path scroll: a refresh can coincide with a dock
         // or width change, so the old pixel-to-row conversion may no longer match this grid.
-        scrollLibraryToPath(scrollAnchor.path);
+        scrollLibraryToPath(scrollAnchor.path, false, true);
         const card = grid.querySelector(`.lib-card[data-path="${CSS.escape(scrollAnchor.path)}"]`);
         if (card) {
           const actualOffset = card.getBoundingClientRect().top - scrollAnchor.scroller.getBoundingClientRect().top;
           scrollAnchor.scroller.scrollTop += actualOffset - scrollAnchor.viewportOffset;
-          virtUpdate(true);
+          virtUpdate(false);
         }
       }
     }

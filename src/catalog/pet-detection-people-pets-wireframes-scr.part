@@ -1218,7 +1218,7 @@ mod raw_face_detail_tests {
             conn
         };
         let state = CatalogState {
-            conn: Mutex::new(db()), read_conn: Mutex::new(db()), cancel: AtomicBool::new(false),
+            conn: Mutex::new(db()), read_conn: Mutex::new(db()), grid_conn: Mutex::new(db()), cancel: AtomicBool::new(false),
             hq_offline_active: AtomicBool::new(false), ai_worker: Mutex::new(None),
         };
         (state, root)

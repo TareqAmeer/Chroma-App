@@ -99,7 +99,11 @@ fn xmp_get(xmp: &str, name: &str) -> Option<String> {
 
 #[tauri::command(async)]
 pub fn get_sidecar(path: String) -> Sidecar {
-    let Ok(text) = std::fs::read_to_string(sidecar_path(&path)) else { return Sidecar::default() };
+    read_sidecar_file(&sidecar_path(&path))
+}
+
+fn read_sidecar_file(file: &Path) -> Sidecar {
+    let Ok(text) = std::fs::read_to_string(file) else { return Sidecar::default() };
     let recipe = xmp_get(&text, "chromasmith:Recipe").unwrap_or_default();
     // Versions ride as base64 JSON so the payload stays XML-attribute-safe by construction, the
     // same trick the recipe itself uses.
@@ -154,7 +158,29 @@ pub fn get_sidecar(path: String) -> Sidecar {
 // sidecar pass (the one it awaits before first paint).
 #[tauri::command(async)]
 pub fn get_sidecar_batch(paths: Vec<String>) -> Vec<Sidecar> {
-    paths.into_par_iter().map(get_sidecar).collect()
+    // List each folder once and look every photo up in that listing. Asking the drive about each
+    // photo separately was the slowest part of opening a big folder on an external disk. Folders
+    // with only a few requested photos are still asked directly (cheaper than a listing).
+    const LIST_FROM: usize = 8;
+    let mut per_dir: std::collections::HashMap<&Path, usize> = std::collections::HashMap::new();
+    for p in &paths {
+        if let Some(d) = Path::new(p).parent() {
+            *per_dir.entry(d).or_default() += 1;
+        }
+    }
+    let dirs: Vec<&Path> = per_dir.into_iter().filter(|(_, n)| *n >= LIST_FROM).map(|(d, _)| d).collect();
+    let listed: std::collections::HashMap<&Path, _> =
+        dirs.into_par_iter().filter_map(|d| crate::canon::sidecar_index_for_dir(d).map(|i| (d, i))).collect();
+    paths
+        .par_iter()
+        .map(|p| {
+            let photo = Path::new(p);
+            match photo.parent().and_then(|d| listed.get(d)) {
+                Some(index) => crate::canon::find_sidecar_in(index, photo).map(|f| read_sidecar_file(&f)).unwrap_or_default(),
+                None => get_sidecar(p.clone()),
+            }
+        })
+        .collect()
 }
 
 /// Reads the sidecar, mutates it, writes it back — the shared spine for every version command, so

@@ -563,7 +563,7 @@ fn download_url_native(
     }
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, Clone, PartialEq, Debug)]
 struct CameraIdent {
     make: String,
     model: String,
@@ -596,8 +596,62 @@ fn peek_raw_camera(request: tauri::ipc::Request) -> Result<CameraIdent, String> 
 /// whole RAW into the WebView and straight back just to read its EXIF.
 #[tauri::command(async)]
 fn peek_raw_camera_path(path: String) -> Result<CameraIdent, String> {
+    let mut f = std::fs::File::open(&path).map_err(|e| format!("read {path}: {e}"))?;
+    if let Some(ident) = peek_raw_camera_head(&mut f, &path) {
+        return Ok(ident);
+    }
     let bytes = std::fs::read(&path).map_err(|e| format!("read {path}: {e}"))?;
     peek_raw_camera_bytes(&bytes)
+}
+
+/// The same answer from the start of the file: the EXIF block sits there, and reading a whole
+/// 25-50 MB RAW for a camera name made the idle preview builder pull ~20 GB off the drive after
+/// every launch. Only trusted when complete: anything missing (a lens, a Panasonic photo style, a
+/// format not checked against whole-file reads) returns None and the caller reads the whole file.
+fn peek_raw_camera_head(f: &mut std::fs::File, path: &str) -> Option<CameraIdent> {
+    use std::io::Read;
+    let ext = Path::new(path).extension()?.to_str()?.to_ascii_lowercase();
+    if !matches!(ext.as_str(), "rw2" | "arw") {
+        return None;
+    }
+    let mut buf = Vec::with_capacity(PEEK_HEAD_BYTES as usize);
+    f.take(PEEK_HEAD_BYTES).read_to_end(&mut buf).ok()?;
+    let ident = peek_raw_camera_bytes(&buf).ok()?;
+    let panasonic = ident.make.eq_ignore_ascii_case("panasonic");
+    // Sony Cyber-shot (DSC-) bodies have a fixed lens and never name one.
+    let lens_known = !ident.lens.is_empty() || ident.model.starts_with("DSC-");
+    (!ident.make.is_empty() && !ident.model.is_empty() && lens_known && (!panasonic || ident.photo_style.is_some())).then_some(ident)
+}
+const PEEK_HEAD_BYTES: u64 = 1024 * 1024;
+
+#[cfg(test)]
+mod peek_head_tests {
+    use super::*;
+    /// CS_PEEK_FILES = a text file listing real RAW paths, one per line.
+    /// cargo test peek_head -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn head_peek_matches_whole_file_peek() {
+        let list = std::fs::read_to_string(std::env::var("CS_PEEK_FILES").unwrap()).unwrap();
+        for p in list.lines() {
+            let t = std::time::Instant::now();
+            let mut f = std::fs::File::open(p).unwrap();
+            let head = peek_raw_camera_head(&mut f, p);
+            let head_ms = t.elapsed().as_millis();
+            let t = std::time::Instant::now();
+            let bytes = std::fs::read(p).unwrap();
+            let full = peek_raw_camera_bytes(&bytes);
+            println!("head {head_ms}ms full {}ms used_head={} {} {:?}", t.elapsed().as_millis(), head.is_some(), Path::new(p).file_name().unwrap().to_string_lossy(), full);
+            for n in [64, 128, 256, 512, 1024, 2048, 4096, 8192] {
+                let r = peek_raw_camera_bytes(&bytes[..bytes.len().min(n * 1024)]);
+                print!("  {n}K={}", if r == full { "same" } else if r.is_err() { "err" } else { "DIFF" });
+            }
+            println!();
+            if let (Some(h), Ok(full)) = (head, full) {
+                assert_eq!(h, full, "{p}");
+            }
+        }
+    }
 }
 
 fn peek_raw_camera_bytes(bytes: &[u8]) -> Result<CameraIdent, String> {

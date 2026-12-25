@@ -15,10 +15,13 @@
 /// (catalog_query/counts/date_counts/volumes/roots). WAL mode (already enabled below) is
 /// SPECIFICALLY designed for this — one writer and any number of concurrent readers, neither
 /// blocking the other — but only across genuinely separate connections, which is the part a
-/// single shared Mutex was quietly defeating.
+/// single shared Mutex was quietly defeating. `grid_conn` is a third, for what the user is looking
+/// at (the grid's rows and its thumbnails): on `read_conn` each visible thumbnail waited behind the
+/// sidebar's seven count queries, up to a second each while the app starts.
 pub struct CatalogState {
     pub conn: Mutex<Connection>,
     pub read_conn: Mutex<Connection>,
+    pub grid_conn: Mutex<Connection>,
     pub cancel: AtomicBool,
     /// True while the JS-side hq_offline drain loop is actively running (set/cleared by JS via
     /// `hq_offline_set_active`, not by `hq_offline_run` itself — a single batch call is too short
@@ -69,11 +72,11 @@ impl CatalogState {
             })
             .ok();
 
-        let (conn, read_conn) = match conn {
+        let (conn, read_conn, grid_conn) = match conn {
             Some(conn) => {
-                // A genuinely separate connection to the same on-disk file — this is what
+                // Genuinely separate connections to the same on-disk file — this is what
                 // actually gives reads their own lock, not a clone of the writer's.
-                let read_conn = open_and_migrate(&path).unwrap_or_else(|e| {
+                let reader = || open_and_migrate(&path).unwrap_or_else(|e| {
                     // Vanishingly unlikely (the same path was just opened successfully above),
                     // but if it happens, degrade to in-memory rather than fail startup — see
                     // the in-memory branch below for why that's always safe.
@@ -82,7 +85,7 @@ impl CatalogState {
                     migrate(&c).expect("migrate an in-memory sqlite must succeed");
                     c
                 });
-                (conn, read_conn)
+                (conn, reader(), reader())
             }
             None => {
                 crate::diag::log("error", "catalog: fresh file open also failed, falling back to an in-memory catalog for this session");
@@ -97,12 +100,15 @@ impl CatalogState {
                 migrate(&c1).expect("migrate an in-memory sqlite must succeed");
                 let c2 = Connection::open_in_memory().expect("in-memory sqlite must open");
                 migrate(&c2).expect("migrate an in-memory sqlite must succeed");
-                (c1, c2)
+                let c3 = Connection::open_in_memory().expect("in-memory sqlite must open");
+                migrate(&c3).expect("migrate an in-memory sqlite must succeed");
+                (c1, c2, c3)
             }
         };
         CatalogState {
             conn: Mutex::new(conn),
             read_conn: Mutex::new(read_conn),
+            grid_conn: Mutex::new(grid_conn),
             cancel: AtomicBool::new(false),
             hq_offline_active: AtomicBool::new(false),
             ai_worker: Mutex::new(None)
@@ -110,17 +116,23 @@ impl CatalogState {
     }
 }
 
+/// Per connection, and there are three. The map covers the whole file (a 66k-photo catalog is
+/// 670 MB): mapped pages are shared by all three and the system can drop them at any time, while
+/// everything past the old 256 MB map was copied into each connection's private 64 MB cache,
+/// ~190 MB of memory the app could never give back on an 8 GB Mac.
+const CATALOG_MMAP: i64 = 2_147_418_112; // SQLite's own upper limit
+const CATALOG_CACHE_KB: i64 = 16_384;
+
 pub(crate) fn open_and_migrate(path: &Path) -> rusqlite::Result<Connection> {
     let conn = Connection::open(path)?;
     conn.pragma_update(None, "journal_mode", "WAL")?;
     conn.pragma_update(None, "synchronous", "NORMAL")?;
     conn.pragma_update(None, "foreign_keys", "ON")?;
     // Per-connection read/sort performance (none of these change what is stored or its durability):
-    // 64 MiB page cache (negative = KiB; the default is ~2 MiB, far below a 57k-photo catalog's
-    // hot pages), 256 MiB memory-mapped reads, and temp tables/sorter spill kept in memory.
+    // page cache (negative = KiB), memory-mapped reads, and temp tables/sorter spill kept in memory.
     // Best-effort: a pragma the build rejects must never stop the catalog opening.
-    let _ = conn.pragma_update(None, "cache_size", -65536);
-    let _ = conn.pragma_update(None, "mmap_size", 268_435_456i64);
+    let _ = conn.pragma_update(None, "cache_size", -CATALOG_CACHE_KB);
+    let _ = conn.pragma_update(None, "mmap_size", CATALOG_MMAP);
     let _ = conn.pragma_update(None, "temp_store", "MEMORY");
     // Belt-and-suspenders, not a fix for a live bug: the writer connection is already the only
     // one ever used for writes, single-threaded via CatalogState's own Mutex<Connection>, so two
@@ -143,6 +155,7 @@ pub(crate) fn open_and_migrate(path: &Path) -> rusqlite::Result<Connection> {
 /// One-time data passes keyed on a marker table, run on EVERY open — not inside `migrate`, which
 /// returns early once `user_version` is current and so would skip them on an up-to-date catalog.
 fn one_time_passes(conn: &Connection) -> rusqlite::Result<()> {
+    speed_indexes(conn)?;
     // Smart albums are user-authored rule ASTs stored beside the indexed catalog. Keep this
     // additive table available even when an existing catalog is already at SCHEMA_VERSION;
     // one_time_passes runs on each open specifically for idempotent additive work.
@@ -188,6 +201,24 @@ fn one_time_passes(conn: &Connection) -> rusqlite::Result<()> {
         )?;
     }
     Ok(())
+}
+
+/// Covering indexes for the queries every launch repeats. ⚠️ Without `ix_photos_dir_scan` SQLite
+/// used `ix_photos_present` for the quick index's per-folder lookup, i.e. read every photo in the
+/// library once per folder: 21-24 s for 145 folders on a 60k-photo catalog, holding the writer lock
+/// the whole time; 45 ms with it. The sidebar's count queries fell from 670 to 122 ms. Measured on a
+/// copy of the real catalog (speed_indexes_bench). No ANALYZE on purpose: these are chosen without
+/// statistics, and with them the edited-photos query switched to a slower index. ⚠️ `ix_photos_stack`
+/// must exist alongside `ix_photos_counts`: it answers the per-photo stack lookups, which would
+/// otherwise pick the wide index and read the whole library once per photo.
+fn speed_indexes(conn: &Connection) -> rusqlite::Result<()> {
+    conn.execute_batch(
+        "CREATE INDEX IF NOT EXISTS ix_photos_size     ON photos(size);
+         CREATE INDEX IF NOT EXISTS ix_photos_dir_scan ON photos(volume_id, rel_dir, present, rel_path, sidecar_mtime);
+         CREATE INDEX IF NOT EXISTS ix_photos_stack    ON photos(stack_id, present, mtime, rel_path);
+         CREATE INDEX IF NOT EXISTS ix_photos_counts   ON photos(present, cap_y DESC, cap_m DESC, cap_d DESC, stack_id, kind, mtime, faces_scanned_at, added, blurry, place);
+         CREATE INDEX IF NOT EXISTS ix_photos_clip     ON photos(present, kind, clip_scanned_at, mtime) WHERE clip_embedding IS NOT NULL;",
+    )
 }
 
 fn migrate(conn: &Connection) -> rusqlite::Result<()> {

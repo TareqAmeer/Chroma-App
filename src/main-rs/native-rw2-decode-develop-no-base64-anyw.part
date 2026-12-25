@@ -83,11 +83,28 @@ fn on_interactive_pool<R: Send>(f: impl FnOnce() -> R + Send) -> R {
 static PREFETCH_POOL: std::sync::OnceLock<Option<rayon::ThreadPool>> = std::sync::OnceLock::new();
 
 fn on_prefetch_pool<R: Send>(f: impl FnOnce() -> R + Send) -> R {
-    let pool = PREFETCH_POOL.get_or_init(|| {
-        let threads = std::env::var("CS_PREFETCH_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(2usize).max(1);
+    let threads = std::env::var("CS_PREFETCH_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(2usize).max(1);
+    on_utility_pool(&PREFETCH_POOL, "cs-export-prefetch", threads, f)
+}
+
+/// Idle preview building (cache_raw_decode background=true): under half the cores. It starts after
+/// 2.5 s without input and one photo cannot be interrupted, so on the global pool (6 of 8 threads,
+/// ~490% CPU) whatever the user did next shared the machine with it for up to 3 s: Library fling
+/// frames went from ~35 ms to ~110 ms.
+static PREVIEW_POOL: std::sync::OnceLock<Option<rayon::ThreadPool>> = std::sync::OnceLock::new();
+
+fn on_preview_pool<R: Send>(f: impl FnOnce() -> R + Send) -> R {
+    let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    on_utility_pool(&PREVIEW_POOL, "cs-preview", (cores / 2).saturating_sub(1).max(2), f)
+}
+
+fn on_utility_pool<R: Send>(
+    slot: &std::sync::OnceLock<Option<rayon::ThreadPool>>, name: &'static str, threads: usize, f: impl FnOnce() -> R + Send,
+) -> R {
+    let pool = slot.get_or_init(|| {
         rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
-            .thread_name(|i| format!("cs-export-prefetch-{i}"))
+            .thread_name(move |i| format!("{name}-{i}"))
             .start_handler(|_| {
                 #[cfg(target_os = "macos")]
                 unsafe {

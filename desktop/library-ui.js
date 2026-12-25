@@ -1058,6 +1058,7 @@
       case 'merge_hdr_photos': case 'merge_focus_photos': case 'merge_panorama_photos': case 'merge_astro_photos':
         (window.__libtestCalls = window.__libtestCalls || []).push([cmd, A]);
         return Promise.resolve(String((A.paths || ['/test/AllPhotos/IMG_1001.RW2'])[0]).replace(/\.\w+$/, `-${cmd.split('_')[1]}.tif`));
+      case 'display_proxies_ready': return Promise.resolve((A.items || []).map(() => false));
       // ── Editor-side stand-ins (CHR-229). Heavy native pixel work — RAW/image decode, denoise,
       // SAM/depth/face-parse models, gain-map/TIFF writers — deliberately MISSES here so the
       // Editor's browser fallback is what the browser gates exercise; the native path itself is
@@ -1682,7 +1683,7 @@
     .lib-btn.lib-pill.active{background:var(--blue-mist-soft);border-color:var(--acc2)!important;color:var(--acc2)}
     #lib-filters-btn-wrap{position:relative}
     /* #5 — Library View.html:111-117,74-82, copied literally. */
-    .lib-filterrow{display:none;height:40px;width:100%;flex:none;align-items:center;justify-content:center;gap:10px;padding:0 16px;
+    .lib-filterrow{display:none;height:40px;width:100%;flex:none;align-items:center;justify-content:safe center;gap:10px;padding:0 16px;
       border-bottom:1px solid var(--bdr);overflow-x:auto}
     .lib-filterrow.open{display:flex}
     .lib-filterrow .lib-flabel{font-size:11px;color:var(--mut);flex:none}
@@ -4372,6 +4373,10 @@
   /// thumbnail size, the dock state, the window width and whether titles are shown — deriving
   /// them by hand would be a second source of truth that drifts the moment any of that changes.
   function virtMetrics(gridEl) {
+    // A grid with no layout box (collapsed filmstrip, Cull/Survey on top) reads every offsetTop as 0, i.e.
+    // "one endless row, 16px pitch": windowing on that mounted the whole Library (4,000 cards / 73k nodes)
+    // and froze the app on the first photo opened with the filmstrip hidden. No box = no measurement.
+    if (!gridEl.clientWidth) return null;
     const cards = gridEl.querySelectorAll('.lib-card');
     if (cards.length < 2) return null;
     const top0 = cards[0].offsetTop;
@@ -4403,7 +4408,12 @@
   /// height. Spacers span the full row (`grid-column:1/-1`) so the CSS grid's auto-fill column
   /// maths is untouched — the alternative, absolutely positioning cards, would mean
   /// reimplementing the responsive layout this file already gets from the browser.
-  function virtUpdate(force) {
+  // A jump (fast fling, view switch, rebuild) has nothing mounted to reuse, so it first mounts the screen plus one
+  // screen each way and fills in the rest of the budget once scrolling rests: building all 180 cards on every frame
+  // of a fling is what made it stutter. A normal scroll keeps shifting the full window row by row.
+  const VIRT_FILL_MS = 140;
+  let _virtFillTimer = 0;
+  function virtUpdate(force, fill) {
     const gridEl = document.getElementById('lib-grid');
     if (!gridEl || !state._virtOn) return;
     const all = state._virtAll || [];
@@ -4414,9 +4424,20 @@
     const viewTop = Math.max(0, (scroller.scrollTop || 0) - gridEl.offsetTop);
     const viewH = scroller.clientHeight || window.innerHeight;
     const totalRows = Math.ceil(all.length / m.cols);
-    const over = virtOverscanRows(m, viewH);
-    const firstRow = Math.max(0, Math.floor(viewTop / m.rowH) - over);
-    const lastRow = Math.min(totalRows - 1, Math.ceil((viewTop + viewH) / m.rowH) + over);
+    const topRow = Math.floor(viewTop / m.rowH), endRow = Math.ceil((viewTop + viewH) / m.rowH);
+    let over = virtOverscanRows(m, viewH);
+    if (!fill) {
+      const a = Math.max(0, topRow - over), b = Math.min(totalRows - 1, endRow + over);
+      const had = force ? null : state._virtRange;
+      const kept = had ? Math.min(b, had[1]) - Math.max(a, had[0]) + 1 : 0;
+      clearTimeout(_virtFillTimer);
+      if (kept * 2 < b - a + 1) {
+        over = Math.min(over, Math.max(VIRT_MIN_OVERSCAN_ROWS, endRow - topRow));
+        _virtFillTimer = setTimeout(() => virtUpdate(false, true), VIRT_FILL_MS);
+      }
+    }
+    const firstRow = Math.max(0, topRow - over);
+    const lastRow = Math.min(totalRows - 1, endRow + over);
     if (!force && state._virtRange && state._virtRange[0] === firstRow && state._virtRange[1] === lastRow) return;
     state._virtRange = [firstRow, lastRow];
     // Within 3 rows of the end of what's actually been FETCHED (not just what's been scrolled
@@ -4476,6 +4497,7 @@
     // beat later: freshly laid-out cards read 40px against a real 279px), but the column count
     // and card width are. So scale the last good height by the width ratio and take the gap from the fresh layout (row pitch minus card height is right
     // even while thumbs are unloaded).
+    // Only the geometry changed, so the mounted cards are reused (virtUpdate(false)) instead of rebuilt up to three times.
     _virtRmTimer = setTimeout(() => {
       const g = document.getElementById('lib-grid');
       let anchor = _virtAnchor; _virtAnchor = null;
@@ -4494,7 +4516,7 @@
       }
       if (!g.clientWidth) return; // hidden while the settle timer ran: see the ResizeObserver guard
       const raw = virtMetrics(g);
-      if (!raw || !o.cardW) { if (raw) { state._virtMetrics = raw; state._virtRange = null; virtUpdate(true); } return; }
+      if (!raw || !o.cardW) { if (raw) { state._virtMetrics = raw; state._virtRange = null; virtUpdate(false); } return; }
       // Same card width = not a resize: the live row pitch IS the truth. Scaling the old height
       // by a 1.0 ratio kept a stale first-mount measurement (184.75px vs a real 192.5px row)
       // forever, so every window shift moved content against the spacers and the scroller
@@ -4505,15 +4527,15 @@
       if (fresh.cols === o.cols && Math.abs(fresh.rowH - o.rowH) < 0.5) return;
       state._virtMetrics = fresh; state._virtRange = null;
       // Spacers first (right scrollHeight), then scroll, then re-window.
-      virtUpdate(true);
+      virtUpdate(false);
       scroller.scrollTop = g.offsetTop + anchor / fresh.cols * fresh.rowH;
       state._virtRange = null;
-      virtUpdate(true);
+      virtUpdate(false);
       if (seen) { // exact: put that same card back at the same offset
         const idx = (state._virtAll || []).findIndex((e) => e.path === seen.path);
         if (idx >= 0) {
           scroller.scrollTop = g.offsetTop + Math.floor(idx / fresh.cols) * fresh.rowH - seen.off;
-          state._virtRange = null; virtUpdate(true);
+          state._virtRange = null; virtUpdate(false);
           const card = g.querySelector(`.lib-card[data-path="${CSS.escape(seen.path)}"]`);
           if (card) { scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - seen.off; virtUpdate(false); }
         }
@@ -4542,7 +4564,7 @@
   /// directly (same coordinate space virtUpdate reads: scroller.scrollTop - gridEl.offsetTop),
   /// then forces a virtUpdate so the row actually mounts. Non-virtualized grids fall back to a
   /// plain scrollIntoView on the existing card.
-  function scrollLibraryToPath(path, center) {
+  function scrollLibraryToPath(path, center, cardsCurrent) { // cardsCurrent: just rebuilt by the caller, so reuse them
     if (!path) return;
     const gridEl = document.getElementById('lib-grid');
     if (!gridEl) return;
@@ -4569,7 +4591,7 @@
       const row = Math.floor(idx / state._virtMetrics.cols);
       const targetTop = gridEl.offsetTop + row * state._virtMetrics.rowH;
       scroller.scrollTop = Math.max(0, targetTop - scroller.clientHeight / 2 + state._virtMetrics.rowH / 2);
-      virtUpdate(true);
+      virtUpdate(!cardsCurrent);
       return;
     }
     const card = gridEl.querySelector(`.lib-card[data-path="${CSS.escape(path)}"]`);
@@ -5635,6 +5657,7 @@
     };
   };
   async function openInEditor(path) {
+    closeContextMenu();
     if (state.open && state.expanded_view && !state.unified_view) {
       rememberGalleryScrollPosition();
     }
@@ -6830,7 +6853,8 @@
     const need = paths.filter((p) => !state.meta.has(p));
     if (!need.length) return;
     try {
-      const ms = await invoke('get_meta_batch', { paths: need });
+      const known = new Map(state.entries.map((e) => [e.path, e]));
+      const ms = await invoke('get_meta_batch', { paths: need, stamps: need.map((p) => { const e = known.get(p); return [(e && e.mtime) || 0, (e && e.size) || 0]; }) });
       need.forEach((p, i) => state.meta.set(p, ms[i] || { camera: null, lens: null, date: null, iso: null }));
     } catch (e) {
       console.warn('get_meta_batch failed, falling back to per-file', e);
@@ -8988,13 +9012,24 @@
       .sort((a, b) => Math.abs(a[1] - at) - Math.abs(b[1] - at) || a[1] - b[1])
       .slice(0, AUTO_PREVIEW_MAX).map(([p]) => p);
   }
+  // Drops the photos that are already prepared with one native call; the build loop asks per photo.
+  async function autoPreviewUnprepared(paths) {
+    if (!paths.length) return paths;
+    try {
+      const byPath = new Map(state.entries.map((e) => [e.path, e]));
+      await getSidecarsBatch(paths);
+      const keys = await Promise.all(paths.map((p) => rawCacheSettings(p, 'review')));
+      const ready = await invoke('display_proxies_ready', { items: paths.map((p, i) => { const e = byPath.get(p) || {}; return [p, keys[i].recipeKey, e.mtime || 0, e.size || 0]; }) });
+      return paths.filter((p, i) => { if (ready[i]) _autoPrevDone.add(p); return !ready[i]; });
+    } catch (_) { return paths; }
+  }
   async function autoPreviewTick() {
     if (_autoPrevRunning || !autoPreviewsEnabled() || !state.open || state.source === 'lr') return;
     if (autoPreviewUserBusy()) return;
     _autoPrevRunning = true;
     let built = 0;
     try {
-      for (const next of autoPreviewCandidates()) {
+      for (const next of await autoPreviewUnprepared(autoPreviewCandidates())) {
         if (autoPreviewUserBusy() || !state.open) break;
         try {
           await queueRawReview(next, () => cacheOneRaw(next, 'review', null, { background: true }), 'auto-prep');
@@ -9883,6 +9918,42 @@
   let ctxMenu = null;
   function closeContextMenu() { if (ctxMenu) { ctxMenu.remove(); ctxMenu = null; } }
   document.addEventListener('click', closeContextMenu);
+  window.addEventListener('blur', closeContextMenu);
+  // On window + capture: Escape belongs to the open menu, before the Editor's own global Escape
+  // handler or the Library's (which would leave the full-window Library instead).
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !ctxMenu) return;
+    closeContextMenu(); e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+  /// Plain list menu (album, person, storage, cloud rows): items = [[label, fn], …]. Same look and
+  /// same ways to close as the photo menu, and always fully inside the window.
+  function popMenu(x, y, items) {
+    closeContextMenu();
+    const menu = document.createElement('div');
+    menu.className = 'cs-ctx';
+    menu.setAttribute('role', 'menu');
+    menu.style.cssText = 'position:fixed;z-index:9999;background:var(--sur2);border:1px solid var(--bdr);'
+      + 'border-radius:7px;padding:4px;min-width:180px;max-width:320px;box-shadow:none;font-size:12px;color:var(--txt);font-family:var(--sans)';
+    items.forEach(([label, fn]) => {
+      const it = document.createElement('div');
+      it.className = 'cs-ctx-it';
+      it.textContent = label;
+      it.setAttribute('role', 'menuitem');
+      it.tabIndex = 0;
+      it.style.cssText = 'padding:7px 10px;border-radius:5px;cursor:pointer';
+      it.onmouseenter = () => { it.style.background = 'var(--row-hover, rgba(128,128,128,.18))'; };
+      it.onmouseleave = () => { it.style.background = ''; };
+      it.onclick = (ev) => { ev.stopPropagation(); closeContextMenu(); fn(); };
+      it.onkeydown = (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); ev.stopPropagation(); it.click(); } };
+      menu.appendChild(it);
+    });
+    document.body.appendChild(menu);
+    const b = menu.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(x, window.innerWidth - b.width - 8)) + 'px';
+    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - b.height - 8)) + 'px';
+    // Next tick: the click that opened this menu is still on its way to the document's close handler.
+    setTimeout(() => { closeContextMenu(); if (menu.isConnected) ctxMenu = menu; }, 0);
+  }
   async function showContextMenu(e, entry, shown) {
     e.preventDefault();
     if (!state.selected.has(entry.path)) {
@@ -10025,7 +10096,11 @@
         pop.style.display = 'block';
         pop.dataset.csPop = '1';
         row.style.background = 'var(--row-hover, rgba(128,128,128,.18))';
+        pop.style.setProperty('top', '-7px', 'important');
         const r = pop.getBoundingClientRect();
+        // Near the bottom of a small window: slide up so every row is on screen.
+        const over = r.bottom - (window.innerHeight - 8);
+        if (over > 0) pop.style.setProperty('top', (-7 - Math.min(over, Math.max(0, r.top - 8))) + 'px', 'important');
         if (r.right > window.innerWidth - 8) { pop.style.left = 'auto'; pop.style.right = '100%'; pop.style.marginLeft = '0'; pop.style.marginRight = '4px'; }
       };
       const scheduleClose = () => { closeT = setTimeout(() => { pop.style.display = 'none'; }, 180); };
@@ -10133,7 +10208,7 @@
 
     // ── Versions & edit ▸ — copy/paste/virtual copies/reset, everything about the RECIPE
     // rather than the file itself.
-    const verMenu = submenu(`Edit${n > 1 ? ` (${n})` : ''}`); // 3.2.2 rename (was "Versions & edit") — see "Undo last reset" below for the other half of this item
+    const verMenu = submenu(`Edits${n > 1 ? ` (${n})` : ''}`); // 3.2.2 rename (was "Versions & edit") — see "Undo last reset" below for the other half of this item
     verMenu.subItem('Copy edit', () => libCopyEdit(paths), kbd('shift', 'C'));
     // CHR-178: pin this photo (original file) as the Editor's floating reference.
     if (n === 1 && typeof window.chromasmithSetReference === 'function') {
@@ -10481,10 +10556,20 @@
       // Mount one screenful first so the live grid can be MEASURED (column count and row pitch
       // both come from the browser's own auto-fill layout — see virtMetrics), then window to the
       // real scroll position.
-      renderCards(grid, shown.slice(0, Math.min(shown.length, 60)), shown, isList, { offset: 0 });
-      state._virtMetrics = virtMetrics(grid);
+      // Hidden filmstrip: nothing can be measured or seen, so keep to the first cards. The ResizeObserver below
+      // measures and windows it (centred on the open photo) the moment the strip is shown.
+      const stripHidden = docked && document.body.classList.contains('lib-dock-collapsed');
+      const seed = stripHidden ? 24 : Math.max(24, 3 * ((state._virtMetrics || {}).cols || 20));
+      renderCards(grid, shown.slice(0, seed), shown, isList, { offset: 0 });
+      let seedMetrics = virtMetrics(grid);
+      if (seedMetrics && seedMetrics.cols >= seed) { // not even one full row: measure with more cards
+        renderCards(grid, shown.slice(0, seed * 4), shown, isList, { offset: 0 });
+        seedMetrics = virtMetrics(grid);
+      }
+      // Grid covered by Cull/Survey: window with the last real measurement, so its scroll position survives.
+      state._virtMetrics = seedMetrics || (stripHidden ? null : state._virtMetrics) || null;
       state._virtRange = null;
-      virtUpdate(true);
+      virtUpdate(false); // not forced: the cards just built for the measurement are current, keep them
       const scroller = grid.parentElement || document.documentElement;
       if (_virtScrollBound) _virtScrollBound.el.removeEventListener('scroll', _virtScrollBound.fn);
       // rAF-coalesced: a scroll fires far more often than a row boundary is crossed, and
@@ -10503,6 +10588,11 @@
         // 50k Library for minutes after entering Cull (test/library_cull_50k.mjs). Keep the last real metrics.
         if (!w) return;
         const live = virtMetrics(grid), measured = state._virtMetrics;
+        if (!measured) { // first real layout of a grid that was rendered while hidden
+          roW = w;
+          if (live) { state._virtMetrics = live; state._virtRange = null; virtUpdate(true); if (state.openedPath) scrollLibraryToPath(state.openedPath, true); }
+          return;
+        }
         const geometryChanged = live && measured && (live.cols !== measured.cols || Math.abs(live.rowH - measured.rowH) > 0.5);
         if (((roW >= 0 && w !== roW) || geometryChanged) && !document.body.classList.contains('lib-dock-dragging')) virtRemeasure();
         roW = w;
@@ -10513,19 +10603,18 @@
       _virtScrollBound = null;
     }
     renderGridTail(shown);
-    gridTitleIndex(shown);
-    gridTitleUpdate();
+    if (!docked) { gridTitleIndex(shown); gridTitleUpdate(); } // the filmstrip has no title band
     if (scrollAnchor && state._virtOn && state._virtMetrics) {
       const index = (state._virtAll || []).findIndex((entry) => entry.path === scrollAnchor.path);
       if (index >= 0) {
         // Reuse the Library's geometry-aware path scroll: a refresh can coincide with a dock
         // or width change, so the old pixel-to-row conversion may no longer match this grid.
-        scrollLibraryToPath(scrollAnchor.path);
+        scrollLibraryToPath(scrollAnchor.path, false, true);
         const card = grid.querySelector(`.lib-card[data-path="${CSS.escape(scrollAnchor.path)}"]`);
         if (card) {
           const actualOffset = card.getBoundingClientRect().top - scrollAnchor.scroller.getBoundingClientRect().top;
           scrollAnchor.scroller.scrollTop += actualOffset - scrollAnchor.viewportOffset;
-          virtUpdate(true);
+          virtUpdate(false);
         }
       }
     }
@@ -12537,6 +12626,7 @@
   // opened — only the I key (which does toggle, below) could. Toggle here too.
   overlay.querySelector('#lib-info-btn').onclick = () => window.__libInfo(!state.showInfo);
   function toggleExpandedView(force) {
+    closeContextMenu();
     const goingFull = force !== undefined ? force : !state.expanded_view;
     const leavingGallery = state.open && state.expanded_view && !goingFull;
     const enteringGallery = state.open && goingFull && !state.expanded_view;
@@ -12555,16 +12645,21 @@
       // --dock-w-user lives on <body>: chromasmith-22.html resolves --dock-w on body, so a value
       // set on .fx-layout never reached the grid track (strip 188px wide, track 120px).
       const fxLayoutEl = document.body;
+      // Not carried: a hidden strip (its width is not on screen) and a strip the user made narrower
+      // than a readable sidebar. Both used to leave the Library sidebar at 150px with every label
+      // cut off ("All Pho…"), again after each photo opened; each side keeps its own width instead.
+      const readable = 200, stripHidden = document.body.classList.contains('lib-dock-collapsed');
       if (goingFull) {
         const dockW = fxLayoutEl ? parseInt(getComputedStyle(fxLayoutEl).getPropertyValue('--dock-w-user'), 10) : NaN;
-        if (dockW) {
-          const w = Math.max(150, Math.min(420, dockW));
+        if (dockW >= readable && !stripHidden) {
+          const w = Math.min(420, dockW);
           overlay.style.setProperty('--lib-side-w', w + 'px');
           localStorage.setItem('chromasmith_lib_side_w', w);
         }
       } else {
         const sideW = parseInt(getComputedStyle(overlay).getPropertyValue('--lib-side-w'), 10);
-        if (fxLayoutEl && sideW) {
+        const ownW = parseInt(getComputedStyle(fxLayoutEl).getPropertyValue('--dock-w-user'), 10);
+        if (sideW && !stripHidden && !(ownW < readable)) {
           const w = Math.max(90, Math.min(420, sideW));
           fxLayoutEl.style.setProperty('--dock-w-user', w + 'px');
           localStorage.setItem('chromasmith_lib_dock_w', w);
@@ -13070,6 +13165,9 @@
   document.addEventListener('keyup', (e) => { if (e.key === '\\' && quicklook.active) qlShowOriginal(false); });
   function isNativeActivationTarget(target) {
     const el = target && target.nodeType === 1 ? target : (target && target.parentElement);
+    // A photo card is role="button" for assistive tech and takes focus on click, but Space (Quick
+    // Look) and Enter (open) on it are the Library's own keys, not a button press.
+    if (el && el.matches && el.matches('.lib-card')) return false;
     return !!(el && el.closest && el.closest(
       'button,a[href],input,textarea,select,summary,label,[contenteditable="true"],[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="tab"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]'
     ));
@@ -14736,16 +14834,27 @@
     return invoke('catalog_people').then((nodes) => { peopleList = nodes || []; renderCollections(); }).catch(() => {});
   }
 
+  // Several things ask for this at once around a launch (boot, quick index, scan, indexing phases):
+  // it used to run every query 5-7 times over. One pass at a time; requests that arrive during a
+  // pass share ONE follow-up pass, so the numbers always end up current.
+  let _countsPass = null, _countsAgain = false;
   function refreshCatalogCounts() {
     catalogAutoTagBackfill(); // once per session; runs even with no folder scan / paused indexing
-    invoke('catalog_counts').then((counts) => { catalogCounts = counts; renderCollections(); }).catch(() => {});
-    invoke('catalog_date_counts').then((counts) => { dateCounts = counts; renderCollections(); }).catch(() => {});
-    invoke('catalog_volumes').then((vols) => { catalogVolumes = vols || []; renderCollections(); }).catch(() => {});
-    invoke('catalog_keywords').then((nodes) => { keywordTree = nodes || []; renderCollections(); }).catch(() => {});
-    refreshSmartAlbums();
-    refreshPlaces();
-    refreshPeople();
-    refreshCacheUsage();
+    if (_countsPass) { _countsAgain = true; return; }
+    refreshCacheUsage(); // not part of the pass: its first-ever call measures the disk
+    const slow = new Promise((r) => setTimeout(r, 20000)); // a stuck query must not end refreshing for good
+    _countsPass = Promise.race([slow, Promise.allSettled([
+      invoke('catalog_counts').then((counts) => { catalogCounts = counts; renderCollections(); }),
+      invoke('catalog_date_counts').then((counts) => { dateCounts = counts; renderCollections(); }),
+      invoke('catalog_volumes').then((vols) => { catalogVolumes = vols || []; renderCollections(); }),
+      invoke('catalog_keywords').then((nodes) => { keywordTree = nodes || []; renderCollections(); }),
+      refreshSmartAlbums(),
+      refreshPlaces(),
+      refreshPeople(),
+    ])]).then(() => {
+      _countsPass = null;
+      if (_countsAgain) { _countsAgain = false; setTimeout(refreshCatalogCounts, 300); }
+    });
   }
 
   /// Manual, on-demand — same posture as "Verify library…": face detection/embedding AND CLIP
@@ -14823,9 +14932,9 @@
   }
 
   let placeList = []; // [{place, count}] from catalog_places — refreshed with the keyword tree
-  function refreshPlaces() { invoke('catalog_places').then((p) => { placeList = p || []; }).catch(() => {}); refreshAutoTags(); }
+  function refreshPlaces() { return Promise.all([invoke('catalog_places').then((p) => { placeList = p || []; }).catch(() => {}), refreshAutoTags()]); }
   let autoTagList = []; // [{term, count}] from catalog_auto_tag_counts
-  function refreshAutoTags() { invoke('catalog_auto_tag_counts').then((t) => { autoTagList = t || []; }).catch(() => {}); }
+  function refreshAutoTags() { return invoke('catalog_auto_tag_counts').then((t) => { autoTagList = t || []; }).catch(() => {}); }
 
   /// Suggestions under the search box: places (with photo counts) and keywords whose name
   /// contains the typed text. Picking one runs the full search for it.
@@ -14960,7 +15069,7 @@
   const CACHE_WARN_PCT = 90;
   let _cacheWarnShown = false;
   function refreshCacheUsage() {
-    invoke('cache_usage').then((u) => {
+    return invoke('cache_usage').then((u) => {
       cacheUsage = u;
       renderCollections();
       if (!_cacheWarnShown && u.budget_bytes > 0) {
@@ -16100,23 +16209,7 @@
         await refreshPeople();
       }]]),
     ];
-    const menu = document.createElement('div');
-    menu.style.cssText = 'position:fixed;z-index:9999;background:var(--sur2);border:1px solid var(--bdr);'
-      + 'border-radius:7px;padding:4px;min-width:180px;box-shadow:none;font-size:12px';
-    items.forEach(([label, fn]) => {
-      const it = document.createElement('div');
-      it.textContent = label;
-      it.style.cssText = 'padding:7px 10px;border-radius:5px;cursor:pointer';
-      it.onmouseenter = () => { it.style.background = 'var(--row-hover, rgba(128,128,128,.18))'; };
-      it.onmouseleave = () => { it.style.background = ''; };
-      it.onclick = () => { menu.remove(); fn(); };
-      menu.appendChild(it);
-    });
-    document.body.appendChild(menu);
-    menu.style.left = Math.min(e.clientX, window.innerWidth - 200) + 'px';
-    menu.style.top = Math.min(e.clientY, window.innerHeight - 90) + 'px';
-    const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', close); } };
-    setTimeout(() => document.addEventListener('mousedown', close), 0);
+    popMenu(e.clientX, e.clientY, items);
   }
 
   // "Needs review" only appears once something is actually flagged — an empty row promising
@@ -16385,7 +16478,7 @@
     if (LIBTEST || _autoTagBackfillDone) return;
     _autoTagBackfillDone = true;
     invoke('catalog_auto_tag')
-      .then(() => { refreshAutoTags(); refreshCatalogCounts(); if (state.showInfo) { state.clipTags.clear(); renderInfoPanel(); } })
+      .then(() => { refreshCatalogCounts(); if (state.showInfo) { state.clipTags.clear(); renderInfoPanel(); } })
       .catch((e) => console.error('auto-tag backfill', e));
   }
   async function catalogRunBackgroundPhases(recovery = null, jobId = null) {
@@ -16460,7 +16553,7 @@
       embed: () => invoke('catalog_embed_faces', {}),
       cluster: () => invoke('catalog_cluster_faces').then(() => refreshPeople()),
       clip: () => invoke('catalog_clip_embed', {}).then(() => { refreshCatalogCounts(); }),
-      autotag: () => invoke('catalog_auto_tag').then(() => { refreshAutoTags(); refreshCatalogCounts(); if (state.showInfo) { state.clipTags.clear(); renderInfoPanel(); } }),
+      autotag: () => invoke('catalog_auto_tag').then(() => { refreshCatalogCounts(); if (state.showInfo) { state.clipTags.clear(); renderInfoPanel(); } }),
       pets: async () => { for (let i = 0; i < 6 && !_bgStopped && !bgPaused(); i++) { const r = await invoke('catalog_pets_scan', {}); refreshCatalogCounts(); if (!r || !r.scanned) break; } refreshPeople(); }
     };
     const phases = catalogRecoveryExecutionPlan(false, recovery);
@@ -18477,22 +18570,8 @@
     lrThumbPump(cards);
   }
   function buildCloudMenu(x, y, assets) {
-    closeContextMenu();
     const n = assets.length;
-    ctxMenu = document.createElement('div');
-    ctxMenu.style.cssText = 'position:fixed;z-index:9999;background:var(--glass-bg);-webkit-backdrop-filter:blur(20px) saturate(1.4);backdrop-filter:blur(20px) saturate(1.4);border:1px solid var(--bdr);border-radius:8px;padding:4px;font-size:12px;color:var(--txt);font-family:var(--sans);min-width:180px;box-shadow:var(--lift-2)';
-    const item = (label, fn) => {
-      const el = document.createElement('div');
-      el.textContent = label;
-      el.style.cssText = 'padding:7px 10px;border-radius:5px;cursor:pointer';
-      el.onmouseenter = () => { el.style.background = 'var(--row-hover, rgba(128,128,128,.18))'; };
-      el.onmouseleave = () => { el.style.background = ''; };
-      el.onclick = async (ev) => { ev.stopPropagation(); closeContextMenu(); await fn(); };
-      ctxMenu.appendChild(el);
-    };
-    item(`Import ${n > 1 ? n + ' photos' : 'photo'}`, () => lrImportAssets(assets));
-    ctxMenu.style.left = x + 'px'; ctxMenu.style.top = y + 'px';
-    document.body.appendChild(ctxMenu);
+    popMenu(x, y, [[`Import ${n > 1 ? n + ' photos' : 'photo'}`, () => lrImportAssets(assets)]]);
   }
   window.addEventListener('lr-cloud-state', () => { if (!window.lrCloud || !window.lrCloud.connected()) { lrState.albums = null; lrState.album = null; } renderCollections(); });
   // Background full-size upgrade indicator (chromasmith-22.html's lrUpgradeToFullsize
@@ -18716,23 +18795,7 @@
         await refreshAlbums();
       }],
     ];
-    const menu = document.createElement('div');
-    menu.style.cssText = 'position:fixed;z-index:9999;background:var(--sur2);border:1px solid var(--bdr);'
-      + 'border-radius:7px;padding:4px;min-width:180px;box-shadow:none;font-size:12px';
-    items.forEach(([label, fn]) => {
-      const it = document.createElement('div');
-      it.textContent = label;
-      it.style.cssText = 'padding:7px 10px;border-radius:5px;cursor:pointer';
-      it.onmouseenter = () => { it.style.background = 'var(--row-hover, rgba(128,128,128,.18))'; };
-      it.onmouseleave = () => { it.style.background = ''; };
-      it.onclick = () => { menu.remove(); fn(); };
-      menu.appendChild(it);
-    });
-    document.body.appendChild(menu);
-    menu.style.left = Math.min(e.clientX, window.innerWidth - 200) + 'px';
-    menu.style.top = Math.min(e.clientY, window.innerHeight - 90) + 'px';
-    const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', close); } };
-    setTimeout(() => document.addEventListener('mousedown', close), 0);
+    popMenu(e.clientX, e.clientY, items);
   }
 
   /// Offline thumbnails split per-root once there's more than one root catalogued — a user
@@ -18790,29 +18853,7 @@
       catch (err) { toast(humanizeErr('clear the decode cache', err), 'err'); }
     }]);
 
-    const menu = document.createElement('div');
-    // HANDOVER §3.7: this popover had no class, id or role — invisible to assistive tech and
-    // unreachable by keyboard. The confirmModal each item already goes through is fine; this is
-    // just addressability for the trigger itself.
-    menu.setAttribute('role', 'menu');
-    menu.style.cssText = 'position:fixed;z-index:9999;background:var(--sur2);border:1px solid var(--bdr);'
-      + 'border-radius:7px;padding:4px;min-width:220px;max-width:320px;box-shadow:none;font-size:12px';
-    items.forEach(([label, fn]) => {
-      const it = document.createElement('div');
-      it.textContent = label;
-      it.setAttribute('role', 'menuitem');
-      it.tabIndex = 0;
-      it.style.cssText = 'padding:7px 10px;border-radius:5px;cursor:pointer';
-      it.onmouseenter = () => { it.style.background = 'var(--row-hover, rgba(128,128,128,.18))'; };
-      it.onmouseleave = () => { it.style.background = ''; };
-      it.onclick = () => { menu.remove(); fn(); };
-      menu.appendChild(it);
-    });
-    document.body.appendChild(menu);
-    menu.style.left = x + 'px';
-    menu.style.top = y + 'px';
-    const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', close); } };
-    setTimeout(() => document.addEventListener('mousedown', close), 0);
+    popMenu(x, y, items);
   }
 
   function renderCollections() {

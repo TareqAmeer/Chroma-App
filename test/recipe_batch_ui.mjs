@@ -61,7 +61,7 @@ try {
     return Object.fromEntries(initial);
   }, { paths, untouchedPath });
   await cards.nth(1).click({ button: 'right' });
-  await page.getByText('Edit (3)', { exact: true }).hover();
+  await page.getByText('Edits (3)', { exact: true }).hover();
   await page.getByText('Paste edit (selective)…', { exact: true }).click();
   await page.locator('#paste-confirm').waitFor();
   for (const checkbox of await page.locator('.paste-cat-cb').all()) await checkbox.uncheck();
@@ -81,7 +81,7 @@ try {
   await targetReview.waitFor({ state: 'detached' });
   assert.equal(await page.evaluate(() => (window.__libtestRecipeBatchCalls || []).filter(call => call.command === 'recipe_batch_create').length), 0, 'cancelling target review must not create a journal');
   await cards.nth(1).click({ button: 'right' });
-  await page.getByText('Edit (3)', { exact: true }).hover();
+  await page.getByText('Edits (3)', { exact: true }).hover();
   await page.getByText('Paste edit (selective)…', { exact: true }).click();
   await page.locator('#paste-confirm').waitFor();
   for (const checkbox of await page.locator('.paste-cat-cb').all()) await checkbox.uncheck();

@@ -55,14 +55,61 @@ pub fn find_sidecar(photo_path: &Path) -> Option<PathBuf> {
     if upper.exists() {
         return Some(upper);
     }
-    let stem = photo_path.file_stem()?.to_string_lossy().to_lowercase();
     let dir = photo_path.parent()?;
+    // On a case-insensitive volume the two checks above already matched every spelling, so "not
+    // there" is final. Without this, each photo that has no sidecar (most of them) listed its whole
+    // folder: opening a 2,000-photo folder on the exFAT library drive listed it 2,000 times.
+    if case_insensitive_dir(dir) {
+        return None;
+    }
+    let stem = photo_path.file_stem()?.to_string_lossy().to_lowercase();
     std::fs::read_dir(dir).ok()?.flatten().find_map(|e| {
         let p = e.path();
         let ext_ok = p.extension().and_then(|x| x.to_str()).map(|x| x.eq_ignore_ascii_case("xmp")).unwrap_or(false);
         let stem_ok = p.file_stem().map(|s| s.to_string_lossy().to_lowercase() == stem).unwrap_or(false);
         (ext_ok && stem_ok).then_some(p)
     })
+}
+
+/// True only when the OS says names in `dir` match regardless of case. Unknown counts as
+/// case-sensitive, which keeps the thorough (listing) lookup.
+#[cfg(target_os = "macos")]
+fn case_insensitive_dir(dir: &Path) -> bool {
+    use std::os::unix::ffi::OsStrExt;
+    let Ok(c) = std::ffi::CString::new(dir.as_os_str().as_bytes()) else { return false };
+    // SAFETY: `c` is a valid NUL-terminated path for the duration of the call.
+    unsafe { libc::pathconf(c.as_ptr(), libc::_PC_CASE_SENSITIVE) == 0 }
+}
+#[cfg(not(target_os = "macos"))]
+fn case_insensitive_dir(_dir: &Path) -> bool {
+    false
+}
+
+/// One read_dir: lowercase photo stem -> its sidecar. An exact ".xmp" wins over other spellings,
+/// the same order `find_sidecar` uses. None when the folder can't be listed.
+pub fn sidecar_index_for_dir(dir: &Path) -> Option<HashMap<String, Vec<PathBuf>>> {
+    let mut out: HashMap<String, Vec<PathBuf>> = HashMap::new();
+    for e in std::fs::read_dir(dir).ok()? {
+        let p = e.ok()?.path();
+        if p.extension().and_then(|x| x.to_str()).is_some_and(|x| x.eq_ignore_ascii_case("xmp")) {
+            if let Some(stem) = p.file_stem() {
+                out.entry(stem.to_string_lossy().to_lowercase()).or_default().push(p);
+            }
+        }
+    }
+    Some(out)
+}
+
+/// `find_sidecar` answered from a folder listing instead of the filesystem.
+pub fn find_sidecar_in(index: &HashMap<String, Vec<PathBuf>>, photo_path: &Path) -> Option<PathBuf> {
+    let stem = photo_path.file_stem()?.to_string_lossy();
+    let Some(hits) = index.get(&stem.to_lowercase()) else {
+        // Accented names can be listed in a different Unicode form than the one asked for; only the
+        // filesystem can match those, so never answer "no edits" from the listing alone.
+        return if stem.is_ascii() { None } else { find_sidecar(photo_path) };
+    };
+    let (exact, upper) = (photo_path.with_extension("xmp"), photo_path.with_extension("XMP"));
+    hits.iter().find(|p| **p == exact).or_else(|| hits.iter().find(|p| **p == upper)).or_else(|| hits.first()).cloned()
 }
 
 /// Sidecar path to read: the existing one in any case, else the lowercase default.
@@ -139,6 +186,20 @@ mod tests {
         assert!(p.exists());
         // no sidecar -> lowercase default for writes
         assert_eq!(sidecar_path_for(&d.join("Bar.RW2")), d.join("Bar.xmp"));
+    }
+    #[test]
+    fn folder_index_agrees_with_the_per_photo_lookup() {
+        let d = tmp("scidx");
+        for f in ["a.RW2", "a.xmp", "B.RW2", "b.XMP", "C.jpg", "Été.RW2", "Été.xmp", "note.txt"] {
+            std::fs::write(d.join(f), f.as_bytes()).unwrap();
+        }
+        let idx = sidecar_index_for_dir(&d).unwrap();
+        for f in ["a.RW2", "B.RW2", "C.jpg", "Été.RW2", "gone.RW2"] {
+            let read = |p: Option<PathBuf>| p.and_then(|p| std::fs::read(p).ok());
+            let p = d.join(f);
+            assert_eq!(read(find_sidecar_in(&idx, &p)), read(find_sidecar(&p)), "{f}");
+        }
+        assert!(sidecar_index_for_dir(&d.join("missing")).is_none());
     }
     #[test]
     fn merge_collapses_case_duplicate_keys() {

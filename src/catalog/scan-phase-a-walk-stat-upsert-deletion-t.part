@@ -249,6 +249,7 @@ pub(crate) fn test_state_for(db_path: &Path) -> CatalogState {
     CatalogState {
         conn: Mutex::new(open_and_migrate(db_path).unwrap()),
         read_conn: Mutex::new(open_and_migrate(db_path).unwrap()),
+        grid_conn: Mutex::new(open_and_migrate(db_path).unwrap()),
         cancel: AtomicBool::new(false),
         hq_offline_active: AtomicBool::new(false),
         ai_worker: Mutex::new(None),

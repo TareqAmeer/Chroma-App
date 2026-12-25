@@ -34,13 +34,24 @@
       .sort((a, b) => Math.abs(a[1] - at) - Math.abs(b[1] - at) || a[1] - b[1])
       .slice(0, AUTO_PREVIEW_MAX).map(([p]) => p);
   }
+  // Drops the photos that are already prepared with one native call; the build loop asks per photo.
+  async function autoPreviewUnprepared(paths) {
+    if (!paths.length) return paths;
+    try {
+      const byPath = new Map(state.entries.map((e) => [e.path, e]));
+      await getSidecarsBatch(paths);
+      const keys = await Promise.all(paths.map((p) => rawCacheSettings(p, 'review')));
+      const ready = await invoke('display_proxies_ready', { items: paths.map((p, i) => { const e = byPath.get(p) || {}; return [p, keys[i].recipeKey, e.mtime || 0, e.size || 0]; }) });
+      return paths.filter((p, i) => { if (ready[i]) _autoPrevDone.add(p); return !ready[i]; });
+    } catch (_) { return paths; }
+  }
   async function autoPreviewTick() {
     if (_autoPrevRunning || !autoPreviewsEnabled() || !state.open || state.source === 'lr') return;
     if (autoPreviewUserBusy()) return;
     _autoPrevRunning = true;
     let built = 0;
     try {
-      for (const next of autoPreviewCandidates()) {
+      for (const next of await autoPreviewUnprepared(autoPreviewCandidates())) {
         if (autoPreviewUserBusy() || !state.open) break;
         try {
           await queueRawReview(next, () => cacheOneRaw(next, 'review', null, { background: true }), 'auto-prep');

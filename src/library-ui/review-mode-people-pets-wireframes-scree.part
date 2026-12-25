@@ -423,23 +423,7 @@
         await refreshPeople();
       }]]),
     ];
-    const menu = document.createElement('div');
-    menu.style.cssText = 'position:fixed;z-index:9999;background:var(--sur2);border:1px solid var(--bdr);'
-      + 'border-radius:7px;padding:4px;min-width:180px;box-shadow:none;font-size:12px';
-    items.forEach(([label, fn]) => {
-      const it = document.createElement('div');
-      it.textContent = label;
-      it.style.cssText = 'padding:7px 10px;border-radius:5px;cursor:pointer';
-      it.onmouseenter = () => { it.style.background = 'var(--row-hover, rgba(128,128,128,.18))'; };
-      it.onmouseleave = () => { it.style.background = ''; };
-      it.onclick = () => { menu.remove(); fn(); };
-      menu.appendChild(it);
-    });
-    document.body.appendChild(menu);
-    menu.style.left = Math.min(e.clientX, window.innerWidth - 200) + 'px';
-    menu.style.top = Math.min(e.clientY, window.innerHeight - 90) + 'px';
-    const close = (ev) => { if (!menu.contains(ev.target)) { menu.remove(); document.removeEventListener('mousedown', close); } };
-    setTimeout(() => document.addEventListener('mousedown', close), 0);
+    popMenu(e.clientX, e.clientY, items);
   }
 
   // "Needs review" only appears once something is actually flagged — an empty row promising
@@ -708,7 +692,7 @@
     if (LIBTEST || _autoTagBackfillDone) return;
     _autoTagBackfillDone = true;
     invoke('catalog_auto_tag')
-      .then(() => { refreshAutoTags(); refreshCatalogCounts(); if (state.showInfo) { state.clipTags.clear(); renderInfoPanel(); } })
+      .then(() => { refreshCatalogCounts(); if (state.showInfo) { state.clipTags.clear(); renderInfoPanel(); } })
       .catch((e) => console.error('auto-tag backfill', e));
   }
   async function catalogRunBackgroundPhases(recovery = null, jobId = null) {
@@ -783,7 +767,7 @@
       embed: () => invoke('catalog_embed_faces', {}),
       cluster: () => invoke('catalog_cluster_faces').then(() => refreshPeople()),
       clip: () => invoke('catalog_clip_embed', {}).then(() => { refreshCatalogCounts(); }),
-      autotag: () => invoke('catalog_auto_tag').then(() => { refreshAutoTags(); refreshCatalogCounts(); if (state.showInfo) { state.clipTags.clear(); renderInfoPanel(); } }),
+      autotag: () => invoke('catalog_auto_tag').then(() => { refreshCatalogCounts(); if (state.showInfo) { state.clipTags.clear(); renderInfoPanel(); } }),
       pets: async () => { for (let i = 0; i < 6 && !_bgStopped && !bgPaused(); i++) { const r = await invoke('catalog_pets_scan', {}); refreshCatalogCounts(); if (!r || !r.scanned) break; } refreshPeople(); }
     };
     const phases = catalogRecoveryExecutionPlan(false, recovery);

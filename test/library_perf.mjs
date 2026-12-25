@@ -86,6 +86,28 @@ for (const n of [200,1000,5000]) {
   if(n===5000&&r.cards>200)failures.push(`n=5000 mounted ${r.cards} cards — virtualisation not active`);
   await p.close();
 }
+// Regression: with the filmstrip hidden the grid has no width, every card reads offsetTop 0, and the
+// window was computed from "one endless row": opening one photo mounted the whole folder (4,000 cards,
+// 73k nodes) and froze the desktop app for over a minute.
+{
+  const p=await b.newPage({viewport:{width:1440,height:900}});
+  await p.addInitScript(()=>localStorage.setItem('chromasmith_lib_dock_collapsed','1'));
+  await p.goto(`http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&deskx=1&libn=4000`,{waitUntil:'domcontentloaded',timeout:120000});
+  await p.waitForFunction(()=>document.querySelectorAll('#lib-grid .lib-card[data-path]').length>20,null,{timeout:60000});
+  const count=()=>p.evaluate(()=>({cards:document.querySelectorAll('#lib-grid .lib-card').length,width:document.getElementById('lib-grid').clientWidth,
+    range:window.__libState().range}));
+  await p.locator('#lib-grid .lib-card .lib-thumb-wrap').nth(2).evaluate(el=>el.dispatchEvent(new MouseEvent('dblclick',{bubbles:true})));
+  await p.waitForFunction(()=>document.getElementById('lib-grid').clientWidth===0,null,{timeout:20000}).catch(()=>{});
+  await p.waitForTimeout(2500);
+  const hidden=await count();
+  await p.evaluate(()=>document.getElementById('lib-dock-reopen').click());
+  await p.waitForTimeout(1500);
+  const shown=await count();
+  const ok=hidden.width===0&&hidden.cards>0&&hidden.cards<=200&&shown.width>0&&shown.cards>0&&shown.cards<=200;
+  console.log(`photo opened with the filmstrip hidden: ${hidden.cards} cards mounted (grid width ${hidden.width}), ${shown.cards} after showing it  ${ok?'PASS':'FAIL'}`);
+  if(!ok)failures.push(`hidden filmstrip mounted ${JSON.stringify(hidden)}, then ${JSON.stringify(shown)}`);
+  await p.close();
+}
 // Correctness: the SWAR popcount must agree with the original BigInt hamming exactly.
 {
   const p=await b.newPage();

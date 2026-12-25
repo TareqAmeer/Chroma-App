@@ -231,11 +231,28 @@ fn on_interactive_pool<R: Send>(f: impl FnOnce() -> R + Send) -> R {
 static PREFETCH_POOL: std::sync::OnceLock<Option<rayon::ThreadPool>> = std::sync::OnceLock::new();
 
 fn on_prefetch_pool<R: Send>(f: impl FnOnce() -> R + Send) -> R {
-    let pool = PREFETCH_POOL.get_or_init(|| {
-        let threads = std::env::var("CS_PREFETCH_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(2usize).max(1);
+    let threads = std::env::var("CS_PREFETCH_THREADS").ok().and_then(|v| v.parse().ok()).unwrap_or(2usize).max(1);
+    on_utility_pool(&PREFETCH_POOL, "cs-export-prefetch", threads, f)
+}
+
+/// Idle preview building (cache_raw_decode background=true): under half the cores. It starts after
+/// 2.5 s without input and one photo cannot be interrupted, so on the global pool (6 of 8 threads,
+/// ~490% CPU) whatever the user did next shared the machine with it for up to 3 s: Library fling
+/// frames went from ~35 ms to ~110 ms.
+static PREVIEW_POOL: std::sync::OnceLock<Option<rayon::ThreadPool>> = std::sync::OnceLock::new();
+
+fn on_preview_pool<R: Send>(f: impl FnOnce() -> R + Send) -> R {
+    let cores = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
+    on_utility_pool(&PREVIEW_POOL, "cs-preview", (cores / 2).saturating_sub(1).max(2), f)
+}
+
+fn on_utility_pool<R: Send>(
+    slot: &std::sync::OnceLock<Option<rayon::ThreadPool>>, name: &'static str, threads: usize, f: impl FnOnce() -> R + Send,
+) -> R {
+    let pool = slot.get_or_init(|| {
         rayon::ThreadPoolBuilder::new()
             .num_threads(threads)
-            .thread_name(|i| format!("cs-export-prefetch-{i}"))
+            .thread_name(move |i| format!("{name}-{i}"))
             .start_handler(|_| {
                 #[cfg(target_os = "macos")]
                 unsafe {
@@ -665,9 +682,11 @@ static SAM2_EMBED: Mutex<Option<Sam2EmbedCache>> = Mutex::new(None);
 /// Same contract as sam_encode, backed by SAM 2.1 instead of EdgeSAM — see sam.rs's
 /// sam2_encode/sam2_decode_points doc comments for why these need their own cache slot (3 cached
 /// tensors instead of 1, different preprocessing).
-/// Loads the SAM 2.1 models ahead of the first encode (Masks panel open) — see sam::warm_sam2.
+/// Loads the EdgeSAM then SAM 2.1 models ahead of the first encode (Masks panel open) — see
+/// sam::warm / sam::warm_sam2.
 #[tauri::command(async)]
 fn sam2_warm() -> Result<(), String> {
+    sam::warm();
     sam::warm_sam2()
 }
 
@@ -1703,21 +1722,42 @@ fn cache_raw_decode(
     background: Option<bool>,
 ) -> Result<String, String> {
     let display_only = display_only.unwrap_or(false);
+    let background = background.unwrap_or(false);
+    if background {
+        // Idle prep yields to a running High-tier NR pass (see HEAVY_NR_ACTIVE); bounded so it
+        // can never stall forever.
+        wait_for_heavy_nr_idle(std::time::Duration::from_secs(600));
+    }
+    let run = || cache_raw_decode_run(
+        path, recipe_key, mode, lut_key, raw_nr, auto_lens, demosaic_algo, lens_override, lens_override_focal, display_only, background,
+    );
+    if background { on_preview_pool(run) } else { run() }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn cache_raw_decode_run(
+    path: String,
+    recipe_key: String,
+    mode: String,
+    lut_key: String,
+    raw_nr: String,
+    auto_lens: bool,
+    demosaic_algo: String,
+    lens_override: String,
+    lens_override_focal: f64,
+    display_only: bool,
+    background: bool,
+) -> Result<String, String> {
     // Idle background preview building (Library auto-prep) is NOT user-waiting: on the
     // user-initiated interactive pool it took every core at the same QoS as the editor open the
-    // user clicks next, so a click landing mid-build had its own decode slowed. Keep it on the
-    // global utility pool; explicit Review/Quick Look prep still gets the interactive pool.
-    let foreground = display_only && !background.unwrap_or(false);
+    // user clicks next, so a click landing mid-build had its own decode slowed. It runs on its own
+    // small pool (on_preview_pool); explicit Review/Quick Look prep still gets the interactive pool.
+    let foreground = display_only && !background;
     let file_name = Path::new(&path)
         .file_name()
         .and_then(|v| v.to_str())
         .unwrap_or("?")
         .to_string();
-    if background.unwrap_or(false) {
-        // Idle prep yields to a running High-tier NR pass (see HEAVY_NR_ACTIVE); bounded so it
-        // can never stall forever.
-        wait_for_heavy_nr_idle(std::time::Duration::from_secs(600));
-    }
     let _raw_diag = diag::raw_op(format!("cache_raw_decode file={file_name}"));
     let mut stage_t = std::time::Instant::now();
     let ext = Path::new(&path)
@@ -2474,7 +2514,7 @@ fn download_url_native(
     }
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, Clone, PartialEq, Debug)]
 struct CameraIdent {
     make: String,
     model: String,
@@ -2507,8 +2547,62 @@ fn peek_raw_camera(request: tauri::ipc::Request) -> Result<CameraIdent, String> 
 /// whole RAW into the WebView and straight back just to read its EXIF.
 #[tauri::command(async)]
 fn peek_raw_camera_path(path: String) -> Result<CameraIdent, String> {
+    let mut f = std::fs::File::open(&path).map_err(|e| format!("read {path}: {e}"))?;
+    if let Some(ident) = peek_raw_camera_head(&mut f, &path) {
+        return Ok(ident);
+    }
     let bytes = std::fs::read(&path).map_err(|e| format!("read {path}: {e}"))?;
     peek_raw_camera_bytes(&bytes)
+}
+
+/// The same answer from the start of the file: the EXIF block sits there, and reading a whole
+/// 25-50 MB RAW for a camera name made the idle preview builder pull ~20 GB off the drive after
+/// every launch. Only trusted when complete: anything missing (a lens, a Panasonic photo style, a
+/// format not checked against whole-file reads) returns None and the caller reads the whole file.
+fn peek_raw_camera_head(f: &mut std::fs::File, path: &str) -> Option<CameraIdent> {
+    use std::io::Read;
+    let ext = Path::new(path).extension()?.to_str()?.to_ascii_lowercase();
+    if !matches!(ext.as_str(), "rw2" | "arw") {
+        return None;
+    }
+    let mut buf = Vec::with_capacity(PEEK_HEAD_BYTES as usize);
+    f.take(PEEK_HEAD_BYTES).read_to_end(&mut buf).ok()?;
+    let ident = peek_raw_camera_bytes(&buf).ok()?;
+    let panasonic = ident.make.eq_ignore_ascii_case("panasonic");
+    // Sony Cyber-shot (DSC-) bodies have a fixed lens and never name one.
+    let lens_known = !ident.lens.is_empty() || ident.model.starts_with("DSC-");
+    (!ident.make.is_empty() && !ident.model.is_empty() && lens_known && (!panasonic || ident.photo_style.is_some())).then_some(ident)
+}
+const PEEK_HEAD_BYTES: u64 = 1024 * 1024;
+
+#[cfg(test)]
+mod peek_head_tests {
+    use super::*;
+    /// CS_PEEK_FILES = a text file listing real RAW paths, one per line.
+    /// cargo test peek_head -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn head_peek_matches_whole_file_peek() {
+        let list = std::fs::read_to_string(std::env::var("CS_PEEK_FILES").unwrap()).unwrap();
+        for p in list.lines() {
+            let t = std::time::Instant::now();
+            let mut f = std::fs::File::open(p).unwrap();
+            let head = peek_raw_camera_head(&mut f, p);
+            let head_ms = t.elapsed().as_millis();
+            let t = std::time::Instant::now();
+            let bytes = std::fs::read(p).unwrap();
+            let full = peek_raw_camera_bytes(&bytes);
+            println!("head {head_ms}ms full {}ms used_head={} {} {:?}", t.elapsed().as_millis(), head.is_some(), Path::new(p).file_name().unwrap().to_string_lossy(), full);
+            for n in [64, 128, 256, 512, 1024, 2048, 4096, 8192] {
+                let r = peek_raw_camera_bytes(&bytes[..bytes.len().min(n * 1024)]);
+                print!("  {n}K={}", if r == full { "same" } else if r.is_err() { "err" } else { "DIFF" });
+            }
+            println!();
+            if let (Some(h), Ok(full)) = (head, full) {
+                assert_eq!(h, full, "{p}");
+            }
+        }
+    }
 }
 
 fn peek_raw_camera_bytes(bytes: &[u8]) -> Result<CameraIdent, String> {
@@ -3877,6 +3971,7 @@ fn main() {
             library::get_hdr_companion,
             library::get_display_decode_cache,
             library::get_display_decode_cache_path,
+            library::display_proxies_ready,
             library::get_lr_thumb,
             library::save_lr_thumb,
             sam_encode,
@@ -4462,18 +4557,8 @@ fn main() {
             };
             sam::set_sam2_model_paths(resolve_vendor("vendor/sam2/encoder.onnx"), resolve_vendor("vendor/sam2/decoder.onnx"));
 
-            // Warm the EdgeSAM sessions shortly after launch so the first AI mask click skips the
-            // cold start. ONE one-shot thread at background QoS (not per-item work), delayed so it
-            // never competes with boot/grid; one model at a time. CoreML stays off (sam.rs).
-            if std::env::var_os("CS_NO_AI_WARM").is_none() {
-                let _ = std::thread::Builder::new().name("cs-ai-warm".into()).spawn(|| {
-                    std::thread::sleep(std::time::Duration::from_secs(4));
-                    bgwork::mark_current_thread_background();
-                    let t = std::time::Instant::now();
-                    sam::warm();
-                    diag::log("info", format!("ai_warm edgesam ready in {}ms", t.elapsed().as_millis()));
-                });
-            }
+            // The AI-mask models are NOT loaded here: opening the Masks panel warms them
+            // (sam2_warm), so a launch that never masks doesn't pay their load time and memory.
 
             // Face-feature auto-exclusion (ROADMAP item 16) — same bundled-resource-with-
             // dev-fallback pattern as the SAM2 models above.

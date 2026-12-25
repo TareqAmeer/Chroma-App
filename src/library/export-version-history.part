@@ -162,24 +162,36 @@ pub fn list_exported(cat: tauri::State<crate::catalog::CatalogState>) -> Vec<Dir
     out
 }
 
-/// Count only paths that can still produce a Library card. Registry/history records are retained
-/// for recovery when originals move or disconnect, but reporting those stale records in a badge
-/// made the sidebar disagree with the no-filter collection grid.
-fn existing_path_count(paths: impl IntoIterator<Item = String>) -> usize {
-    paths.into_iter().filter(|path| std::fs::metadata(path).is_ok()).count()
-}
-
-/// Counts for every smart collection's sidebar badge. The registries are small user-state lists;
-/// checking their paths keeps the badge aligned with the renderable collection without deleting
-/// a recoverable record.
+/// Counts for every smart collection's sidebar badge: only paths that can still produce a Library
+/// card. Registry/history records are retained for recovery when originals move or disconnect, but
+/// reporting those stale records in a badge made the sidebar disagree with the collection grid.
 #[tauri::command(async)]
 pub fn collection_counts(cat: tauri::State<crate::catalog::CatalogState>) -> std::collections::HashMap<String, usize> {
-    let mut m = std::collections::HashMap::new();
-    for name in ["edited", "favorites", "flagged", "rejected", "recents", "duplicates", "gphotos"] {
-        m.insert(name.to_string(), existing_path_count(in_library(&cat, registry_read(name))));
-    }
-    m.insert("exported".to_string(), existing_path_count(in_library(&cat, export_history_read_all().into_keys().collect())));
-    m
+    let mut lists: Vec<(String, Vec<String>)> = ["edited", "favorites", "flagged", "rejected", "recents", "duplicates", "gphotos"]
+        .iter().map(|name| (name.to_string(), registry_read(name))).collect();
+    lists.push(("exported".to_string(), export_history_read_all().into_keys().collect()));
+    let all: Vec<String> = lists.iter().flat_map(|(_, l)| l.iter().cloned()).collect::<std::collections::HashSet<_>>().into_iter().collect();
+    let (outside, indexed) = cat.read_conn.lock().map(|c| crate::catalog::registry_paths_split(&c, &all)).unwrap_or_default();
+    renderable_counts(lists, &outside, &indexed)
+}
+
+/// A photo the catalog lists as present counts while its drive is connected (checked once per
+/// drive); anything else is looked up on disk. Every path used to be: thousands of round trips to
+/// an external drive at each launch, 3.4 s for 2,500 edited photos.
+fn renderable_counts(
+    lists: Vec<(String, Vec<String>)>, outside: &std::collections::HashSet<String>, indexed: &std::collections::HashMap<String, String>,
+) -> std::collections::HashMap<String, usize> {
+    let mut connected: std::collections::HashMap<&str, bool> = Default::default();
+    lists
+        .into_iter()
+        .map(|(name, paths)| {
+            let n = paths.iter().filter(|p| !outside.contains(*p)).filter(|p| match indexed.get(*p) {
+                Some(root) => *connected.entry(root.as_str()).or_insert_with(|| Path::new(root).is_dir()),
+                None => std::fs::metadata(p).is_ok(),
+            }).count();
+            (name, n)
+        })
+        .collect()
 }
 
 /// Drops registry paths that belong to a removed folder or a temp dir — see

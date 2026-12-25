@@ -3079,6 +3079,17 @@ body.sk2 #lib-overlay #lib-grid:not(.list-view) .lib-card{position:relative}
 body.sk2 #lib-overlay #lib-grid:not(.list-view) .lib-strip-info{position:absolute!important;left:0!important;right:44px!important;bottom:0!important;height:20px;margin:0!important;padding:0!important;display:flex!important;align-items:center;background:none!important}
 body.sk2 #lib-overlay #lib-grid:not(.list-view) .lib-strip-name{font-size:var(--sk-t5)!important;color:var(--k-color-muted)!important;padding:0!important;margin:0!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
 body.sk2 #lib-overlay #lib-grid:not(.list-view) :is(.lib-raw-badge,.lib-video-badge){top:auto!important;bottom:0!important;left:auto!important;right:0!important;height:20px!important;display:flex!important;align-items:center}
+/* The selection marker sits in the same corner: the badge steps aside so both stay readable. */
+body.sk2 #lib-overlay.full #lib-grid:not(.list-view) .lib-card:is(.sel,.multi) .lib-type-r{right:20px}
+/* Compare / Survey: leave the floating selection bar its own strip instead of covering the panes' flags and names. */
+#lib-overlay.full #lib-main:has(#lib-batchbar) :is(#lib-compare,#lib-survey).on{height:calc(100% - 64px);flex:none}
+/* Small windows: the whole title and every filter stay visible. The selection count is already in the bar below. */
+@media(max-width:1200px){
+  body.sk2 #lib-overlay #lib-grid-title .lgt-h{font-size:40px}
+  body.sk2 #lib-overlay .lgt-m{gap:12px}
+  #lib-overlay.full #lib-main:has(#lib-batchbar) #lib-status-sel{display:none}
+  #lib-overlay .lib-filterrow{gap:4px;padding:0 8px}
+}
 /* Switch words keep a 28px tap height. */
 body.sk2 #cs-brand-tog button{min-height:28px}
 body.sk2 .chip-tap>.btn.bgh,body.sk2 .fx-panel .seg>button,body.sk2 #sk2-sub button{min-width:28px!important;text-align:center}

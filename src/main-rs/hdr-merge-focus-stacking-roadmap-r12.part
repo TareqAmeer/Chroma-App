@@ -575,21 +575,42 @@ fn cache_raw_decode(
     background: Option<bool>,
 ) -> Result<String, String> {
     let display_only = display_only.unwrap_or(false);
+    let background = background.unwrap_or(false);
+    if background {
+        // Idle prep yields to a running High-tier NR pass (see HEAVY_NR_ACTIVE); bounded so it
+        // can never stall forever.
+        wait_for_heavy_nr_idle(std::time::Duration::from_secs(600));
+    }
+    let run = || cache_raw_decode_run(
+        path, recipe_key, mode, lut_key, raw_nr, auto_lens, demosaic_algo, lens_override, lens_override_focal, display_only, background,
+    );
+    if background { on_preview_pool(run) } else { run() }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn cache_raw_decode_run(
+    path: String,
+    recipe_key: String,
+    mode: String,
+    lut_key: String,
+    raw_nr: String,
+    auto_lens: bool,
+    demosaic_algo: String,
+    lens_override: String,
+    lens_override_focal: f64,
+    display_only: bool,
+    background: bool,
+) -> Result<String, String> {
     // Idle background preview building (Library auto-prep) is NOT user-waiting: on the
     // user-initiated interactive pool it took every core at the same QoS as the editor open the
-    // user clicks next, so a click landing mid-build had its own decode slowed. Keep it on the
-    // global utility pool; explicit Review/Quick Look prep still gets the interactive pool.
-    let foreground = display_only && !background.unwrap_or(false);
+    // user clicks next, so a click landing mid-build had its own decode slowed. It runs on its own
+    // small pool (on_preview_pool); explicit Review/Quick Look prep still gets the interactive pool.
+    let foreground = display_only && !background;
     let file_name = Path::new(&path)
         .file_name()
         .and_then(|v| v.to_str())
         .unwrap_or("?")
         .to_string();
-    if background.unwrap_or(false) {
-        // Idle prep yields to a running High-tier NR pass (see HEAVY_NR_ACTIVE); bounded so it
-        // can never stall forever.
-        wait_for_heavy_nr_idle(std::time::Duration::from_secs(600));
-    }
     let _raw_diag = diag::raw_op(format!("cache_raw_decode file={file_name}"));
     let mut stage_t = std::time::Instant::now();
     let ext = Path::new(&path)

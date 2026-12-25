@@ -192,26 +192,29 @@ pub fn sync_sidecar_fields_run(conn: &Connection, path: &str, rating: i32, label
 #[tauri::command(async)]
 pub fn catalog_volumes(state: tauri::State<CatalogState>) -> Result<Vec<VolumeRow>, String> {
     // Read-only — the dedicated read connection, so this never waits behind a running scan.
-    let conn = state.read_conn.lock().map_err(|e| e.to_string())?;
-    volumes_run(&conn)
+    let mut rows = volume_rows(&*state.read_conn.lock().map_err(|e| e.to_string())?)?;
+    // Drive checks run with the connection free: a sleeping external disk takes seconds to answer.
+    for v in &mut rows {
+        v.online = v.is_local || Path::new(&v.last_path).is_dir();
+    }
+    Ok(rows)
 }
 
-pub fn volumes_run(conn: &Connection) -> Result<Vec<VolumeRow>, String> {
+fn volume_rows(conn: &Connection) -> Result<Vec<VolumeRow>, String> {
     let mut stmt = conn
         .prepare("SELECT id, uuid, label, last_path, is_local, total_bytes FROM volumes ORDER BY is_local DESC, label")
         .map_err(|e| e.to_string())?;
     let rows = stmt
         .query_map([], |r| {
             let is_local: i64 = r.get(4)?;
-            let last_path: String = r.get(3)?;
             Ok(VolumeRow {
                 id: r.get(0)?,
                 uuid: r.get(1)?,
                 label: r.get(2)?,
-                last_path: last_path.clone(),
+                last_path: r.get(3)?,
                 is_local: is_local != 0,
                 total_bytes: r.get::<_, i64>(5)? as u64,
-                online: is_local != 0 || Path::new(&last_path).is_dir(),
+                online: false,
             })
         })
         .map_err(|e| e.to_string())?;

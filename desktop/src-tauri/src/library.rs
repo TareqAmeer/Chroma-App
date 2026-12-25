@@ -700,10 +700,10 @@ pub fn get_thumbnail_or_offline(path: String, state: tauri::State<crate::catalog
     // live file's mtime still matches what the cached copy was generated against.
     if let Ok(meta) = std::fs::metadata(&path) {
         let live_mtime = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
-        if let Ok(conn) = state.read_conn.lock() {
-            if let Some(bytes) = crate::catalog::offline_thumb_bytes_if_current(&conn, &path, live_mtime) {
-                return Ok(tauri::ipc::Response::new(bytes));
-            }
+        // The lock is held for the lookup only; ten thumbnails can then be read off disk at once.
+        let hit = state.grid_conn.lock().ok().and_then(|conn| crate::catalog::offline_thumb_if_current(&conn, &path, live_mtime));
+        if let Some(bytes) = hit.and_then(|file| std::fs::read(file).ok()) {
+            return Ok(tauri::ipc::Response::new(bytes));
         }
     }
     if let Ok(resp) = get_thumbnail(path.clone()) {
@@ -713,7 +713,7 @@ pub fn get_thumbnail_or_offline(path: String, state: tauri::State<crate::catalog
     // thumbnail (the fallback path this function exists for) blocks for the whole duration of any
     // in-progress scan/embed/cluster/CLIP batch (N3.1: the whole point of the reader/writer split
     // in CatalogState is defeated if a "read" call still takes the writer lock).
-    let conn = state.read_conn.lock().map_err(|e| e.to_string())?;
+    let conn = state.grid_conn.lock().map_err(|e| e.to_string())?;
     match crate::catalog::offline_thumb_bytes(&conn, &path) {
         Some(bytes) => Ok(tauri::ipc::Response::new(bytes)),
         // Distinguish "the file simply isn't on this machine" (a catalog row pointing at another
@@ -730,6 +730,91 @@ fn missing_thumbnail_error(path: &str) -> String {
         format!("file not found on this machine: {path}")
     } else {
         format!("no thumbnail available (online or offline) for {path}")
+    }
+}
+
+#[cfg(test)]
+mod collection_count_tests {
+    use super::*;
+    #[test]
+    fn indexed_photos_count_while_their_drive_is_connected_and_others_only_if_on_disk() {
+        let dir = std::env::temp_dir().join(format!("cs_coll_counts_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let on_disk = dir.join("loose.jpg").to_string_lossy().into_owned();
+        std::fs::write(&on_disk, b"x").unwrap();
+        let root = dir.to_string_lossy().into_owned();
+        let s = |v: &str| v.to_string();
+        let indexed = [(s("/online/a.rw2"), root), (s("/offline/b.rw2"), s("/no/such/drive"))].into_iter().collect();
+        let outside = [s("/removed/c.rw2")].into_iter().collect();
+        let list = vec![s("/online/a.rw2"), s("/offline/b.rw2"), s("/removed/c.rw2"), on_disk, s("/gone/d.jpg")];
+        let counts = renderable_counts(vec![(s("edited"), list), (s("recents"), vec![])], &outside, &indexed);
+        assert_eq!(counts["edited"], 2, "the indexed photo on the connected drive and the loose file");
+        assert_eq!(counts["recents"], 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod display_proxies_ready_tests {
+    use super::*;
+    #[test]
+    fn reports_exactly_the_photos_whose_preview_exists_for_that_stamp_and_recipe() {
+        let _g = isolate_cache_dir("proxies_ready");
+        let ready = display_cache_path("/p/a.arw", 5, 7, "k", 2560);
+        std::fs::create_dir_all(ready.parent().unwrap()).unwrap();
+        std::fs::write(&ready, b"x").unwrap();
+        let s = |v: &str| v.to_string();
+        let items = vec![(s("/p/a.arw"), s("k"), 5, 7), (s("/p/a.arw"), s("other"), 5, 7), (s("/p/a.arw"), s("k"), 6, 7), (s("/p/b.arw"), s("k"), 5, 7), (s("/p/a.arw"), s("k"), 0, 0)];
+        assert_eq!(display_proxies_ready(items), [true, false, false, false, false]);
+        let _ = std::fs::remove_file(ready);
+    }
+}
+
+#[cfg(test)]
+mod meta_batch_tests {
+    use super::*;
+    #[test]
+    fn a_known_stamp_answers_from_the_cache_and_a_wrong_one_reads_the_file() {
+        let _g = isolate_cache_dir("meta_batch");
+        let dir = std::env::temp_dir().join(format!("cs_meta_batch_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let photo = dir.join("a.jpg").to_string_lossy().into_owned();
+        std::fs::write(&photo, b"not really a jpeg").unwrap();
+        // The cached answer for (mtime 5, size 7) differs from what the file itself says (nothing).
+        let cached = PhotoMeta { camera: Some("From cache".into()), ..PhotoMeta::default() };
+        std::fs::write(meta_cache_path(&photo, 5, 7), serde_json::to_string(&cached).unwrap()).unwrap();
+        let ask = |stamps| get_meta_batch(vec![photo.clone()], stamps).remove(0).camera;
+        assert_eq!(ask(Some(vec![(5, 7)])).as_deref(), Some("From cache"));
+        assert_eq!(ask(Some(vec![(6, 7)])), None);
+        assert_eq!(ask(Some(vec![(0, 0)])), None);
+        assert_eq!(ask(Some(vec![])), None); // length mismatch = no stamps
+        assert_eq!(ask(None), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod raw_meta_head_tests {
+    use super::*;
+    /// CS_PEEK_FILES = a text file listing real RAW paths, one per line.
+    /// cargo test raw_meta_head -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn head_metadata_matches_whole_file_metadata() {
+        let list = std::fs::read_to_string(std::env::var("CS_PEEK_FILES").unwrap()).unwrap();
+        for p in list.lines() {
+            let t = std::time::Instant::now();
+            let head = raw_meta_from_head(p, &ext_lower(Path::new(p)));
+            let head_ms = t.elapsed().as_millis();
+            let t = std::time::Instant::now();
+            let bytes = std::fs::read(p).unwrap();
+            let source = rawler::rawsource::RawSource::new(Path::new(p)).unwrap();
+            let full = raw_meta(&source, || crate::lens_correct::exif_lens_model_fallback(&bytes));
+            println!("{} head {head_ms}ms full {}ms used_head={}", Path::new(p).file_name().unwrap().to_string_lossy(), t.elapsed().as_millis(), head.is_some());
+            if let Some(h) = head {
+                assert_eq!(serde_json::to_string(&h).unwrap(), serde_json::to_string(&full.unwrap()).unwrap(), "{p}");
+            }
+        }
     }
 }
 
@@ -1107,6 +1192,14 @@ pub fn get_display_decode_cache_path(path: String, recipe_key: String, long_edge
     let out_path = display_cache_path(&path, mtime, meta.len(), &recipe_key, edge);
     if !out_path.is_file() { return Err("no cached display proxy".into()); }
     Ok(out_path.to_string_lossy().into_owned())
+}
+
+/// Which of these RAWs already have their display preview, as (path, recipe key, mtime, size) with
+/// the catalog's own mtime/size. One call for the whole idle queue and no access to the photo's own
+/// drive: asking per photo was ~4,000 calls at every launch once a library was prepared.
+#[tauri::command(async)]
+pub fn display_proxies_ready(items: Vec<(String, String, u64, u64)>) -> Vec<bool> {
+    items.iter().map(|(path, key, mtime, size)| *mtime > 0 && display_cache_path(path, *mtime, *size, key, 2560).is_file()).collect()
 }
 
 /// The full-resolution decode cache is a strip-parallel lossless container (strip_cache.rs, `.cqs`):
@@ -1735,38 +1828,63 @@ fn with_gps(mut m: PhotoMeta, gps: Option<(f64, f64)>) -> PhotoMeta {
     m
 }
 
+/// Everything `read_meta` reports for a RAW, from an open source (whole file or just its start).
+fn raw_meta(source: &rawler::rawsource::RawSource, lens_fallback: impl FnOnce() -> Option<String>) -> Option<PhotoMeta> {
+    let decoder = rawler::get_decoder(source).ok()?;
+    let md = decoder.raw_metadata(source, &RawDecodeParams::default()).ok()?;
+    let camera = if md.make.is_empty() && md.model.is_empty() {
+        None
+    } else {
+        Some(format!("{} {}", md.make, md.model).trim().to_string())
+    };
+    let ratio = |r: &rawler::formats::tiff::Rational| if r.d != 0 { r.n as f64 / r.d as f64 } else { 0.0 };
+    Some(PhotoMeta {
+        camera,
+        make: if md.make.is_empty() { None } else { Some(md.make.trim().to_string()) },
+        model: if md.model.is_empty() { None } else { Some(md.model.trim().to_string()) },
+        lens: md.exif.lens_model.clone()
+            .or_else(|| md.lens.as_ref().map(|l| l.lens_model.clone()))
+            .or_else(lens_fallback),
+        date: md.exif.date_time_original.clone(),
+        subsec: md.exif.sub_sec_time_original.clone(),
+        iso: md.exif.iso_speed_ratings.map(|v| v as u32),
+        shutter: md.exif.exposure_time.as_ref().map(|r| fmt_shutter(ratio(r))),
+        aperture: md.exif.fnumber.as_ref().map(|r| format!("f/{:.1}", ratio(r))),
+        focal_len: md.exif.focal_length.as_ref().map(|r| format!("{:.0}mm", ratio(r))),
+        ..with_gps(PhotoMeta::default(), md.exif.gps.as_ref().and_then(|g| {
+            let dms = |v: &[rawler::formats::tiff::Rational; 3]| [ratio(&v[0]), ratio(&v[1]), ratio(&v[2])];
+            let la = crate::geocode::dms_to_deg(dms(g.gps_latitude.as_ref()?), g.gps_latitude_ref.as_deref().map_or(false, |r| r.contains('S')));
+            let lo = crate::geocode::dms_to_deg(dms(g.gps_longitude.as_ref()?), g.gps_longitude_ref.as_deref().map_or(false, |r| r.contains('W')));
+            if la == 0.0 && lo == 0.0 { None } else { Some((la, lo)) }
+        }))
+    })
+}
+
+/// `raw_meta` from the first megabyte, where RW2/ARW keep their EXIF. Opening the whole file
+/// (RawSource::new maps and pre-reads all of it) cost a full 25-50 MB read per photo when indexing
+/// new photos. None unless the answer is complete; the caller then reads the whole file.
+fn raw_meta_from_head(path: &str, ext: &str) -> Option<PhotoMeta> {
+    use std::io::Read;
+    if !matches!(ext, "rw2" | "arw") {
+        return None;
+    }
+    let mut head = Vec::with_capacity(1024 * 1024);
+    std::fs::File::open(path).ok()?.take(1024 * 1024).read_to_end(&mut head).ok()?;
+    let source = rawler::rawsource::RawSource::new_from_slice(&head);
+    let m = raw_meta(&source, || crate::lens_correct::exif_lens_model_fallback(&head))?;
+    // An ARW without a lens name may keep it further in, except on fixed-lens Cyber-shot bodies.
+    let lens_settled = m.lens.as_deref().is_some_and(|l| !l.is_empty()) || ext == "rw2" || m.model.as_deref().is_some_and(|x| x.starts_with("DSC-"));
+    (m.date.is_some() && m.make.is_some() && m.model.is_some() && lens_settled).then_some(m)
+}
+
 fn read_meta(path: &str) -> PhotoMeta {
     let ext = ext_lower(Path::new(path));
     if is_raw_ext(&ext) {
-        let Ok(source) = rawler::rawsource::RawSource::new(Path::new(path)) else { return PhotoMeta::default() };
-        let Ok(decoder) = rawler::get_decoder(&source) else { return PhotoMeta::default() };
-        let Ok(md) = decoder.raw_metadata(&source, &RawDecodeParams::default()) else { return PhotoMeta::default() };
-        let camera = if md.make.is_empty() && md.model.is_empty() {
-            None
-        } else {
-            Some(format!("{} {}", md.make, md.model).trim().to_string())
-        };
-        let ratio = |r: &rawler::formats::tiff::Rational| if r.d != 0 { r.n as f64 / r.d as f64 } else { 0.0 };
-        PhotoMeta {
-            camera,
-            make: if md.make.is_empty() { None } else { Some(md.make.trim().to_string()) },
-            model: if md.model.is_empty() { None } else { Some(md.model.trim().to_string()) },
-            lens: md.exif.lens_model.clone()
-                .or_else(|| md.lens.as_ref().map(|l| l.lens_model.clone()))
-                .or_else(|| crate::lens_correct::exif_lens_model_fallback_path(Path::new(path))),
-            date: md.exif.date_time_original.clone(),
-            subsec: md.exif.sub_sec_time_original.clone(),
-            iso: md.exif.iso_speed_ratings.map(|v| v as u32),
-            shutter: md.exif.exposure_time.as_ref().map(|r| fmt_shutter(ratio(r))),
-            aperture: md.exif.fnumber.as_ref().map(|r| format!("f/{:.1}", ratio(r))),
-            focal_len: md.exif.focal_length.as_ref().map(|r| format!("{:.0}mm", ratio(r))),
-            ..with_gps(PhotoMeta::default(), md.exif.gps.as_ref().and_then(|g| {
-                let dms = |v: &[rawler::formats::tiff::Rational; 3]| [ratio(&v[0]), ratio(&v[1]), ratio(&v[2])];
-                let la = crate::geocode::dms_to_deg(dms(g.gps_latitude.as_ref()?), g.gps_latitude_ref.as_deref().map_or(false, |r| r.contains('S')));
-                let lo = crate::geocode::dms_to_deg(dms(g.gps_longitude.as_ref()?), g.gps_longitude_ref.as_deref().map_or(false, |r| r.contains('W')));
-                if la == 0.0 && lo == 0.0 { None } else { Some((la, lo)) }
-            }))
+        if let Some(m) = raw_meta_from_head(path, &ext) {
+            return m;
         }
+        let Ok(source) = rawler::rawsource::RawSource::new(Path::new(path)) else { return PhotoMeta::default() };
+        raw_meta(&source, || crate::lens_correct::exif_lens_model_fallback_path(Path::new(path))).unwrap_or_default()
     } else if matches!(ext.as_str(), "jpg" | "jpeg" | "tif" | "tiff" | "heic" | "heif") {
         let Ok(file) = std::fs::File::open(path) else { return PhotoMeta::default() };
         let mut br = std::io::BufReader::new(file);
@@ -1837,10 +1955,8 @@ pub fn get_meta(path: String) -> PhotoMeta {
     let Ok(meta) = std::fs::metadata(&path) else { return PhotoMeta::default() };
     let mtime = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
     let cp = meta_cache_path(&path, mtime, meta.len());
-    if let Ok(text) = std::fs::read_to_string(&cp) {
-        if let Ok(m) = serde_json::from_str(&text) {
-            return m;
-        }
+    if let Some(m) = cached_meta(&cp) {
+        return m;
     }
     let m = read_meta(&path);
     if let Ok(text) = serde_json::to_string(&m) {
@@ -1856,9 +1972,26 @@ pub fn get_meta(path: String) -> PhotoMeta {
 // the whole RAW file for the lens fallback — negligible for get_sidecar's small XML read, but
 // harmless to parallelize either way). Order is preserved (rayon's into_par_iter().map().collect()
 // keeps input order), so the frontend can zip this 1:1 against its own `paths` array.
+///
+/// `stamps` = the (mtime, size) the grid already holds for each path (the catalog's own, `[0,0]`
+/// when unknown). With it a cached answer needs only the internal disk: the stat per photo was
+/// 4,000 round trips to an external exFAT drive at every launch, while everything else on that
+/// drive was waiting too. No cache file for that stamp = the ordinary stat-and-read path.
 #[tauri::command(async)]
-pub fn get_meta_batch(paths: Vec<String>) -> Vec<PhotoMeta> {
-    paths.into_par_iter().map(get_meta).collect()
+pub fn get_meta_batch(paths: Vec<String>, stamps: Option<Vec<(u64, u64)>>) -> Vec<PhotoMeta> {
+    let stamps = stamps.filter(|s| s.len() == paths.len()).unwrap_or_else(|| vec![(0, 0); paths.len()]);
+    paths
+        .into_par_iter()
+        .zip(stamps)
+        .map(|(path, (mtime, size))| {
+            let known = if mtime > 0 && size > 0 { cached_meta(&meta_cache_path(&path, mtime, size)) } else { None };
+            known.unwrap_or_else(|| get_meta(path))
+        })
+        .collect()
+}
+
+fn cached_meta(cache_file: &Path) -> Option<PhotoMeta> {
+    serde_json::from_str(&std::fs::read_to_string(cache_file).ok()?).ok()
 }
 
 // ── XMP sidecar: rating + label + edited flag + edit recipe, in ONE read/write pair.
@@ -2047,7 +2180,11 @@ fn xmp_get(xmp: &str, name: &str) -> Option<String> {
 
 #[tauri::command(async)]
 pub fn get_sidecar(path: String) -> Sidecar {
-    let Ok(text) = std::fs::read_to_string(sidecar_path(&path)) else { return Sidecar::default() };
+    read_sidecar_file(&sidecar_path(&path))
+}
+
+fn read_sidecar_file(file: &Path) -> Sidecar {
+    let Ok(text) = std::fs::read_to_string(file) else { return Sidecar::default() };
     let recipe = xmp_get(&text, "chromasmith:Recipe").unwrap_or_default();
     // Versions ride as base64 JSON so the payload stays XML-attribute-safe by construction, the
     // same trick the recipe itself uses.
@@ -2102,7 +2239,29 @@ pub fn get_sidecar(path: String) -> Sidecar {
 // sidecar pass (the one it awaits before first paint).
 #[tauri::command(async)]
 pub fn get_sidecar_batch(paths: Vec<String>) -> Vec<Sidecar> {
-    paths.into_par_iter().map(get_sidecar).collect()
+    // List each folder once and look every photo up in that listing. Asking the drive about each
+    // photo separately was the slowest part of opening a big folder on an external disk. Folders
+    // with only a few requested photos are still asked directly (cheaper than a listing).
+    const LIST_FROM: usize = 8;
+    let mut per_dir: std::collections::HashMap<&Path, usize> = std::collections::HashMap::new();
+    for p in &paths {
+        if let Some(d) = Path::new(p).parent() {
+            *per_dir.entry(d).or_default() += 1;
+        }
+    }
+    let dirs: Vec<&Path> = per_dir.into_iter().filter(|(_, n)| *n >= LIST_FROM).map(|(d, _)| d).collect();
+    let listed: std::collections::HashMap<&Path, _> =
+        dirs.into_par_iter().filter_map(|d| crate::canon::sidecar_index_for_dir(d).map(|i| (d, i))).collect();
+    paths
+        .par_iter()
+        .map(|p| {
+            let photo = Path::new(p);
+            match photo.parent().and_then(|d| listed.get(d)) {
+                Some(index) => crate::canon::find_sidecar_in(index, photo).map(|f| read_sidecar_file(&f)).unwrap_or_default(),
+                None => get_sidecar(p.clone()),
+            }
+        })
+        .collect()
 }
 
 /// Reads the sidecar, mutates it, writes it back — the shared spine for every version command, so
@@ -3332,24 +3491,36 @@ pub fn list_exported(cat: tauri::State<crate::catalog::CatalogState>) -> Vec<Dir
     out
 }
 
-/// Count only paths that can still produce a Library card. Registry/history records are retained
-/// for recovery when originals move or disconnect, but reporting those stale records in a badge
-/// made the sidebar disagree with the no-filter collection grid.
-fn existing_path_count(paths: impl IntoIterator<Item = String>) -> usize {
-    paths.into_iter().filter(|path| std::fs::metadata(path).is_ok()).count()
-}
-
-/// Counts for every smart collection's sidebar badge. The registries are small user-state lists;
-/// checking their paths keeps the badge aligned with the renderable collection without deleting
-/// a recoverable record.
+/// Counts for every smart collection's sidebar badge: only paths that can still produce a Library
+/// card. Registry/history records are retained for recovery when originals move or disconnect, but
+/// reporting those stale records in a badge made the sidebar disagree with the collection grid.
 #[tauri::command(async)]
 pub fn collection_counts(cat: tauri::State<crate::catalog::CatalogState>) -> std::collections::HashMap<String, usize> {
-    let mut m = std::collections::HashMap::new();
-    for name in ["edited", "favorites", "flagged", "rejected", "recents", "duplicates", "gphotos"] {
-        m.insert(name.to_string(), existing_path_count(in_library(&cat, registry_read(name))));
-    }
-    m.insert("exported".to_string(), existing_path_count(in_library(&cat, export_history_read_all().into_keys().collect())));
-    m
+    let mut lists: Vec<(String, Vec<String>)> = ["edited", "favorites", "flagged", "rejected", "recents", "duplicates", "gphotos"]
+        .iter().map(|name| (name.to_string(), registry_read(name))).collect();
+    lists.push(("exported".to_string(), export_history_read_all().into_keys().collect()));
+    let all: Vec<String> = lists.iter().flat_map(|(_, l)| l.iter().cloned()).collect::<std::collections::HashSet<_>>().into_iter().collect();
+    let (outside, indexed) = cat.read_conn.lock().map(|c| crate::catalog::registry_paths_split(&c, &all)).unwrap_or_default();
+    renderable_counts(lists, &outside, &indexed)
+}
+
+/// A photo the catalog lists as present counts while its drive is connected (checked once per
+/// drive); anything else is looked up on disk. Every path used to be: thousands of round trips to
+/// an external drive at each launch, 3.4 s for 2,500 edited photos.
+fn renderable_counts(
+    lists: Vec<(String, Vec<String>)>, outside: &std::collections::HashSet<String>, indexed: &std::collections::HashMap<String, String>,
+) -> std::collections::HashMap<String, usize> {
+    let mut connected: std::collections::HashMap<&str, bool> = Default::default();
+    lists
+        .into_iter()
+        .map(|(name, paths)| {
+            let n = paths.iter().filter(|p| !outside.contains(*p)).filter(|p| match indexed.get(*p) {
+                Some(root) => *connected.entry(root.as_str()).or_insert_with(|| Path::new(root).is_dir()),
+                None => std::fs::metadata(p).is_ok(),
+            }).count();
+            (name, n)
+        })
+        .collect()
 }
 
 /// Drops registry paths that belong to a removed folder or a temp dir — see

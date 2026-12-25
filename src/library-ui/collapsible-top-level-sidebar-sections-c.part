@@ -39,16 +39,27 @@
     return invoke('catalog_people').then((nodes) => { peopleList = nodes || []; renderCollections(); }).catch(() => {});
   }
 
+  // Several things ask for this at once around a launch (boot, quick index, scan, indexing phases):
+  // it used to run every query 5-7 times over. One pass at a time; requests that arrive during a
+  // pass share ONE follow-up pass, so the numbers always end up current.
+  let _countsPass = null, _countsAgain = false;
   function refreshCatalogCounts() {
     catalogAutoTagBackfill(); // once per session; runs even with no folder scan / paused indexing
-    invoke('catalog_counts').then((counts) => { catalogCounts = counts; renderCollections(); }).catch(() => {});
-    invoke('catalog_date_counts').then((counts) => { dateCounts = counts; renderCollections(); }).catch(() => {});
-    invoke('catalog_volumes').then((vols) => { catalogVolumes = vols || []; renderCollections(); }).catch(() => {});
-    invoke('catalog_keywords').then((nodes) => { keywordTree = nodes || []; renderCollections(); }).catch(() => {});
-    refreshSmartAlbums();
-    refreshPlaces();
-    refreshPeople();
-    refreshCacheUsage();
+    if (_countsPass) { _countsAgain = true; return; }
+    refreshCacheUsage(); // not part of the pass: its first-ever call measures the disk
+    const slow = new Promise((r) => setTimeout(r, 20000)); // a stuck query must not end refreshing for good
+    _countsPass = Promise.race([slow, Promise.allSettled([
+      invoke('catalog_counts').then((counts) => { catalogCounts = counts; renderCollections(); }),
+      invoke('catalog_date_counts').then((counts) => { dateCounts = counts; renderCollections(); }),
+      invoke('catalog_volumes').then((vols) => { catalogVolumes = vols || []; renderCollections(); }),
+      invoke('catalog_keywords').then((nodes) => { keywordTree = nodes || []; renderCollections(); }),
+      refreshSmartAlbums(),
+      refreshPlaces(),
+      refreshPeople(),
+    ])]).then(() => {
+      _countsPass = null;
+      if (_countsAgain) { _countsAgain = false; setTimeout(refreshCatalogCounts, 300); }
+    });
   }
 
   /// Manual, on-demand — same posture as "Verify library…": face detection/embedding AND CLIP
@@ -126,9 +137,9 @@
   }
 
   let placeList = []; // [{place, count}] from catalog_places — refreshed with the keyword tree
-  function refreshPlaces() { invoke('catalog_places').then((p) => { placeList = p || []; }).catch(() => {}); refreshAutoTags(); }
+  function refreshPlaces() { return Promise.all([invoke('catalog_places').then((p) => { placeList = p || []; }).catch(() => {}), refreshAutoTags()]); }
   let autoTagList = []; // [{term, count}] from catalog_auto_tag_counts
-  function refreshAutoTags() { invoke('catalog_auto_tag_counts').then((t) => { autoTagList = t || []; }).catch(() => {}); }
+  function refreshAutoTags() { return invoke('catalog_auto_tag_counts').then((t) => { autoTagList = t || []; }).catch(() => {}); }
 
   /// Suggestions under the search box: places (with photo counts) and keywords whose name
   /// contains the typed text. Picking one runs the full search for it.
@@ -263,7 +274,7 @@
   const CACHE_WARN_PCT = 90;
   let _cacheWarnShown = false;
   function refreshCacheUsage() {
-    invoke('cache_usage').then((u) => {
+    return invoke('cache_usage').then((u) => {
       cacheUsage = u;
       renderCollections();
       if (!_cacheWarnShown && u.budget_bytes > 0) {

@@ -334,10 +334,10 @@ pub fn get_thumbnail_or_offline(path: String, state: tauri::State<crate::catalog
     // live file's mtime still matches what the cached copy was generated against.
     if let Ok(meta) = std::fs::metadata(&path) {
         let live_mtime = meta.modified().ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map(|d| d.as_secs()).unwrap_or(0);
-        if let Ok(conn) = state.read_conn.lock() {
-            if let Some(bytes) = crate::catalog::offline_thumb_bytes_if_current(&conn, &path, live_mtime) {
-                return Ok(tauri::ipc::Response::new(bytes));
-            }
+        // The lock is held for the lookup only; ten thumbnails can then be read off disk at once.
+        let hit = state.grid_conn.lock().ok().and_then(|conn| crate::catalog::offline_thumb_if_current(&conn, &path, live_mtime));
+        if let Some(bytes) = hit.and_then(|file| std::fs::read(file).ok()) {
+            return Ok(tauri::ipc::Response::new(bytes));
         }
     }
     if let Ok(resp) = get_thumbnail(path.clone()) {
@@ -347,7 +347,7 @@ pub fn get_thumbnail_or_offline(path: String, state: tauri::State<crate::catalog
     // thumbnail (the fallback path this function exists for) blocks for the whole duration of any
     // in-progress scan/embed/cluster/CLIP batch (N3.1: the whole point of the reader/writer split
     // in CatalogState is defeated if a "read" call still takes the writer lock).
-    let conn = state.read_conn.lock().map_err(|e| e.to_string())?;
+    let conn = state.grid_conn.lock().map_err(|e| e.to_string())?;
     match crate::catalog::offline_thumb_bytes(&conn, &path) {
         Some(bytes) => Ok(tauri::ipc::Response::new(bytes)),
         // Distinguish "the file simply isn't on this machine" (a catalog row pointing at another
@@ -364,6 +364,91 @@ fn missing_thumbnail_error(path: &str) -> String {
         format!("file not found on this machine: {path}")
     } else {
         format!("no thumbnail available (online or offline) for {path}")
+    }
+}
+
+#[cfg(test)]
+mod collection_count_tests {
+    use super::*;
+    #[test]
+    fn indexed_photos_count_while_their_drive_is_connected_and_others_only_if_on_disk() {
+        let dir = std::env::temp_dir().join(format!("cs_coll_counts_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let on_disk = dir.join("loose.jpg").to_string_lossy().into_owned();
+        std::fs::write(&on_disk, b"x").unwrap();
+        let root = dir.to_string_lossy().into_owned();
+        let s = |v: &str| v.to_string();
+        let indexed = [(s("/online/a.rw2"), root), (s("/offline/b.rw2"), s("/no/such/drive"))].into_iter().collect();
+        let outside = [s("/removed/c.rw2")].into_iter().collect();
+        let list = vec![s("/online/a.rw2"), s("/offline/b.rw2"), s("/removed/c.rw2"), on_disk, s("/gone/d.jpg")];
+        let counts = renderable_counts(vec![(s("edited"), list), (s("recents"), vec![])], &outside, &indexed);
+        assert_eq!(counts["edited"], 2, "the indexed photo on the connected drive and the loose file");
+        assert_eq!(counts["recents"], 0);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod display_proxies_ready_tests {
+    use super::*;
+    #[test]
+    fn reports_exactly_the_photos_whose_preview_exists_for_that_stamp_and_recipe() {
+        let _g = isolate_cache_dir("proxies_ready");
+        let ready = display_cache_path("/p/a.arw", 5, 7, "k", 2560);
+        std::fs::create_dir_all(ready.parent().unwrap()).unwrap();
+        std::fs::write(&ready, b"x").unwrap();
+        let s = |v: &str| v.to_string();
+        let items = vec![(s("/p/a.arw"), s("k"), 5, 7), (s("/p/a.arw"), s("other"), 5, 7), (s("/p/a.arw"), s("k"), 6, 7), (s("/p/b.arw"), s("k"), 5, 7), (s("/p/a.arw"), s("k"), 0, 0)];
+        assert_eq!(display_proxies_ready(items), [true, false, false, false, false]);
+        let _ = std::fs::remove_file(ready);
+    }
+}
+
+#[cfg(test)]
+mod meta_batch_tests {
+    use super::*;
+    #[test]
+    fn a_known_stamp_answers_from_the_cache_and_a_wrong_one_reads_the_file() {
+        let _g = isolate_cache_dir("meta_batch");
+        let dir = std::env::temp_dir().join(format!("cs_meta_batch_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let photo = dir.join("a.jpg").to_string_lossy().into_owned();
+        std::fs::write(&photo, b"not really a jpeg").unwrap();
+        // The cached answer for (mtime 5, size 7) differs from what the file itself says (nothing).
+        let cached = PhotoMeta { camera: Some("From cache".into()), ..PhotoMeta::default() };
+        std::fs::write(meta_cache_path(&photo, 5, 7), serde_json::to_string(&cached).unwrap()).unwrap();
+        let ask = |stamps| get_meta_batch(vec![photo.clone()], stamps).remove(0).camera;
+        assert_eq!(ask(Some(vec![(5, 7)])).as_deref(), Some("From cache"));
+        assert_eq!(ask(Some(vec![(6, 7)])), None);
+        assert_eq!(ask(Some(vec![(0, 0)])), None);
+        assert_eq!(ask(Some(vec![])), None); // length mismatch = no stamps
+        assert_eq!(ask(None), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod raw_meta_head_tests {
+    use super::*;
+    /// CS_PEEK_FILES = a text file listing real RAW paths, one per line.
+    /// cargo test raw_meta_head -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn head_metadata_matches_whole_file_metadata() {
+        let list = std::fs::read_to_string(std::env::var("CS_PEEK_FILES").unwrap()).unwrap();
+        for p in list.lines() {
+            let t = std::time::Instant::now();
+            let head = raw_meta_from_head(p, &ext_lower(Path::new(p)));
+            let head_ms = t.elapsed().as_millis();
+            let t = std::time::Instant::now();
+            let bytes = std::fs::read(p).unwrap();
+            let source = rawler::rawsource::RawSource::new(Path::new(p)).unwrap();
+            let full = raw_meta(&source, || crate::lens_correct::exif_lens_model_fallback(&bytes));
+            println!("{} head {head_ms}ms full {}ms used_head={}", Path::new(p).file_name().unwrap().to_string_lossy(), t.elapsed().as_millis(), head.is_some());
+            if let Some(h) = head {
+                assert_eq!(serde_json::to_string(&h).unwrap(), serde_json::to_string(&full.unwrap()).unwrap(), "{p}");
+            }
+        }
     }
 }
 
@@ -741,6 +826,14 @@ pub fn get_display_decode_cache_path(path: String, recipe_key: String, long_edge
     let out_path = display_cache_path(&path, mtime, meta.len(), &recipe_key, edge);
     if !out_path.is_file() { return Err("no cached display proxy".into()); }
     Ok(out_path.to_string_lossy().into_owned())
+}
+
+/// Which of these RAWs already have their display preview, as (path, recipe key, mtime, size) with
+/// the catalog's own mtime/size. One call for the whole idle queue and no access to the photo's own
+/// drive: asking per photo was ~4,000 calls at every launch once a library was prepared.
+#[tauri::command(async)]
+pub fn display_proxies_ready(items: Vec<(String, String, u64, u64)>) -> Vec<bool> {
+    items.iter().map(|(path, key, mtime, size)| *mtime > 0 && display_cache_path(path, *mtime, *size, key, 2560).is_file()).collect()
 }
 
 /// The full-resolution decode cache is a strip-parallel lossless container (strip_cache.rs, `.cqs`):

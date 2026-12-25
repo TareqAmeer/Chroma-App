@@ -33,6 +33,7 @@
   "delete.part",
   "stacking.part",
   "keyword-tree.part",
+  "speed-index-bench-cache-size-and-review.part",
   "import-duplicate-lookup-incremental-inde.part"
  ],
  "info": [
@@ -49,152 +50,157 @@
   {
    "file": "connection-migrations.part",
    "firstLine": 162,
-   "lines": 797
+   "lines": 828
   },
   {
    "file": "volume-identity.part",
-   "firstLine": 959,
-   "lines": 220
+   "firstLine": 990,
+   "lines": 223
   },
   {
    "file": "roots.part",
-   "firstLine": 1179,
+   "firstLine": 1213,
    "lines": 252
   },
   {
    "file": "scan-phase-a-walk-stat-upsert-deletion-t.part",
-   "firstLine": 1431,
-   "lines": 827
+   "firstLine": 1465,
+   "lines": 828
   },
   {
    "file": "sidecar-sweep-notice-in-place-xmp-rewrit.part",
-   "firstLine": 2258,
+   "firstLine": 2293,
    "lines": 184
   },
   {
    "file": "scan-phase-b-exif-metadata.part",
-   "firstLine": 2442,
+   "firstLine": 2477,
    "lines": 92
   },
   {
    "file": "video-capture-date.part",
-   "firstLine": 2534,
+   "firstLine": 2569,
    "lines": 444
   },
   {
    "file": "scan-phase-c-sidecar-contents.part",
-   "firstLine": 2978,
+   "firstLine": 3013,
    "lines": 346
   },
   {
    "file": "scan-phase-e-content-hash-integrity.part",
-   "firstLine": 3324,
+   "firstLine": 3359,
    "lines": 174
   },
   {
    "file": "face-detection-ai-stack-phase-a-see-scrf.part",
-   "firstLine": 3498,
+   "firstLine": 3533,
    "lines": 511
   },
   {
    "file": "pet-detection-people-pets-wireframes-scr.part",
-   "firstLine": 4009,
+   "firstLine": 4044,
    "lines": 1317
   },
   {
    "file": "face-embedding-ai-stack-phase-b-part-1-a.part",
-   "firstLine": 5326,
+   "firstLine": 5361,
    "lines": 196
   },
   {
    "file": "clustering-ai-stack-phase-b-part-2-phase.part",
-   "firstLine": 5522,
+   "firstLine": 5557,
    "lines": 549
   },
   {
    "file": "find-more-of-this-person-suggestions.part",
-   "firstLine": 6071,
+   "firstLine": 6106,
    "lines": 275
   },
   {
    "file": "google-photos-import-takeout.part",
-   "firstLine": 6346,
+   "firstLine": 6381,
    "lines": 472
   },
   {
    "file": "portable-people-pets-sidecar-people-pets.part",
-   "firstLine": 6818,
+   "firstLine": 6853,
    "lines": 317
   },
   {
    "file": "natural-language-search-ai-stack-phase-d.part",
-   "firstLine": 7135,
+   "firstLine": 7170,
    "lines": 756
   },
   {
    "file": "query.part",
-   "firstLine": 7891,
-   "lines": 633
+   "firstLine": 7926,
+   "lines": 636
   },
   {
    "file": "date-browser.part",
-   "firstLine": 8524,
+   "firstLine": 8562,
    "lines": 65
   },
   {
    "file": "scan-phase-d-offline-thumbnails.part",
-   "firstLine": 8589,
+   "firstLine": 8627,
    "lines": 30
   },
   {
    "file": "cache-budget.part",
-   "firstLine": 8619,
-   "lines": 155
+   "firstLine": 8657,
+   "lines": 184
   },
   {
    "file": "per-root-cache-usage-clearing.part",
-   "firstLine": 8774,
+   "firstLine": 8841,
    "lines": 308
   },
   {
    "file": "guaranteed-offline-tier-hq-offline.part",
-   "firstLine": 9082,
+   "firstLine": 9149,
    "lines": 476
   },
   {
    "file": "focus-sharpness-out-of-focus-review.part",
-   "firstLine": 9558,
-   "lines": 233
+   "firstLine": 9625,
+   "lines": 231
   },
   {
    "file": "offline-edit-queue-n1a.part",
-   "firstLine": 9791,
+   "firstLine": 9856,
    "lines": 172
   },
   {
    "file": "rebuild.part",
-   "firstLine": 9963,
+   "firstLine": 10028,
    "lines": 62
   },
   {
    "file": "delete.part",
-   "firstLine": 10025,
+   "firstLine": 10090,
    "lines": 13
   },
   {
    "file": "stacking.part",
-   "firstLine": 10038,
-   "lines": 647
+   "firstLine": 10103,
+   "lines": 656
   },
   {
    "file": "keyword-tree.part",
-   "firstLine": 10685,
-   "lines": 4298
+   "firstLine": 10759,
+   "lines": 3819
+  },
+  {
+   "file": "speed-index-bench-cache-size-and-review.part",
+   "firstLine": 14578,
+   "lines": 545
   },
   {
    "file": "import-duplicate-lookup-incremental-inde.part",
-   "firstLine": 14983,
-   "lines": 103
+   "firstLine": 15123,
+   "lines": 104
   }
  ]
 }

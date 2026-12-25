@@ -32,7 +32,7 @@ try {
   });
   for(let i=0;i<3;i++)await cards.nth(i).click({modifiers:['Control']});
   await cards.nth(1).click({button:'right'});
-  await page.getByText('Edit (3)',{exact:true}).hover();
+  await page.getByText('Edits (3)',{exact:true}).hover();
   await page.getByText('Paste edit',{exact:true}).click();
   await waitJournal(page,list=>list.some(b=>b.status==='completed'));
   const original=await page.evaluate(async()=>{const list=await window.libtestRecipeBatchInvoke('recipe_batch_list',{});const seed=await window.libtestRecipeBatchInvoke('recipe_batch_get',{id:(list.find(b=>b.label==='Paste edit')||list[0]).id});return {recipe:seed.items[0].recipe};});
@@ -43,7 +43,7 @@ try {
     window.__copiedRecipeOrigin = { path: sourcePath, recipe: window.__copiedRecipe };
   }, paths[2]);
   await cards.nth(1).click({button:'right'});
-  await page.getByText('Edit (3)',{exact:true}).hover();
+  await page.getByText('Edits (3)',{exact:true}).hover();
   await page.getByText('Sync sensor dust (review each photo)…',{exact:true}).click();
   const dialog=page.locator('#dust-sync-review');
   await dialog.waitFor();
@@ -148,7 +148,7 @@ try {
   await page.waitForTimeout(1000);
   await page.evaluate(()=>{const s=getUISnapshot();s.heal=[{x:.3,y:.4,r:.02,sx:.5,sy:.5,mode:'heal'}];window.__copiedRecipe=btoa(unescape(encodeURIComponent(JSON.stringify(s))));window.__copiedRecipeOrigin={path:'/mock/IMG_0999.jpg',recipe:window.__copiedRecipe};});
   await page.locator('#lib-grid .lib-card[data-path]').first().click({button:'right'});
-  await page.getByText('Edit',{exact:true}).last().hover();
+  await page.getByText('Edits',{exact:true}).hover();
   await page.getByText('Sync sensor dust (review each photo)…',{exact:true}).click();
   await page.locator('#dust-sync-review [data-spot]').check();
   assert.equal(await page.locator('#dust-sync-review [data-approve]').isDisabled(),true);

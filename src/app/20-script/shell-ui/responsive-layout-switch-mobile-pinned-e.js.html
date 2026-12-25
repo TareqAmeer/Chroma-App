@@ -148,14 +148,17 @@ if(window.__TAURI__&&window.__TAURI__.core){
     };
     if(window.__TAURI__.core.invoke){
       const origInvoke=window.__TAURI__.core.invoke;
-      window.__TAURI__.core.invoke=function(cmd,args){
-        if(cmd==='write_file_bytes'||cmd==='diag_native_state')return origInvoke.call(this,cmd,args);
+      // __TAURI__.core is a frozen object: assigning .invoke on it is silently ignored, which left the
+      // diagnostics with no IPC timings at all. Swap in a copy (callers resolve it at call time).
+      const timedInvoke=function(cmd,args,opts){
+        if(cmd==='write_file_bytes'||cmd==='diag_native_state'||(args&&typeof args.path==='string'&&args.path.includes('chromasmith_automation_')))return origInvoke(cmd,args,opts);
         const t0=performance.now();
-        return origInvoke.call(this,cmd,args).then(
-          r=>{diagIpc.push({t:Date.now(),cmd,ms:Math.round(performance.now()-t0)});if(diagIpc.length>100)diagIpc.shift();return r;},
-          err=>{diagIpc.push({t:Date.now(),cmd,ms:Math.round(performance.now()-t0),err:String(err)});if(diagIpc.length>100)diagIpc.shift();throw err;}
+        return origInvoke(cmd,args,opts).then(
+          r=>{diagIpc.push({t:Date.now(),cmd,ms:Math.round(performance.now()-t0)});if(diagIpc.length>1000)diagIpc.shift();return r;},
+          err=>{diagIpc.push({t:Date.now(),cmd,ms:Math.round(performance.now()-t0),err:String(err)});if(diagIpc.length>1000)diagIpc.shift();throw err;}
         );
       };
+      try{window.__TAURI__={...window.__TAURI__,core:{...window.__TAURI__.core,invoke:timedInvoke}};}catch(_){}
     }
     async function writeDiag(){
       const now=Date.now();

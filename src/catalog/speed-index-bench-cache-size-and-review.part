@@ -1,0 +1,544 @@
+// ── Speed index bench, cache size and review tests ─────────────────────────────────────────
+
+    /// Times the queries the Library repeats against a COPY of a real catalog, as stored and then
+    /// with `speed_indexes`: CS_BENCH_DB=/path/copy.db cargo test speed_indexes_bench -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn speed_indexes_bench() {
+        let conn = Connection::open(std::env::var("CS_BENCH_DB").unwrap()).unwrap();
+        let env = |k: &str, d: i64| std::env::var(k).ok().and_then(|v| v.parse().ok()).unwrap_or(d);
+        let pragmas = format!("PRAGMA cache_size=-{}; PRAGMA mmap_size={}; PRAGMA temp_store=MEMORY;", env("CS_BENCH_CACHE_KB", CATALOG_CACHE_KB), env("CS_BENCH_MMAP", CATALOG_MMAP));
+        println!("{pragmas}");
+        conn.execute_batch(&pragmas).unwrap();
+        let q = |v: serde_json::Value| -> CatalogQuery { serde_json::from_value(v).unwrap() };
+        let folder: (i64, String) = conn.query_row("SELECT volume_id, rel_dir FROM photos WHERE present=1 GROUP BY 1,2 ORDER BY COUNT(*) DESC LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let person: i64 = conn.query_row("SELECT person_id FROM photo_faces WHERE person_id IS NOT NULL GROUP BY 1 ORDER BY COUNT(*) DESC LIMIT 1", [], |r| r.get(0)).unwrap();
+        let cases = [
+            ("all", serde_json::json!({"limit": 4000})),
+            ("raw", serde_json::json!({"limit": 4000, "kind": "raw"})),
+            ("folder", serde_json::json!({"limit": 4000, "folder": {"volumeId": folder.0, "relDir": folder.1, "recursive": false}})),
+            ("folder_rec", serde_json::json!({"limit": 4000, "folder": {"volumeId": folder.0, "relDir": "PHOTOS", "recursive": true}})),
+            ("year", serde_json::json!({"limit": 4000, "year": 2026})),
+            ("day", serde_json::json!({"limit": 4000, "year": 2026, "month": 12, "day": 23})),
+            ("camera", serde_json::json!({"limit": 4000, "camera": "Sony DSC-RX100M5"})),
+            ("edited", serde_json::json!({"limit": 4000, "edited": true})),
+            ("person", serde_json::json!({"limit": 4000, "personId": person})),
+            ("text", serde_json::json!({"limit": 4000, "text": "london"})),
+            ("recent", serde_json::json!({"limit": 4000, "recentlyAdded": true})),
+        ];
+        let pass = |label: &str| -> Vec<(u64, Vec<i64>)> {
+            let mut out = Vec::new();
+            for (name, v) in &cases {
+                let _ = query_run(&conn, q(v.clone()));
+                let t = std::time::Instant::now();
+                let page = query_run(&conn, q(v.clone())).unwrap();
+                println!("{label:8} {name:12} {:5}ms total={}", t.elapsed().as_millis(), page.total);
+                out.push((page.total, page.entries.iter().map(|e| e.id).collect()));
+            }
+            let t = std::time::Instant::now();
+            let c = catalog_counts_run(&conn).unwrap();
+            println!("{label:8} counts       {:5}ms", t.elapsed().as_millis());
+            let mut c: Vec<_> = c.into_iter().collect();
+            c.sort();
+            println!("{label:8} {c:?}");
+            let t = std::time::Instant::now();
+            let _ = date_counts_run(&conn);
+            println!("{label:8} dates        {:5}ms", t.elapsed().as_millis());
+            out
+        };
+        let before = pass("stored");
+        let t = std::time::Instant::now();
+        speed_indexes(&conn).unwrap();
+        println!("speed_indexes {}ms", t.elapsed().as_millis());
+        for ((name, _), (b, a)) in cases.iter().zip(before.iter().zip(pass("indexed").iter())) {
+            assert!(b == a, "{name}: indexes must never change a result or its order");
+        }
+    }
+
+    #[test]
+    fn dir_size_recursive_sums_nested_files() {
+        let dir = std::env::temp_dir().join(format!("cs_dirsize_{}_{}", std::process::id(), gen_id()));
+        std::fs::create_dir_all(dir.join("a/b")).unwrap();
+        std::fs::write(dir.join("top.bin"), vec![0u8; 100]).unwrap();
+        std::fs::write(dir.join("a/mid.bin"), vec![0u8; 200]).unwrap();
+        std::fs::write(dir.join("a/b/deep.bin"), vec![0u8; 300]).unwrap();
+
+        assert_eq!(dir_size_recursive(&dir), 600, "must sum files at every nesting depth, not just the top level");
+        assert_eq!(dir_size_recursive(&dir.join("nonexistent")), 0, "a missing directory must read as empty, not error");
+
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    // ── Needs-review dismiss ─────────────────────────────────────────────────────────────────
+
+    #[test]
+    fn dismissing_a_blurry_photo_removes_it_from_blurry_only_and_survives_a_requery() {
+        let conn = temp_db();
+        let vid = local_volume(&conn);
+        conn.execute(
+            "INSERT INTO photos (volume_id, rel_path, rel_dir, name, name_lc, ext, kind, size, mtime, added, present, blurry, sharpness)
+             VALUES (?1, 'a.jpg', '', 'a.jpg', 'a.jpg', 'jpg', 'jpeg', 10, 0, 0, 1, 1, 10.0)",
+            params![vid],
+        )
+        .unwrap();
+
+        let before = query_run(&conn, CatalogQuery { blurry_only: true, ..Default::default() }).unwrap();
+        assert_eq!(before.entries.len(), 1, "must show up in Needs review before being dismissed");
+
+        let n = dismiss_review_run(&conn, &["/a.jpg".to_string()]).unwrap();
+        assert_eq!(n, 1);
+
+        let after = query_run(&conn, CatalogQuery { blurry_only: true, ..Default::default() }).unwrap();
+        assert_eq!(after.entries.len(), 0, "a dismissed photo must disappear from Needs review immediately");
+
+        let (blurry, reviewed): (i64, i64) = conn.query_row("SELECT blurry, reviewed FROM photos WHERE name = 'a.jpg'", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(blurry, 1, "dismissing must NOT un-flag it — blurry stays a fact about the photo, reviewed is a separate fact about the USER");
+        assert_eq!(reviewed, 1);
+    }
+
+    /// The other half of the design: a genuine re-edit (mtime moves, so focus_run rescans it)
+    /// must clear a stale dismissal — the content is different now, so whatever was reviewed
+    /// no longer necessarily applies. An UNCHANGED photo's dismissal must never be touched.
+    #[test]
+    fn focus_run_clears_a_dismissal_only_when_it_actually_rescans_the_photo() {
+        let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../geneva");
+        let Some(sample) = std::fs::read_dir(&repo).ok().and_then(|rd| {
+            rd.flatten().map(|e| e.path()).find(|p| matches!(p.extension().and_then(|e| e.to_str()), Some("jpg") | Some("JPG")))
+        }) else {
+            eprintln!("skipping: no geneva/ jpg present in this checkout");
+            return;
+        };
+
+        let conn = temp_db();
+        let dir = scratch_photos_dir("dismiss_rescan");
+        let dest = dir.join(sample.file_name().unwrap());
+        std::fs::copy(&sample, &dest).unwrap();
+
+        let root = add_root_run(&conn, &dir.to_string_lossy(), None).unwrap();
+        let cancel = AtomicBool::new(false);
+        scan_run(&conn, Some(root.volume_id), &mut |_| {}, &cancel).unwrap();
+        thumbnail_run(&conn, &mut |_| {}, &cancel).unwrap();
+        focus_run(&conn, &mut |_| {}, &cancel).unwrap();
+
+        conn.execute("UPDATE photos SET reviewed = 1 WHERE id = 1", []).unwrap();
+
+        // Re-running focus_run with NOTHING changed must not touch the dismissal — focus_run's
+        // own WHERE clause (focus_at != mtime) means it won't even look at this row again.
+        focus_run(&conn, &mut |_| {}, &cancel).unwrap();
+        let still_reviewed: i64 = conn.query_row("SELECT reviewed FROM photos WHERE id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(still_reviewed, 1, "an unchanged photo's dismissal must survive a no-op rescan pass");
+
+        // Force a rescore by moving focus_at back — simulating "this photo's mtime changed
+        // since it was last scored", the only real-world trigger for focus_run to revisit it.
+        conn.execute("UPDATE photos SET focus_at = -1 WHERE id = 1", []).unwrap();
+        focus_run(&conn, &mut |_| {}, &cancel).unwrap();
+        let reviewed_after_rescore: i64 = conn.query_row("SELECT reviewed FROM photos WHERE id = 1", [], |r| r.get(0)).unwrap();
+        assert_eq!(reviewed_after_rescore, 0, "a genuine rescore must clear a stale dismissal");
+
+        std::fs::remove_dir_all(&dir).ok();
+        std::fs::remove_file(offline_thumb_path(1)).ok();
+    }
+
+    // ── Stack rule 1: recorded export destination ───────────────────────────────────────────
+
+    fn history_entry(dest: &str) -> crate::library::ExportHistoryEntry {
+        crate::library::ExportHistoryEntry { ts: 0, version: "1.0".into(), recipe: String::new(), dest: dest.to_string() }
+    }
+
+    #[test]
+    fn link_via_export_history_stacks_a_source_under_its_recorded_dest() {
+        let conn = temp_db();
+        let vid = local_volume(&conn);
+        insert_stack_photo(&conn, vid, "raw", "shoot", "a.RW2", "raw", Some(1), 1);
+        // Deliberately NOT matching stem or a mirrored Originals/Exports path — the only thing
+        // that should link these two is the recorded dest, proving this rule doesn't secretly
+        // depend on rules 2/3's own heuristics.
+        insert_stack_photo(&conn, vid, "jpg", "elsewhere", "totally-different-name.jpg", "jpeg", Some(1), 2);
+        let raw_id: i64 = conn.query_row("SELECT id FROM photos WHERE name = 'a.RW2'", [], |r| r.get(0)).unwrap();
+        let jpg_id: i64 = conn.query_row("SELECT id FROM photos WHERE name = 'totally-different-name.jpg'", [], |r| r.get(0)).unwrap();
+
+        let mut history = std::collections::HashMap::new();
+        history.insert("/shoot/a.RW2".to_string(), vec![history_entry("/elsewhere/totally-different-name.jpg")]);
+
+        let result = link_via_export_history(&conn, &history).unwrap();
+        assert_eq!(result.stacks_formed, 1);
+        assert_eq!(result.photos_linked, 2);
+
+        let (stack_id, role): (i64, String) = conn.query_row("SELECT stack_id, stack_role FROM photos WHERE id = ?1", params![raw_id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(stack_id, raw_id);
+        assert_eq!(role, "leader");
+        let (dest_stack_id, dest_role, export_of): (i64, String, i64) =
+            conn.query_row("SELECT stack_id, stack_role, export_of FROM photos WHERE id = ?1", params![jpg_id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap();
+        assert_eq!(dest_stack_id, raw_id);
+        assert_eq!(dest_role, "derivative");
+        assert_eq!(export_of, raw_id);
+    }
+
+    /// An entry recorded before the `dest` field existed deserializes with `dest: ""` (the
+    /// `#[serde(default)]`) — must be silently skipped, never treated as a real (empty) path.
+    #[test]
+    fn link_via_export_history_ignores_entries_with_no_recorded_dest() {
+        let conn = temp_db();
+        let vid = local_volume(&conn);
+        insert_stack_photo(&conn, vid, "raw", "shoot", "a.RW2", "raw", Some(1), 1);
+
+        let mut history = std::collections::HashMap::new();
+        history.insert("/shoot/a.RW2".to_string(), vec![history_entry("")]);
+
+        let result = link_via_export_history(&conn, &history).unwrap();
+        assert_eq!(result.stacks_formed, 0);
+        assert_eq!(result.photos_linked, 0);
+        let stack_id: Option<i64> = conn.query_row("SELECT stack_id FROM photos WHERE name = 'a.RW2'", [], |r| r.get(0)).unwrap();
+        assert_eq!(stack_id, None, "must not stack a photo against nothing");
+    }
+
+    /// A dest that's already part of a DIFFERENT stack must not be re-parented — rule 1 is
+    /// authoritative for a NEW link, not license to override an existing one.
+    #[test]
+    fn link_via_export_history_never_reparents_an_already_stacked_dest() {
+        let conn = temp_db();
+        let vid = local_volume(&conn);
+        insert_stack_photo(&conn, vid, "raw1", "shoot", "a.RW2", "raw", Some(1), 1);
+        insert_stack_photo(&conn, vid, "raw2", "shoot2", "b.RW2", "raw", Some(1), 2);
+        insert_stack_photo(&conn, vid, "jpg", "shoot2", "b.jpg", "jpeg", Some(1), 3);
+        let raw2_id: i64 = conn.query_row("SELECT id FROM photos WHERE name = 'b.RW2'", [], |r| r.get(0)).unwrap();
+        let jpg_id: i64 = conn.query_row("SELECT id FROM photos WHERE name = 'b.jpg'", [], |r| r.get(0)).unwrap();
+        // Pre-stack b.jpg under b.RW2 via the ordinary mechanism (as rules 2/3 would).
+        conn.execute("UPDATE photos SET stack_id = ?1, stack_role = 'leader' WHERE id = ?1", params![raw2_id]).unwrap();
+        conn.execute("UPDATE photos SET stack_id = ?1, stack_role = 'derivative', export_of = ?1 WHERE id = ?2", params![raw2_id, jpg_id]).unwrap();
+
+        // a.RW2's history WRONGLY claims b.jpg as its own export (simulating a stale/bogus
+        // record) — must be refused since b.jpg already belongs to a real stack.
+        let mut history = std::collections::HashMap::new();
+        history.insert("/shoot/a.RW2".to_string(), vec![history_entry("/shoot2/b.jpg")]);
+        let result = link_via_export_history(&conn, &history).unwrap();
+        assert_eq!(result.stacks_formed, 0);
+
+        let dest_stack_id: i64 = conn.query_row("SELECT stack_id FROM photos WHERE id = ?1", params![jpg_id], |r| r.get(0)).unwrap();
+        assert_eq!(dest_stack_id, raw2_id, "b.jpg must stay stacked under its real leader");
+    }
+
+    /// End-to-end through stack_run's own entry point (not calling the helper directly) —
+    /// confirms rule 1 actually runs FIRST and its results are excluded from rules 2/3's own
+    /// `stack_id IS NULL` candidate query, per stack_run's own ordering comment.
+    #[test]
+    fn stack_run_applies_export_history_linking_when_present() {
+        let conn = temp_db();
+        let vid = local_volume(&conn);
+        insert_stack_photo(&conn, vid, "raw", "shoot", "a.RW2", "raw", Some(1), 1);
+        insert_stack_photo(&conn, vid, "jpg", "elsewhere", "b.jpg", "jpeg", Some(1), 2);
+        let raw_id: i64 = conn.query_row("SELECT id FROM photos WHERE name = 'a.RW2'", [], |r| r.get(0)).unwrap();
+
+        // stack_run itself reads library::export_history_read_all(), which is real-disk backed
+        // with no test override (see link_via_export_history's own doc comment) — so this test
+        // only asserts the NO-HISTORY path doesn't crash and leaves both rows unstacked (they
+        // share no stem/mirrored path either), which is what proves rule 1 is wired into the
+        // real call path without needing to fake the disk file itself.
+        let cancel = AtomicBool::new(false);
+        let result = stack_run(&conn, &cancel).unwrap();
+        assert_eq!(result.stacks_formed, 0, "no shared stem, no mirrored path, and no fake export history on this test machine — must stay unstacked");
+        let stack_id: Option<i64> = conn.query_row("SELECT stack_id FROM photos WHERE id = ?1", params![raw_id], |r| r.get(0)).unwrap();
+        assert_eq!(stack_id, None);
+    }
+
+    // ── Per-root cache usage/clearing ────────────────────────────────────────────────────────
+
+    #[test]
+    fn remove_root_hides_only_uncovered_photos_and_keeps_rows() {
+        let conn = temp_db();
+        let vid = local_volume(&conn);
+        for r in ["folderA", "folderB"] {
+            conn.execute("INSERT INTO roots (volume_id, rel_path, kind, added) VALUES (?1, ?2, 'originals', 0)", params![vid, r]).unwrap();
+        }
+        let root_a: i64 = conn.query_row("SELECT id FROM roots WHERE rel_path = 'folderA'", [], |r| r.get(0)).unwrap();
+        for (id, rel_dir) in [(1i64, "folderA"), (2, "folderA/sub"), (3, "folderB"), (4, "folderAB")] {
+            conn.execute(
+                "INSERT INTO photos (id, volume_id, rel_path, rel_dir, name, name_lc, ext, kind, size, mtime, added, present, captured)
+                 VALUES (?1, ?2, ?3, ?4, 'x.jpg', 'x.jpg', 'jpg', 'jpeg', 10, 1, 1, 1, 1)",
+                params![id, vid, format!("{rel_dir}/x{id}.jpg"), rel_dir],
+            )
+            .unwrap();
+        }
+        assert_eq!(remove_root_run(&conn, root_a).unwrap(), 2);
+        let present: Vec<i64> = conn.prepare("SELECT id FROM photos WHERE present = 1 ORDER BY id").unwrap()
+            .query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        assert_eq!(present, vec![3, 4], "only photos under folderA hidden; folderAB is not a descendant");
+        let total: i64 = conn.query_row("SELECT COUNT(*) FROM photos", [], |r| r.get(0)).unwrap();
+        assert_eq!(total, 4, "rows are hidden, never deleted");
+    }
+
+    /// ⚠️ FLAKY under the full parallel suite (measured, not guessed — same posture as
+    /// CLAUDE.md's documented `export_harness`/`video_harness` flakes): this touches the real,
+    /// unisolated `~/Library/Application Support/.../thumbs/` tree (like several OTHER
+    /// pre-existing tests in this file — `thumbnail_run_generates_and_marks_thumb_and_is_resumable`,
+    /// `offline_thumb_bytes_serves_the_stored_tier_and_nothing_when_absent`, etc.), which has no
+    /// `CS_CATALOG_DIR`-style per-test sandbox the way `temp_db()` gives the SQLite side. Under
+    /// ~10+ parallel test threads all creating/writing/deleting inside that one shared directory
+    /// tree, occasional transient directory-creation races surface as a spurious write failure
+    /// or a file appearing briefly missing. Confirmed by running this test ALONE and with
+    /// `--test-threads=1` repeatedly: 100% pass rate every time — the logic itself is correct;
+    /// only the shared-disk concurrency is fragile. Explicit, far-from-any-other-test ids
+    /// (900001+) plus a write-retry below narrow the exposure but do not eliminate it, since the
+    /// race is at the shared PARENT directory level, not at collision between specific ids.
+    #[test]
+    fn cache_usage_by_root_and_clear_are_scoped_correctly() {
+        let conn = temp_db();
+        let vid = local_volume(&conn);
+        conn.execute("INSERT INTO roots (volume_id, rel_path, kind, added) VALUES (?1, 'folderA', 'originals', 0)", params![vid]).unwrap();
+        conn.execute("INSERT INTO roots (volume_id, rel_path, kind, added) VALUES (?1, 'folderB', 'originals', 0)", params![vid]).unwrap();
+        let root_a: i64 = conn.query_row("SELECT id FROM roots WHERE rel_path = 'folderA'", [], |r| r.get(0)).unwrap();
+        let root_b: i64 = conn.query_row("SELECT id FROM roots WHERE rel_path = 'folderB'", [], |r| r.get(0)).unwrap();
+
+        // ⚠️ Explicit, deliberately huge ids — `offline_thumb_path(id)` resolves to a REAL
+        // filesystem path independent of this test's own isolated SQLite db (unlike temp_db()
+        // itself), so a small autoincrement id (1, 2, 3...) collides with whatever other test
+        // happens to be reading/writing/deleting the SAME shared `thumbs/<id%256>/<id>.jpg`
+        // path in a parallel thread. Measured: this test failed intermittently in the full
+        // parallel suite using ids 1-3 before this fix, passing every time run alone.
+        let (a1, a2, b1) = (900_001i64, 900_002i64, 900_003i64);
+        for (id, rel_dir, name) in [(a1, "folderA", "a1.jpg"), (a2, "folderA/sub", "a2.jpg"), (b1, "folderB", "b1.jpg")] {
+            conn.execute(
+                "INSERT INTO photos (id, volume_id, rel_path, rel_dir, name, name_lc, ext, kind, size, mtime, added, present, captured)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?5, 'jpg', 'jpeg', 10, 1, 1, 1, 1)",
+                params![id, vid, format!("{rel_dir}/{name}"), rel_dir, name],
+            )
+            .unwrap();
+        }
+        for id in [a1, a2, b1] {
+            conn.execute("UPDATE photos SET thumb = 1 WHERE id = ?1", params![id]).unwrap();
+            // `offline_thumb_path` silently swallows a `create_dir_all` failure (`let _ = ...`),
+            // and this file's OWN tests all share the real, unisolated
+            // `~/Library/Application Support/.../thumbs/` tree across many parallel test
+            // threads with no per-test filesystem sandbox (unlike `temp_db()`'s own SQLite
+            // isolation) — measured: an occasional transient directory-creation race under that
+            // concurrency, not a logic bug (this test passes reliably alone and sequentially).
+            // One retry, re-asserting the directory first, clears it without masking a REAL
+            // write failure (which would still fail the second attempt too).
+            let p = offline_thumb_path(id);
+            if std::fs::write(&p, vec![0u8; 100]).is_err() {
+                std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+                std::fs::write(&p, vec![0u8; 100]).unwrap();
+            }
+        }
+
+        let usage = cache_usage_by_root_run(&conn).unwrap();
+        let usage_a = usage.iter().find(|u| u.root_id == root_a).unwrap();
+        let usage_b = usage.iter().find(|u| u.root_id == root_b).unwrap();
+        assert_eq!(usage_a.photo_count, 2, "folderA must include its nested folderA/sub photo, not just direct members");
+        assert_eq!(usage_a.offline_thumbs_bytes, 200);
+        assert_eq!(usage_b.photo_count, 1);
+        assert_eq!(usage_b.offline_thumbs_bytes, 100);
+
+        let freed = clear_root_cache_run(&conn, root_a).unwrap();
+        assert_eq!(freed, 200);
+
+        for id in [a1, a2] {
+            let thumb: i64 = conn.query_row("SELECT thumb FROM photos WHERE id = ?1", params![id], |r| r.get(0)).unwrap();
+            assert_eq!(thumb, 0, "cleared root's photos must have their thumb marker reset");
+            assert!(!offline_thumb_path(id).exists(), "cleared root's thumbnail files must actually be deleted");
+        }
+        let b1_thumb: i64 = conn.query_row("SELECT thumb FROM photos WHERE id = ?1", params![b1], |r| r.get(0)).unwrap();
+        assert_eq!(b1_thumb, 1, "an untouched root's photos must survive clearing a DIFFERENT root");
+        assert!(offline_thumb_path(b1).exists());
+
+        std::fs::remove_file(offline_thumb_path(b1)).ok();
+    }
+
+    // ── N1a: offline edit queue + apply-on-reconnect ─────────────────────────────────────────
+
+    /// Builds a real catalogued photo (add_root_run + scan_run, same as the other tests in this
+    /// module) so `queue_offline_edit_run`'s baseline lookup has genuine mtime/size to work with,
+    /// and returns (conn, abs path, db file path — for the restart test).
+    fn setup_one_photo(tag: &str) -> (Connection, String, PathBuf) {
+        let dir = scratch_photos_dir(tag);
+        std::fs::write(dir.join("a.jpg"), b"original bytes").unwrap();
+        let db_path = dir.join("catalog.db");
+        let conn = open_and_migrate(&db_path).expect("open_and_migrate");
+        let root = add_root_run(&conn, &dir.to_string_lossy(), None).unwrap();
+        let cancel = AtomicBool::new(false);
+        scan_run(&conn, Some(root.volume_id), &mut |_| {}, &cancel).unwrap();
+        // Canonicalize — /var is a symlink to /private/var on macOS, and `find_photo_by_abs_path`
+        // matches against the volume's own canonicalized mount point (see `volume_identity`), so
+        // a non-canonical test path would spuriously fail to resolve.
+        let path = dunce::canonicalize(dir.join("a.jpg")).unwrap().to_string_lossy().into_owned();
+        (conn, path, db_path)
+    }
+
+    #[test]
+    fn queue_offline_edit_refuses_a_path_with_no_catalog_baseline() {
+        let conn = temp_db();
+        let err = queue_offline_edit_run(&conn, "/nowhere/never-scanned.jpg", "R1");
+        assert!(err.is_err(), "a photo the catalog has never seen has no baseline to conflict-check against, so queuing must fail loudly, not silently accept an unverifiable entry");
+    }
+
+    #[test]
+    fn no_conflict_entries_are_flagged_correctly_and_auto_replayable() {
+        let (conn, path, _db) = setup_one_photo("queue_noconflict");
+        queue_offline_edit_run(&conn, &path, "RECIPE_A").unwrap();
+
+        let queued = list_offline_queue_run(&conn).unwrap();
+        assert_eq!(queued.len(), 1);
+        assert!(!queued[0].conflict, "the original hasn't changed since queueing — must not be flagged as a conflict");
+        assert_eq!(queued[0].recipe, "RECIPE_A");
+
+        // Auto-replay: apply it, exactly as the no-conflict path in the reconnect flow would.
+        apply_queued_edit_run(&conn, queued[0].id).unwrap();
+        let sc = crate::library::get_sidecar(path.clone());
+        assert_eq!(sc.recipe, "RECIPE_A", "apply must write the queued recipe to the real sidecar");
+        assert!(sc.edited);
+        assert!(list_offline_queue_run(&conn).unwrap().is_empty(), "a replayed entry must be removed from the queue");
+
+        std::fs::remove_dir_all(Path::new(&path).parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn a_changed_original_is_flagged_as_a_conflict_and_not_auto_replayed() {
+        let (conn, path, _db) = setup_one_photo("queue_conflict");
+        queue_offline_edit_run(&conn, &path, "RECIPE_B").unwrap();
+
+        // Simulate the original changing while the edit sat queued: different content AND a
+        // forced mtime bump (writes can land in the same second on a fast test run).
+        std::fs::write(&path, b"a completely different, longer set of bytes").unwrap();
+        let _ = crate::platform::set_file_mtime(Path::new(&path), now_secs() as i64 + 3600);
+
+        let queued = list_offline_queue_run(&conn).unwrap();
+        assert_eq!(queued.len(), 1);
+        assert!(queued[0].conflict, "a changed mtime/size must be flagged as a conflict");
+
+        std::fs::remove_dir_all(Path::new(&path).parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn an_unstattable_original_is_treated_as_a_conflict_not_as_safe() {
+        let (conn, path, _db) = setup_one_photo("queue_unstattable");
+        queue_offline_edit_run(&conn, &path, "RECIPE_C").unwrap();
+        std::fs::remove_file(&path).unwrap(); // file vanished without the volume itself going offline
+
+        let queued = list_offline_queue_run(&conn).unwrap();
+        assert_eq!(queued.len(), 1);
+        assert!(queued[0].conflict, "\"cannot stat the file\" must resolve to conflict, never to \"no conflict\"");
+
+        std::fs::remove_dir_all(Path::new(&path).parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn ignore_discards_the_queued_edit_without_touching_the_original() {
+        let (conn, path, _db) = setup_one_photo("queue_ignore");
+        std::fs::write(&path, b"changed since queueing").unwrap();
+        queue_offline_edit_run(&conn, &path, "RECIPE_D").unwrap();
+        // (queued AFTER the change here just to get a concrete baseline; the conflict test above
+        // already proves detection — this test is about what "Ignore" does once a conflict exists)
+        std::fs::write(&path, b"changed again, a real conflict now").unwrap();
+        let _ = crate::platform::set_file_mtime(Path::new(&path), now_secs() as i64 + 7200);
+
+        let queued = list_offline_queue_run(&conn).unwrap();
+        assert_eq!(queued.len(), 1);
+        assert!(queued[0].conflict);
+
+        let bytes_before = std::fs::read(&path).unwrap();
+        discard_queued_edit_run(&conn, queued[0].id).unwrap();
+
+        assert!(list_offline_queue_run(&conn).unwrap().is_empty(), "discard must remove the queue entry");
+        let sc = crate::library::get_sidecar(path.clone());
+        assert_eq!(sc.recipe, "", "Ignore must never write the discarded recipe to the sidecar");
+        let bytes_after = std::fs::read(&path).unwrap();
+        assert_eq!(bytes_before, bytes_after, "Ignore must never touch the original file's bytes");
+
+        std::fs::remove_dir_all(Path::new(&path).parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn apply_anyway_applies_the_queued_edit_despite_the_conflict() {
+        let (conn, path, _db) = setup_one_photo("queue_applyanyway");
+        queue_offline_edit_run(&conn, &path, "RECIPE_E").unwrap();
+        std::fs::write(&path, b"the original changed while this sat queued, but a bigger blob").unwrap();
+        let _ = crate::platform::set_file_mtime(Path::new(&path), now_secs() as i64 + 5000);
+
+        let queued = list_offline_queue_run(&conn).unwrap();
+        assert!(queued[0].conflict);
+
+        // "Apply queued edits anyway": apply_queued_edit_run does not re-check the conflict flag
+        // itself — the caller (the confirm-modal flow) is what decided to proceed.
+        apply_queued_edit_run(&conn, queued[0].id).unwrap();
+        let sc = crate::library::get_sidecar(path.clone());
+        assert_eq!(sc.recipe, "RECIPE_E", "Apply anyway must write the queued recipe despite the conflict");
+        assert!(list_offline_queue_run(&conn).unwrap().is_empty());
+
+        std::fs::remove_dir_all(Path::new(&path).parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn queue_entry_survives_a_simulated_app_restart() {
+        let (conn, path, db_path) = setup_one_photo("queue_restart");
+        queue_offline_edit_run(&conn, &path, "RECIPE_RESTART").unwrap();
+        drop(conn); // close the connection — nothing left in memory
+
+        // Re-open the SAME db file fresh, as a real relaunch would, and re-read from that.
+        let conn2 = open_and_migrate(&db_path).expect("reopen after simulated restart");
+        let queued = list_offline_queue_run(&conn2).unwrap();
+        assert_eq!(queued.len(), 1, "the queued edit must be re-readable from disk after a restart, not just held in memory");
+        assert_eq!(queued[0].recipe, "RECIPE_RESTART");
+        assert!(!queued[0].conflict);
+
+        apply_queued_edit_run(&conn2, queued[0].id).unwrap();
+        assert_eq!(crate::library::get_sidecar(path.clone()).recipe, "RECIPE_RESTART");
+
+        std::fs::remove_dir_all(Path::new(&path).parent().unwrap()).ok();
+    }
+
+    #[test]
+    // Regression: >32 undecodable files at the head of the queue used to spin pets_run forever
+    // with zero commits (the batch re-selected the same failing 32). Must terminate and mark all.
+    fn pets_run_terminates_and_marks_undecodable_files_scanned() {
+        let conn = temp_db();
+        let dir = scratch_photos_dir("pets_bad");
+        for i in 0..40 {
+            std::fs::write(dir.join(format!("bad{i:02}.dng")), b"not a real dng").unwrap();
+        }
+        let root = add_root_run(&conn, &dir.to_string_lossy(), None).unwrap();
+        let cancel = AtomicBool::new(false);
+        scan_run(&conn, Some(root.volume_id), &mut |_| {}, &cancel).unwrap();
+        let r = pets_run(&conn, None, &mut |_| {}, &cancel).unwrap();
+        assert_eq!(r.scanned, 40);
+        let left: i64 = conn.query_row("SELECT COUNT(*) FROM photos WHERE pets_scanned_at IS NULL OR pets_scanned_at != mtime", [], |r| r.get(0)).unwrap();
+        assert_eq!(left, 0);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+    /// CHR-175: a batch rename moves the photo AND its XMP sidecar, updates the catalog row in
+    /// place (same id), and the plan refuses a target that already exists.
+    #[test]
+    fn batch_rename_moves_sidecar_and_keeps_catalog_identity() {
+        let mut conn = temp_db();
+        let dir = scratch_photos_dir("batch_rename");
+        std::fs::write(dir.join("a.jpg"), b"a").unwrap();
+        std::fs::write(dir.join("a.xmp"), b"<xmp/>").unwrap();
+        std::fs::write(dir.join("b.jpg"), b"b").unwrap();
+        let root = add_root_run(&conn, &dir.to_string_lossy(), None).unwrap();
+        let cancel = AtomicBool::new(false);
+        scan_run(&conn, Some(root.volume_id), &mut |_| {}, &cancel).unwrap();
+        let id_a: i64 = conn.query_row("SELECT id FROM photos WHERE name='a.jpg'", [], |r| r.get(0)).unwrap();
+        // Lookups are keyed by the volume mount (macOS temp lives under the Data volume), so
+        // derive absolute paths from the stored rows instead of the temp path.
+        let abs_of = |name: &str| -> String {
+            let (last, rel): (String, String) = conn.query_row(
+                "SELECT v.last_path,p.rel_path FROM photos p JOIN volumes v ON v.id=p.volume_id WHERE p.name=?1",
+                params![name], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+            abs_path(&last, false, &rel)
+        };
+        let a_path = abs_of("a.jpg");
+        let b_path = abs_of("b.jpg");
+
+        // Collision: renaming a.jpg to the existing b.jpg's name must be flagged.
+        let (rows, _) = rename_plan(&conn, &[a_path.clone()], "b", 1).unwrap();
+        assert!(rows.iter().any(|r| r.collision), "target that already exists must be a collision");
+        let (rows, photos) = rename_plan(&conn, &[a_path.clone(), b_path.clone()], "shot_{seq}", 1).unwrap();
+        assert!(rows.iter().all(|r| !r.collision));
+        rename_apply_run(&mut conn, &photos, rows).unwrap();
+
+        assert!(dir.join("shot_0001.jpg").is_file() && dir.join("shot_0001.xmp").is_file(), "sidecar must follow its photo");
+        assert!(dir.join("shot_0002.jpg").is_file());
+        assert!(!dir.join("a.jpg").exists() && !dir.join("a.xmp").exists() && !dir.join("b.jpg").exists());
+        let name: String = conn.query_row("SELECT name FROM photos WHERE id=?1", params![id_a], |r| r.get(0)).unwrap();
+        assert_eq!(name, "shot_0001.jpg", "catalog row keeps its id and gets the new name");
+        std::fs::remove_dir_all(&dir).ok();
+    }

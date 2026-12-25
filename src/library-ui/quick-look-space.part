@@ -379,6 +379,9 @@
   document.addEventListener('keyup', (e) => { if (e.key === '\\' && quicklook.active) qlShowOriginal(false); });
   function isNativeActivationTarget(target) {
     const el = target && target.nodeType === 1 ? target : (target && target.parentElement);
+    // A photo card is role="button" for assistive tech and takes focus on click, but Space (Quick
+    // Look) and Enter (open) on it are the Library's own keys, not a button press.
+    if (el && el.matches && el.matches('.lib-card')) return false;
     return !!(el && el.closest && el.closest(
       'button,a[href],input,textarea,select,summary,label,[contenteditable="true"],[role="button"],[role="link"],[role="checkbox"],[role="radio"],[role="switch"],[role="tab"],[role="menuitem"],[role="menuitemcheckbox"],[role="menuitemradio"]'
     ));

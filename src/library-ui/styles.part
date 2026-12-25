@@ -246,7 +246,7 @@
     .lib-btn.lib-pill.active{background:var(--blue-mist-soft);border-color:var(--acc2)!important;color:var(--acc2)}
     #lib-filters-btn-wrap{position:relative}
     /* #5 — Library View.html:111-117,74-82, copied literally. */
-    .lib-filterrow{display:none;height:40px;width:100%;flex:none;align-items:center;justify-content:center;gap:10px;padding:0 16px;
+    .lib-filterrow{display:none;height:40px;width:100%;flex:none;align-items:center;justify-content:safe center;gap:10px;padding:0 16px;
       border-bottom:1px solid var(--bdr);overflow-x:auto}
     .lib-filterrow.open{display:flex}
     .lib-filterrow .lib-flabel{font-size:11px;color:var(--mut);flex:none}

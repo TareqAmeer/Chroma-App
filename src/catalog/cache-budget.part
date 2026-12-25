@@ -15,7 +15,7 @@ fn dir_size_recursive(dir: &Path) -> u64 {
         .sum()
 }
 
-#[derive(Serialize, Clone)]
+#[derive(Serialize, serde::Deserialize, Clone)]
 pub struct CacheUsage {
     /// Never-pruned tier — an unplugged drive's whole reason to be browsable offline, so this
     /// number is the one worth watching; it only ever grows until the user clears it by hand.
@@ -57,6 +57,40 @@ static CACHE_USAGE_BUSY: AtomicBool = AtomicBool::new(false);
 /// Drops the memo so the next `cache_usage` call re-walks (called after a tier is cleared).
 fn invalidate_cache_usage() {
     *CACHE_USAGE_MEMO.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let _ = std::fs::remove_file(cache_usage_file());
+}
+
+/// The last measured sizes, kept across launches so the first `cache_usage` of a session shows
+/// them at once instead of measuring ~200,000 files while the Library is still loading.
+fn cache_usage_file() -> PathBuf {
+    if cfg!(test) {
+        return std::env::temp_dir().join(format!("cs-cache-usage-{}.json", std::process::id()));
+    }
+    catalog_dir().join("cache-usage.json")
+}
+
+fn store_cache_usage(v: &CacheUsage) {
+    *CACHE_USAGE_MEMO.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), v.clone()));
+    if let Ok(text) = serde_json::to_string(v) {
+        let _ = std::fs::write(cache_usage_file(), text);
+    }
+}
+
+/// Re-measures on ONE background thread, after `delay` (single-flight).
+fn refresh_cache_usage_in_background(delay: std::time::Duration) {
+    if CACHE_USAGE_BUSY.load(Ordering::Acquire) {
+        return;
+    }
+    let _ = std::thread::Builder::new().name("cs-cache-usage".into()).spawn(move || {
+        crate::bgwork::mark_current_thread_background();
+        std::thread::sleep(delay);
+        // Claimed only now, so a tier cleared during the delay can still be re-measured at once.
+        if CACHE_USAGE_BUSY.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        store_cache_usage(&compute_cache_usage());
+        CACHE_USAGE_BUSY.store(false, Ordering::Release);
+    });
 }
 
 /// ⚠️ Four recursive stat walks over ~60k+ thumbnail/decode-cache files, each costing tens of
@@ -64,39 +98,34 @@ fn invalidate_cache_usage() {
 /// (`max_blocking_threads(workers)` in main.rs), and the UI refreshes it on every folder open, so
 /// up to 3 concurrent walks parked most of that pool — live-sampled: every other IPC (get_meta,
 /// peek_raw_camera_path, get_display_decode_cache_path) queued behind them for 5-13 s. Now
-/// single-flight with a 90 s memo: a repeat call returns the memo (stale-while-revalidate, the
-/// refresh runs on ONE named background thread, never the pool); only the very first call walks
-/// inline, and concurrent callers during it get zeros rather than starting another walk.
+/// single-flight with a 30 min memo that also survives relaunch (cache_usage_file): a repeat call
+/// returns the memo (stale-while-revalidate, the refresh runs on ONE named background thread, never
+/// the pool); only the very first call ever, or the first after a tier is cleared, walks inline,
+/// and concurrent callers during it get zeros rather than starting another walk.
 #[tauri::command(async)]
 pub fn cache_usage() -> CacheUsage {
-    const TTL: std::time::Duration = std::time::Duration::from_secs(90);
+    const TTL: std::time::Duration = std::time::Duration::from_secs(30 * 60);
     let memo = CACHE_USAGE_MEMO.lock().unwrap_or_else(|e| e.into_inner()).clone();
-    match memo {
-        Some((at, v)) if at.elapsed() < TTL => v,
-        Some((_, v)) => {
-            if !CACHE_USAGE_BUSY.swap(true, Ordering::AcqRel) {
-                let spawned = std::thread::Builder::new().name("cs-cache-usage".into()).spawn(|| {
-                    crate::bgwork::mark_current_thread_background();
-                    let fresh = compute_cache_usage();
-                    *CACHE_USAGE_MEMO.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), fresh));
-                    CACHE_USAGE_BUSY.store(false, Ordering::Release);
-                });
-                if spawned.is_err() {
-                    CACHE_USAGE_BUSY.store(false, Ordering::Release);
-                }
-            }
-            v
+    if let Some((at, v)) = memo {
+        if at.elapsed() >= TTL {
+            refresh_cache_usage_in_background(std::time::Duration::ZERO);
         }
-        None => {
-            if CACHE_USAGE_BUSY.swap(true, Ordering::AcqRel) {
-                return CacheUsage { offline_thumbs_bytes: 0, decode_cache_bytes: 0, working_thumbs_bytes: 0, hq_offline_bytes: 0, budget_bytes: 30 * 1024 * 1024 * 1024 };
-            }
-            let fresh = compute_cache_usage();
-            *CACHE_USAGE_MEMO.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), fresh.clone()));
-            CACHE_USAGE_BUSY.store(false, Ordering::Release);
-            fresh
-        }
+        return v;
     }
+    let saved = std::fs::read_to_string(cache_usage_file()).ok().and_then(|t| serde_json::from_str::<CacheUsage>(&t).ok());
+    if let Some(v) = saved {
+        *CACHE_USAGE_MEMO.lock().unwrap_or_else(|e| e.into_inner()) = Some((std::time::Instant::now(), v.clone()));
+        // Bring it up to date once the launch rush is over.
+        refresh_cache_usage_in_background(std::time::Duration::from_secs(90));
+        return v;
+    }
+    if CACHE_USAGE_BUSY.swap(true, Ordering::AcqRel) {
+        return CacheUsage { offline_thumbs_bytes: 0, decode_cache_bytes: 0, working_thumbs_bytes: 0, hq_offline_bytes: 0, budget_bytes: 30 * 1024 * 1024 * 1024 };
+    }
+    let fresh = compute_cache_usage();
+    store_cache_usage(&fresh);
+    CACHE_USAGE_BUSY.store(false, Ordering::Release);
+    fresh
 }
 
 /// Wipes one cache tier entirely (not per-root yet — the plan's original per-root
