@@ -45,6 +45,8 @@ async function exercise(name, engine) {
   page.setDefaultTimeout(20000);page.setDefaultNavigationTimeout(60000);
   await page.route('https://**/*',r=>r.abort());
   const errors = []; page.on('pageerror',e=>errors.push(e.message));
+  // A dead browser process otherwise shows up as an unrelated click timeout.
+  page.on('crash',()=>{errors.push('browser page process crashed');console.error(`[${name}] browser page process CRASHED at ${new Date().toISOString()}`);});
   const check = async (label, fn) => { await fn(); console.log(`PASS [${name}] ${label}`); };
   try {
     await page.goto(url);await page.waitForFunction(()=>window.MobileLibrary?.isOpen() && window.MobileUI && window.MobileExport,{},{timeout:60000});
