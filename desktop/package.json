@@ -1,6 +1,6 @@
 {
   "name": "chromasmith-desktop",
-  "version": "1.2.11",
+  "version": "1.2.12",
   "description": "Chromasmith — native macOS shell (Tauri) wrapping the single-file web app",
   "private": true,
   "scripts": {

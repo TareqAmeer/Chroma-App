@@ -160,6 +160,12 @@ jobs:
                for Adobe's OAuth sign-in redirect, so double-clicking a photo or signing in to
                Adobe from within the app both work immediately.
 
+            ### Android
+
+            v1.2.12 and later install over each other. **Coming from v1.2.11 or older, reinstall once:** open
+            Gallery settings, choose **Back up gallery** and check the file is saved, then uninstall, install the
+            `.apk` below and choose **Restore project**. Uninstalling deletes the in-app gallery and its edits.
+
             Bundled on-device AI models keep their own licences, two of which are
             non-commercial/research — see
             [LICENSES-MODELS.md](https://github.com/TareqAmeer/Chroma-App/blob/main/LICENSES-MODELS.md).

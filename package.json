@@ -1,6 +1,6 @@
 {
   "name": "chromasmith",
-  "version": "1.2.10",
+  "version": "1.2.12",
   "description": "Chromasmith — offline film-emulation photo editor (iOS shell wraps the single-file web app)",
   "private": true,
   "scripts": {
@@ -118,6 +118,7 @@
     "library:visual": "node test/library_visual.mjs",
     "library:flows": "node test/library_flows.mjs",
     "journey:perf": "node test/journey_perf.mjs",
+    "update:test": "node test/update_notice.mjs",
     "mobile:test": "node test/mobile_ux.mjs",
     "mobile:test:all": "node test/mobile_ux.mjs --all && node test/mobile_edge_cases.mjs --all",
     "web:gallery": "node test/web_gallery.mjs && node test/web_gallery.mjs --webkit",

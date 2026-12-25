@@ -12,11 +12,12 @@
 - Manifest: `largeHeap` for full-res export / AI masks. `SystemBars.insetsHandling:"css"` keeps
   `env(safe-area-inset-*)` correct edge-to-edge.
 - Android-only JS (gated by `capAndroid()`): exports write to `Documents/Chromasmith/` (share
-  sheet fallback); `capUpdateCheck()` shows a "new version" banner when the latest release's
-  build marker differs from the running `BUILD`. Releasing a tag is what triggers that banner.
+  sheet fallback).
+- Update notices (all installed apps, `csUpdateLaunch()`): off until the user says yes, then one request a day to
+  GitHub's latest-release address, comparing its version with `APP_VERSION`. Installs up to v1.2.11 instead check on
+  every launch and compare the `build-<BUILD>.txt` marker.
 - The same app ID as iOS (`com.tareq.chromasmith`) — newer APKs install over older ones and keep
-  data, as long as they share a signing key. CI caches `~/.android/debug.keystore` for that; if
-  the cache is ever evicted (unused 7 days) a new key is made and testers must uninstall once.
+  data, as long as they share a signing key (below).
 
 ## Pixel tester checklist
 1. Download `Chromasmith.apk` from the latest GitHub release, open it, allow "install unknown
@@ -29,3 +30,12 @@
 6. Rotate the phone; on a Pixel Fold, use both screens. Check nothing hides under the camera
    cutout or the gesture bar.
 7. Report: phone model, Android version, what broke, a screenshot.
+
+## Signing key
+
+Every APK must be signed with the same key or Android refuses to install it over the old one. The key is in the
+`ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` Actions secrets, created once with
+`tools/scripts/android-signing-setup.sh`. Release builds fail without it; other builds warn and use a throwaway key.
+
+Up to v1.2.11 the workflow cached a debug key at a path the runner never wrote, so every release had a different key
+(checked on v1.2.5 to v1.2.11). Those installs must be backed up, uninstalled and reinstalled once.
