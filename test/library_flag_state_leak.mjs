@@ -42,6 +42,7 @@ const test = base.extend({
 });
 
 test('E5: flagging a photo does not leak onto a different photo after switching', async ({ lib: { page } }) => {
+  test.slow(); // opening the first photo compiles the whole software-GL shader: ~10s alone, ~25s on a busy CI Mac
   const cards = page.locator('.lib-card');
   await expect(cards.first()).toBeVisible();
 

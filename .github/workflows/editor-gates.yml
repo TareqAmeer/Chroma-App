@@ -120,8 +120,10 @@ jobs:
         if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
         run: npx playwright test --config=playwright.config.mjs
 
+      # always(), not !cancelled(): hitting the job timeout counts as cancelled, and that is when
+      # the diagnostics are needed most.
       - name: Upload diagnostics and current findings lists
-        if: ${{ !cancelled() }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@v4
         with:
           name: editor-gates-output

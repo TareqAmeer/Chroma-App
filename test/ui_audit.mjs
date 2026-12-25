@@ -319,8 +319,9 @@ function auditInPage({ minTap, minTapInline, inlineSel, edgeSel, minFont, minCon
         return;
       }
       const floor = el.matches(inlineSel) ? minTapInline : minTap;
-      if (r.height < floor || r.width < floor) {
-        out.push({ kind: 'TAP', el: desc(el), detail: `${Math.round(r.width)}x${Math.round(r.height)} < ${floor}` });
+      // Boxes are stored in 1/64px steps, so a true 28px button can measure 27.98; that is not undersized.
+      if (r.height < floor - 1 / 32 || r.width < floor - 1 / 32) {
+        out.push({ kind: 'TAP', el: desc(el), detail: `${+r.width.toFixed(2)}x${+r.height.toFixed(2)} < ${floor}` });
       }
     });
   document.querySelectorAll('.fx-label, .fx-val, .fx-rail-lb, .fx-sec-lb, .fx-ctrl-title, .fx-sub, button, .fx-select')

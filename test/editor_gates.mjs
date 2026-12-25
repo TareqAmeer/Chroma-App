@@ -41,6 +41,9 @@
 // the cross-platform Node staging script first and fails loudly (before any gate) if the build itself is broken,
 // rather than letting every gate below quietly grade stale HTML.
 import { spawnSync, spawn } from 'node:child_process';
+import { mkdtempSync, openSync, closeSync, readFileSync, rmSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
+import path from 'node:path';
 
 // Do not route this through build-desktop.sh: the wrapper is for interactive Unix shells, while
 // the underlying Node script is the canonical cross-platform staging path and works on Windows
@@ -327,9 +330,10 @@ const verbose = process.argv.includes('--verbose');
 // which gates passed/failed run to run — only wall-clock varied, never correctness. jobs=12
 // averaged faster still (182-259s) but with much wider run-to-run variance and left no CPU
 // headroom for the OS on an interactive box, so it's a `--jobs=12` override, not the default.
+// Never more than the machine has cores: 8 browsers on a 3-core CI Mac just time each other out.
 // Override with `--jobs=N` if a given machine wants a different number.
 const jobsArg = process.argv.find((a) => a.startsWith('--jobs='));
-const CONCURRENCY = jobsArg ? Math.max(1, parseInt(jobsArg.slice('--jobs='.length), 10) || 8) : 8;
+const CONCURRENCY = jobsArg ? Math.max(1, parseInt(jobsArg.slice('--jobs='.length), 10) || 8) : Math.min(8, availableParallelism());
 
 // ⚠️ Was spawnSync — inside an `await runGate(...)` in each of the 4 `worker()` loops below, that
 // blocks Node's ONE event loop for the child's entire lifetime. Since JS is single-threaded, only
@@ -357,12 +361,14 @@ function runGate(gate) {
       // fix; every `gate.cmd` entry here is a fixed, hardcoded array literal, never built from
       // external/user input, so the shell-argument-escaping risk Node's deprecation warning is
       // about does not apply at this call site.
-      const child = spawn(gate.cmd[0], gate.cmd.slice(1), { stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' });
+      // Output goes to a file, not a pipe: on macOS a gate that ends with process.exit() loses whatever
+      // is still queued in a pipe, which cut failing gates' reports short in CI.
+      const dir = mkdtempSync(path.join(tmpdir(), 'editor-gate-')), log = path.join(dir, 'out.log'), fd = openSync(log, 'w');
       let out = '';
-      child.stdout.on('data', (d) => { out += d; });
-      child.stderr.on('data', (d) => { out += d; });
+      const finish = () => { if (!finish.done) { finish.done = true; closeSync(fd); out = readFileSync(log, 'utf8') + out; rmSync(dir, { recursive: true, force: true }); } };
+      const child = spawn(gate.cmd[0], gate.cmd.slice(1), { stdio: ['ignore', fd, fd], shell: process.platform === 'win32' });
       child.on('error', (err) => {
-        out += `\n[spawn error] ${err.message}\n`;
+        finish(); out += `\n[spawn error] ${err.message}\n`;
         if (used < attempts) {
           console.log(`  ${gate.name}: attempt ${used} failed to spawn — retrying (see E7 in editor_ux_spec.json)`);
           tryOnce();
@@ -371,6 +377,8 @@ function runGate(gate) {
         resolve({ name: gate.name, ok: false, attempts: used, out });
       });
       child.on('close', (code) => {
+        if (finish.done) return; // spawn failed; already reported by 'error'
+        finish();
         if (code !== 0 && used < attempts) {
           console.log(`  ${gate.name}: attempt ${used} failed — retrying (see E7 in editor_ux_spec.json)`);
           tryOnce();
@@ -418,11 +426,11 @@ console.log('─'.repeat(52));
 const blocking = results.filter((r) => !r.ok && !(ADVISORY_MODE && ADVISORY_GATES.has(r.name)));
 if (blocking.length) {
   console.log(`RESULT: FAIL — ${blocking.map((r) => r.name).join(', ')}\n`);
-  process.exit(1);
+  process.exitCode = 1; // not process.exit(): stdout may be a pipe that has not drained yet
 }
 const warned = results.filter((r) => !r.ok);
 const skipNote = skippedByFilter.length ? ` (${skippedByFilter.length} gate(s) not selected this run — not the same as passing)` : '';
-if (warned.length) {
+if (blocking.length) { /* reported above */ } else if (warned.length) {
   console.log(`RESULT: PASS (with ${warned.length} advisory warning(s): ${warned.map((r) => r.name).join(', ')})${skipNote}\n`);
 } else {
   console.log(`RESULT: PASS${skipNote}\n`);

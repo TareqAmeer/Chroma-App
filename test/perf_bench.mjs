@@ -383,7 +383,7 @@ async function main() {
   if (LARGE_ONLY) {
     console.log(`large image ${m.large_dims}: ${m.drag_frames} drag frames, settle ${m.drag_settle_ms}ms, pans ${m.pan_settle_all}ms, `
       + `GPU buffers ${m.gpu_buf_mb}MB fit / ${m.gpu_buf_mb_zoomed}MB zoomed, tile cache ${m.tile_cache_mb}MB, tile mean err ${m.tile_mean_err}, `
-      + `full-res requests per zoom gesture ${m.proxy_zoom_full_req}, promoted ${m.proxy_promoted}, underlay ready ${m.underlay_ready_ms}ms after zoom`
+      + `full-res requests per zoom gesture ${m.proxy_zoom_full_req}, promoted ${m.proxy_promoted}, underlay ready ${m.underlay_ready_ms}ms after zoom, first 1:1 render ${m.first_1to1_render_ms}ms of the ${m.first_1to1_ms}ms`
       + `\nGPU: ${m.large_gpu}${m.large_hw_gpu ? '' : ' (software — ms budgets not enforced)'}; tile abs max err ${m.tile_abs_max_err}; loupe ${m.loupe_before} -> ${m.loupe_after}`);
     console.log(`\nRESULT: ${fail ? 'FAIL' : 'PASS'}`);
     return fail ? 1 : 0;
@@ -407,7 +407,7 @@ async function main() {
   console.log(`FX.preuploadImage vs one-shot texImage2D(FLIP_Y): max|Δ| = ${m.preupload_max_err}  ${m.preupload_max_err === 0 ? 'PASS' : 'FAIL'}`);
   console.log(`large image ${m.large_dims}: ${m.drag_frames} drag frames, settle ${m.drag_settle_ms}ms, pans ${m.pan_settle_all}ms, `
     + `GPU buffers ${m.gpu_buf_mb}MB fit / ${m.gpu_buf_mb_zoomed}MB zoomed, tile cache ${m.tile_cache_mb}MB, tile mean err ${m.tile_mean_err}, `
-    + `full-res requests per zoom gesture ${m.proxy_zoom_full_req}, promoted ${m.proxy_promoted}, underlay ready ${m.underlay_ready_ms}ms after zoom, tile abs max err ${m.tile_abs_max_err}`
+    + `full-res requests per zoom gesture ${m.proxy_zoom_full_req}, promoted ${m.proxy_promoted}, underlay ready ${m.underlay_ready_ms}ms after zoom, first 1:1 render ${m.first_1to1_render_ms}ms of the ${m.first_1to1_ms}ms, tile abs max err ${m.tile_abs_max_err}`
     + `\nGPU: ${m.large_gpu}${m.large_hw_gpu ? '' : ' (software — ms budgets not enforced)'}`);
   const fqOk = m.proxy_zoom_full_req === 1 && m.proxy_promoted;
   if (!fqOk) fail = true;
@@ -508,6 +508,7 @@ async function largeImageBench(port) {
       await sleep(50);
       const firstCrisp = rec.find(r => !r.inter);
       res.first_1to1_ms = firstCrisp ? Math.round(firstCrisp.t1 - t0) : null;
+      res.first_1to1_render_ms = firstCrisp ? Math.round(firstCrisp.ms) : null;
       // The coarse underlay is built on idle after the crisp frame (it used to be rendered
       // synchronously BEFORE it). Wait for it so it doesn't land inside a pan measurement.
       const tb = performance.now();

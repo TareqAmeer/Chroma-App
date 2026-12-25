@@ -23,6 +23,10 @@ import path from 'node:path';
 import { settleForCapture } from './wireframe_diff_lib.mjs';
 
 const ROOT = process.cwd();
+// The first photo compiles the whole software-GL shader (~10s alone, ~25s on a busy CI Mac). That is
+// setup, so it gets its own budget and every test keeps its full 30s for what it actually checks:
+// https://playwright.dev/docs/test-timeouts#fixture-timeout
+const FIXTURE_TIMEOUT = 90000;
 
 const test = base.extend({
   server: [async ({}, use) => {
@@ -43,7 +47,7 @@ const test = base.extend({
 
   // Docked (not full-window) Library filmstrip, next to an open photo — same fixture pattern as
   // editor_wireframe_behaviour.mjs's `editor` fixture (boot-watchdog Escape included).
-  docked: async ({ page, server }, use) => {
+  docked: [async ({ page, server }, use) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(() => { try { localStorage.setItem('chromasmith-tour-seen-v1', '1'); } catch {} }); // first-run welcome card would intercept clicks
@@ -65,7 +69,7 @@ const test = base.extend({
     await settleForCapture(page);
     await use({ page, errors });
     expect(errors, 'uncaught page errors during interaction').toEqual([]);
-  },
+  }, { timeout: FIXTURE_TIMEOUT }],
 
   // A REAL opened folder (?libtest=1&libn=N's list_dir mock), not a bare loadFXImages() call —
   // the `docked` fixture above loads a photo directly, bypassing state.entries/renderTree()
@@ -74,7 +78,7 @@ const test = base.extend({
   // toggleLibrary(), which closes state.open and discards the open folder, instead of
   // toggleExpandedView(false), which only narrows the view). Starts in the FULL grid, same as a
   // real user opening the app and browsing before picking a photo.
-  libraryFolder: async ({ page, server }, use) => {
+  libraryFolder: [async ({ page, server }, use) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.addInitScript(() => { try { localStorage.setItem('chromasmith-tour-seen-v1', '1'); } catch {} }); // first-run welcome card would intercept clicks
@@ -88,7 +92,7 @@ const test = base.extend({
     await settleForCapture(page);
     await use({ page, errors });
     expect(errors, 'uncaught page errors during interaction').toEqual([]);
-  },
+  }, { timeout: FIXTURE_TIMEOUT }],
 });
 
 // Sets --dock-w-user on .fx-layout directly (the real track authority — see library-ui.js's own
