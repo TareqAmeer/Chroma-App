@@ -31,7 +31,7 @@
       localStorage.setItem('chromasmith_lib_thumbsize', String(state.thumbSize));
     } catch {}
     syncFilterControls();
-    renderGrid();
+    applyCatalogFilterChange();
     renderViewsMenu();
     if (typeof toast === 'function') toast(`View: ${v.name}`, true);
   }

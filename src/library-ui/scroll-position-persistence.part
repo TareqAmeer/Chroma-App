@@ -312,12 +312,13 @@
   /// in; scroll and selection survive. `same` guards against the view changing mid-await.
   async function catalogRequeryInPlace(same) {
     try {
-      const q = { ...state._catalogBaseQuery, offset: 0, limit: Math.max(CATALOG_PAGE_SIZE, state.entries.length) };
+      const base = state._catalogBaseQuery;
+      const q = { ...base, offset: 0, limit: Math.max(CATALOG_PAGE_SIZE, state.entries.length) };
       const page = await invoke('catalog_query', { q });
-      if (!same()) return;
+      if (!same() || state._catalogBaseQuery !== base) return;
       const stale = seedLightSidecars(page.entries);
       if (stale.length) await getSidecarsBatch(stale);
-      if (!same()) return;
+      if (!same() || state._catalogBaseQuery !== base) return;
       state.entries = page.entries.filter((e) => e.is_image || e.is_video);
       state._catalogTotal = page.total;
       state._catalogCapped = page.capped;
