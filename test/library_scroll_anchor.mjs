@@ -36,6 +36,19 @@ try {
     const cols = cards.findIndex((card) => Math.abs(card.getBoundingClientRect().top - firstTop) > 1);
     return state.on && cols > 0 && state.m.cols === cols;
   }, { timeout: 20000 });
+  // The grid first uses an estimated row height and corrects it once thumbnails have laid out. Wait for
+  // that correction, or it can land between the two readings below and look like the refresh moved the photos.
+  await page.evaluate(async () => {
+    const cards = () => [...document.querySelectorAll('#lib-grid .lib-card[data-path]')];
+    let still = 0;
+    for (const end = performance.now() + 20000; still < 10; still++) {
+      if (performance.now() > end) throw new Error('grid row height never settled');
+      await new Promise((r) => setTimeout(r, 50));
+      const m = window.__libState().m, c = cards();
+      const live = c[m.cols] ? c[m.cols].getBoundingClientRect().top - c[0].getBoundingClientRect().top : 0;
+      if (Math.abs(live - m.rowH) > 1) still = -1;
+    }
+  });
 
   const before = await page.evaluate(async () => {
     const grid = document.getElementById('lib-grid');

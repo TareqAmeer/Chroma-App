@@ -7,6 +7,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const ROOT = process.cwd();
 const server = createServer(async (req, res) => {
@@ -28,6 +29,7 @@ const URL = `http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&deskx=1`
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
 await page.emulateMedia({ forcedColors: 'active' });
+await skipFirstRunWelcome(page, { dismissed: true });
 await page.goto(URL, { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(1500);
 await page.evaluate(() => { if (typeof fxSection === 'function') fxSection('adjust', true); });

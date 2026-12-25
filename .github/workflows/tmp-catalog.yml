@@ -1,0 +1,17 @@
+name: TEMP capture macOS catalogue pictures
+on: { pull_request: { paths: ['.github/workflows/tmp-catalog.yml'] } }
+permissions: { contents: read }
+jobs:
+  capture:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci && npx playwright install chromium
+      - run: npx playwright test --config=playwright.catalog.config.mjs --trace off --workers=2 --update-snapshots=changed | tail -5
+      - run: |
+          echo BEGIN_TAR
+          git diff --name-only -- test/catalog_visual.mjs-snapshots | tar czf - -T - | base64 -b 4000
+          echo END_TAR
