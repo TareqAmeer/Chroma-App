@@ -105,6 +105,10 @@ jobs:
         if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
         run: npm run mask:test
 
+      - name: Auto-enhance and Smart Auto
+        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+        run: npm run auto:test
+
       - name: Performance budgets
         if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
         run: npm run perf:test

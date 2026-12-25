@@ -40,6 +40,7 @@ const port = server.address().port;
 // mattering again.
 const KNOWN_EXCLUSIONS = {
   sliders: {
+    'auto-amt': 'scales the last Auto-enhance; the Tone sliders it moves are the persisted state (see autoAmount)',
     'nr-high-strength': 'desktop-native High-tier NR job parameter, not a graded/undoable value — travels via window.chromasmithRawNrHighStrength + localStorage instead',
     'straighten': 'geometry (crop/rotate/flip/straighten) has its own per-photo it.geom snapshot path, not the graded-effects snapshot',
     'canvas-z': 'canvas zoom is UI framing, not a graded value — intentionally not part of the undo/redo history',

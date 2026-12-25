@@ -8094,6 +8094,12 @@ pub struct CatalogQuery {
     /// incremental-fetch loop. `None`/0 is page one.
     #[serde(default)]
     pub offset: Option<u32>,
+    /// The grid's own sort field (`state.sortBy`) and direction. Pages must come in the order the grid shows,
+    /// or each new page is inserted above the photos on screen instead of after them.
+    #[serde(default)]
+    pub sort: Option<String>,
+    #[serde(default)]
+    pub sort_dir: Option<String>,
 }
 fn default_true() -> bool {
     true
@@ -8121,7 +8127,7 @@ impl Default for CatalogQuery {
             kind: None, text: None, include_offline: true, limit: None, smart_album_id: None, year: None, month: None, day: None,
             no_date: false, blurry_only: false, expand_stack: None, keywords: Vec::new(), person_id: None, photo_ids: None,
             folder: None, camera: None, lens: None, iso: None, faces: None,
-            rating: None, favorite: None, edited: None, label: None, color_label: None, offset: None,
+            rating: None, favorite: None, edited: None, label: None, color_label: None, offset: None, sort: None, sort_dir: None,
         }
     }
 }
@@ -8143,6 +8149,36 @@ pub async fn catalog_query(q: CatalogQuery, app: tauri::AppHandle) -> Result<Cat
     })
     .await
     .map_err(|e| format!("catalog_query task panicked: {e}"))?
+}
+
+/// SQL for the grid's sort (`sortKeyOf` in library-ui.js). Fixed strings only: the field name comes from the
+/// frontend, so an unknown one falls back to newest first and is never put into the SQL. A missing value sorts
+/// as 0 / empty, like the JS keys do.
+fn grid_order_by(sort: Option<&str>, dir: Option<&str>) -> &'static str {
+    let asc = dir == Some("asc");
+    macro_rules! by {
+        ($col:literal) => {
+            if asc {
+                concat!("ORDER BY ", $col, " ASC, p.captured DESC, p.mtime DESC, p.id")
+            } else {
+                concat!("ORDER BY ", $col, " DESC, p.captured DESC, p.mtime DESC, p.id")
+            }
+        };
+    }
+    match sort {
+        Some("name") => by!("p.name_lc"),
+        Some("mtime") => by!("p.mtime"),
+        Some("iso") => by!("COALESCE(p.iso, 0)"),
+        Some("shutter") => by!("COALESCE(p.shutter_sec, 0)"),
+        Some("aperture") => by!("COALESCE(p.aperture_f, 0)"),
+        Some("focal") => by!("COALESCE(p.focal_mm, 0)"),
+        Some("camera") => by!("LOWER(COALESCE(p.camera, ''))"),
+        Some("edited") => by!("p.edited"),
+        Some("editedts") => by!("p.sidecar_mtime"),
+        Some("rating") => by!("p.rating"),
+        Some("date") if asc => "ORDER BY p.captured ASC, p.mtime ASC, p.id",
+        _ => "ORDER BY p.captured DESC, p.mtime DESC, p.id",
+    }
 }
 
 pub fn query_run(conn: &Connection, q: CatalogQuery) -> Result<CatalogPage, String> {
@@ -8370,10 +8406,10 @@ pub fn query_run(conn: &Connection, q: CatalogQuery) -> Result<CatalogPage, Stri
     // subqueries are harmless but unused by the frontend there (see `stack_n: 0` override below).
     let order_by = if q.expand_stack.is_some() {
         "ORDER BY (p.id != p.stack_id) ASC, p.mtime DESC, p.id"
-    } else if q.recently_added {
+    } else if q.recently_added && matches!(q.sort.as_deref(), None | Some("date")) {
         "ORDER BY p.added DESC, p.captured DESC, p.mtime DESC, p.id"
     } else {
-        "ORDER BY p.captured DESC, p.mtime DESC, p.id"
+        grid_order_by(q.sort.as_deref(), q.sort_dir.as_deref())
     };
     // `p.id` last: photos with equal times otherwise come back in whatever order the chosen index
     // yields, which can differ between two pages of the same view.
@@ -14491,6 +14527,40 @@ mod tests {
         }
         assert_eq!(seen.len(), 25, "every row must be reachable across pages");
         assert_eq!(pages, 3, "25 rows at a page size of 10 must take exactly 3 pages (10, 10, 5)");
+    }
+
+    /// Whatever the grid is sorted by, page 2 continues page 1: every page only ever adds photos after the ones
+    /// already shown.
+    #[test]
+    fn query_run_pages_follow_the_grid_sort() {
+        let conn = temp_db();
+        let vid = local_volume(&conn);
+        for i in 0..23i64 {
+            let none_or = |v: i64| if i % 7 == 0 { None } else { Some(v) };
+            conn.execute(
+                "INSERT INTO photos (volume_id, rel_path, rel_dir, name, name_lc, ext, kind, size, mtime, added, present,
+                                     captured, iso, shutter_sec, aperture_f, focal_mm, camera, edited, sidecar_mtime, rating)
+                 VALUES (?1, ?2, '', ?2, ?2, 'jpg', 'jpeg', 10, ?3, 0, 1, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                params![vid, format!("p{:02}.jpg", (i * 5) % 23), (i * 3) % 23, none_or((i * 11) % 23), none_or((i % 4) * 100),
+                    none_or(i % 5).map(|v| -1.0 / (v + 1) as f64), none_or(i % 3).map(|v| v as f64), none_or(i % 6).map(|v| v as f64),
+                    none_or(i % 2).map(|v| if v == 0 { "DC-S9" } else { "a7" }), i % 2, i % 4, i % 6],
+            ).unwrap();
+        }
+        let run = |sort: &str, dir: &str, limit, offset| -> Vec<CatalogEntry> {
+            query_run(&conn, CatalogQuery { sort: Some(sort.into()), sort_dir: Some(dir.into()), limit: Some(limit), offset: Some(offset), ..Default::default() }).unwrap().entries
+        };
+        for sort in ["date", "name", "mtime", "iso", "shutter", "aperture", "focal", "camera", "edited", "editedts", "rating", "'; DROP TABLE photos"] {
+            for dir in ["asc", "desc"] {
+                let whole: Vec<i64> = run(sort, dir, 100, 0).iter().map(|e| e.id).collect();
+                let paged: Vec<i64> = [0, 10, 20].iter().flat_map(|o| run(sort, dir, 10, *o)).map(|e| e.id).collect();
+                assert_eq!(whole.len(), 23);
+                assert_eq!(whole, paged, "{sort} {dir}");
+            }
+        }
+        let names: Vec<String> = run("name", "asc", 100, 0).into_iter().map(|e| e.name).collect();
+        assert!(names.windows(2).all(|w| w[0] < w[1]));
+        let oldest: Vec<Option<i64>> = run("date", "asc", 100, 0).into_iter().map(|e| e.captured).collect();
+        assert!(oldest.windows(2).all(|w| w[0] <= w[1]), "undated first, then oldest first");
     }
 
     #[test]

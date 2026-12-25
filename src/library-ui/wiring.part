@@ -61,7 +61,7 @@
       }
       const sortLabel = overlay.querySelector('#lib-sort-label');
       if (sortLabel) sortLabel.textContent = overlay.querySelector('#lib-sort').selectedOptions[0]?.textContent || 'Date taken';
-      renderGrid();
+      applySortChange();
       if (typeof syncFilterUI === 'function') syncFilterUI();
     };
   }

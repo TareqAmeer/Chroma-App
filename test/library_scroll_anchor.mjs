@@ -34,7 +34,10 @@ try {
     if (state?.n !== 719 || cards.length < 2 || !state.m) return false;
     const firstTop = cards[0].getBoundingClientRect().top;
     const cols = cards.findIndex((card) => Math.abs(card.getBoundingClientRect().top - firstTop) > 1);
-    return state.on && cols > 0 && state.m.cols === cols;
+    if (!(state.on && cols > 1 && state.m.cols === cols)) return false; // one column = still the filmstrip, during startup
+    const seen = `${state.m.cols}|${state.m.rowH}`; // and the row height has settled
+    if (window.__seenMetrics !== seen) { window.__seenMetrics = seen; window.__seenAt = performance.now(); }
+    return performance.now() - window.__seenAt > 400;
   }, { timeout: 20000 });
   // The grid first uses an estimated row height and corrects it once thumbnails have laid out. Wait for
   // that correction, or it can land between the two readings below and look like the refresh moved the photos.

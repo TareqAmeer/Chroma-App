@@ -73,7 +73,7 @@ function rtColourUniforms(rt,enabled){
   return{rtMixOn:mixOn?1:0,rtMixR:m.slice(0,3),rtMixG:m.slice(3,6),rtMixB:m.slice(6,9),
     rtLabOn:labOn?1:0,rtLab:lab,rtToneS:tone.slice(0,2),rtToneH:tone.slice(2,4)};
 }
-function applyAdjustVals(v){ADJ_FIELDS.forEach(f=>{const sl=document.getElementById('sl-adj-'+f),vl=document.getElementById('vl-adj-'+f);const val=(v&&v[f]!=null)?v[f]:(ADJ_DEFAULTS[f]||0);if(sl)sl.value=val;if(vl)vl.textContent=val;});if(typeof fxHlLabelSync==='function')fxHlLabelSync();}
+function applyAdjustVals(v){ADJ_FIELDS.forEach(f=>{const sl=document.getElementById('sl-adj-'+f),vl=document.getElementById('vl-adj-'+f);const val=(v&&v[f]!=null)?v[f]:(ADJ_DEFAULTS[f]||0);if(sl)sl.value=val;if(vl)vl.textContent=val;});if(typeof fxHlLabelSync==='function')fxHlLabelSync();if(typeof autoSync==='function')autoSync();}
 function computeAdjustBlock(v){
   v=v||domAdjustVals();
   return{enabled:(document.getElementById('tg-adjust')||{classList:{contains:()=>false}}).classList.contains('on'),
