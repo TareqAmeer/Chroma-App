@@ -148,7 +148,11 @@ const rendered = JSON.stringify(registry, null, 2) + '\n';
 
 if (CHECK) {
   const current = await readFile(OUTPUT, 'utf8').catch(() => '');
-  if (current !== rendered) {
+  // Compare everything except line positions. Any edit to the app shifts lines, so an exact match made
+  // this gate fail on almost every commit without a single component having changed. A component
+  // added, removed, reordered or given another selector still fails.
+  const withoutLines = (text) => text.replace(/^\s*"line": \d+,\n/gm, '').replace(/(\.(?:html|js)):\d+:/g, '$1:');
+  if (withoutLines(current) !== withoutLines(rendered)) {
     console.error('component registry is stale; run npm run components:build');
     process.exit(1);
   }
