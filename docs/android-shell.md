@@ -36,6 +36,7 @@
 Every APK must be signed with the same key or Android refuses to install it over the old one. The key is in the
 `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` Actions secrets, created once with
 `tools/scripts/android-signing-setup.sh`. Release builds fail without it; other builds warn and use a throwaway key.
+The workflow also checks the APK's certificate fingerprint against the permanent key's.
 
 Up to v1.2.11 the workflow cached a debug key at a path the runner never wrote, so every release had a different key
 (checked on v1.2.5 to v1.2.11). Those installs must be backed up, uninstalled and reinstalled once.
