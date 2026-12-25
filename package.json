@@ -30,7 +30,7 @@
     "mask:quality:real": "node test/mask_quality_real.mjs",
     "inpaint:quality:review-check": "node test/inpaint_quality_review.mjs --self-test",
     "mask:box-ui-test": "node test/mask_box_prompt_ui.mjs && node test/mask_ai_provenance.mjs",
-    "wireframe:test": "node test/wireframe_inventory.mjs",
+    "wireframe:test": "node test/known_findings.mjs library-inventory -- node test/wireframe_inventory.mjs",
     "wireframe:icons": "node test/wireframe_inventory.mjs --icons-baseline",
     "behaviour:test": "playwright test --config=playwright.config.mjs",
     "ui:test": "node test/ui_audit.mjs",

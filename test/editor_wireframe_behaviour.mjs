@@ -16,7 +16,7 @@ import { test as base, expect } from '@playwright/test';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { settleForCapture, waitForFxMod } from './wireframe_diff_lib.mjs';
+import { settleForCapture, waitForFxMod, skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const ROOT = process.cwd();
 
@@ -56,13 +56,10 @@ const test = base.extend({
     // The rail now groups tools into 5 stages by default; these tests address individual tools,
     // so use the user setting "Every tool in the bar" (cs_rail_flat), one rail button per tool.
     await page.addInitScript(() => { try { localStorage.setItem('cs_rail_flat', '1'); } catch {} });
+    await skipFirstRunWelcome(page, { dismissed: true });
     await page.goto(`${server}/desktop/dist/index.html?libtest=1&deskx=1`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1500);
-    // First-run welcome modal (#cs-modal-ov) covers the window; dismiss it like a user would.
-    const welcome = page.locator('#cs-modal-ov [data-tour-action="close"]');
-    if (await welcome.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) await welcome.click();
     await page.evaluate(() => {
-      document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
       if (typeof applyFxLayout === 'function') applyFxLayout();
     });
     await page.keyboard.press('Escape');
@@ -108,14 +105,9 @@ const test = base.extend({
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width: 390, height: 844 });
+    await skipFirstRunWelcome(page, { dismissed: true });
     await page.goto(`${server}/desktop/dist/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1500);
-    // First-run welcome modal (#cs-modal-ov) covers the window; dismiss it like a user would.
-    const welcome = page.locator('#cs-modal-ov [data-tour-action="close"]');
-    if (await welcome.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) await welcome.click();
-    await page.evaluate(() => {
-      document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
-    });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(150);
     const fixtureB64 = (await readFile(path.join(ROOT, 'test/fixtures/portrait.png'))).toString('base64');

@@ -383,6 +383,10 @@ try {
 // row sits on --surface-tile-1. So the assertion is a MEASURED perceptual delta, benchmarked
 // against the wireframe's own (rgba(255,255,255,.08), ~17/255) — not mere inequality.
 function parseRgb(c) {
+  // color-mix() computes to "color(srgb r g b / a)" with 0..1 channels. Unparsed, a real hover tint
+  // was read as "no change" and reported as a 0.0/255 lift.
+  const s = /color\(srgb ([\d.e+-]+) ([\d.e+-]+) ([\d.e+-]+)(?: \/ ([\d.e+-]+))?\)/.exec(c || '');
+  if (s) return { r: s[1] * 255, g: s[2] * 255, b: s[3] * 255, a: s[4] === undefined ? 1 : +s[4] };
   const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return null;
   const p = m[1].split(',').map((x) => parseFloat(x));
   return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };

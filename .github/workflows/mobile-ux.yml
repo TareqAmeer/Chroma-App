@@ -28,7 +28,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium webkit
-      - run: npm run mobile:test:all
+      - name: Mobile flows (Chromium + WebKit)
+        id: ux
+        run: node test/mobile_ux.mjs --all
+      # Runs even when the flows fail: chained with `&&`, one flow failure hid every edge case.
+      - name: Mobile edge cases (Chromium + WebKit)
+        if: ${{ !cancelled() && steps.ux.outcome != 'skipped' }}
+        run: node test/mobile_edge_cases.mjs --all
       - uses: actions/upload-artifact@v4
         if: always()
         with:

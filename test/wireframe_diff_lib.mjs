@@ -37,9 +37,15 @@ export const DETERMINISTIC_CONTEXT_OPTIONS = {
 // and every blocked hover waits out Playwright's full 30s timeout. Suites used to dismiss it by
 // clicking a "Got it" button; the redesigned Welcome has no such button, so that silently stopped
 // working. Setting the app's own seen flag before load does not depend on the dialog's wording.
-// Call before goto().
-export async function skipFirstRunWelcome(target) {
-  await target.addInitScript(() => { try { localStorage.setItem('chromasmith-tour-seen-v1', '1'); } catch { /* storage blocked */ } });
+// Call before goto(). `dismissed: true` gives exactly what clicking "Skip for now" leaves behind
+// (new-user defaults, guide skipped) instead of a long-time user's profile.
+export async function skipFirstRunWelcome(target, { dismissed = false } = {}) {
+  await target.addInitScript((viaSkip) => {
+    try {
+      localStorage.setItem('chromasmith-tour-seen-v1', '1');
+      if (viaSkip) { localStorage.setItem('chromasmith-newuser-v2', '1'); localStorage.setItem('chromasmith-first-edit-stage-v1', 'skipped'); }
+    } catch { /* storage blocked */ }
+  }, dismissed);
 }
 
 // Call after navigation, before any screenshot/extract: waits for webfonts to actually finish

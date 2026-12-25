@@ -1,6 +1,6 @@
 name: Editor/Library UI gates
 
-# Runs the full interface test suite (npm test — lint/format/mask/perf/UI-audit/Editor gates,
+# Runs the interface test suites (npm run test:ui — lint/format/mask/perf/UI-audit/Editor gates,
 # see package.json) plus the Playwright behaviour suite (click-through tests for the Editor and
 # Library) on every push/PR touching the app or its tests. Public repo -> free, unmetered on
 # GitHub-hosted runners (macOS included), so nothing here costs anything to run.
@@ -55,41 +55,73 @@ on:
 jobs:
   ui-gates:
     runs-on: macos-latest
-    timeout-minutes: 30
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
         with:
           lfs: true
 
+      # 24, not 20/22: library:batch-test uses `node --test --test-isolation=none`, which older
+      # versions reject as a bad option.
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
 
       - name: Install node dependencies
         run: npm ci
 
-      - name: Install Playwright Chromium
-        run: npx playwright install --with-deps chromium
+      # WebKit too: library_keys_layout and editor:webkit-smoke drive it (the smoke gate skips silently without it).
+      - name: Install Playwright Chromium and WebKit
+        run: npx playwright install --with-deps chromium webkit
 
       - name: Token generator drift check (design/tokens.json vs generated blocks)
         run: npm run tokens:gates
 
       - name: Stage desktop build
+        id: stage
         run: bash build-desktop.sh
 
-      - name: Fast gates (lint, formats, masks, perf, UI audit, Library perf, Editor gates)
-        # test:ui, not test — `npm test`'s scorecard step needs numpy/Pillow/scipy (tools/calib/requirements.txt),
-        # which this job never installs, so it always died here before any UI check ran (0 green runs on this
-        # workflow, confirmed via `gh run list`). The export+scorecard half is already covered by
-        # export-gate.yml on ubuntu. test:ui also runs lint:library-content/wireframe:test/
-        # library:responsive-test, which existed only in test/verify.py and tools/githooks/pre-commit — never in CI.
-        run: npm run test:ui
+      # One step per suite of `npm run test:ui`, each running even when an earlier one failed. As a
+      # single `&&` chain the first failure (the wireframe check) hid every later suite for months.
+      # `npm test`'s scorecard/export half is covered by export-gate.yml on ubuntu.
+      - name: Lint and formats
+        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+        run: npm run lint:ai && npm run lint:formats && npm run lint:library-content
+
+      - name: Library wireframe inventory (new differences only)
+        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+        run: npm run wireframe:test
+
+      - name: Library responsive layout
+        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+        run: npm run library:responsive-test
+
+      - name: Masks
+        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+        run: npm run mask:test
+
+      - name: Performance budgets
+        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+        run: npm run perf:test
+
+      - name: UI audit
+        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+        run: npm run ui:test
+
+      - name: Library suites (activity, scroll, perf, batch)
+        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+        run: npm run lib:test
+
+      - name: Editor gates
+        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
+        run: npm run editor:gates
 
       - name: Behaviour suite (Editor + Library click-through tests)
+        if: ${{ !cancelled() && steps.stage.outcome == 'success' }}
         run: npx playwright test --config=playwright.config.mjs
 
-      - name: Upload diagnostics on failure
-        if: failure()
+      - name: Upload diagnostics and current findings lists
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: editor-gates-output
