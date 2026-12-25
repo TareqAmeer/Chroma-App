@@ -12,7 +12,13 @@ final class Checks: ObservableObject {
     private let ci = CIContext()
     private let recipe = Data(#"{"sliders":{"adj-exp":"20"}}"#.utf8)
 
-    func note(_ text: String) { log += text + "\n"; NSLog("PHOTOKIT %@", text) }
+    // Simulator processes can write to the Mac's own /tmp: the workflow prints this file even when a run hangs.
+    private let file: FileHandle? = {
+        let path = "/tmp/photokit-results.log"
+        FileManager.default.createFile(atPath: path, contents: nil)
+        return FileHandle(forWritingAtPath: path)
+    }()
+    func note(_ text: String) { log += text + "\n"; file?.write(Data((text + "\n").utf8)) }
     func expect(_ ok: Bool, _ label: String) { if !ok { failed += 1 }; note((ok ? "ok   " : "FAIL ") + label) }
 
     func run() async {
@@ -28,6 +34,7 @@ final class Checks: ObservableObject {
         await section("live cropped") { try await self.liveCase(edited: CGSize(width: 400, height: 400), clip: CGSize(width: 200, height: 200)) }
         await section("app to photos") { try await self.appCase() }
         status = "DONE \(failed) failed"
+        note(status)
     }
 
     private func section(_ name: String, _ body: () async throws -> Void) async {
@@ -76,7 +83,7 @@ final class Checks: ObservableObject {
     /// The shipped web app in a WKWebView renders a Live Photo's still and clip, and that output goes into Photos.
     private func appCase() async throws {
         let (id, still, movie) = try await livePhoto()
-        let out = try await WebApp().edit(assetIdentifier: id, still: still, movie: movie)
+        let out = try await WebApp().edit(assetIdentifier: id, still: still, movie: movie, note: note)
         note("web app: \(out.info)")
         let stillURL = Fixtures.dir.appendingPathComponent("app.jpg"), clipURL = Fixtures.dir.appendingPathComponent("app.mp4")
         try out.still.write(to: stillURL)

@@ -7,8 +7,8 @@ struct HostApp: App {
         WindowGroup {
             ScrollView {
                 VStack(alignment: .leading) {
-                    Text(checks.status).accessibilityIdentifier("status")
-                    Text(checks.log).font(.caption2).accessibilityIdentifier("log")
+                    Text(checks.status).font(.headline)
+                    Text(checks.log).font(.caption2)
                 }
             }
             .task { await checks.run() }

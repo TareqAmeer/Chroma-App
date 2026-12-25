@@ -49,16 +49,22 @@ jobs:
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" >/dev/null
           run() { xcodebuild "$1" -project PhotoKitTest.xcodeproj -scheme PhotoKitTest -destination "id=$UDID" -derivedDataPath /tmp/pk "${@:2}" >> /tmp/pk.log 2>&1; }
+          echo "simulator ready $(date +%T)"
           run build-for-testing || { grep -E "error:" /tmp/pk.log; exit 1; }
-          run test-without-building -parallel-testing-enabled NO && ok=0 || ok=1
-          grep -E "error:|^PHOTOKIT|^ok |^FAIL|^\[[a-z]|^resources|^web app|^clip levels|^iOS|Test Case|\*\* TEST" /tmp/pk.log || true
-          [ $ok = 0 ] || { echo "--- end of the log"; tail -40 /tmp/pk.log; exit 1; }
+          echo "built $(date +%T)"
+          run test-without-building -parallel-testing-enabled NO & PID=$!
+          ( sleep 600; echo "stopped after 10 minutes"; pkill xcodebuild ) & WATCH=$!
+          ok=0; wait $PID || ok=1; kill $WATCH || true
+          cat /tmp/photokit-results.log || true
+          [ $ok = 0 ] || { echo "--- end of the log"; tail -40 /tmp/pk.log; xcrun simctl io "$UDID" screenshot /tmp/pk-screen.png || true; exit 1; }
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: photokit-log-${{ matrix.ios }}
-          path: /tmp/pk.log
+          path: |
+            /tmp/pk.log
+            /tmp/pk-screen.png
 
   compile:
     runs-on: macos-15

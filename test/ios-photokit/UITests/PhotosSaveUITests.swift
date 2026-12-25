@@ -1,29 +1,24 @@
 import XCTest
 
 // The checks run inside the host app (Host/Checks.swift). This only answers the "Allow … to modify this photo?"
-// prompts Photos shows for every edit and revert, and reads the result.
+// prompts Photos shows for every edit and revert, and reads the result from the host's log file. It leaves the
+// host app alone otherwise: XCUITest waits for an app to go idle before each query, and a rendering web view never does.
 final class PhotosSaveUITests: XCTestCase {
     func testEditsSaveAndRevert() {
-        let app = XCUIApplication()
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        app.launch()
-        let status = app.staticTexts["status"]
-        XCTAssertTrue(status.waitForExistence(timeout: 30))
-        let deadline = Date().addingTimeInterval(420)
-        while Date() < deadline && !status.label.hasPrefix("DONE") {
-            for owner in [system, app] {
-                for title in ["Allow Full Access", "Allow Access to All Photos", "Modify", "Allow", "Revert", "OK"] {
-                    let button = owner.alerts.buttons[title]
-                    if button.exists { button.tap(); break }
-                }
+        try? FileManager.default.removeItem(atPath: "/tmp/photokit-results.log")
+        XCUIApplication().launch()
+        let deadline = Date().addingTimeInterval(360)
+        var last = ""
+        while Date() < deadline && !last.hasPrefix("DONE") {
+            for title in ["Allow Full Access", "Allow Access to All Photos", "Modify", "Allow", "Revert", "OK"] {
+                let button = system.alerts.buttons[title]
+                if button.exists { button.tap(); break }
             }
             Thread.sleep(forTimeInterval: 0.5)
+            let log = (try? String(contentsOfFile: "/tmp/photokit-results.log", encoding: .utf8)) ?? ""
+            last = log.split(separator: "\n").last.map(String.init) ?? ""
         }
-        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        shot.lifetime = .keepAlways
-        add(shot)
-        let log = app.staticTexts["log"].label
-        print("PHOTOKIT RESULTS\n\(log)\nPHOTOKIT END")
-        XCTAssertEqual(status.label, "DONE 0 failed", log)
+        XCTAssertEqual(last, "DONE 0 failed")
     }
 }

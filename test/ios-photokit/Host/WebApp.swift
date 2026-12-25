@@ -30,7 +30,7 @@ final class WebApp: NSObject {
     return{...window.saved,info:'rendered in '+(Date.now()-t)+' ms; '+navigator.userAgent};
     """
 
-    func edit(assetIdentifier: String, still: URL, movie: URL) async throws -> Output {
+    func edit(assetIdentifier: String, still: URL, movie: URL, note: (String) -> Void) async throws -> Output {
         let config = WKWebViewConfiguration()
         config.userContentController.addUserScript(WKUserScript(source: Self.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let host = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first!
@@ -39,6 +39,7 @@ final class WebApp: NSObject {
         defer { web.removeFromSuperview() }
         web.load(URLRequest(url: URL(string: "http://127.0.0.1:8123/chromasmith-22.html?mlib=1")!))
         while web.isLoading || web.url == nil { try await Task.sleep(nanoseconds: 200_000_000) }
+        note("web app loaded")
         let result = try await web.callAsyncJavaScript(Self.script, arguments: [
             "id": assetIdentifier, "still": try Data(contentsOf: still).base64EncodedString(), "movie": try Data(contentsOf: movie).base64EncodedString()
         ], contentWorld: .page) as! [String: Any]
