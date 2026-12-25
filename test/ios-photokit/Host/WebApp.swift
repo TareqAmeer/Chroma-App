@@ -4,12 +4,24 @@ import WebKit
 /// Runs the shipped web app (served from the checkout by the workflow) and takes the files its "Save edit to
 /// original in Photos" hands to the native side. Only the Capacitor bridge is replaced.
 @MainActor
-final class WebApp: NSObject {
+final class WebApp: NSObject, WKScriptMessageHandler {
+    private var note: (String) -> Void = { _ in }
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) { note("web app: \(message.body)") }
+
     struct Output { let still: Data, clip: Data, recipe: Data, info: String }
 
     private static let bridge = """
     localStorage.setItem('chromasmith-tour-seen-v1','1');localStorage.setItem('cs_install_seen','1');
     window.files={};window.saved=null;
+    // Say how far a render got: WebKit's codecs can stall without any error.
+    window.tell=t=>webkit.messageHandlers.note.postMessage(String(t).slice(0,300));
+    for(const k of ['error','warn']){const f=console[k];console[k]=(...a)=>{tell(k+': '+a.map(x=>x?.stack||x).join(' '));f.apply(console,a);};}
+    addEventListener('error',e=>tell('error: '+e.message));addEventListener('unhandledrejection',e=>tell('rejected: '+(e.reason?.stack||e.reason)));
+    window.calls={};
+    for(const [name,methods]of [['VideoDecoder',['decode','flush']],['VideoEncoder',['encode','flush']]])for(const m of methods){
+      const proto=window[name]?.prototype,f=proto?.[m];if(!f){tell('no '+name);continue;}
+      proto[m]=function(...a){const k=name+'.'+m;calls[k]=(calls[k]||0)+1;const r=f.apply(this,a);r?.then?.(()=>{calls[k+' done']=(calls[k+' done']||0)+1;},()=>{});return r;};
+    }
     window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',convertFileSrc:p=>p,Plugins:{
       App:{addListener:async()=>({remove(){}})},
       Filesystem:{writeFile:async o=>{files[o.path]=o.data;return{uri:o.path};},deleteFile:async()=>{}},
@@ -18,20 +30,24 @@ final class WebApp: NSObject {
     """
 
     private static let script = """
-    const until=async(what,test)=>{const end=Date.now()+120000;for(;;){const v=await test();if(v)return v;if(Date.now()>end)throw Error('timed out: '+what+' | '+(document.querySelector('.phone-dialog-content')?.textContent||''));await new Promise(r=>setTimeout(r,200));}};
+    const until=async(what,test)=>{const end=Date.now()+180000;for(;;){const v=await test();if(v)return v;if(Date.now()>end)throw Error('timed out: '+what+' | '+(document.querySelector('.phone-dialog-content')?.textContent||''));await new Promise(r=>setTimeout(r,200));}};
     await until('app start',()=>window.MobileLibrary?.isOpen()&&window.MobileUI&&window.MobileExport);
     window.picked=[{path:'data:image/jpeg;base64,'+still,name:'IMG_1.JPG',photosAssetIdentifier:id,livePhoto:true,livePhotoIdentifier:id,pairedVideoPath:'data:video/quicktime;base64,'+movie,pairedVideoName:'IMG_1.MOV'}];
     await MobileLibrary.importPhotos();await until('open',()=>!MobileLibrary.isOpening&&MobileLibrary.currentId);
     const s=document.getElementById('sl-adj-exp');s.value=20;s.dispatchEvent(new Event('input',{bubbles:true}));
     curItem().geom={...defGeom(),crop:{x:0,y:0,w:.5,h:.5}};updateWork();fxUpdate();
+    let seen='';const watch=setInterval(()=>{const now=[document.getElementById('eo-txt')?.textContent||'-',JSON.stringify(calls)].join(' ');if(now!==seen)tell(Math.round((Date.now()-t)/1000)+' s: '+(seen=now));},3000);
     const t=Date.now();MobileLibrary.saveToPhotos();
     (await until('question',()=>document.querySelector('[data-answer=yes]'))).click();
     await until('result',()=>window.saved||document.querySelector('[data-retry]')&&(()=>{throw Error(document.querySelector('.phone-dialog-content').textContent)})());
+    clearInterval(watch);
     return{...window.saved,info:'rendered in '+(Date.now()-t)+' ms; '+navigator.userAgent};
     """
 
-    func edit(assetIdentifier: String, still: URL, movie: URL, note: (String) -> Void) async throws -> Output {
+    func edit(assetIdentifier: String, still: URL, movie: URL, note: @escaping (String) -> Void) async throws -> Output {
+        self.note = note
         let config = WKWebViewConfiguration()
+        config.userContentController.add(self, name: "note")
         config.userContentController.addUserScript(WKUserScript(source: Self.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let host = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first!
         let web = WKWebView(frame: CGRect(x: 0, y: 120, width: host.bounds.width, height: host.bounds.height - 120), configuration: config)

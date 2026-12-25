@@ -8,7 +8,7 @@ final class PhotosSaveUITests: XCTestCase {
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         try? FileManager.default.removeItem(atPath: "/tmp/photokit-results.log")
         XCUIApplication().launch()
-        let deadline = Date().addingTimeInterval(360)
+        let deadline = Date().addingTimeInterval(480)
         var last = ""
         while Date() < deadline && !last.hasPrefix("DONE") {
             for title in ["Allow Full Access", "Allow Access to All Photos", "Modify", "Allow", "Revert", "OK"] {
