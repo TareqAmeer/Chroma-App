@@ -55,6 +55,7 @@ function fxUpdate(){
   {const slLM=document.getElementById('sl-lut-mix');if(slLM)fxState.lutMix=parseFloat(slLM.value)/100;}
   if(typeof nrSyncGate==='function')nrSyncGate();
   if(typeof fnSyncStatus==='function')fnSyncStatus();
+  if(typeof autoSync==='function')autoSync();
   // Persist the live Adjust sliders into whichever store the CURRENT photo actually reads at
   // render/export time: its own it.adjustOverride if it's been made independent (adjToggleScope),
   // else the shared batch-wide baseline — otherwise switching photos would lose whatever was

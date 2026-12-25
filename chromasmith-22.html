@@ -4413,8 +4413,10 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
         </div>
         <div class="fx-fields ff-off" id="ff-adjust">
           <div class="btn-row" style="margin:0 0 8px">
-            <button class="btn bgh" onclick="autoEnhance()" title="One-click levels and white balance from the image histogram">Auto-enhance</button>
+            <button class="btn bgh" onclick="autoEnhance()" title="One-click tone and white balance for this photo with its current look. Click again to undo.">Auto-enhance</button>
+            <button class="btn bgh" onclick="autoSmart()" title="Auto-enhance plus editable masks where an area needs its own fix: a shaded person or pet, the sky, a distracting background. Subject and Background need the desktop app. Click again to undo.">Smart Auto</button>
           </div>
+          <div class="fx-row" id="row-auto-amt" style="display:none" title="How much of Auto-enhance to apply. Sliders you changed yourself stay as they are."><div class="fx-label">Auto amount</div><input class="fx-slider" type="range" min="0" max="150" value="100" id="sl-auto-amt" oninput="autoAmount(this.value)"><div class="fx-val" id="vl-auto-amt">100</div></div>
           <div class="fx-row"><div class="fx-label">Exposure</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-exp" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-exp">0</div></div>
           <div class="fx-row"><div class="fx-label">Contrast</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-con" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-con">0</div></div>
           <div class="fx-row"><div class="fx-label">Highlights</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-hi" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-hi">0</div></div>
@@ -7704,14 +7706,16 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1225M';
+const BUILD='1.1225N';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
   {date:'2026-12-25',items:[
-    'iPhone: an edited RAW photo or Live Photo can be saved back onto the original in Apple Photos. Live Photos keep their motion, with the edit applied to it, and Revert in Photos brings the original back.'
+    'iPhone: an edited RAW photo or Live Photo can be saved back onto the original in Apple Photos. Live Photos keep their motion, with the edit applied to it, and Revert in Photos brings the original back.',
+    'Auto-enhance now takes your look into account, and an Auto amount slider lets you ease it up or down.',
+    'New Smart Auto adds editable masks for a shaded subject, the sky and a distracting background when they need it.'
   ]},
   {date:'2026-10-11',items:[
     'Batch scope status now follows the active tool and photo, including per-photo masks and geometry.'
@@ -15691,6 +15695,7 @@ function fxUpdate(){
   {const slLM=document.getElementById('sl-lut-mix');if(slLM)fxState.lutMix=parseFloat(slLM.value)/100;}
   if(typeof nrSyncGate==='function')nrSyncGate();
   if(typeof fnSyncStatus==='function')fnSyncStatus();
+  if(typeof autoSync==='function')autoSync();
   // Persist the live Adjust sliders into whichever store the CURRENT photo actually reads at
   // render/export time: its own it.adjustOverride if it's been made independent (adjToggleScope),
   // else the shared batch-wide baseline — otherwise switching photos would lose whatever was
@@ -26441,7 +26446,7 @@ function wbEyedropperClick(e){
 }
 
 // ── Auto-enhance ───────────────────────────────────────────────────────────────
-let _autoEnh=null; // values the last Auto-enhance applied; a second click while they still hold resets Light
+let _autoEnh=null; // {item,amt,full,set}: what the last Auto applied; a second click while it still holds resets Light
 const _AE_IDS=['sl-adj-exp','sl-adj-bl','sl-adj-wh','sl-adj-temp','sl-adj-tint','sl-adj-hi','sl-adj-sh','sl-adj-con','sl-adj-vib'];
 // Pure analysis of an RGBA thumbnail -> Basic slider values. Works in linear light (so "exposure" is
 // real stops, not a gamma-space nudge), protects highlights before brightening, lifts shadows and
@@ -26549,23 +26554,259 @@ function autoEnhanceParams(data){
   }
   return autoEnhanceRules(data);
 }
-function autoEnhance(){
-  const src=fxWork||fxImg;if(!src){log('Load an image first','warn');return;}
-  const aeBtn=document.querySelector('[onclick="autoEnhance()"]');
-  if(_autoEnh&&_AE_IDS.every((id,i)=>+document.getElementById(id)?.value===_autoEnh[i])){_autoEnh=null;aeBtn?.classList.remove('on');fxResetSection('adjust');return;}
-  const sw=src.naturalWidth||src.width,sh0=src.naturalHeight||src.height;
-  const mw=Math.min(sw,128),mh=Math.max(1,(mw*sh0/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
-  const tc=document.createElement('canvas');tc.width=mw;tc.height=mh;
-  tc.getContext('2d').drawImage(src,0,0,mw,mh);
-  const P=autoEnhanceParams(tc.getContext('2d').getImageData(0,0,mw,mh).data);
-  const setSlider=(id,v)=>{const el=document.getElementById(id);if(el)el.value=v;};
-  setSlider('sl-adj-exp',P.exp);setSlider('sl-adj-bl',P.bl);setSlider('sl-adj-wh',P.wh);
-  setSlider('sl-adj-temp',P.temp);setSlider('sl-adj-tint',P.tint);
-  setSlider('sl-adj-hi',P.hi);setSlider('sl-adj-sh',P.sh);setSlider('sl-adj-con',P.con);setSlider('sl-adj-vib',P.vib);
-  const tg=document.getElementById('tg-adjust');if(!tg.classList.contains('on'))toggleFX('adjust');
-  _autoEnh=[P.exp,P.bl,P.wh,P.temp,P.tint,P.hi,P.sh,P.con,P.vib];aeBtn?.classList.add('on');
+// ── Look-aware Auto ─────────────────────────────────────────────────────────────
+// The look (LUT) runs BEFORE the Tone sliders and the print profile after them, but the model above
+// is fitted on photos without either. So Auto first decides what the photo needs on its own, renders
+// that as the reference, then re-fits exposure/highlights/vibrance so the photo WITH its look and print
+// lands at the same brightness. The look keeps its own contrast, black point and colour cast.
+// autoToneRender mirrors basicAdjust() in the lut shader for the sliders Auto sets.
+function autoToneRender(d,P){
+  const cl=v=>v<0?0:v>1?1:v,l2s=c=>c<=0.0031308?c*12.92:1.055*Math.pow(c,1/2.4)-0.055;
+  const S=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;S[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  const G=Math.pow(2,(P.exp||0)/20),T=(P.temp||0)/100,I=(P.tint||0)/100,K=1+(P.con||0)/200;
+  const gr=G*(1+0.22*T)*(1+0.05*I),gg=G*(1-0.14*I),gb=G*(1-0.22*T)*(1+0.05*I);
+  const R=new Float32Array(256),Gn=new Float32Array(256),B=new Float32Array(256),con=v=>cl((v-0.5)*K+0.5);
+  for(let i=0;i<256;i++){R[i]=con(cl(l2s(S[i]*gr)));Gn[i]=con(cl(l2s(S[i]*gg)));B[i]=con(cl(l2s(S[i]*gb)));}
+  const gm=(v,m,s)=>Math.exp(-(v-m)*(v-m)/(2*s*s)),Z=new Float32Array(1025);
+  for(let i=0;i<=1024;i++){const v=i/1024;Z[i]=(P.sh||0)/100*0.30*gm(v,.25,.20)+(P.hi||0)/100*0.30*gm(v,.80,.16)+(P.wh||0)/100*0.18*gm(v,.92,.10)+(P.bl||0)/100*0.22*gm(v,.10,.12);}
+  const o=new Uint8ClampedArray(d.length),vib=(P.vib||0)/100;
+  for(let i=0;i<d.length;i+=4){
+    let r=R[d[i]],g=Gn[d[i+1]],b=B[d[i+2]];
+    const t=Z[Math.round((0.2126*r+0.7152*g+0.0722*b)*1024)];r=cl(r+t);g=cl(g+t);b=cl(b+t);
+    const l=0.2126*r+0.7152*g+0.0722*b,mx=Math.max(r,g,b),mn=Math.min(r,g,b),k=1+vib*(1-(mx>0?(mx-mn)/mx:0));
+    o[i]=(l+(r-l)*k)*255;o[i+1]=(l+(g-l)*k)*255;o[i+2]=(l+(b-l)*k)*255;o[i+3]=255;
+  }
+  return o;
+}
+// key = mean of the quartiles (robust to a bright sky or a dark void), top = p95, clip = share at 250+, chroma = mean max-min; 0-255.
+function autoToneStats(d,inside){
+  const H=new Uint32Array(256);let n=0,ch=0;
+  for(let i=0,p=0;i<d.length;i+=4,p++){if(inside&&!inside(p))continue;const r=d[i],g=d[i+1],b=d[i+2];H[Math.round(0.2126*r+0.7152*g+0.0722*b)]++;ch+=Math.max(r,g,b)-Math.min(r,g,b);n++;}
+  const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i;}return 255;};
+  return{n,key:(q(.25)+q(.5)+q(.75))/3,med:q(.5),p75:q(.75),top:q(.95),clip:n?H.subarray(250).reduce((a,b)=>a+b,0)/n:0,chroma:n?ch/n:0};
+}
+// px = the photo, graded = the photo through its look, print = optional function for the print profile.
+function autoFitLook(px,graded,P,print){
+  const ref=autoToneStats(autoToneRender(px,P)),Q={...P},show=q=>{const o=autoToneRender(graded,q);return autoToneStats(print?print(o):o);};
+  let lo=P.exp-20,hi=P.exp+20;                         // at most one stop either way
+  for(let i=0;i<7;i++){const m=(lo+hi)/2;if(show({...Q,exp:m}).key<ref.key)lo=m;else hi=m;}
+  Q.exp=Math.round(Math.max(-60,Math.min(60,P.exp+0.75*((lo+hi)/2-P.exp)))); // 0.75: keep some of the look's own density
+  // Extra exposure must not cost highlights: hold the top end near the brighter of the reference and the old result.
+  const old=show(P),h0=Q.hi,over=m=>{const s=show(Q);return s.top>Math.max(ref.top,old.top)+m||s.clip>Math.max(ref.clip,old.clip)+0.01;};
+  while(Q.hi>Math.max(-100,h0-40)&&over(4))Q.hi=Math.max(-100,Q.hi-5);
+  while(Q.exp>P.exp&&over(12))Q.exp--;       // Highlights alone was not enough: give exposure back
+  // A saturated look needs less added vibrance. Never below zero: that would fight the look itself.
+  while(Q.vib>0&&show(Q).chroma>ref.chroma)Q.vib=Math.max(0,Q.vib-2);
+  return Q;
+}
+// Backlit faces (after CAPE, Kaufman/Lischinski/Werman 2012): when a face is darker than the scene around it, move its 75th
+// percentile halfway to 120/255, mostly with Shadows. A face that is not in shade is left alone, whatever its skin tone.
+// boxes: [{x0,y0,x1,y1}] as 0..1 fractions of the photo.
+function autoLiftFaces(graded,w,h,P,boxes,print){
+  if(!boxes||!boxes.length)return P;
+  const inFace=p=>{const x=(p%w+0.5)/w,y=(((p/w)|0)+0.5)/h;return boxes.some(b=>{const mx=(b.x1-b.x0)*0.15,my=(b.y1-b.y0)*0.15;return x>b.x0+mx&&x<b.x1-mx&&y>b.y0+my&&y<b.y1-my;});};
+  const draw=q=>{const o=autoToneRender(graded,q);return print?print(o):o;},face=q=>autoToneStats(draw(q),inFace);
+  const f0=face(P);if(!f0.n)return P;
+  const rest=autoToneStats(draw(P),p=>!inFace(p));
+  if(f0.p75>=120||f0.p75>=rest.med)return P;
+  const goal=f0.p75+(120-f0.p75)/2;let Q=P;
+  for(let t=1;t<=8&&face(Q).p75<goal;t++)Q={...P,exp:Math.min(60,P.exp+t),sh:Math.min(100,P.sh+5*t),hi:Math.max(-100,P.hi-2*t)};
+  return Q;
+}
+// Faces in a working image, as 0..1 boxes. Desktop only (SCRFD); elsewhere, or on any failure, none.
+async function autoFaceBoxes(src){
+  if(!window.__TAURI__)return[];
+  try{
+    const W=src.naturalWidth||src.width,H=src.naturalHeight||src.height,k=Math.min(1,1280/Math.max(W,H)),w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k));
+    const d=resizePx(src,w,h),rgb=new Uint8Array(w*h*3);for(let i=0,j=0;i<d.length;i+=4){rgb[j++]=d[i];rgb[j++]=d[i+1];rgb[j++]=d[i+2];}
+    return((await _samFramedInvoke('scrfd_detect',{width:w,height:h},rgb))||[]).map(f=>({x0:f.x0/w,y0:f.y0/h,x1:f.x1/w,y1:f.y1/h}));
+  }catch(e){log('Auto-enhance: face detection unavailable, using the whole photo','warn');return[];}
+}
+// The current look and print profile as pixel functions (null when off).
+function autoLookFns(){
+  const lut=fxState.lut,mix=fxState.lutMix!=null?fxState.lutMix:1;
+  let print=null;if(fxState.print){const pl=lutFromBytes(b64ToBytes(PRINT_PRESETS[fxState.print]));print=d=>applyLUTtoPx(d,pl);}
+  const look=lut&&mix>0?d=>{const o=applyLUTtoPx(d,lut);if(mix<1)for(let i=0;i<o.length;i++)o[i]=d[i]+(o[i]-d[i])*mix;return o;}:null;
+  return{look,print};
+}
+// Full Auto for a working image: slider values that suit the photo with its current look.
+async function autoEnhanceFor(src,opt={}){
+  const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
+  const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
+  const px=resizePx(src,w,h);let P=autoEnhanceParams(px);
+  const{look,print}=autoLookFns(),graded=look?look(px):px;
+  if(look||print)P=autoFitLook(px,graded,P,print);
+  if(opt.faces!==false)P=autoLiftFaces(graded,w,h,P,await autoFaceBoxes(src),print);
+  return P;
+}
+// ── Smart Auto: overall Auto plus editable Subject / Sky / Background masks ──────
+// Which areas need help, and how much. All measured on the 128 px photo with its look and the overall Auto
+// applied. subj/sky are coverage 0..255 at the same size, or null. Values are in mask units (exp in stops, rest
+// -1..1). An area that already looks right gets no mask. Follows CAPE (Kaufman/Lischinski/Werman 2012): lift a shaded
+// subject halfway to mid-tone, treat blue sky and cloud apart, leave sunsets alone.
+// blownAt(p) says a pixel is already clipped before the masks run (see autoBlownFn): it has nothing to recover, and
+// darkening it only turns white into flat grey.
+function autoSmartPlan(o,subj,sky,blownAt){
+  const N=o.length>>2,inS=p=>!!subj&&subj[p]>127,inK=p=>!!sky&&sky[p]>127&&!inS(p);
+  const lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},r2=v=>Math.round(v*100)/100;
+  const S=autoToneStats(o,inS),K=autoToneStats(o,inK),B=autoToneStats(o,p=>!inS(p)&&!inK(p)),out={};
+  let subjTone=S.p75;
+  if(S.n>N*0.003&&S.n<N*0.9){
+    // Shade is judged against the whole scene, sky included: a dark coat or dark skin in even light stays as it is.
+    const scene=autoToneStats(o,p=>!inS(p));
+    if(S.p75<120&&S.p75<scene.med){
+      const goal=S.p75+(120-S.p75)/2,ev=Math.min(1,Math.log2(lin(goal)/Math.max(1e-4,lin(S.p75))));
+      if(ev>=0.12){out.subject={exp:r2(ev*0.85),sh:r2(ev*0.15)};subjTone=goal;}
+    }
+  }
+  if(K.n>N*0.04){
+    let warm=0,blue=0,cr=0,blown=0;
+    for(let p=0;p<N;p++)if(inK(p)){const r=o[p*4],b=o[p*4+2];if(blownAt&&blownAt(p))blown++;if(r>b+10)warm++;if(b>r+12){blue++;cr+=Math.max(r,o[p*4+1],b)-Math.min(r,o[p*4+1],b);}}
+    const real=Math.max(0,1-blown/K.n/0.08);          // 1 = no blown sky, 0 = 8% or more of it is blown
+    if(warm/K.n<0.25){                               // sunset or sunrise: hands off
+      if(blue/K.n>0.4){
+        const c=cr/blue,m={exp:0,hi:0,sat:0},over=Math.max(0,K.med-150)/105*real;
+        if(over>0.05){m.exp=-r2(Math.min(0.35,over*0.8));m.hi=-r2(Math.min(0.4,over*0.8));}
+        if(c<70)m.sat=r2(Math.min(0.25,(70-c)/70*0.4));else if(c>135)m.sat=-r2(Math.min(0.25,(c-135)/120*0.6)); // too vivid already: calm it
+        if(m.exp||Math.abs(m.sat)>=0.04)out.sky=m;
+      }else if(K.med>200&&real>0.3)out.sky={exp:-r2(0.25*real),hi:-r2(0.35*real),sat:0}; // bright cloud with detail left in it
+    }
+  }
+  if(S.n>N*0.003&&B.n>N*0.15){
+    const d=B.p75-subjTone;                         // the surroundings still outshine the subject
+    if(d>25)out.background={exp:-r2(Math.min(0.35,d/255)),sat:-0.06};
+  }
+  return out;
+}
+// Clipped in the photo itself, or pushed over the top by Auto's own exposure (masks run after that clip).
+function autoBlownFn(px,graded,P){
+  const g=Math.pow(2,(P.exp||0)/20),lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},lo=(d,p)=>Math.min(d[p*4],d[p*4+1],d[p*4+2]);
+  return p=>lo(px,p)>=244||lin(lo(graded,p))*g>=0.9;
+}
+// Coverage raster -> 0..255 at another size, box-averaged so thin subjects survive.
+function autoCoverAt(px,mw,mh,w,h){
+  const o=new Uint8ClampedArray(w*h);
+  for(let y=0;y<h;y++){const y0=Math.floor(y*mh/h),y1=Math.max(y0+1,Math.floor((y+1)*mh/h));
+    for(let x=0;x<w;x++){const x0=Math.floor(x*mw/w),x1=Math.max(x0+1,Math.floor((x+1)*mw/w));let s=0;
+      for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++)s+=px[j*mw+i];o[y*w+x]=s/((y1-y0)*(x1-x0));}}
+  return o;
+}
+// Sky and subject rasters for a photo, in the DISPLAYED frame (crop, rotation and flips applied), or null each.
+// The sky without the desktop Landscape model is only a colour guess, so it must be clearly blue to count.
+async function autoSmartRasters(item){
+  const cover=r=>{let n=0;for(let i=0;i<r.px.length;i++)if(r.px[i]>127)n++;return n/r.px.length;};
+  const shown=r=>{const g=fxDepthForGeom({data:r.px,w:r.w,h:r.h},item.geom);return g?{...r,px:Uint8ClampedArray.from(g.data),w:g.w,h:g.h}:null;};
+  let subj=null,sky=null;
+  if(window.__TAURI__)try{
+    await mskSceneEnsure();
+    const sc=_mskSceneOf(item),det=await _mskSubjectFromDetections(item,sc?sc.list:[]);
+    if(det)subj=shown({..._mskFinishAiRaster(det.px,det.w,det.h,{specks:true}),backend:'detect:'+det.backend,label:det.label});
+  }catch(e){log('Smart Auto: no subject mask — '+(e&&e.message||e),'warn');}
+  if(curItem()!==item)return{};
+  try{
+    const r=await _skyBuild(item);
+    if(r&&!r.backend){
+      const d=mskSourceData(r.w,r.h,item.img);let n=0,b=0;for(let i=0;i<r.px.length;i++)if(r.px[i]>127){n++;if(d[i*4+2]>d[i*4]+20)b++;else r.px[i]=0;}
+      if(n&&b/n>0.6)sky=shown(r);
+    }else if(r)sky=shown(r);
+  }catch(e){log('Smart Auto: no sky mask — '+(e&&e.message||e),'warn');}
+  if(subj&&(cover(subj)<0.003||cover(subj)>0.9))subj=null;
+  if(sky&&cover(sky)<0.04)sky=null;
+  return{subj,sky};
+}
+function _autoMask(item,name,r,vals,extra){
+  const m={type:'brush',origin:'ai',ai:true,aiPoints:[],px:r.px,mtW:r.w,mtH:r.h,..._mskAdjustDefaults(),..._mskSkinDefaults(),name,...extra,...vals,smartAuto:true};
+  m.id=_mskNewId();_mskRecordAIProvenance(m,item,r.backend||null,m.origin==='sky'&&!r.backend);
+  return m;
+}
+async function autoSmart(){
+  const src=fxWork||fxImg,item=curItem();if(!src||!item){log('Load an image first','warn');return;}
+  if(autoEnhance._busy)return;
+  if(_autoSmartIsOn()){ // second click: take back exactly what Smart Auto added
+    const ids=new Set(_autoEnh.masks.map(x=>x.id));_autoEnh=null;
+    _autoSetMasks(fxState.masks.filter(m=>!ids.has(m.id)));fxResetSection('adjust');return;
+  }
+  const btn=document.querySelector('[onclick="autoSmart()"]'),label=btn&&btn.textContent;
+  autoEnhance._busy=true;if(btn){btn.disabled=true;btn.textContent='Analysing…';}
+  const done=fxPhotoActivity(item,'Smart Auto…');
+  try{
+    const still=item.kind!=='video',R=still?await autoSmartRasters(item):{};
+    if(curItem()!==item)return;
+    const P=await autoEnhanceFor(src,{faces:!R.subj}); // a subject mask does the lifting better than a global change
+    if(curItem()!==item)return;
+    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),px=resizePx(src,w,h);
+    const{look,print}=autoLookFns(),graded=look?look(px):px,drawn=autoToneRender(graded,P),o=print?print(drawn):drawn;
+    const at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,plan=autoSmartPlan(o,at(R.subj),at(R.sky),autoBlownFn(px,graded,P));
+    // Keep the user's own masks; replace only what an earlier Smart Auto left behind.
+    const keep=fxState.masks.filter(m=>!m.smartAuto),add=[];
+    if(plan.subject)add.push(_autoMask(item,'Auto '+(R.subj.label||'Subject'),R.subj,plan.subject,{aiSelectionMode:'matte'}));
+    if(plan.sky)add.push(_autoMask(item,'Auto Sky',R.sky,plan.sky,{origin:'sky',ai:undefined}));
+    if(plan.background){
+      const s=R.subj,k=R.sky?_skyResample(R.sky.px,R.sky.w,R.sky.h,s.w,s.h):null,b=new Uint8ClampedArray(s.px.length);
+      for(let i=0;i<b.length;i++)b[i]=255-Math.max(s.px[i],k?k[i]:0);
+      add.push(_autoMask(item,'Auto Background',{...s,px:b},plan.background,{aiSelectionMode:'matte-bg'}));
+    }
+    const room=Math.max(0,MSK_MAX-keep.length),used=add.slice(0,room);
+    _autoApply(P,used);
+    _autoSetMasks([...keep,...used],used.length?keep.length:undefined);
+    const names=used.map(m=>m.name.replace(/^Auto /,''));
+    toast(names.length?'Smart Auto: Tone + '+names.join(', '):'Smart Auto: Tone only, no area needed its own mask',true);
+    if(used.length<add.length)toast('Mask limit reached: '+add.slice(room).map(m=>m.name).join(', ')+' not added','warn');
+    log('Smart Auto: '+JSON.stringify(plan),'ok');
+  }catch(e){log('Smart Auto failed: '+(e&&e.message||e),'error');toast('Smart Auto failed: '+_mskFailReason(e),'warn');}
+  finally{autoEnhance._busy=false;if(btn){btn.disabled=false;btn.textContent=label;}done();autoSync();}
+}
+function _autoSetMasks(list,sel){
+  fxState.masks=list;if(fxImages[fxCurIdx])fxImages[fxCurIdx].masks=list;
+  mskSel=sel!=null?sel:Math.max(0,Math.min(mskSel,list.length-1));_mskTexDirty=true;
+  const tg=document.getElementById('tg-local');if(list.length&&tg&&!tg.classList.contains('on'))toggleFX('local');
+  mskRebuild();fxUpdate();
+}
+const _AE_KEYS=['exp','bl','wh','temp','tint','hi','sh','con','vib']; // same order as _AE_IDS
+const _aeVal=id=>+document.getElementById(id)?.value;
+function _autoToneHolds(){return!!_autoEnh&&_autoEnh.item===curItem()&&_AE_IDS.every((id,i)=>_aeVal(id)===_autoEnh.set[i]);}
+function _autoIsOn(){return _autoToneHolds()&&!_autoEnh.masks;}
+// The masks are still there and as Smart Auto left them (an edited one is the user's now).
+const _autoMaskSig=m=>JSON.stringify(_MSK_AMOUNT_KEYS.map(k=>m[k]||0));
+function _autoSmartIsOn(){return _autoToneHolds()&&!!_autoEnh.masks&&_autoEnh.masks.every(x=>fxState.masks.some(m=>m.id===x.id&&_autoMaskSig(m)===x.sig));}
+// Keeps the button state and the Amount row honest after an edit, undo or photo switch.
+function autoSync(){
+  const btn=document.querySelector('[onclick="autoEnhance()"]'),row=document.getElementById('row-auto-amt');if(!btn||!row)return;
+  btn.classList.toggle('on',_autoIsOn());
+  {const sb=document.querySelector('[onclick="autoSmart()"]');if(sb)sb.classList.toggle('on',_autoSmartIsOn());}
+  const live=!!_autoEnh&&_autoEnh.item===curItem()&&_AE_IDS.some((id,i)=>_autoEnh.full[i]!==0&&_aeVal(id)===_autoEnh.set[i]);
+  row.style.display=live?'':'none';
+  if(live){const sl=document.getElementById('sl-auto-amt');sl.value=_autoEnh.amt;document.getElementById('vl-auto-amt').textContent=_autoEnh.amt;if(typeof fxPaintSlider==='function')fxPaintSlider(sl);}
+}
+// Amount scales what Auto set. A slider you moved yourself since then is left alone.
+function autoAmount(v){
+  if(!_autoEnh||_autoEnh.item!==curItem())return;
+  _autoEnh.amt=+v;
+  _AE_IDS.forEach((id,i)=>{const el=document.getElementById(id);if(!el||+el.value!==_autoEnh.set[i])return;
+    const n=Math.max(-100,Math.min(100,Math.round(_autoEnh.full[i]*v/100)));el.value=n;_autoEnh.set[i]=n;if(typeof fxPaintSlider==='function')fxPaintSlider(el);});
+  // Mask strength follows too, up to each mask's own maximum of 100.
+  let touched=false;(_autoEnh.masks||[]).forEach(x=>{const m=fxState.masks.find(q=>q.id===x.id);if(m&&(m.amount==null?100:m.amount)===x.amt){m.amount=x.amt=Math.min(100,+v);touched=true;}});
+  if(touched)mskAmountSync();
   fxUpdate();
-  log(`Auto-enhance: exp ${P.exp}, highlights ${P.hi}, shadows ${P.sh}, contrast ${P.con}, blacks ${P.bl}, whites ${P.wh}, vibrance ${P.vib}, temp ${P.temp}, tint ${P.tint}`,'ok');
+}
+function _autoApply(P,masks){
+  const full=_AE_KEYS.map(k=>P[k]||0);
+  _AE_IDS.forEach((id,i)=>{const el=document.getElementById(id);if(el){el.value=full[i];if(typeof fxPaintSlider==='function')fxPaintSlider(el);}});
+  if(!document.getElementById('tg-adjust').classList.contains('on'))toggleFX('adjust');
+  _autoEnh={item:curItem(),amt:100,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
+  fxUpdate();
+}
+async function autoEnhance(){
+  const src=fxWork||fxImg;if(!src){log('Load an image first','warn');return;}
+  if(_autoIsOn()){_autoEnh=null;fxResetSection('adjust');return;}
+  if(autoEnhance._busy)return;
+  const item=curItem();autoEnhance._busy=true;
+  try{
+    const P=await autoEnhanceFor(src);
+    if(curItem()!==item)return; // photo switched while faces were being found
+    _autoApply(P);
+    log(`Auto-enhance: exp ${P.exp}, highlights ${P.hi}, shadows ${P.sh}, contrast ${P.con}, blacks ${P.bl}, whites ${P.wh}, vibrance ${P.vib}, temp ${P.temp}, tint ${P.tint}`,'ok');
+  }finally{autoEnhance._busy=false;}
 }
 
 // ── Styles: named, reusable, re-editable recipes (darktable-style "styles") ──────
@@ -27831,7 +28072,7 @@ function rtColourUniforms(rt,enabled){
   return{rtMixOn:mixOn?1:0,rtMixR:m.slice(0,3),rtMixG:m.slice(3,6),rtMixB:m.slice(6,9),
     rtLabOn:labOn?1:0,rtLab:lab,rtToneS:tone.slice(0,2),rtToneH:tone.slice(2,4)};
 }
-function applyAdjustVals(v){ADJ_FIELDS.forEach(f=>{const sl=document.getElementById('sl-adj-'+f),vl=document.getElementById('vl-adj-'+f);const val=(v&&v[f]!=null)?v[f]:(ADJ_DEFAULTS[f]||0);if(sl)sl.value=val;if(vl)vl.textContent=val;});if(typeof fxHlLabelSync==='function')fxHlLabelSync();}
+function applyAdjustVals(v){ADJ_FIELDS.forEach(f=>{const sl=document.getElementById('sl-adj-'+f),vl=document.getElementById('vl-adj-'+f);const val=(v&&v[f]!=null)?v[f]:(ADJ_DEFAULTS[f]||0);if(sl)sl.value=val;if(vl)vl.textContent=val;});if(typeof fxHlLabelSync==='function')fxHlLabelSync();if(typeof autoSync==='function')autoSync();}
 function computeAdjustBlock(v){
   v=v||domAdjustVals();
   return{enabled:(document.getElementById('tg-adjust')||{classList:{contains:()=>false}}).classList.contains('on'),

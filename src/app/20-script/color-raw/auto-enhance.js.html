@@ -1,5 +1,5 @@
 // ── Auto-enhance ───────────────────────────────────────────────────────────────
-let _autoEnh=null; // values the last Auto-enhance applied; a second click while they still hold resets Light
+let _autoEnh=null; // {item,amt,full,set}: what the last Auto applied; a second click while it still holds resets Light
 const _AE_IDS=['sl-adj-exp','sl-adj-bl','sl-adj-wh','sl-adj-temp','sl-adj-tint','sl-adj-hi','sl-adj-sh','sl-adj-con','sl-adj-vib'];
 // Pure analysis of an RGBA thumbnail -> Basic slider values. Works in linear light (so "exposure" is
 // real stops, not a gamma-space nudge), protects highlights before brightening, lifts shadows and
