@@ -78,6 +78,20 @@ try {
   await wide.waitForTimeout(600);
   const after = await box(wide, '#lib-side');
   assert.ok(Math.abs((after.r - after.l) - (before.r - before.l)) <= 1, `sidebar width changed ${before.r - before.l} -> ${after.r - after.l}`);
+
+  // Coming back to the gallery slides the top bar in; measuring it mid-slide must not leave it folded
+  // (search squeezed to an icon, sort/filters/zoom gone). Hidden filmstrip = full width from the first frame.
+  const folded = () => wide.evaluate(() => [...document.getElementById('lib-top').classList].filter((c) => /tight|compact|overflow/.test(c)).join(' '));
+  for (const hidden of [false, true]) {
+    await wide.locator('#cs-tog-studio').click();
+    await wide.waitForFunction(() => !document.getElementById('lib-overlay').classList.contains('full'));
+    await wide.evaluate((h) => document.body.classList.toggle('lib-dock-collapsed', h), hidden);
+    await wide.waitForTimeout(400);
+    await wide.locator('#cs-tog-lib').click();
+    await wide.waitForFunction(() => document.getElementById('lib-overlay').classList.contains('full'));
+    await wide.waitForTimeout(900);
+    assert.equal(await folded(), '', `top bar stayed folded at 1440px (filmstrip ${hidden ? 'hidden' : 'shown'})`);
+  }
   await wide.close();
   console.log('library_keys_layout: PASS');
 } finally { await browser.close(); server.close(); }

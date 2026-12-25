@@ -1353,9 +1353,9 @@ body.mobile-fx #row-lut-mix{position:sticky;bottom:0;z-index:3;background:var(--
 @keyframes lkFlash{0%,60%{box-shadow:inset 0 0 0 2px var(--acc)}100%{box-shadow:none}}
 .look-cell:hover .look-nm{white-space:normal}
 #fx-more-menu .mm-scope{gap:8px}#fx-more-menu .mm-scope .btn{flex:1}
-#cs-install{position:fixed;left:12px;right:12px;top:calc(68px + env(safe-area-inset-top));max-width:560px;margin:0 auto;z-index:var(--z-overlay);display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--sur2);color:var(--txt);border:1px solid var(--bdr);border-radius:12px;font:13px var(--sans)}
+#cs-install,#cs-update{position:fixed;left:12px;right:12px;top:calc(68px + env(safe-area-inset-top));max-width:560px;margin:0 auto;z-index:var(--z-overlay);display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--sur2);color:var(--txt);border:1px solid var(--bdr);border-radius:12px;font:13px var(--sans)}
 .cs-tour-two{display:grid;grid-template-columns:1fr 1fr;gap:8px}.cs-tour-two .btn{min-height:48px;justify-content:center;text-align:center}
-#cs-install span{flex:1}#cs-install button{min-height:40px}
+#cs-install span,#cs-update span{flex:1}#cs-install button,#cs-update button{min-height:40px}
 /* Phone turned sideways: photo left, tool sheet right, nav as a slim right column. */
 @media (orientation:landscape) and (max-height:500px){
   body.mobile-fx .fx-layout{flex-direction:row}
@@ -7704,7 +7704,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1225I';
+const BUILD='1.1225J';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -17676,6 +17676,31 @@ function csInstallHint(){
   go.onclick=()=>{d.remove();if(_csInstallEvt){_csInstallEvt.prompt();_csInstallEvt=null;}};
   x.onclick=()=>d.remove();
   document.body.appendChild(d);setTimeout(()=>d.remove(),15000);
+}
+// Web only: the service worker opens the saved copy and downloads a newer version behind it
+// (coi-serviceworker.min.js). When that version is ready, offer a reload — never force one mid-edit.
+(function(){
+  const sw=navigator.serviceWorker;if(!sw||window.__TAURI__||(typeof capNative==='function'&&capNative()))return;
+  const url=location.origin+location.pathname;
+  sw.addEventListener('message',e=>{if(e.data&&e.data.type==='cs-app-update'&&e.data.url===url)csUpdatePrompt();});
+  if(sw.startMessages)sw.startMessages();
+  if(sw.controller)sw.controller.postMessage({type:'cs-update-check',url,since:performance.timeOrigin});
+  // A tab or installed app left open for days never relaunches: look again when it comes back, at most hourly.
+  let last=Date.now();
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden||!sw.controller||Date.now()-last<36e5)return;
+    last=Date.now();fetch(url).then(r=>r.body&&r.body.cancel()).catch(()=>{});
+  });
+})();
+function csUpdatePrompt(){
+  if(document.getElementById('cs-update'))return;
+  const d=document.createElement('div');d.id='cs-update';d.setAttribute('role','status');
+  d.innerHTML='<span>A new version is ready.</span><button class="btn bsec" type="button">Reload</button><button class="btn bgh" type="button" aria-label="Dismiss">×</button>';
+  const [go,x]=d.querySelectorAll('button');
+  // replace(), not reload(): a reload asks the network again, this opens the copy just saved.
+  go.onclick=()=>location.replace(location.href.split('#')[0]);
+  x.onclick=()=>d.remove();
+  document.body.appendChild(d);
 }
 // Phone: press and hold the photo to see the original (replaces the tiny overlay button).
 (function(){
