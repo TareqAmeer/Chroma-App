@@ -65,7 +65,16 @@ jobs:
           ( sleep 600; echo "stopped after 10 minutes"; pkill xcodebuild ) & WATCH=$!
           ok=0; wait $PID || ok=1; kill $WATCH $LAUNCH || true
           cat /tmp/photokit-results.log || true
-          [ $ok = 0 ] || { echo "--- end of the log"; tail -40 /tmp/pk.log; xcrun simctl io "$UDID" screenshot /tmp/pk-screen.png || true; exit 1; }
+          [ $ok = 0 ] || { echo "--- end of the log"; tail -40 /tmp/pk.log; xcrun simctl io "$UDID" screenshot /tmp/pk-screen.png || true; }
+          [ $ok = 0 ] || [ -s /tmp/photokit-results.log ] || {
+            echo "--- the host app never reported"
+            xcrun simctl spawn "$UDID" launchctl list | grep chromasmith || echo "host app is not running"
+            find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer /tmp/photokit-go | head -3 | while read -r f; do echo "$f"; head -c 6000 "$f"; done
+            HOST=$(pgrep -f 'Host.app/' | head -1); [ -z "$HOST" ] || sample "$HOST" 1 2>/dev/null | head -60
+            xcrun simctl spawn "$UDID" log show --last 12m --style compact --predicate 'process == "Host" OR eventMessage CONTAINS "photokittest"' | cut -c1-260 | head -60
+            sips -Z 500 -s format jpeg /tmp/pk-screen.png --out /tmp/pk-small.jpg >/dev/null; echo "screen: $(base64 -i /tmp/pk-small.jpg)"
+          } || true
+          exit $ok
 
       - uses: actions/upload-artifact@v4
         if: always()
