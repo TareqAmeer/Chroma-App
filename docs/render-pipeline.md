@@ -65,4 +65,6 @@ Everything is in one file. Key pieces:
   `fxRenderPreviewViewOnly` so they reuse tiles. A pan settle renders only newly exposed tiles
   (`fxPanTilesTick` fills them during the drag too). Lens/NR/deconv/depth/tilt-shift/tonemap
   fall back to the single-crop render. The coarse 2560px underlay behind it is rebuilt offscreen
-  on idle after the crisp frame (`_fxRebuildFullBase`), never synchronously.
+  on idle after the crisp frame (`_fxRebuildFullBase`), never synchronously. In the Mac app the still view is a
+  separate copy (`fxCrispDraw`) that sits BELOW the zoom wrapper, so every opaque canvas in the wrapper, the underlay
+  included, must be transparent while the copy is on (`test/still_zoom_sharpness.mjs`).
