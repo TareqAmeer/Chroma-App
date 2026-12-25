@@ -85,6 +85,18 @@ try{
     const [w,h]=await still(s.still),full=await page.evaluate(()=>[fxImages[0].img.width,fxImages[0].img.height]);
     assert.deepEqual([w,h],[Math.round(full[0]/2),Math.round(full[1]/2)]);
   });
+  await check('where H.264 High takes frames and never answers (iOS 26.2), the clip is encoded as Baseline',async()=>{
+    await page.evaluate(()=>{
+      _h264Stalls=null;window.codecs=[];const p=VideoEncoder.prototype,configure=p.configure,encode=p.encode;
+      p.configure=function(c){this.dead=/^avc1\.6400/.test(c.codec);codecs.push(c.codec);return configure.call(this,c);};
+      p.encode=function(...a){if(!this.dead)return encode.apply(this,a);};
+      window.unpatch=()=>{p.configure=configure;p.encode=encode;_h264Stalls=null;};
+    });
+    assert.match(await saveEdit(),/original preserved/);await closeSheet();
+    const codecs=await page.evaluate(()=>{unpatch();return codecs;});
+    assert.match(codecs.at(-1),/^avc1\.42c0/);
+    assert.equal((await clip((await page.evaluate(()=>saves)).at(-1).clip)).levels.length,10);
+  });
   await check('a failed save says why, and Retry reuses the rendered clip',async()=>{
     await page.evaluate(()=>{window.failSave=true;window.renders=0;const real=fxRenderLivePhotoClip;window.fxRenderLivePhotoClip=(...a)=>{window.renders++;return real(...a);};});
     assert.match(await saveEdit(),/Photos said no/);

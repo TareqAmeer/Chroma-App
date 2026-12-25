@@ -7704,7 +7704,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1225H';
+const BUILD='1.1225I';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -32515,6 +32515,30 @@ function _videoComposeBorderMatte(gradeCanvas,P,dims,borderedCanvas,finalCanvas,
   fctx.drawImage(bordered,(finalW-bw*zoom)/2,(finalH-bh*zoom)/2,bw*zoom,bh*zoom);
   return finalCanvas;
 }
+// Some WebKit versions (seen on iOS 26.2 and macOS 27) report H.264 High as supported, take a few frames, then never
+// output anything, so an export waits forever: https://github.com/Vanilagy/mediabunny/issues/587. No version number
+// identifies them, so encode eight frames once and look. Baseline works there; its files are ~14% larger.
+let _h264Stalls=null;
+function h264HighStalls(w,h,hardwareAcceleration){
+  return _h264Stalls||(_h264Stalls=(async()=>{
+    const k=Math.min(1,1280/Math.max(w,h)),even=n=>Math.max(16,Math.round(n*k/2)*2);
+    const cv=document.createElement('canvas');cv.width=even(w);cv.height=even(h);const c=cv.getContext('2d');
+    let enc=null,timer=0;
+    try{
+      return await new Promise((done,fail)=>{
+        enc=new VideoEncoder({output:()=>done(false),error:fail});
+        enc.configure({codec:'avc1.64002a',width:cv.width,height:cv.height,bitrate:4e6,framerate:30,...(hardwareAcceleration?{hardwareAcceleration}:{})});
+        for(let i=0;i<8;i++){
+          c.fillStyle='hsl('+i*45+' 50% 50%)';c.fillRect(0,0,cv.width,cv.height);
+          const f=new VideoFrame(cv,{timestamp:i*33333,duration:33333});
+          try{enc.encode(f,{keyFrame:!i});}finally{f.close();}
+        }
+        timer=setTimeout(()=>done(true),2000);
+      });
+    }catch(e){return true;}
+    finally{clearTimeout(timer);try{enc?.close();}catch(e){}}
+  })());
+}
 // V2 ("export it, small") — VideoEncoder + mediabunny mux, in-memory (BufferTarget) unless
 // streaming (V3, desktop) is available. Reuses the stills export progress UI.
 // ⚠️ Never getPixels() here — FX.render() draws into FX.cv (a WebGL canvas), and every frame is
@@ -32665,7 +32689,12 @@ async function fxVideoExportSmall(it,job){
     const wmOn=S.wmOn;
     const lastStage=finalCanvas||framedCanvas||borderedCanvas||R.cv;
     const encSrc=(fadeInS>0||fadeOutS>0||wmOn||lastStage.width!==finalW||lastStage.height!==finalH)?compCanvas:lastStage;
-    const videoSource=new MB.CanvasSource(encSrc,hwOK?{codec,bitrate:BITRATE,hardwareAcceleration:'prefer-hardware'}:{codec,bitrate:BITRATE});
+    const encCfg=hwOK?{codec,bitrate:BITRATE,hardwareAcceleration:'prefer-hardware'}:{codec,bitrate:BITRATE};
+    if(codec==='avc'&&await h264HighStalls(finalW,finalH,encCfg.hardwareAcceleration)){
+      log('This system\'s H.264 High encoder does not respond — using the Baseline profile.','info');
+      encCfg.onEncoderConfig=c=>{c.codec=c.codec.replace(/^avc1\.[0-9a-f]{4}/i,'avc1.42c0');};
+    }
+    const videoSource=new MB.CanvasSource(encSrc,encCfg);
     output.addVideoTrack(videoSource,{frameRate:fps});
     // Audio passthrough (V4): re-mux the ORIGINAL encoded packets unchanged — no decode, no
     // re-encode, so there's no quality loss and no AudioEncoder dependency (which also sidesteps

@@ -50,6 +50,9 @@ Export sheet → "Save edit to original in Photos" (also in the queue's ⋯ menu
 - An edit made in Photos or another app is replaced by ours; Revert goes back to the untouched original, not to that edit.
 - **Tests**: `npm run photos:test` (app side, browser) and `.github/workflows/ios-photokit.yml` (`test/ios-photokit`: real photo library in the oldest and newest simulator on the runner, plus the web app in a WKWebView).
 - Still open: iCloud download progress/cancel, saving several photos at once.
+- ⚠️ H.264 High stalls in some WebKit versions (iOS 26.2 simulator, macOS 27): the encoder takes a few frames and never
+  answers, though it reports the setting as supported ([mediabunny 587](https://github.com/Vanilagy/mediabunny/issues/587)).
+  `h264HighStalls()` encodes eight frames once per launch and switches every video export to Baseline when nothing comes out.
 
 ## Running on the iOS Simulator
 - Needs Xcode's iOS platform installed (Settings → Components) and `./build-ios.sh && npx cap sync ios` first (`cap sync` rewrites `ios/App/Podfile` — `git checkout` it afterwards; delete the generated `Podfile.lock`). Use `LANG=en_US.UTF-8` or CocoaPods crashes.
