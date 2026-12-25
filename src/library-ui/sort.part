@@ -25,6 +25,21 @@
       default: return (entry.name || '').toLowerCase();
     }
   }
+  /// The catalog stores capture time in whole seconds: put frames of the same second in the order they were taken.
+  function orderBursts(list, dir) {
+    const frac = (e) => String((state.meta.get(e.path) || {}).subsec || '').replace(/\D/g, '').padEnd(9, '0').slice(0, 9);
+    const out = list.slice();
+    for (let i = 0; i < out.length;) {
+      let j = i + 1;
+      while (j < out.length && out[i].captured != null && out[j].captured === out[i].captured) j++;
+      if (j - i > 1) {
+        const run = out.slice(i, j).map((e) => [frac(e), e]).sort((a, b) => (a[0] < b[0] ? -dir : a[0] > b[0] ? dir : 0));
+        run.forEach((r, k) => { out[i + k] = r[1]; });
+      }
+      i = j;
+    }
+    return out;
+  }
   function sortEntries(list) {
     // "Recently added" arrives newest-added first from the catalog; the default date sort would
     // reorder it by capture date. Any other sort the user picks still applies.
@@ -40,7 +55,9 @@
       if (e._stackOf != null) { (members.get(e._stackOf) || members.set(e._stackOf, []).get(e._stackOf)).push(e); }
       else rest.push(e);
     }
-    const sorted = rest.map((entry) => [sortKeyOf(entry), entry])
+    const sorted = entriesInCatalogOrder() && !['rating', 'edited', 'editedts'].includes(state.sortBy) // those three can change while the view is open
+      ? (state.sortBy === 'date' ? orderBursts(rest, dir) : rest)
+      : rest.map((entry) => [sortKeyOf(entry), entry])
       .sort((a, b) => (a[0] < b[0] ? -1 * dir : a[0] > b[0] ? 1 * dir : 0))
       .map((pair) => pair[1]);
     if (!members.size) return sorted;

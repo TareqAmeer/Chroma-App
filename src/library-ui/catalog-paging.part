@@ -12,12 +12,27 @@
   // shape (minus offset) so a filter change or a scroll-triggered "load more" can re-issue it.
   // Album/Exported/Lightroom-cloud views never set this and keep their existing, unpaged,
   // client-side-filtered behavior untouched.
+  /// The catalog must page in the order the grid shows. It used to send newest-first pages whatever the user's sort was;
+  /// any other order then slotted each new page ABOVE or between the photos on screen, which moved the scroll position,
+  /// landed near the end again and loaded the next page: the gallery ran off on its own (test/library_paged_sort.mjs).
+  function catalogSortFields() {
+    return { sort: state.sortBy, sortDir: state.sortDir === 'desc' ? 'desc' : 'asc' };
+  }
+  function isCatalogPagedView() {
+    return !!(state._catalogPaged && state._catalogBaseQuery && (state.source === 'folder' || state.source === 'catalog'));
+  }
+  /// True while state.entries already is in the order the user picked, straight from the catalog.
+  function entriesInCatalogOrder() {
+    const q = state._catalogBaseQuery, want = catalogSortFields();
+    return isCatalogPagedView() && q.sort === want.sort && q.sortDir === want.sortDir;
+  }
   function catalogFilterFields() {
     // rating/favorite/edited/label are safe here because set_sidecar (library.rs) now writes
     // them into the catalog the instant the user changes a rating/flag/edit — see
     // CatalogQuery's own doc comment on sync_sidecar_fields_run for why that write-through is
     // what makes this different from just reading the DB's (previously stale) copy.
     return {
+      ...catalogSortFields(),
       // L5: the live search text is answered by the catalog (name/place/keyword/auto-tag) so it covers
       // every photo, not just the loaded pages. Lowercased by the search box already.
       text: state.search ? state.search : null,
@@ -52,8 +67,10 @@
     if (!state._catalogBaseQuery) return false;
     state._catalogLoadingMore = true;
     try {
-      const q = { ...state._catalogBaseQuery, offset: state.entries.length };
+      const base = state._catalogBaseQuery;
+      const q = { ...base, offset: state.entries.length };
       const page = await invoke('catalog_query', { q });
+      if (state._catalogBaseQuery !== base) return false; // the view, sort or search changed meanwhile: not its page
       // Same offline-filtering note as query_run's own: entries already excludes offline rows
       // when includeOffline was false, so simple concatenation is correct — nothing to dedupe,
       // since OFFSET always continues the same ORDER BY the first page used.
@@ -63,6 +80,7 @@
       // L2: light fields come from the rows; only rows the catalog has not parsed yet read the sidecar.
       const staleNew = seedLightSidecars(page.entries);
       if (staleNew.length) await getSidecarsBatch(staleNew);
+      if (state._catalogBaseQuery !== base) return false;
       state.entries = state.entries.concat(page.entries);
       getMetaBatch(newPaths).catch(() => {});
       upgradeEditedSidecars(page.entries).then((any) => { if (any && state._catalogPaged) renderGrid(); }).catch(() => {});
@@ -113,11 +131,15 @@
   }
   /// L5: re-run the current catalog view's base query with the new search text, from offset 0.
   /// A newer call (or a view change) makes any older in-flight response a no-op via _searchToken.
+  /// A new sort order starts at the top, fetched in that order.
+  function applySortChange() {
+    if (isCatalogPagedView()) catalogApplySearch(); else renderGrid();
+  }
   async function catalogApplySearch() {
     const base = state._catalogBaseQuery;
     if (!base) return false;
     const token = (state._searchToken = (state._searchToken || 0) + 1);
-    const q = { ...base, text: state.search ? state.search : null, offset: 0, limit: CATALOG_PAGE_SIZE };
+    const q = { ...base, ...catalogSortFields(), text: state.search ? state.search : null, offset: 0, limit: CATALOG_PAGE_SIZE };
     try {
       const page = await invoke('catalog_query', { q });
       if (token !== state._searchToken || state._catalogBaseQuery !== base) return false; // stale response
@@ -125,6 +147,7 @@
       if (stale.length) await getSidecarsBatch(stale);
       if (token !== state._searchToken || state._catalogBaseQuery !== base) return false;
       state._catalogBaseQuery = { ...q, offset: undefined };
+      state._expandedStacks.clear(); // the fresh rows are all collapsed
       state.entries = page.entries.filter((e) => e.is_image || e.is_video);
       state._catalogTotal = page.total;
       state._catalogCapped = page.capped;

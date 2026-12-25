@@ -19,7 +19,7 @@
     opt.onclick = () => {
       state.sortDir = opt.dataset.sortdir;
       localStorage.setItem('chromasmith_lib_sortdir', state.sortDir);
-      syncSortMenuSel(); renderGrid();
+      syncSortMenuSel(); applySortChange();
       // Newest/Oldest stays open like every other data-sortdir/data-metaval/data-theme radio
       // group in this menu family — only opt-action rows close the menu (#21 fix).
     };

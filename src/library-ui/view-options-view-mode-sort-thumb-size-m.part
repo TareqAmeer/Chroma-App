@@ -56,7 +56,7 @@
   if (viewsSel) { viewsSel.onchange = onViewsChange; renderViewsMenu(); }
   const sortSel = overlay.querySelector('#lib-sort');
   sortSel.value = state.sortBy;
-  sortSel.onchange = (e) => { state.sortBy = e.target.value; localStorage.setItem('chromasmith_lib_sort', state.sortBy); renderGrid(); };
+  sortSel.onchange = (e) => { state.sortBy = e.target.value; localStorage.setItem('chromasmith_lib_sort', state.sortBy); applySortChange(); };
   // #13: the standalone #lib-sort-dir button is gone — direction is now the sort menu's own
   // Newest/Oldest radio pair (wired below, near syncSortMenuSel). This function is what's left:
   // the list-view column-header click handler (further down) still needs a way to flip
@@ -64,5 +64,5 @@
   function toggleSortDir() {
     state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
     localStorage.setItem('chromasmith_lib_sortdir', state.sortDir);
-    syncSortMenuSel(); renderGrid();
+    syncSortMenuSel(); applySortChange();
   }

@@ -951,6 +951,15 @@
           window.__libtestCatalogEntries = entries;
           // Server-side search (q.text): the real command filters by name, so the mock does too.
           const hit = q.text ? entries.filter((e) => e.name.toLowerCase().includes(String(q.text).toLowerCase())) : entries;
+          // ?libpage=N answers in pages and in the asked order like the real command, so paging can be tested.
+          const pageSize = parseInt((/[?&]libpage=(\d+)/.exec(location.search) || [])[1] || '0', 10);
+          if (pageSize) {
+            (window.__libtestPageQueries ||= []).push({ offset: q.offset || 0, sort: q.sort, sortDir: q.sortDir });
+            const key = q.sort === 'name' ? (e) => e.name.toLowerCase() : (e) => e.mtime, up = q.sortDir === 'asc' ? 1 : -1;
+            const rows = hit.slice().sort((a, b) => (key(a) < key(b) ? -up : key(a) > key(b) ? up : 0)), from = q.offset || 0;
+            const page = rows.slice(from, from + pageSize);
+            return new Promise((resolve) => setTimeout(() => resolve({ total: rows.length, capped: from + page.length < rows.length, entries: page }), 60));
+          }
           return Promise.resolve({ total: hit.length, capped: false, entries: hit });
         }
         if (!/[?&]libcat=1/.test(location.search)) return Promise.resolve({ total: 0, capped: false, entries: [] });
@@ -4158,12 +4167,27 @@
   // shape (minus offset) so a filter change or a scroll-triggered "load more" can re-issue it.
   // Album/Exported/Lightroom-cloud views never set this and keep their existing, unpaged,
   // client-side-filtered behavior untouched.
+  /// The catalog must page in the order the grid shows. It used to send newest-first pages whatever the user's sort was;
+  /// any other order then slotted each new page ABOVE or between the photos on screen, which moved the scroll position,
+  /// landed near the end again and loaded the next page: the gallery ran off on its own (test/library_paged_sort.mjs).
+  function catalogSortFields() {
+    return { sort: state.sortBy, sortDir: state.sortDir === 'desc' ? 'desc' : 'asc' };
+  }
+  function isCatalogPagedView() {
+    return !!(state._catalogPaged && state._catalogBaseQuery && (state.source === 'folder' || state.source === 'catalog'));
+  }
+  /// True while state.entries already is in the order the user picked, straight from the catalog.
+  function entriesInCatalogOrder() {
+    const q = state._catalogBaseQuery, want = catalogSortFields();
+    return isCatalogPagedView() && q.sort === want.sort && q.sortDir === want.sortDir;
+  }
   function catalogFilterFields() {
     // rating/favorite/edited/label are safe here because set_sidecar (library.rs) now writes
     // them into the catalog the instant the user changes a rating/flag/edit — see
     // CatalogQuery's own doc comment on sync_sidecar_fields_run for why that write-through is
     // what makes this different from just reading the DB's (previously stale) copy.
     return {
+      ...catalogSortFields(),
       // L5: the live search text is answered by the catalog (name/place/keyword/auto-tag) so it covers
       // every photo, not just the loaded pages. Lowercased by the search box already.
       text: state.search ? state.search : null,
@@ -4198,8 +4222,10 @@
     if (!state._catalogBaseQuery) return false;
     state._catalogLoadingMore = true;
     try {
-      const q = { ...state._catalogBaseQuery, offset: state.entries.length };
+      const base = state._catalogBaseQuery;
+      const q = { ...base, offset: state.entries.length };
       const page = await invoke('catalog_query', { q });
+      if (state._catalogBaseQuery !== base) return false; // the view, sort or search changed meanwhile: not its page
       // Same offline-filtering note as query_run's own: entries already excludes offline rows
       // when includeOffline was false, so simple concatenation is correct — nothing to dedupe,
       // since OFFSET always continues the same ORDER BY the first page used.
@@ -4209,6 +4235,7 @@
       // L2: light fields come from the rows; only rows the catalog has not parsed yet read the sidecar.
       const staleNew = seedLightSidecars(page.entries);
       if (staleNew.length) await getSidecarsBatch(staleNew);
+      if (state._catalogBaseQuery !== base) return false;
       state.entries = state.entries.concat(page.entries);
       getMetaBatch(newPaths).catch(() => {});
       upgradeEditedSidecars(page.entries).then((any) => { if (any && state._catalogPaged) renderGrid(); }).catch(() => {});
@@ -4259,11 +4286,15 @@
   }
   /// L5: re-run the current catalog view's base query with the new search text, from offset 0.
   /// A newer call (or a view change) makes any older in-flight response a no-op via _searchToken.
+  /// A new sort order starts at the top, fetched in that order.
+  function applySortChange() {
+    if (isCatalogPagedView()) catalogApplySearch(); else renderGrid();
+  }
   async function catalogApplySearch() {
     const base = state._catalogBaseQuery;
     if (!base) return false;
     const token = (state._searchToken = (state._searchToken || 0) + 1);
-    const q = { ...base, text: state.search ? state.search : null, offset: 0, limit: CATALOG_PAGE_SIZE };
+    const q = { ...base, ...catalogSortFields(), text: state.search ? state.search : null, offset: 0, limit: CATALOG_PAGE_SIZE };
     try {
       const page = await invoke('catalog_query', { q });
       if (token !== state._searchToken || state._catalogBaseQuery !== base) return false; // stale response
@@ -4271,6 +4302,7 @@
       if (stale.length) await getSidecarsBatch(stale);
       if (token !== state._searchToken || state._catalogBaseQuery !== base) return false;
       state._catalogBaseQuery = { ...q, offset: undefined };
+      state._expandedStacks.clear(); // the fresh rows are all collapsed
       state.entries = page.entries.filter((e) => e.is_image || e.is_video);
       state._catalogTotal = page.total;
       state._catalogCapped = page.capped;
@@ -7388,12 +7420,13 @@
   /// in; scroll and selection survive. `same` guards against the view changing mid-await.
   async function catalogRequeryInPlace(same) {
     try {
-      const q = { ...state._catalogBaseQuery, offset: 0, limit: Math.max(CATALOG_PAGE_SIZE, state.entries.length) };
+      const base = state._catalogBaseQuery;
+      const q = { ...base, offset: 0, limit: Math.max(CATALOG_PAGE_SIZE, state.entries.length) };
       const page = await invoke('catalog_query', { q });
-      if (!same()) return;
+      if (!same() || state._catalogBaseQuery !== base) return;
       const stale = seedLightSidecars(page.entries);
       if (stale.length) await getSidecarsBatch(stale);
-      if (!same()) return;
+      if (!same() || state._catalogBaseQuery !== base) return;
       state.entries = page.entries.filter((e) => e.is_image || e.is_video);
       state._catalogTotal = page.total;
       state._catalogCapped = page.capped;
@@ -7571,6 +7604,21 @@
       default: return (entry.name || '').toLowerCase();
     }
   }
+  /// The catalog stores capture time in whole seconds: put frames of the same second in the order they were taken.
+  function orderBursts(list, dir) {
+    const frac = (e) => String((state.meta.get(e.path) || {}).subsec || '').replace(/\D/g, '').padEnd(9, '0').slice(0, 9);
+    const out = list.slice();
+    for (let i = 0; i < out.length;) {
+      let j = i + 1;
+      while (j < out.length && out[i].captured != null && out[j].captured === out[i].captured) j++;
+      if (j - i > 1) {
+        const run = out.slice(i, j).map((e) => [frac(e), e]).sort((a, b) => (a[0] < b[0] ? -dir : a[0] > b[0] ? dir : 0));
+        run.forEach((r, k) => { out[i + k] = r[1]; });
+      }
+      i = j;
+    }
+    return out;
+  }
   function sortEntries(list) {
     // "Recently added" arrives newest-added first from the catalog; the default date sort would
     // reorder it by capture date. Any other sort the user picks still applies.
@@ -7586,7 +7634,9 @@
       if (e._stackOf != null) { (members.get(e._stackOf) || members.set(e._stackOf, []).get(e._stackOf)).push(e); }
       else rest.push(e);
     }
-    const sorted = rest.map((entry) => [sortKeyOf(entry), entry])
+    const sorted = entriesInCatalogOrder() && !['rating', 'edited', 'editedts'].includes(state.sortBy) // those three can change while the view is open
+      ? (state.sortBy === 'date' ? orderBursts(rest, dir) : rest)
+      : rest.map((entry) => [sortKeyOf(entry), entry])
       .sort((a, b) => (a[0] < b[0] ? -1 * dir : a[0] > b[0] ? 1 * dir : 0))
       .map((pair) => pair[1]);
     if (!members.size) return sorted;
@@ -10535,6 +10585,12 @@
         scroller,
       };
     }
+    // Keep the grid's height while it is rebuilt: an emptied grid makes the browser clamp scrollTop to 0, and putting it
+    // back is a scroll the user did not make (it also cuts a trackpad fling short in WebKit).
+    if (scrollAnchor) { grid.style.alignContent = 'start'; grid.style.minHeight = grid.offsetHeight + 'px'; }
+    try { renderGridBody(scrollAnchor); } finally { grid.style.minHeight = ''; grid.style.alignContent = ''; }
+  }
+  function renderGridBody(scrollAnchor) {
     grid.innerHTML = '';
     thumbQueueReset(); // drop queued thumbnail jobs from the previous grid/folder
     const overlayEl = document.getElementById('lib-overlay');
@@ -10627,6 +10683,11 @@
     if (scrollAnchor && state._virtOn && state._virtMetrics) {
       const index = (state._virtAll || []).findIndex((entry) => entry.path === scrollAnchor.path);
       if (index >= 0) {
+        const offsetNow = () => {
+          const c = grid.querySelector(`.lib-card[data-path="${CSS.escape(scrollAnchor.path)}"]`);
+          return c ? c.getBoundingClientRect().top - scrollAnchor.scroller.getBoundingClientRect().top : NaN;
+        };
+        if (Math.abs(offsetNow() - scrollAnchor.viewportOffset) < 1) return; // already in place: do not touch the scroll position
         // Reuse the Library's geometry-aware path scroll: a refresh can coincide with a dock
         // or width change, so the old pixel-to-row conversion may no longer match this grid.
         scrollLibraryToPath(scrollAnchor.path, false, true);
@@ -12314,7 +12375,7 @@
       localStorage.setItem('chromasmith_lib_thumbsize', String(state.thumbSize));
     } catch {}
     syncFilterControls();
-    renderGrid();
+    applyCatalogFilterChange();
     renderViewsMenu();
     if (typeof toast === 'function') toast(`View: ${v.name}`, true);
   }
@@ -12641,7 +12702,7 @@
       }
       const sortLabel = overlay.querySelector('#lib-sort-label');
       if (sortLabel) sortLabel.textContent = overlay.querySelector('#lib-sort').selectedOptions[0]?.textContent || 'Date taken';
-      renderGrid();
+      applySortChange();
       if (typeof syncFilterUI === 'function') syncFilterUI();
     };
   }
@@ -14040,7 +14101,7 @@
   if (viewsSel) { viewsSel.onchange = onViewsChange; renderViewsMenu(); }
   const sortSel = overlay.querySelector('#lib-sort');
   sortSel.value = state.sortBy;
-  sortSel.onchange = (e) => { state.sortBy = e.target.value; localStorage.setItem('chromasmith_lib_sort', state.sortBy); renderGrid(); };
+  sortSel.onchange = (e) => { state.sortBy = e.target.value; localStorage.setItem('chromasmith_lib_sort', state.sortBy); applySortChange(); };
   // #13: the standalone #lib-sort-dir button is gone — direction is now the sort menu's own
   // Newest/Oldest radio pair (wired below, near syncSortMenuSel). This function is what's left:
   // the list-view column-header click handler (further down) still needs a way to flip
@@ -14048,7 +14109,7 @@
   function toggleSortDir() {
     state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
     localStorage.setItem('chromasmith_lib_sortdir', state.sortDir);
-    syncSortMenuSel(); renderGrid();
+    syncSortMenuSel(); applySortChange();
   }
 
   // ── Sort pill + popover (design transplant: Library View.html's #btn-sort/#sort-menu) ──
@@ -14072,7 +14133,7 @@
     opt.onclick = () => {
       state.sortDir = opt.dataset.sortdir;
       localStorage.setItem('chromasmith_lib_sortdir', state.sortDir);
-      syncSortMenuSel(); renderGrid();
+      syncSortMenuSel(); applySortChange();
       // Newest/Oldest stays open like every other data-sortdir/data-metaval/data-theme radio
       // group in this menu family — only opt-action rows close the menu (#21 fix).
     };
@@ -15026,6 +15087,7 @@
 
   async function runClipTextSearch(text) {
     state.source = 'catalog';
+    state._catalogPaged = false; // ranked results, not a paged query: the previous view's next page must not be appended here
     state.catalogScope = `search:${text}`;
     state.selected.clear();
     // The AI query text lives in the SAME #lib-search box the live filename filter reads from

@@ -860,6 +860,12 @@
         scroller,
       };
     }
+    // Keep the grid's height while it is rebuilt: an emptied grid makes the browser clamp scrollTop to 0, and putting it
+    // back is a scroll the user did not make (it also cuts a trackpad fling short in WebKit).
+    if (scrollAnchor) { grid.style.alignContent = 'start'; grid.style.minHeight = grid.offsetHeight + 'px'; }
+    try { renderGridBody(scrollAnchor); } finally { grid.style.minHeight = ''; grid.style.alignContent = ''; }
+  }
+  function renderGridBody(scrollAnchor) {
     grid.innerHTML = '';
     thumbQueueReset(); // drop queued thumbnail jobs from the previous grid/folder
     const overlayEl = document.getElementById('lib-overlay');
@@ -952,6 +958,11 @@
     if (scrollAnchor && state._virtOn && state._virtMetrics) {
       const index = (state._virtAll || []).findIndex((entry) => entry.path === scrollAnchor.path);
       if (index >= 0) {
+        const offsetNow = () => {
+          const c = grid.querySelector(`.lib-card[data-path="${CSS.escape(scrollAnchor.path)}"]`);
+          return c ? c.getBoundingClientRect().top - scrollAnchor.scroller.getBoundingClientRect().top : NaN;
+        };
+        if (Math.abs(offsetNow() - scrollAnchor.viewportOffset) < 1) return; // already in place: do not touch the scroll position
         // Reuse the Library's geometry-aware path scroll: a refresh can coincide with a dock
         // or width change, so the old pixel-to-row conversion may no longer match this grid.
         scrollLibraryToPath(scrollAnchor.path, false, true);
