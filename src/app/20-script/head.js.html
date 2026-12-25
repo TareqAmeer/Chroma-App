@@ -1,12 +1,16 @@
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1225E';
+const BUILD='1.1225H';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
+  {date:'2026-12-25',items:[
+    'Auto-enhance now takes your look into account, and an Auto amount slider lets you ease it up or down.',
+    'New Smart Auto adds editable masks for a shaded subject, the sky and a distracting background when they need it.'
+  ]},
   {date:'2026-10-11',items:[
     'Batch scope status now follows the active tool and photo, including per-photo masks and geometry.'
   ]},
