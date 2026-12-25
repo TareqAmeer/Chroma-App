@@ -12,11 +12,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        n: [1, 2, 3, 4, 5, 6, 7, 8]
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 22, cache: npm}
       - run: npm ci
       - run: npx playwright install --with-deps webkit
-      - run: node test/tmp_diag/trace.mjs --webkit
+      - run: for i in 1 2 3 4 5 6; do node test/tmp_diag/trace.mjs --webkit || exit 1; done
