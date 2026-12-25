@@ -4661,20 +4661,35 @@
   // 190 css px) shows it upscaled. After the base paints, fetch the 512px q85 tier for just those cells (own cache key, max 3 in
   // flight, only while the card is still on screen). Never blocks the base thumbnail pool.
   let _thumbLargeActive = 0;
+  // Reading an image's width right after another image was painted forces a full layout, and a fast scroll lands dozens
+  // of thumbnails per frame: widths are read together, once per batch, before anything is written.
+  let _largeMeasure = [], _largeQueue = [];
   function upgradeLargeThumb(job) {
-    const el = job.imgEl;
-    if (!el || !el.isConnected || job.isVideo || el.dataset.canvasThumb) return;
-    const need = (el.clientWidth || 0) * (window.devicePixelRatio || 1);
-    if (need <= 380 || _thumbLargeActive >= 3) return;
-    const lkey = job.key + '|512';
-    const hit = thumbCacheGet(lkey);
-    if (hit) { el.src = hit; return; }
-    _thumbLargeActive++;
-    invoke('get_thumbnail_large', { path: job.path }).then((buf) => {
-      const url = thumbCacheGet(lkey) || URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' }));
-      if (!_thumbCache.has(lkey)) thumbCachePut(lkey, url);
-      if (el.isConnected && !el.dataset.canvasThumb) el.src = url;
-    }).catch(() => {}).finally(() => { _thumbLargeActive--; });
+    if (!job.imgEl || job.isVideo) return;
+    if (_largeMeasure.push(job) > 1) return;
+    const run = () => {
+      const jobs = _largeMeasure; _largeMeasure = [];
+      const dpr = window.devicePixelRatio || 1;
+      _largeQueue.push(...jobs.filter(({ imgEl }) => imgEl.isConnected && imgEl.clientWidth * dpr > 380));
+      _largePump();
+    };
+    if (document.hidden) setTimeout(run, 60); else requestAnimationFrame(run); // no frames while hidden
+  }
+  // Three at a time; the rest wait their turn (cards scrolled away in the meantime are dropped).
+  function _largePump() {
+    while (_thumbLargeActive < 3 && _largeQueue.length) {
+      const job = _largeQueue.shift(), el = job.imgEl;
+      if (!el.isConnected || el.dataset.canvasThumb) continue;
+      const lkey = job.key + '|512';
+      const hit = thumbCacheGet(lkey);
+      if (hit) { el.src = hit; continue; }
+      _thumbLargeActive++;
+      invoke('get_thumbnail_large', { path: job.path }).then((buf) => {
+        const url = thumbCacheGet(lkey) || URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' }));
+        if (!_thumbCache.has(lkey)) thumbCachePut(lkey, url);
+        if (el.isConnected && !el.dataset.canvasThumb) el.src = url;
+      }).catch(() => {}).finally(() => { _thumbLargeActive--; _largePump(); });
+    }
   }
   function requestThumbnail(path, key) {
     const existing = _thumbFetches.get(key);
@@ -4755,7 +4770,7 @@
       }
       _thumbActive++;
       if (job.isVideo) _thumbActiveVideo++;
-      setPhotoWorkBadge(job.imgEl.closest('.lib-card'), 'Loading preview…', 'thumb');
+      const badgeTimer = setTimeout(() => setPhotoWorkBadge(job.imgEl.closest('.lib-card'), 'Loading preview…', 'thumb'), 200); // most load faster than this; a badge per passing card cost a layout each
       updateThumbProgress();
       // Tier 1 (get_thumbnail_fast): pulls the camera's own embedded JPEG preview straight out
       // of the EXIF thumbnail IFD — no full-image decode, so it paints almost instantly. Falls
@@ -4814,6 +4829,7 @@
           }
         })
         .finally(() => {
+          clearTimeout(badgeTimer);
           setPhotoWorkBadge(job.imgEl.closest('.lib-card'), '', 'thumb');
           if (_thumbIO) _thumbIO.unobserve(job.imgEl);
           _thumbActive--;
@@ -4870,7 +4886,7 @@
     badge.setAttribute('aria-label', label);
     badge.lastElementChild.textContent = label;
   }
-  function syncPhotoWorkBadges() {
+  function syncPhotoWorkBadges(only) {
     const labelsByPath = new Map();
     const addWork = (work) => {
       const label = PHOTO_STAGE_LABELS[work.stage] || (work.kind === 'thumb' ? 'Loading preview…' : 'Working…');
@@ -4884,7 +4900,7 @@
     if (typeof _activityQueue !== 'undefined') for (const [kind, work] of _activityQueue) addWork({ ...work, kind });
     const gridEl = document.getElementById('lib-grid');
     if (!gridEl) return;
-    gridEl.querySelectorAll('.lib-card').forEach((card) => {
+    (only || gridEl.querySelectorAll('.lib-card')).forEach((card) => {
       const labels = [...new Set([card.dataset.path, card.dataset.thumbPath].filter(Boolean).flatMap((p) => labelsByPath.get(p) || []))];
       setPhotoWorkBadge(card, labels.join(' · '));
     });
@@ -7168,17 +7184,21 @@
     libMain.addEventListener('keydown', (event) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) cancelGalleryRestoreForInput();
     });
-    let raf = 0;
+    let raf = 0, anchorTimer = 0;
     libMain.addEventListener('scroll', () => {
+      // The anchor walks and measures the mounted cards, so it is taken when scrolling rests, not on every frame.
+      const folder = state.currentFolder;
+      clearTimeout(anchorTimer);
+      anchorTimer = setTimeout(() => {
+        if (!folder || state.currentFolder !== folder || !state.open || !state.expanded_view || state.unified_view || galleryScrollTransitionPending) return;
+        const anchor = captureGalleryScrollAnchor();
+        if (anchor) galleryScrollByFolder.set(folder, anchor);
+      }, 120);
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
         if (state.currentFolder) {
           scrollByFolder.set(state.currentFolder, libMain.scrollTop);
-          if (state.open && state.expanded_view && !state.unified_view && !galleryScrollTransitionPending) {
-            const anchor = captureGalleryScrollAnchor();
-            if (anchor) galleryScrollByFolder.set(state.currentFolder, anchor);
-          }
         }
       });
     }, { passive: true });
@@ -10669,6 +10689,7 @@
     if (unit === 'day') return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
     return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/:\d\d(?=\D*$)/, ':00');
   }
+  let _gtText = { key: '', h: '', day: '' };
   function gridTitleUpdate() {
     const el = document.getElementById('lib-grid-title');
     const main = document.getElementById('lib-main');
@@ -10681,8 +10702,11 @@
     let d = null;
     if (scrolled && _gt.unit) {
       // First card whose bottom is below the title band = the top visible row.
-      const edge = main.scrollTop + el.offsetHeight;
-      for (const c of gridEl.querySelectorAll('.lib-card')) {
+      const edge = main.scrollTop + el.offsetHeight, vm = state._virtOn && state._virtMetrics;
+      if (vm) { // row arithmetic: this runs on every scroll frame, so no walk over cards or the whole photo list
+        const row = Math.max(0, Math.floor((edge - gridEl.offsetTop - vm.cardH) / vm.rowH) + 1);
+        d = _gt.dates[Math.min(row * vm.cols, _gt.dates.length - 1)] || null;
+      } else for (const c of gridEl.querySelectorAll('.lib-card')) {
         if (c.offsetTop + c.offsetHeight > edge) {
           const i = (state._virtAll || []).findIndex((e) => e.path === c.dataset.path);
           d = i >= 0 ? _gt.dates[i] : null;
@@ -10690,13 +10714,27 @@
         }
       }
     }
+    const set = (node, text) => { if (node.textContent !== text) node.textContent = text; }; // an unchanged write still costs a layout
     if (d) {
-      h.textContent = fmtGridDate(d, _gt.unit);
-      k.textContent = _gt.unit === 'hour' ? `${src} · ${d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}` : src;
+      const key = `${+d}|${_gt.unit}`;
+      if (_gtText.key !== key) _gtText = { key, h: fmtGridDate(d, _gt.unit), day: _gt.unit === 'hour' ? d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : '' };
+      set(h, _gtText.h);
+      set(k, _gtText.day ? `${src} · ${_gtText.day}` : src);
     } else {
-      h.textContent = src;
-      k.textContent = ''; // Swiss v2: the count lives at the right of the title (.lgt-m), not repeated above it
+      set(h, src);
+      set(k, ''); // Swiss v2: the count lives at the right of the title (.lgt-m), not repeated above it
     }
+  }
+
+  let _prefetchRestTimer = 0;
+  function prefetchFromView() {
+    const main = document.getElementById('lib-main'), gridEl = document.getElementById('lib-grid');
+    if (!main || !gridEl || !gridEl.clientWidth) return;
+    const paths = [...gridEl.querySelectorAll('.lib-card[data-path]')];
+    const top = main.getBoundingClientRect().top;
+    const first = paths.findIndex((c) => c.getBoundingClientRect().bottom > top);
+    const all = paths.map((c) => c.dataset.path);
+    prefetchDisplayProxies(state.openedPath && all.includes(state.openedPath) ? all : all.slice(Math.max(0, first)));
   }
 
   /// Builds and wires a set of cards into the grid, replacing whatever was there. `allList` is the
@@ -10822,7 +10860,7 @@
       grid.appendChild(frag);
     }
     if (!grid.querySelector('.lib-card[tabindex="0"]')) { const first = grid.querySelector('.lib-card'); if (first) first.tabIndex = 0; } // always one tab stop into the grid
-    syncPhotoWorkBadges();
+    syncPhotoWorkBadges(opts && opts.reuse ? built.map((b) => b.card) : null); // kept cards already carry theirs
     // Second pass: every card is now connected, so loadThumb()'s isConnected check (see its
     // comment) sees it correctly instead of silently dropping the job.
     built.forEach(({ entry, card, idx }) => {
@@ -10885,6 +10923,10 @@
     // Keep the next visible RAWs at the display-preview tier without competing with thumbnail
     // work: two bounded workers, at most twelve candidates, and only after the current grid is
     // mounted. This makes navigation feel instant without retaining full-resolution canvases.
+    // Scrolling only shifts the window: warming 2560px previews of cards flying past decoded several full photos per
+    // frame. Wait until it rests, then warm from the first card on screen.
+    clearTimeout(_prefetchRestTimer);
+    if (opts && opts.reuse) { _prefetchRestTimer = setTimeout(prefetchFromView, 260); return; }
     const prefetchPaths = built.map(({ entry }) => entry.path);
     // Persistent RAW proxies are already batch-produced and this probe never generates work on
     // a miss. Start as soon as cards mount so a first click can reuse a decoded JPEG instead of

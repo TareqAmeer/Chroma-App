@@ -41,20 +41,35 @@
   // 190 css px) shows it upscaled. After the base paints, fetch the 512px q85 tier for just those cells (own cache key, max 3 in
   // flight, only while the card is still on screen). Never blocks the base thumbnail pool.
   let _thumbLargeActive = 0;
+  // Reading an image's width right after another image was painted forces a full layout, and a fast scroll lands dozens
+  // of thumbnails per frame: widths are read together, once per batch, before anything is written.
+  let _largeMeasure = [], _largeQueue = [];
   function upgradeLargeThumb(job) {
-    const el = job.imgEl;
-    if (!el || !el.isConnected || job.isVideo || el.dataset.canvasThumb) return;
-    const need = (el.clientWidth || 0) * (window.devicePixelRatio || 1);
-    if (need <= 380 || _thumbLargeActive >= 3) return;
-    const lkey = job.key + '|512';
-    const hit = thumbCacheGet(lkey);
-    if (hit) { el.src = hit; return; }
-    _thumbLargeActive++;
-    invoke('get_thumbnail_large', { path: job.path }).then((buf) => {
-      const url = thumbCacheGet(lkey) || URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' }));
-      if (!_thumbCache.has(lkey)) thumbCachePut(lkey, url);
-      if (el.isConnected && !el.dataset.canvasThumb) el.src = url;
-    }).catch(() => {}).finally(() => { _thumbLargeActive--; });
+    if (!job.imgEl || job.isVideo) return;
+    if (_largeMeasure.push(job) > 1) return;
+    const run = () => {
+      const jobs = _largeMeasure; _largeMeasure = [];
+      const dpr = window.devicePixelRatio || 1;
+      _largeQueue.push(...jobs.filter(({ imgEl }) => imgEl.isConnected && imgEl.clientWidth * dpr > 380));
+      _largePump();
+    };
+    if (document.hidden) setTimeout(run, 60); else requestAnimationFrame(run); // no frames while hidden
+  }
+  // Three at a time; the rest wait their turn (cards scrolled away in the meantime are dropped).
+  function _largePump() {
+    while (_thumbLargeActive < 3 && _largeQueue.length) {
+      const job = _largeQueue.shift(), el = job.imgEl;
+      if (!el.isConnected || el.dataset.canvasThumb) continue;
+      const lkey = job.key + '|512';
+      const hit = thumbCacheGet(lkey);
+      if (hit) { el.src = hit; continue; }
+      _thumbLargeActive++;
+      invoke('get_thumbnail_large', { path: job.path }).then((buf) => {
+        const url = thumbCacheGet(lkey) || URL.createObjectURL(new Blob([buf], { type: 'image/jpeg' }));
+        if (!_thumbCache.has(lkey)) thumbCachePut(lkey, url);
+        if (el.isConnected && !el.dataset.canvasThumb) el.src = url;
+      }).catch(() => {}).finally(() => { _thumbLargeActive--; _largePump(); });
+    }
   }
   function requestThumbnail(path, key) {
     const existing = _thumbFetches.get(key);
@@ -135,7 +150,7 @@
       }
       _thumbActive++;
       if (job.isVideo) _thumbActiveVideo++;
-      setPhotoWorkBadge(job.imgEl.closest('.lib-card'), 'Loading preview…', 'thumb');
+      const badgeTimer = setTimeout(() => setPhotoWorkBadge(job.imgEl.closest('.lib-card'), 'Loading preview…', 'thumb'), 200); // most load faster than this; a badge per passing card cost a layout each
       updateThumbProgress();
       // Tier 1 (get_thumbnail_fast): pulls the camera's own embedded JPEG preview straight out
       // of the EXIF thumbnail IFD — no full-image decode, so it paints almost instantly. Falls
@@ -194,6 +209,7 @@
           }
         })
         .finally(() => {
+          clearTimeout(badgeTimer);
           setPhotoWorkBadge(job.imgEl.closest('.lib-card'), '', 'thumb');
           if (_thumbIO) _thumbIO.unobserve(job.imgEl);
           _thumbActive--;
@@ -250,7 +266,7 @@
     badge.setAttribute('aria-label', label);
     badge.lastElementChild.textContent = label;
   }
-  function syncPhotoWorkBadges() {
+  function syncPhotoWorkBadges(only) {
     const labelsByPath = new Map();
     const addWork = (work) => {
       const label = PHOTO_STAGE_LABELS[work.stage] || (work.kind === 'thumb' ? 'Loading preview…' : 'Working…');
@@ -264,7 +280,7 @@
     if (typeof _activityQueue !== 'undefined') for (const [kind, work] of _activityQueue) addWork({ ...work, kind });
     const gridEl = document.getElementById('lib-grid');
     if (!gridEl) return;
-    gridEl.querySelectorAll('.lib-card').forEach((card) => {
+    (only || gridEl.querySelectorAll('.lib-card')).forEach((card) => {
       const labels = [...new Set([card.dataset.path, card.dataset.thumbPath].filter(Boolean).flatMap((p) => labelsByPath.get(p) || []))];
       setPhotoWorkBadge(card, labels.join(' · '));
     });
