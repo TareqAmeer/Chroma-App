@@ -52,6 +52,11 @@ on:
       - 'package-lock.json'
       - '.github/workflows/editor-gates.yml'
 
+# macOS runners are scarce: a newer push to a pull request replaces its older run. Runs on main all finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   ui-gates:
     runs-on: macos-latest

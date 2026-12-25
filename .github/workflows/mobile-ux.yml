@@ -16,6 +16,11 @@ on:
     paths: ['mobile/**', 'chromasmith-22.html', 'test/mobile_ux.mjs', 'test/mobile_edge_cases.mjs', 'package*.json']
 permissions:
   contents: read
+# macOS runners are scarce: a newer push to a pull request replaces its older run. Runs on main all finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   mobile-ux:
     runs-on: ubuntu-latest
