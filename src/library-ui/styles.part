@@ -1376,7 +1376,7 @@
       overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
     body.deskx #lib-overlay:not(.full) .lib-strip-flag{flex:none;width:7px;height:7px;border-radius:50%}
     /* The same markup therefore costs the grid nothing — it is inert until the filmstrip. */
-    body.deskx #lib-overlay:not(.full) #lib-main{padding:10px}
+    body.deskx #lib-overlay:not(.full) #lib-main{padding:10px;overflow-anchor:none} /* the strip holds its own place, see stripApply */
 
     /* minmax(0,1fr), not 1fr — a bare 1fr track never shrinks below its content's min-content
        size, so a wide thumbnail image blew the grid (and the whole 120px column) out past the

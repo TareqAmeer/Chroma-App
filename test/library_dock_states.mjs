@@ -134,6 +134,7 @@ for (const width of [90, 150, 280]) {
       imgs[0].src = svg(300, 200, '#8ab');
       imgs[1].src = svg(200, 300, '#b8a');
       await Promise.all(imgs.map((img) => img.decode()));
+      for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); // rows take their new shape on the next frame
       const measure = (img) => {
         const r = img.parentElement.getBoundingClientRect();
         const cs = getComputedStyle(img);
