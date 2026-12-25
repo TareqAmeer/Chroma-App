@@ -47,6 +47,7 @@
     if (unit === 'day') return d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' });
     return d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/:\d\d(?=\D*$)/, ':00');
   }
+  let _gtText = { key: '', h: '', day: '' };
   function gridTitleUpdate() {
     const el = document.getElementById('lib-grid-title');
     const main = document.getElementById('lib-main');
@@ -59,8 +60,11 @@
     let d = null;
     if (scrolled && _gt.unit) {
       // First card whose bottom is below the title band = the top visible row.
-      const edge = main.scrollTop + el.offsetHeight;
-      for (const c of gridEl.querySelectorAll('.lib-card')) {
+      const edge = main.scrollTop + el.offsetHeight, vm = state._virtOn && state._virtMetrics;
+      if (vm) { // row arithmetic: this runs on every scroll frame, so no walk over cards or the whole photo list
+        const row = Math.max(0, Math.floor((edge - gridEl.offsetTop - vm.cardH) / vm.rowH) + 1);
+        d = _gt.dates[Math.min(row * vm.cols, _gt.dates.length - 1)] || null;
+      } else for (const c of gridEl.querySelectorAll('.lib-card')) {
         if (c.offsetTop + c.offsetHeight > edge) {
           const i = (state._virtAll || []).findIndex((e) => e.path === c.dataset.path);
           d = i >= 0 ? _gt.dates[i] : null;
@@ -68,13 +72,27 @@
         }
       }
     }
+    const set = (node, text) => { if (node.textContent !== text) node.textContent = text; }; // an unchanged write still costs a layout
     if (d) {
-      h.textContent = fmtGridDate(d, _gt.unit);
-      k.textContent = _gt.unit === 'hour' ? `${src} · ${d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}` : src;
+      const key = `${+d}|${_gt.unit}`;
+      if (_gtText.key !== key) _gtText = { key, h: fmtGridDate(d, _gt.unit), day: _gt.unit === 'hour' ? d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }) : '' };
+      set(h, _gtText.h);
+      set(k, _gtText.day ? `${src} · ${_gtText.day}` : src);
     } else {
-      h.textContent = src;
-      k.textContent = ''; // Swiss v2: the count lives at the right of the title (.lgt-m), not repeated above it
+      set(h, src);
+      set(k, ''); // Swiss v2: the count lives at the right of the title (.lgt-m), not repeated above it
     }
+  }
+
+  let _prefetchRestTimer = 0;
+  function prefetchFromView() {
+    const main = document.getElementById('lib-main'), gridEl = document.getElementById('lib-grid');
+    if (!main || !gridEl || !gridEl.clientWidth) return;
+    const paths = [...gridEl.querySelectorAll('.lib-card[data-path]')];
+    const top = main.getBoundingClientRect().top;
+    const first = paths.findIndex((c) => c.getBoundingClientRect().bottom > top);
+    const all = paths.map((c) => c.dataset.path);
+    prefetchDisplayProxies(state.openedPath && all.includes(state.openedPath) ? all : all.slice(Math.max(0, first)));
   }
 
   /// Builds and wires a set of cards into the grid, replacing whatever was there. `allList` is the
@@ -200,7 +218,7 @@
       grid.appendChild(frag);
     }
     if (!grid.querySelector('.lib-card[tabindex="0"]')) { const first = grid.querySelector('.lib-card'); if (first) first.tabIndex = 0; } // always one tab stop into the grid
-    syncPhotoWorkBadges();
+    syncPhotoWorkBadges(opts && opts.reuse ? built.map((b) => b.card) : null); // kept cards already carry theirs
     // Second pass: every card is now connected, so loadThumb()'s isConnected check (see its
     // comment) sees it correctly instead of silently dropping the job.
     built.forEach(({ entry, card, idx }) => {
@@ -263,6 +281,10 @@
     // Keep the next visible RAWs at the display-preview tier without competing with thumbnail
     // work: two bounded workers, at most twelve candidates, and only after the current grid is
     // mounted. This makes navigation feel instant without retaining full-resolution canvases.
+    // Scrolling only shifts the window: warming 2560px previews of cards flying past decoded several full photos per
+    // frame. Wait until it rests, then warm from the first card on screen.
+    clearTimeout(_prefetchRestTimer);
+    if (opts && opts.reuse) { _prefetchRestTimer = setTimeout(prefetchFromView, 260); return; }
     const prefetchPaths = built.map(({ entry }) => entry.path);
     // Persistent RAW proxies are already batch-produced and this probe never generates work on
     // a miss. Start as soon as cards mount so a first click can reuse a decoded JPEG instead of
