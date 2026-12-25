@@ -197,7 +197,7 @@ public class PhotoPairPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
                     } else {
                         var entry: [String: Any] = ["path": url.path, "name": r.originalFilename, "uti": r.uniformTypeIdentifier,
                                     "photosAssetIdentifier": asset.localIdentifier,
-                                    "raw": r.type == .alternatePhoto || r.uniformTypeIdentifier == "com.adobe.raw-image", "order": i * 10 + j]
+                                    "raw": r.type == .alternatePhoto || UTType(r.uniformTypeIdentifier)?.conforms(to: .rawImage) == true, "order": i * 10 + j]
                         if pairedVideo != nil {
                             entry["livePhoto"] = true
                             entry["livePhotoIdentifier"] = asset.localIdentifier

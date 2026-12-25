@@ -8,6 +8,7 @@ on:
     paths:
       - 'ios/**'
       - 'test/ios-photokit/**'
+      - 'mobile/**'
       - '.github/workflows/ios-photokit.yml'
 
 permissions:
@@ -20,19 +21,32 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Run the Photos test in a simulator
+      # Real camera files (CC0, raw.pixls.us; also listed in test/fixtures/raw-samples.json). Photos refuses synthetic RAWs.
+      - name: Fetch RAW samples
         run: |
+          mkdir -p test/ios-photokit/generated/samples && cd test/ios-photokit/generated/samples
+          curl -fsSL --retry 3 -o canon.dng "https://raw.pixls.us/data-unique/Adobe%20DNG%20Converter/Canon%20EOS%205D%20Mark%20III/5G4A9394-compressed-lossless.DNG"
+          curl -fsSL --retry 3 -o panasonic.rw2 "https://raw.pixls.us/data-unique/Panasonic/DC-GH5S/P1022085.RW2"
+          echo "3118116735d4f6dd01fd9d6a80ee9aac52a2c2debdc6dcd112bd5e3059044a55  canon.dng" | shasum -a 256 -c
+          echo "c1d55f5f47b97ee2d8064924f3ac3f6e00dbbe47680ca1e85f3550974b24336e  panasonic.rw2" | shasum -a 256 -c
+
+      # On the oldest and the newest iOS this runner has, side by side.
+      - name: Run the Photos test in simulators
+        run: |
+          python3 -m http.server 8123 --bind 127.0.0.1 >/dev/null 2>&1 &
           cd test/ios-photokit
-          mkdir -p generated
-          python3 ../fixtures/make_dng.py generated/raw.dng
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           xcodegen generate
-          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; c=[(k,x['udid']) for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')]; print(sorted(c,key=lambda t:[int(n) for n in t[0].split('iOS-')[1].split('-')])[-1][1])")
-          xcrun simctl boot "$UDID" || true
-          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=sorted(([int(n) for n in k.split('iOS-')[1].split('-')],x['udid']) for k,v in d.items() if 'iOS-' in k for x in v if x['name'].startswith('iPhone'))
+          for u in dict.fromkeys([c[0][1],c[-1][1]]): print(u)" > /tmp/udids
+          DEST=(); for u in $(cat /tmp/udids); do xcrun simctl boot "$u" || true; DEST+=(-destination "id=$u"); done
+          for u in $(cat /tmp/udids); do xcrun simctl bootstatus "$u" >/dev/null; done
           set -o pipefail
-          xcodebuild test -project PhotoKitTest.xcodeproj -scheme PhotoKitTest -destination "id=$UDID" \
-            -derivedDataPath /tmp/pk -resultBundlePath /tmp/pk-result.xcresult 2>&1 | tee /tmp/pk.log | grep -E "error:|PHOTOKIT|^ok |^FAIL|^\[|^resources|^iOS|Test Case|\*\* TEST" 
+          xcodebuild test -project PhotoKitTest.xcodeproj -scheme PhotoKitTest "${DEST[@]}" \
+            -derivedDataPath /tmp/pk -resultBundlePath /tmp/pk-result.xcresult 2>&1 | tee /tmp/pk.log | grep -E "error:|^PHOTOKIT|^ok |^FAIL|^\[[a-z]|^resources|^web app|^clip levels|^iOS|Test Case|\*\* TEST"
 
       - uses: actions/upload-artifact@v4
         if: always()

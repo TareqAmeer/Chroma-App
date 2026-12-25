@@ -1,0 +1,51 @@
+import UIKit
+import WebKit
+
+/// Runs the shipped web app (served from the checkout by the workflow) and takes the files its "Save edit to
+/// original in Photos" hands to the native side. Only the Capacitor bridge is replaced.
+@MainActor
+final class WebApp: NSObject {
+    struct Output { let still: Data, clip: Data, recipe: Data, info: String }
+
+    private static let bridge = """
+    localStorage.setItem('chromasmith-tour-seen-v1','1');localStorage.setItem('cs_install_seen','1');
+    window.files={};window.saved=null;
+    window.Capacitor={isNativePlatform:()=>true,getPlatform:()=>'ios',convertFileSrc:p=>p,Plugins:{
+      App:{addListener:async()=>({remove(){}})},
+      Filesystem:{writeFile:async o=>{files[o.path]=o.data;return{uri:o.path};},deleteFile:async()=>{}},
+      PhotoPair:{takeShared:async()=>({files:[]}),pick:async()=>({files:window.picked}),readAdjustment:async()=>({recipeJSON:null}),
+        saveAdjustment:async o=>{window.saved={still:files[o.renderedPath],clip:files[o.renderedClipPath],recipe:o.recipeJSON};}}}};
+    """
+
+    private static let script = """
+    const until=async(what,test)=>{const end=Date.now()+120000;for(;;){const v=await test();if(v)return v;if(Date.now()>end)throw Error('timed out: '+what+' | '+(document.querySelector('.phone-dialog-content')?.textContent||''));await new Promise(r=>setTimeout(r,200));}};
+    await until('app start',()=>window.MobileLibrary?.isOpen()&&window.MobileUI&&window.MobileExport);
+    window.picked=[{path:'data:image/jpeg;base64,'+still,name:'IMG_1.JPG',photosAssetIdentifier:id,livePhoto:true,livePhotoIdentifier:id,pairedVideoPath:'data:video/quicktime;base64,'+movie,pairedVideoName:'IMG_1.MOV'}];
+    await MobileLibrary.importPhotos();await until('open',()=>!MobileLibrary.isOpening&&MobileLibrary.currentId);
+    const s=document.getElementById('sl-adj-exp');s.value=20;s.dispatchEvent(new Event('input',{bubbles:true}));
+    curItem().geom={...defGeom(),crop:{x:0,y:0,w:.5,h:.5}};updateWork();fxUpdate();
+    const t=Date.now();MobileLibrary.saveToPhotos();
+    (await until('question',()=>document.querySelector('[data-answer=yes]'))).click();
+    await until('result',()=>window.saved||document.querySelector('[data-retry]')&&(()=>{throw Error(document.querySelector('.phone-dialog-content').textContent)})());
+    return{...window.saved,info:'rendered in '+(Date.now()-t)+' ms; '+navigator.userAgent};
+    """
+
+    func edit(assetIdentifier: String, still: URL, movie: URL) async throws -> Output {
+        let config = WKWebViewConfiguration()
+        config.userContentController.addUserScript(WKUserScript(source: Self.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let host = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first!
+        let web = WKWebView(frame: CGRect(x: 0, y: 120, width: host.bounds.width, height: host.bounds.height - 120), configuration: config)
+        host.addSubview(web)
+        defer { web.removeFromSuperview() }
+        web.load(URLRequest(url: URL(string: "http://127.0.0.1:8123/chromasmith-22.html?mlib=1")!))
+        while web.isLoading || web.url == nil { try await Task.sleep(nanoseconds: 200_000_000) }
+        let result = try await web.callAsyncJavaScript(Self.script, arguments: [
+            "id": assetIdentifier, "still": try Data(contentsOf: still).base64EncodedString(), "movie": try Data(contentsOf: movie).base64EncodedString()
+        ], contentWorld: .page) as! [String: Any]
+        func bytes(_ key: String) throws -> Data {
+            guard let text = result[key] as? String, let data = Data(base64Encoded: text) else { throw CocoaError(.fileReadCorruptFile) }
+            return data
+        }
+        return Output(still: try bytes("still"), clip: try bytes("clip"), recipe: Data((result["recipe"] as! String).utf8), info: result["info"] as! String)
+    }
+}

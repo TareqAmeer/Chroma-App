@@ -29,6 +29,28 @@ function fxVideoExportEnqueue(it){
   _fxVqPump();
   return job;
 }
+// The motion half of a Live Photo with the OPEN photo's edit on it (look, crop, grain, borders, masks): same per-frame
+// pipeline as a video export, returned as MP4 bytes instead of saved. Uses its own renderer, never the live FX.
+// Not carried over: heal/erase and red-eye repairs, which belong to the pixels of the still. Sound is left out
+// because Photos keeps the Live Photo's own.
+async function fxRenderLivePhotoClip(blob,opts){
+  const o=opts||{},photo=curItem();
+  if(!photo||photo.kind==='video')throw new Error('Open the Live Photo first.');
+  if(!hasWebCodecs())throw new Error('This iOS version cannot render the motion of a Live Photo. Update iOS and try again.');
+  const clip=await loadFXVideoFile(new File([blob],o.name||'live.mov',{type:'video/quicktime'}),{forExport:true});
+  clip.geom=_fxVqClone(photo.geom);clip.adjustOverride=photo.adjustOverride?_fxVqClone(photo.adjustOverride):photo.adjustOverride;
+  const P=_fxVqClone(getFXParams(clip.adjustOverride||undefined));
+  P.hlg=clip.needsHlg?{enabled:true,lw:400}:{enabled:false};
+  const S={..._fxVideoReadExportSettings(),res:'source',fps:'source',quality:'high',codec:'avc',fadeIn:0,fadeOut:0,muted:true};
+  const R=new FXR(document.createElement('canvas'));
+  if(!R.ok)throw new Error('Could not create the export WebGL renderer');
+  const job={name:clip.name,P,settings:S,R,wantBytes:true,maxLongEdge:1920,onProgress:o.onProgress||(()=>{}),get cancelled(){return !!(o.isCancelled&&o.isCancelled());}};
+  try{R.resetTextureSnapshotFrom(FX);await fxVideoExportSmall(clip,job);}
+  finally{try{R.gl.getExtension('WEBGL_lose_context')?.loseContext();}catch(e){}clip.img.width=clip.img.height=0;}
+  if(job.result&&job.result.cancelled)throw new Error('Save cancelled');
+  if(!job.bytes)throw job.error||new Error('The motion of this Live Photo could not be rendered.');
+  return job.bytes;
+}
 function fxVideoExportCancelJob(id){
   const j=_fxVq.running&&_fxVq.running.id===id?_fxVq.running:null;
   if(j){j.cancelled=true;return;}

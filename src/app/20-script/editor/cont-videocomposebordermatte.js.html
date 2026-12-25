@@ -56,7 +56,7 @@ async function fxVideoExportSmall(it,job){
   const S=job?job.settings:_fxVideoReadExportSettings(),R=job?job.R:FX;
   const isCancelled=()=>job?job.cancelled:fxExportCancel;
   const P=job?job.P:getFXParams(it.adjustOverride||undefined);
-  if(!videoSupported()){toast('Video export needs a browser with WebCodecs support',false);return;}
+  if(!(job&&job.wantBytes?hasWebCodecs():videoSupported())){toast('Video export needs a browser with WebCodecs support',false);return;}
   const MB=await getMediabunny();
   // Streaming (V3): desktop only, via the native stream_open/write/close commands (see
   // desktop-native.js's chromasmithMakeVideoStreamTarget) — writes land on disk as they're
@@ -66,7 +66,7 @@ async function fxVideoExportSmall(it,job){
   const canStream=typeof window.chromasmithMakeVideoStreamTarget==='function';
   const resSel=S.res;
   const resCap=resSel==='source'?Infinity:parseInt(resSel,10);
-  const CAP_LONG_EDGE=Math.min(canStream?Infinity:1080,resCap),CAP_DURATION_S=canStream?Infinity:30;
+  const CAP_LONG_EDGE=Math.min(canStream?Infinity:(job&&job.maxLongEdge)||1080,resCap),CAP_DURATION_S=canStream?Infinity:30;
   const srcW=it.img.width,srcH=it.img.height; // RAW sample dimensions — geometry (below) may change what's actually graded
   // Geometry (A7): crop/rotate/flip/straighten, via the SAME applyGeomTo pipeline stills use
   // (see geomCanvas) — the export loop used to bypass it entirely, silently ignoring the Crop
@@ -125,7 +125,8 @@ async function fxVideoExportSmall(it,job){
     progBar=job?null:document.getElementById('fx-export-prog-bar'),progTxt=job?null:document.getElementById('fx-export-prog-txt');
   if(cancelBtn)cancelBtn.style.display='';
   if(progBox)progBox.style.display='block';
-  const setProg=(frac,label)=>{if(progBar)progBar.style.width=Math.round(frac*100)+'%';if(progTxt)progTxt.textContent=label;
+  const setProg=(frac,label)=>{if(job&&job.onProgress){job.onProgress(frac,label);return;}
+    if(progBar)progBar.style.width=Math.round(frac*100)+'%';if(progTxt)progTxt.textContent=label;
     if(job){if(typeof window.libActivityJob==='function')window.libActivityJob('export',{jobId:job.id,label:'Export: '+job.name,done:Math.round(frac*100),total:100,current:label,cancelFn:()=>{job.cancelled=true;}});return;}
     // N3.2: same shared-activity mirror exportFX's setProg does — see that comment.
     if(typeof window.libActivityJob==='function')window.libActivityJob('export',{label:'Exporting video',done:Math.round(frac*100),total:100,current:label,cancelFn:()=>{fxExportCancel=true;}});};
@@ -362,6 +363,7 @@ async function fxVideoExportSmall(it,job){
       log('Video export cancelled','warn');
     }else{
       await output.finalize();
+      if(job&&job.wantBytes){job.bytes=new Uint8Array(output.target.buffer);return;} // the caller owns the result: no file save, no toast
       if(streamTarget){
         const res=await window.chromasmithCloseVideoStream(streamTarget,true);
         log(`Saved to ${res.path}`,'ok');
@@ -373,7 +375,7 @@ async function fxVideoExportSmall(it,job){
   }catch(e){
     videoExportFailed=true;
     log('Video export error: '+(e&&e.message||e),'err');console.error(e);
-    toast('Video export failed — see log',false);
+    if(job&&job.wantBytes)job.error=e;else toast('Video export failed — see log',false);
     if(output)try{await output.cancel();}catch(e2){}
     if(streamTarget)try{await window.chromasmithCloseVideoStream(streamTarget,false);}catch(e2){}
   }finally{
@@ -383,6 +385,7 @@ async function fxVideoExportSmall(it,job){
     const wasCancelled=cancelled||isCancelled();
     if(job){
       job.result={cancelled:wasCancelled,failed:videoExportFailed};
+      if(job.wantBytes)return;
       if(typeof window.libActivityJobDone==='function')window.libActivityJobDone('export',{jobId:job.id,label:'Export: '+job.name,outcome:wasCancelled?'cancelled':videoExportFailed?'failed':'completed',failedCount:videoExportFailed?1:0});
       return; // the editor was never driven by this job — nothing to restore
     }

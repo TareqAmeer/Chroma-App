@@ -50,12 +50,19 @@ async function withRawDecodeTimeout(raw, decode, ms=180000){ // generous: a real
   }finally{clearTimeout(timer)}
 }
 let _Mediabunny=null;
-async function getMediabunny(){if(!_Mediabunny)_Mediabunny=await import('./vendor/mediabunny/mediabunny.min.mjs');return _Mediabunny;}
+async function getMediabunny(){
+  if(_Mediabunny)return _Mediabunny;
+  let url='./vendor/mediabunny/mediabunny.min.mjs';
+  // The phone shell's file handler has no type for .mjs on older systems, and a module without a script type is refused.
+  if(capNative())url=URL.createObjectURL(new Blob([await(await fetch(url)).arrayBuffer()],{type:'text/javascript'}));
+  try{return(_Mediabunny=await import(url));}finally{if(url.startsWith('blob:'))URL.revokeObjectURL(url);}
+}
 // videoSupported() gates every video affordance (accept attribute, drop handling, transport bar,
 // export format) — never show one you can't honour. Excludes Capacitor/iOS specifically (per
 // CLAUDE.md §12/the video plan: WKWebView memory limits + no streaming write there), NOT Tauri
 // desktop, which is feature-detected the same way the RAW/COI paths already are.
-function videoSupported(){return !!(window.VideoDecoder&&window.VideoEncoder&&window.VideoFrame)&&!capNative();}
+function hasWebCodecs(){return !!(window.VideoDecoder&&window.VideoEncoder&&window.VideoFrame);}
+function videoSupported(){return hasWebCodecs()&&!capNative();} // the few-second clip of a Live Photo is the one exception (fxRenderLivePhotoClip)
 const VID_EXT_RE=/\.(mp4|mov|m4v)$/i;
 // Loads ONE video file via mediabunny and returns a fxImages-shaped entry whose `img` is a
 // rotation-corrected 2D canvas of the first frame — deliberately reusing the EXACT entry shape

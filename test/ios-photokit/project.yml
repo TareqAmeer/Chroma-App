@@ -10,13 +10,14 @@ targets:
     sources:
       - Host
       - ../../ios/App/App/PhotosEditSaver.swift
-      - {path: generated/raw.dng, buildPhase: resources}
+      - {path: generated/samples, type: folder, buildPhase: resources}
     info:
       path: generated/Host-Info.plist
       properties:
         NSPhotoLibraryUsageDescription: Tests saving edits to Photos.
         NSPhotoLibraryAddUsageDescription: Tests saving edits to Photos.
         UILaunchScreen: {}
+        NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
     settings: {PRODUCT_BUNDLE_IDENTIFIER: com.tareq.chromasmith.photokittest}
   UITests:
     type: bundle.ui-testing

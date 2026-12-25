@@ -119,6 +119,7 @@
     "journey:perf": "node test/journey_perf.mjs",
     "mobile:test": "node test/mobile_ux.mjs",
     "mobile:test:all": "node test/mobile_ux.mjs --all && node test/mobile_edge_cases.mjs --all",
+    "photos:test": "node test/mobile_photos_saveback.mjs",
     "web:gallery": "node test/web_gallery.mjs && node test/web_gallery.mjs --webkit",
     "phone:test": "node test/phone_audit.mjs",
     "app:split": "node tools/scripts/app-split.mjs",
