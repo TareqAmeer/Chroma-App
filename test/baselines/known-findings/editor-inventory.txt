@@ -104,10 +104,10 @@
 [adjust-panel] [no-photo] EXTRA   1x  text:"Mode"   (app has 1, wireframe has 0)
 [adjust-panel] [no-photo] EXTRA   1x  text:"Off"   (app has 1, wireframe has 0)
 [adjust-panel] [no-photo] EXTRA   1x  text:"Dynamic range (Retinex)"   (app has 1, wireframe has 0)
-[adjust-panel] [no-photo] atom count: wireframe 24 vs app 92
+[adjust-panel] [no-photo] atom count: wireframe 24 vs app 93
 [adjust-panel] [no-photo] font-size 12px: wireframe uses it on 14 text atom(s), app on 1
 [adjust-panel] [no-photo] font-size 10px: wireframe uses it on 1 text atom(s), app on 0
-[adjust-panel] [no-photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 45
+[adjust-panel] [no-photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 46
 [adjust-panel] [no-photo] order@0: wireframe button:"Auto-Enhance" vs app icon
 [crop-panel] [no-photo] dynamic-data row count: wireframe 1 vs app 0
 [crop-panel] [no-photo] MISSING 2x  text:"Transform"   (wireframe has 2, app has 0)
@@ -583,10 +583,10 @@
 [adjust-panel] [photo] EXTRA   1x  text:"Mode"   (app has 1, wireframe has 0)
 [adjust-panel] [photo] EXTRA   1x  text:"Off"   (app has 1, wireframe has 0)
 [adjust-panel] [photo] EXTRA   1x  text:"Dynamic range (Retinex)"   (app has 1, wireframe has 0)
-[adjust-panel] [photo] atom count: wireframe 24 vs app 92
+[adjust-panel] [photo] atom count: wireframe 24 vs app 93
 [adjust-panel] [photo] font-size 12px: wireframe uses it on 14 text atom(s), app on 1
 [adjust-panel] [photo] font-size 10px: wireframe uses it on 1 text atom(s), app on 0
-[adjust-panel] [photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 45
+[adjust-panel] [photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 46
 [adjust-panel] [photo] order@0: wireframe button:"Auto-Enhance" vs app icon
 [crop-panel] [photo] dynamic-data row count: wireframe 1 vs app 0
 [crop-panel] [photo] MISSING 2x  text:"Transform"   (wireframe has 2, app has 0)

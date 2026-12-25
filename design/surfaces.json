@@ -2158,7 +2158,7 @@
           "eval": "document.getElementById('lib-overlay').classList.add('on','full')"
         },
         {
-          "wait": 300
+          "wait": 3000
         },
         {
           "eval": "window.__libForceLoadError && window.__libForceLoadError()"
@@ -2176,7 +2176,7 @@
       "covers": [
         "lib-empty-retry"
       ],
-      "note": "Backlog #5 follow-up: showLibraryError() (library-ui.js ~3075) is a real recovery state (folder/collection/exported/Lightroom-album load failures all route through it), but every real call site needs an actual IPC rejection \u2014 the libtest list_dir mock never rejects for any path, so this state had no reachable test trigger and surface_coverage_check.mjs flagged #lib-empty-retry as never captured. Added window.__libForceLoadError(), a LIBTEST-only hook calling the exact same showLibraryError() real code, mirroring window.__libSelect/window.libtestClearRoot's existing test-hook convention."
+      "note": "Backlog #5 follow-up: showLibraryError() (library-ui.js ~3075) is a real recovery state (folder/collection/exported/Lightroom-album load failures all route through it), but every real call site needs an actual IPC rejection \u2014 the libtest list_dir mock never rejects for any path, so this state had no reachable test trigger and surface_coverage_check.mjs flagged #lib-empty-retry as never captured. Added window.__libForceLoadError(), a LIBTEST-only hook calling the exact same showLibraryError() real code, mirroring window.__libSelect/window.libtestClearRoot's existing test-hook convention. The 3s wait lets the grid finish its first load; on a busy machine that load used to finish after the forced error and replace it."
     },
     {
       "id": "lib-batchbar",
