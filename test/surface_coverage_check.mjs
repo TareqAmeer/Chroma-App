@@ -21,7 +21,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture } from './wireframe_diff_lib.mjs';
+import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture, skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const ROOT = process.cwd();
 const surfaces = JSON.parse(await readFile(path.join(ROOT, 'design/surfaces.json'), 'utf8')).surfaces;
@@ -68,9 +68,9 @@ const REGION_FN = `(surfaces) => {
 
 const b = await chromium.launch({ args: DETERMINISTIC_LAUNCH_ARGS });
 const page = await b.newPage({ ...DETERMINISTIC_CONTEXT_OPTIONS });
+await skipFirstRunWelcome(page);
 await page.goto(`http://127.0.0.1:${server.address().port}/desktop/dist/index.html?libtest=1&deskx=1`, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await page.waitForTimeout(1500);
-await page.evaluate(() => document.querySelectorAll('button').forEach((x) => { if (x.textContent.trim() === 'Got it') x.click(); }));
 await page.keyboard.press('Escape');
 await page.waitForTimeout(150);
 
@@ -161,12 +161,12 @@ for (const s of surfaces) {
     // fullyParallel-safe.
     const ctx = await b2.newContext({ ...DETERMINISTIC_CONTEXT_OPTIONS });
     const pg = await ctx.newPage();
+    await skipFirstRunWelcome(pg);
     await pg.setViewportSize({ width: 1440, height: 900 });
     const reloadQuery = (s.openSteps || []).find((st) => st.reloadQuery !== undefined)?.reloadQuery || '';
     const extraQuery = reloadQuery ? (reloadQuery.startsWith('&') ? reloadQuery : `&${reloadQuery.replace(/^\?/, '')}`) : '';
     await pg.goto(`http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&deskx=1${extraQuery}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await pg.waitForTimeout(1200);
-    await pg.evaluate(() => document.querySelectorAll('button').forEach((x) => { if (x.textContent.trim() === 'Got it') x.click(); }));
     await pg.keyboard.press('Escape');
     await pg.evaluate(async (b64) => {
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));

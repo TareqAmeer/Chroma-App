@@ -32,6 +32,16 @@ export const DETERMINISTIC_CONTEXT_OPTIONS = {
   reducedMotion: 'reduce',
 };
 
+// Start a page (or context) as a returning user. The first-launch Welcome dialog is modal: left open
+// it covers the whole window, so clicks and hovers hit the dialog instead of the control under test,
+// and every blocked hover waits out Playwright's full 30s timeout. Suites used to dismiss it by
+// clicking a "Got it" button; the redesigned Welcome has no such button, so that silently stopped
+// working. Setting the app's own seen flag before load does not depend on the dialog's wording.
+// Call before goto().
+export async function skipFirstRunWelcome(target) {
+  await target.addInitScript(() => { try { localStorage.setItem('chromasmith-tour-seen-v1', '1'); } catch { /* storage blocked */ } });
+}
+
 // Call after navigation, before any screenshot/extract: waits for webfonts to actually finish
 // loading (a screenshot taken mid-swap between a fallback and the real face is a false
 // mismatch, not a real one) and freezes CSS animations/transitions so a screenshot can't land

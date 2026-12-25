@@ -14,7 +14,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture } from './wireframe_diff_lib.mjs';
+import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture, skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 import { checkClipping, checkResizerCoverage } from './wireframe_checks_lib.mjs';
 
 const ROOT = process.cwd();
@@ -171,11 +171,11 @@ const SEARCH_MIN_WIDTH = 80; // px — below this a search box isn't usable at a
 // either hold a sane floor width or the row should restructure — never just keep shrinking.
 
 const page = await b.newPage({ ...DETERMINISTIC_CONTEXT_OPTIONS });
+await skipFirstRunWelcome(page);
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&libcat=1&libn=60&deskx=1`, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await page.waitForSelector('#lib-grid .lib-card', { timeout: 20000 }).catch(() => {});
 await page.evaluate(() => {
-  document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
   document.getElementById('lib-overlay')?.classList.add('full');
 });
 await settleForCapture(page);

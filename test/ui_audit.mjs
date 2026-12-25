@@ -38,6 +38,7 @@ import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -532,6 +533,7 @@ async function main() {
   const findings = [...tokenFindings];
   try {
     const page = await browser.newPage({ viewport: { width: VIEWPORTS[0].w, height: VIEWPORTS[0].h } });
+    await skipFirstRunWelcome(page);
     page.on('pageerror', (e) => console.error('  [pageerror]', e.message));
     page.on('console', (m) => { if (m.type() === 'error') console.error('  [console.error]', m.text()); });
 
@@ -600,12 +602,12 @@ async function main() {
     // Library-only setup does this correctly: force `.full` directly rather than racing the boot
     // sequence or relying on Escape doing the right thing from an unknown starting state.
     const libPage = await browser.newPage({ viewport: { width: NARROW_WIDTHS[0], height: 820 } });
+    await skipFirstRunWelcome(libPage);
     try {
       libPage.on('pageerror', (e) => console.error('  [pageerror]', e.message));
       await libPage.goto(`http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&deskx=1&libn=8`, { waitUntil: 'domcontentloaded' });
       await libPage.waitForTimeout(1200);
       await libPage.evaluate(() => {
-        document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
         document.getElementById('lib-overlay')?.classList.add('full');
       });
       await libPage.waitForFunction(() => {
@@ -744,6 +746,7 @@ async function main() {
     // ever shows. Sections are opened the same way a tap does, then the SHEET is audited.
     if (!process.env.CS_UI_NO_MOBILE) {
       const mp = await browser.newPage({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      await skipFirstRunWelcome(mp);
       try {
         await mp.goto(`http://127.0.0.1:${port}/chromasmith-22.html`, { waitUntil: 'load' });
         await mp.waitForFunction(() => typeof fxSection === 'function', null, { timeout: 20000 });

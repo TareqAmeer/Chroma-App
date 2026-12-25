@@ -409,7 +409,10 @@ function fxSection(name,noSheet){
   if(dx&&typeof sk2SubTabs==='function')sk2SubTabs(name,jumpTo);
   syncBatchScopeStatus();
 }
+let _fxAutoLooksT=0; // pending "open on Looks" timer set by installFXImages
+function fxAutoLooksCancel(){clearTimeout(_fxAutoLooksT);}
 function fxSheetClose(){
+  fxAutoLooksCancel();
   document.body.classList.remove('sheet-open','sheet-full','sheet-peek','lk-strength');
   document.querySelectorAll('#fx-secnav .fx-sec-btn').forEach(b=>b.classList.remove('on'));
   document.getElementById('fx-nav-looks')?.classList.remove('on');

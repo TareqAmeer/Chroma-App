@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const root = process.cwd();
 const server = createServer(async (req, res) => {
@@ -18,11 +19,11 @@ await new Promise((resolve) => server.once('listening', resolve));
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await skipFirstRunWelcome(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/desktop/dist/index.html?libtest=1&libn=18&deskx=1`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1400);
-  await page.evaluate(() => document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); }));
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('#lib-grid .lib-card'));
   const initial = await page.evaluate(() => ({
@@ -82,7 +83,6 @@ try {
 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1200);
-  await page.evaluate(() => document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); }));
   const persisted = await page.evaluate(() => ({ enabled: localStorage.getItem('chromasmith_lib_unified_view') === '1', width: Number(localStorage.getItem('chromasmith_lib_unified_w')), mode: document.body.classList.contains('lib-unified-view') }));
   if (!persisted.enabled || !persisted.mode || Math.abs(persisted.width - after) > 3) throw new Error(`unified preference/width was not restored after reload: ${JSON.stringify(persisted)}`);
   await page.waitForFunction(() => document.body.classList.contains('lib-unified-view') && document.querySelector('#lib-grid .lib-card'), { timeout: 45000 });

@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const root = process.cwd();
 const server = createServer(async (req, res) => {
@@ -24,6 +25,7 @@ await new Promise((resolve) => server.once('listening', resolve));
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await skipFirstRunWelcome(page);
   await page.goto(`http://127.0.0.1:${server.address().port}/desktop/dist/index.html?libtest=1&libn=719`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => {
     const grid = document.getElementById('lib-grid');

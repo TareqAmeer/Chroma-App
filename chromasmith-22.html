@@ -7704,7 +7704,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1225C';
+const BUILD='1.1225D';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -15332,7 +15332,9 @@ function installFXImages(entries,loadKey,opts){
   fxImages=entries;
   setTimeout(()=>{if(typeof csInstallHint==='function')csInstallHint();},4000);
   // Phones open on the looks: Chromasmith is a film-look app first, tools second.
-  setTimeout(()=>{if(typeof fxMobileCaption==='function')fxMobileCaption();if(document.body.classList.contains('mobile-fx')&&!document.body.classList.contains('sheet-open')&&!document.body.classList.contains('tools-open'))fxSection('looks');},300);
+  // Cancelled by fxSheetClose/fxToolsClose/gallery open: a sheet the user has just closed must not reopen itself.
+  setTimeout(()=>{if(typeof fxMobileCaption==='function')fxMobileCaption();},300);
+  fxAutoLooksCancel();_fxAutoLooksT=setTimeout(()=>{if(document.body.classList.contains('mobile-fx')&&!document.body.classList.contains('sheet-open')&&!document.body.classList.contains('tools-open'))fxSection('looks');},300);
   if(cropMode)cropExit();
   fxImages.forEach(it=>{it.geom=defGeom();if(it.adjustOverride===undefined)it.adjustOverride=null;});
   fxState.sharedAdjust=null; // fresh batch/photo → Adjust panel starts from whatever's on the sliders (RAW defaults etc.)
@@ -35372,6 +35374,7 @@ function fxToolsOpen(){
   requestAnimationFrame(()=>renderPreview());
 }
 function fxToolsClose(){
+  fxAutoLooksCancel();
   document.body.classList.remove('tools-open');
   document.getElementById('fx-nav-tools')?.classList.add('on');
   fxLiveFit(360);
@@ -35815,7 +35818,10 @@ function fxSection(name,noSheet){
   if(dx&&typeof sk2SubTabs==='function')sk2SubTabs(name,jumpTo);
   syncBatchScopeStatus();
 }
+let _fxAutoLooksT=0; // pending "open on Looks" timer set by installFXImages
+function fxAutoLooksCancel(){clearTimeout(_fxAutoLooksT);}
 function fxSheetClose(){
+  fxAutoLooksCancel();
   document.body.classList.remove('sheet-open','sheet-full','sheet-peek','lk-strength');
   document.querySelectorAll('#fx-secnav .fx-sec-btn').forEach(b=>b.classList.remove('on'));
   document.getElementById('fx-nav-looks')?.classList.remove('on');

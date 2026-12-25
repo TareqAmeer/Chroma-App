@@ -4,6 +4,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const root = process.cwd();
 const server = createServer(async (req, res) => {
@@ -26,6 +27,7 @@ const failures = [];
 try {
   for (const theme of ['dark', 'light']) {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+    await skipFirstRunWelcome(page);
     const pageErrors = [];
     page.on('pageerror', (e) => pageErrors.push(e.message));
     await page.addInitScript((value) => localStorage.setItem('csTheme', value), theme);

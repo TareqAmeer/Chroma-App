@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture,
-  writeReport, recheck, printRecheck } from './wireframe_diff_lib.mjs';
+  writeReport, recheck, printRecheck, skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 import { loadAllowlist, isAccepted, hardGate } from './wireframe_checks_lib.mjs';
 import { INVENTORY_ZONES } from './generated_pairs.mjs';
 
@@ -233,11 +233,11 @@ await settleForCapture(wf);
 // static mockup has no "no photo" rendering to switch to), so `wf` is created once and reused.
 async function runForPhotoState(photoState) {
   const app = await b.newPage({ viewport: VIEWPORT, ...DETERMINISTIC_CONTEXT_OPTIONS });
+  await skipFirstRunWelcome(app);
   app.on('pageerror', (e) => console.log('[pageerror]', e.message));
   await app.goto(`http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&deskx=1`, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await app.waitForTimeout(1500);
   await app.evaluate(() => {
-    document.querySelectorAll('button').forEach((btn) => { if (btn.textContent.trim() === 'Got it') btn.click(); });
     if (typeof applyFxLayout === 'function') applyFxLayout(); // see editor_wireframe_diff.mjs's note on __TAURI__ timing
   });
   // ⚠️ chromasmithForceLibraryReady() (library-ui.js:5655) forces the Library into its FULL

@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture } from './wireframe_diff_lib.mjs';
+import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture, skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 import { checkAspectRatioInvariant, checkClipping, checkResizerCoverage } from './wireframe_checks_lib.mjs';
 import { LAYOUT_AXES } from './layout_axes.mjs';
 
@@ -131,11 +131,11 @@ const AUDIT_FN = `(containerIds) => {
 }`;
 
 const page = await b.newPage({ ...DETERMINISTIC_CONTEXT_OPTIONS });
+await skipFirstRunWelcome(page);
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&deskx=1`, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await page.waitForTimeout(1500);
 await page.evaluate(() => {
-  document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
   if (typeof applyFxLayout === 'function') applyFxLayout();
 });
 await page.keyboard.press('Escape'); // exit the boot-watchdog Library full-view race — see editor_wireframe_diff.mjs's comment

@@ -196,6 +196,17 @@ await page.screenshot({path:resolve(outputDir,`${name}-gallery-large-text.png`)}
       await page.locator('#mlib [data-a=select]').click();await page.evaluate(()=>nativeBack.backButton());assert.equal(await page.locator('#mlib.selecting').count(),0);
       await page.evaluate(()=>nativeBack.backButton());assert(await page.evaluate(()=>nativeCalls.includes('minimize')));
     });
+    await check('Back right after a photo opens keeps the sheet closed',async()=>{
+      // Opening a photo schedules "open on Looks" 300ms later. Going Back inside that window must win.
+      await page.evaluate(id=>MobileLibrary.openPhoto(id),ids[0]);
+      const r=await page.evaluate(async id=>{const sheet=()=>document.body.classList.contains('sheet-open');
+        await new Promise(r=>setTimeout(r,500));const auto=sheet();if(!auto)fxSection('looks');
+        await MobileLibrary.openPhoto(id);const before=sheet();await nativeBack.backButton();const closed=!sheet();
+        await new Promise(r=>setTimeout(r,500));const stayed=!sheet();
+        await MobileLibrary.openPhoto(id);await nativeBack.backButton();const gallery=MobileLibrary.isOpen();
+        await new Promise(r=>setTimeout(r,500));return {auto,before,closed,stayed,gallery,under:sheet()};},ids[0]);
+      assert.deepEqual(r,{auto:true,before:true,closed:true,stayed:true,gallery:true,under:false});
+    });
     await check('landscape and tablet controls stay within viewport',async()=>{
       await page.evaluate(id=>MobileLibrary.openPhoto(id),ids[0]);await page.evaluate(()=>fxSection('adjust'));
       for (const viewport of [{width:780,height:360},{width:1024,height:768}]) {

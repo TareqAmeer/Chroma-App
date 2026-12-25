@@ -18,7 +18,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture,
+import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture, skipFirstRunWelcome,
   writeReport, recheck, printRecheck } from './wireframe_diff_lib.mjs';
 import { checkRadiusConsistency, checkHeightConsistency, checkFilledControlContrast,
   checkMenuViewportOverflow, checkIconColorDifferentiation } from './wireframe_checks_lib.mjs';
@@ -259,14 +259,12 @@ await settleForCapture(wf);
 
 const app = await b.newPage({ viewport: VIEWPORT, ...DETERMINISTIC_CONTEXT_OPTIONS });
 app.on('pageerror', (e) => console.log('[pageerror]', e.message));
+await skipFirstRunWelcome(app);
 // `libcat=1` turns on the catalog-feature mocks (date tree, Needs Review / Not-Face-Scanned
 // counts, People/Albums/Devices names, Drives) — without it those sections render structurally
 // empty and every one of their rows reads as a false "MISSING" finding here.
 await app.goto(`http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&libcat=1&libn=60`, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await app.waitForTimeout(2500);
-await app.evaluate(() => {
-  document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
-});
 await app.evaluate(() => { document.getElementById('lib-overlay')?.classList.add('full'); });
 // The date tree starts with only its root open (dateExpanded = {'__root__'}) — years/months
 // collapse by default, same as the real product. The wireframe's static mock instead shows a
