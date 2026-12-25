@@ -14,6 +14,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ios-photokit-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   photokit:
     runs-on: macos-15
@@ -52,9 +56,14 @@ jobs:
           echo "simulator ready $(date +%T)"
           run build-for-testing || { grep -E "error:" /tmp/pk.log; exit 1; }
           echo "built $(date +%T)"
+          rm -f /tmp/photokit-*
           run test-without-building -parallel-testing-enabled NO & PID=$!
+          # The UI test asks for the launch instead of doing it: on iOS 18.5 XCUIApplication.launch() hung for good.
+          ( until [ -e /tmp/photokit-go ]; do sleep 1; done
+            xcrun simctl install "$UDID" "$(ls -d /tmp/pk/Build/Products/*-iphonesimulator/*.app | grep -v Runner)"
+            xcrun simctl launch "$UDID" com.tareq.chromasmith.photokittest; echo "host app launched $(date +%T)" ) & LAUNCH=$!
           ( sleep 600; echo "stopped after 10 minutes"; pkill xcodebuild ) & WATCH=$!
-          ok=0; wait $PID || ok=1; kill $WATCH || true
+          ok=0; wait $PID || ok=1; kill $WATCH $LAUNCH || true
           cat /tmp/photokit-results.log || true
           [ $ok = 0 ] || { echo "--- end of the log"; tail -40 /tmp/pk.log; xcrun simctl io "$UDID" screenshot /tmp/pk-screen.png || true; exit 1; }
 

@@ -1,13 +1,12 @@
 import XCTest
 
 // The checks run inside the host app (Host/Checks.swift). This only answers the "Allow … to modify this photo?"
-// prompts Photos shows for every edit and revert, and reads the result from the host's log file. It leaves the
-// host app alone otherwise: XCUITest waits for an app to go idle before each query, and a rendering web view never does.
+// prompts Photos shows for every edit and revert, and reads the result from the host's log file. It never touches the
+// host app itself: XCUITest waits for an app to go idle before each query, and a rendering web view never does.
 final class PhotosSaveUITests: XCTestCase {
     func testEditsSaveAndRevert() {
         let system = XCUIApplication(bundleIdentifier: "com.apple.springboard")
-        try? FileManager.default.removeItem(atPath: "/tmp/photokit-results.log")
-        XCUIApplication().launch()
+        FileManager.default.createFile(atPath: "/tmp/photokit-go", contents: nil) // the workflow launches the host app
         let deadline = Date().addingTimeInterval(480)
         var last = ""
         while Date() < deadline && !last.hasPrefix("DONE") {
