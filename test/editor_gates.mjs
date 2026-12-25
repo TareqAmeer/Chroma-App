@@ -210,7 +210,7 @@ const GATES = [
   // design/surfaces.json — the S5 inventory omitted all app chrome, so the review page and the
   // capture pipeline never saw the clipped tool rail. Advisory only until S6b adds those
   // entries; then remove it from ADVISORY_GATES so a new region can never go uninventoried.
-  { name: 'editor:surface-coverage', cmd: ['node', 'test/surface_coverage_check.mjs'] },
+  { name: 'editor:surface-coverage', cmd: ['node', 'test/known_findings.mjs', 'editor-surface-coverage', '--', 'node', 'test/surface_coverage_check.mjs'] },
   { name: 'editor:disclosure', cmd: ['node', 'test/disclosure_scan.mjs'] },
   { name: 'editor:cvd-check', cmd: ['node', 'test/editor_cvd_check.mjs', '--strict'] },
   // Token generator drift gate (S3/S4/"Token generator gates" session): design/tokens.json is

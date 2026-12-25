@@ -5,7 +5,7 @@
 // The app has deliberately moved past the wireframes, so these checks report a large, known set of
 // differences. Same idea as ESLint's bulk suppressions
 // (https://eslint.org/blog/2025/04/introducing-bulk-suppressions/): record today's findings, keep
-// the check strict for everything else. Findings are the check's own "  [zone] ..." lines, compared
+// the check strict for everything else. Findings are the check's own "  [zone] ..." (or "  MISSING  #id ...") lines, compared
 // exactly and with multiplicity, so a second copy of a known finding is still new.
 //
 // A check that exits non-zero WITHOUT printing a finding has crashed or timed out, and always fails:
@@ -18,7 +18,8 @@ import { fileURLToPath } from 'node:url';
 
 const DIR = fileURLToPath(new URL('./baselines/known-findings/', import.meta.url));
 export const extractFindings = (out) => out.replace(/\x1b\[[0-9;]*m/g, '').split(/\r?\n/)
-  .filter((l) => /^\s+\[/.test(l)).map((l) => l.trim());
+  .filter((l) => /^\s+(\[|(MISSING|COVERS_HIDES_SURFACE|NOT_CAPTURED)\s+#)/.test(l))
+  .map((l) => l.trim().replace(/\(\d+x\d+, seen in/, '(seen in')); // which region is unlisted matters, not its size
 export function compareFindings(current, known) {
   const left = new Map();
   known.forEach((k) => left.set(k, (left.get(k) || 0) + 1));
