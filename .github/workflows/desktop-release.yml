@@ -20,6 +20,11 @@ on:
 permissions:
   contents: write
 
+env:
+  # `npm run build` otherwise puts its output in a per-user cache (scripts/cargo-target.mjs), where neither the
+  # packaging steps below nor rust-cache look.
+  CARGO_TARGET_DIR: ${{ github.workspace }}/desktop/src-tauri/target
+
 jobs:
   dmg:
     # ⚠️ macos-15-intel is deliberate (macos-13 was retired by GitHub; jobs queued forever): it is the x86_64 runner. desktop/src-tauri/vendor/onnxruntime
@@ -36,6 +41,10 @@ jobs:
     # ⚠️ The app is UNSIGNED (no paid Apple developer certificate). The release notes tell users
     # to right-click → Open. Do not "fix" this by stripping the quarantine attribute in CI;
     # quarantine is applied by the downloading browser on the user's machine, not here.
+    # Overrides .cargo/config.toml's x86-64-v3 for the public build: Rosetta only runs AVX2 code from macOS 15 on, and
+    # the app supports macOS 13, so a v3 build would crash on Apple Silicon Macs running 13 or 14.
+    env:
+      RUSTFLAGS: -C target-cpu=x86-64-v2
     runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v4
