@@ -144,13 +144,135 @@ async function autoEnhanceFor(src,opt={}){
   if(opt.faces!==false)P=autoLiftFaces(graded,w,h,P,await autoFaceBoxes(src),print);
   return P;
 }
+// ── Smart Auto: overall Auto plus editable Subject / Sky / Background masks ──────
+// Which areas need help, and how much. All measured on the 128 px photo with its look and the overall Auto
+// applied. subj/sky are coverage 0..255 at the same size, or null. Values are in mask units (exp in stops, rest
+// -1..1). An area that already looks right gets no mask. Follows CAPE (Kaufman/Lischinski/Werman 2012): lift a shaded
+// subject halfway to mid-tone, treat blue sky and cloud apart, leave sunsets alone.
+// px is the untouched photo: sky that is blown there has nothing to recover, and darkening it only turns white into flat grey.
+function autoSmartPlan(o,subj,sky,px){
+  const N=o.length>>2,inS=p=>!!subj&&subj[p]>127,inK=p=>!!sky&&sky[p]>127&&!inS(p);
+  const lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},r2=v=>Math.round(v*100)/100;
+  const S=autoToneStats(o,inS),K=autoToneStats(o,inK),B=autoToneStats(o,p=>!inS(p)&&!inK(p)),out={};
+  let subjTone=S.p75;
+  if(S.n>N*0.003&&S.n<N*0.9){
+    // Shade is judged against the whole scene, sky included: a dark coat or dark skin in even light stays as it is.
+    const scene=autoToneStats(o,p=>!inS(p));
+    if(S.p75<120&&S.p75<scene.med){
+      const goal=S.p75+(120-S.p75)/2,ev=Math.min(1,Math.log2(lin(goal)/Math.max(1e-4,lin(S.p75))));
+      if(ev>=0.12){out.subject={exp:r2(ev*0.85),sh:r2(ev*0.15)};subjTone=goal;}
+    }
+  }
+  if(K.n>N*0.04){
+    let warm=0,blue=0,cr=0,blown=0;
+    for(let p=0;p<N;p++)if(inK(p)){const r=o[p*4],b=o[p*4+2];if(px&&Math.min(px[p*4],px[p*4+1],px[p*4+2])>=244)blown++;if(r>b+10)warm++;if(b>r+12){blue++;cr+=Math.max(r,o[p*4+1],b)-Math.min(r,o[p*4+1],b);}}
+    const real=Math.max(0,1-blown/K.n/0.08);          // 1 = no blown sky, 0 = 8% or more of it is blown
+    if(warm/K.n<0.25){                               // sunset or sunrise: hands off
+      if(blue/K.n>0.4){
+        const c=cr/blue,m={exp:0,hi:0,sat:0},over=Math.max(0,K.med-150)/105*real;
+        if(over>0.05){m.exp=-r2(Math.min(0.35,over*0.8));m.hi=-r2(Math.min(0.4,over*0.8));}
+        if(c<70)m.sat=r2(Math.min(0.25,(70-c)/70*0.4));else if(c>135)m.sat=-r2(Math.min(0.25,(c-135)/120*0.6)); // too vivid already: calm it
+        if(m.exp||Math.abs(m.sat)>=0.04)out.sky=m;
+      }else if(K.med>200&&real>0.3)out.sky={exp:-r2(0.25*real),hi:-r2(0.35*real),sat:0}; // bright cloud with detail left in it
+    }
+  }
+  if(S.n>N*0.003&&B.n>N*0.15){
+    const d=B.p75-subjTone;                         // the surroundings still outshine the subject
+    if(d>25)out.background={exp:-r2(Math.min(0.35,d/255)),sat:-0.06};
+  }
+  return out;
+}
+// Coverage raster -> 0..255 at another size, box-averaged so thin subjects survive.
+function autoCoverAt(px,mw,mh,w,h){
+  const o=new Uint8ClampedArray(w*h);
+  for(let y=0;y<h;y++){const y0=Math.floor(y*mh/h),y1=Math.max(y0+1,Math.floor((y+1)*mh/h));
+    for(let x=0;x<w;x++){const x0=Math.floor(x*mw/w),x1=Math.max(x0+1,Math.floor((x+1)*mw/w));let s=0;
+      for(let j=y0;j<y1;j++)for(let i=x0;i<x1;i++)s+=px[j*mw+i];o[y*w+x]=s/((y1-y0)*(x1-x0));}}
+  return o;
+}
+// Sky and subject rasters for a photo, in the DISPLAYED frame (crop, rotation and flips applied), or null each.
+// The sky without the desktop Landscape model is only a colour guess, so it must be clearly blue to count.
+async function autoSmartRasters(item){
+  const cover=r=>{let n=0;for(let i=0;i<r.px.length;i++)if(r.px[i]>127)n++;return n/r.px.length;};
+  const shown=r=>{const g=fxDepthForGeom({data:r.px,w:r.w,h:r.h},item.geom);return g?{...r,px:Uint8ClampedArray.from(g.data),w:g.w,h:g.h}:null;};
+  let subj=null,sky=null;
+  if(window.__TAURI__)try{
+    await mskSceneEnsure();
+    const sc=_mskSceneOf(item),det=await _mskSubjectFromDetections(item,sc?sc.list:[]);
+    if(det)subj=shown({..._mskFinishAiRaster(det.px,det.w,det.h,{specks:true}),backend:'detect:'+det.backend,label:det.label});
+  }catch(e){log('Smart Auto: no subject mask — '+(e&&e.message||e),'warn');}
+  if(curItem()!==item)return{};
+  try{
+    const r=await _skyBuild(item);
+    if(r&&!r.backend){
+      const d=mskSourceData(r.w,r.h,item.img);let n=0,b=0;for(let i=0;i<r.px.length;i++)if(r.px[i]>127){n++;if(d[i*4+2]>d[i*4]+20)b++;else r.px[i]=0;}
+      if(n&&b/n>0.6)sky=shown(r);
+    }else if(r)sky=shown(r);
+  }catch(e){log('Smart Auto: no sky mask — '+(e&&e.message||e),'warn');}
+  if(subj&&(cover(subj)<0.003||cover(subj)>0.9))subj=null;
+  if(sky&&cover(sky)<0.04)sky=null;
+  return{subj,sky};
+}
+function _autoMask(item,name,r,vals,extra){
+  const m={type:'brush',origin:'ai',ai:true,aiPoints:[],px:r.px,mtW:r.w,mtH:r.h,..._mskAdjustDefaults(),..._mskSkinDefaults(),name,...extra,...vals,smartAuto:true};
+  m.id=_mskNewId();_mskRecordAIProvenance(m,item,r.backend||null,m.origin==='sky'&&!r.backend);
+  return m;
+}
+async function autoSmart(){
+  const src=fxWork||fxImg,item=curItem();if(!src||!item){log('Load an image first','warn');return;}
+  if(autoEnhance._busy)return;
+  if(_autoSmartIsOn()){ // second click: take back exactly what Smart Auto added
+    const ids=new Set(_autoEnh.masks.map(x=>x.id));_autoEnh=null;
+    _autoSetMasks(fxState.masks.filter(m=>!ids.has(m.id)));fxResetSection('adjust');return;
+  }
+  const btn=document.querySelector('[onclick="autoSmart()"]'),label=btn&&btn.textContent;
+  autoEnhance._busy=true;if(btn){btn.disabled=true;btn.textContent='Analysing…';}
+  const done=fxPhotoActivity(item,'Smart Auto…');
+  try{
+    const still=item.kind!=='video',R=still?await autoSmartRasters(item):{};
+    if(curItem()!==item)return;
+    const P=await autoEnhanceFor(src,{faces:!R.subj}); // a subject mask does the lifting better than a global change
+    if(curItem()!==item)return;
+    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),px=resizePx(src,w,h);
+    const{look,print}=autoLookFns(),drawn=autoToneRender(look?look(px):px,P),o=print?print(drawn):drawn;
+    const at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,plan=autoSmartPlan(o,at(R.subj),at(R.sky),px);
+    // Keep the user's own masks; replace only what an earlier Smart Auto left behind.
+    const keep=fxState.masks.filter(m=>!m.smartAuto),add=[];
+    if(plan.subject)add.push(_autoMask(item,'Auto '+(R.subj.label||'Subject'),R.subj,plan.subject,{aiSelectionMode:'matte'}));
+    if(plan.sky)add.push(_autoMask(item,'Auto Sky',R.sky,plan.sky,{origin:'sky',ai:undefined}));
+    if(plan.background){
+      const s=R.subj,k=R.sky?_skyResample(R.sky.px,R.sky.w,R.sky.h,s.w,s.h):null,b=new Uint8ClampedArray(s.px.length);
+      for(let i=0;i<b.length;i++)b[i]=255-Math.max(s.px[i],k?k[i]:0);
+      add.push(_autoMask(item,'Auto Background',{...s,px:b},plan.background,{aiSelectionMode:'matte-bg'}));
+    }
+    const room=Math.max(0,MSK_MAX-keep.length),used=add.slice(0,room);
+    _autoApply(P,used);
+    _autoSetMasks([...keep,...used],used.length?keep.length:undefined);
+    const names=used.map(m=>m.name.replace(/^Auto /,''));
+    toast(names.length?'Smart Auto: Tone + '+names.join(', '):'Smart Auto: Tone only, no area needed its own mask',true);
+    if(used.length<add.length)toast('Mask limit reached: '+add.slice(room).map(m=>m.name).join(', ')+' not added','warn');
+    log('Smart Auto: '+JSON.stringify(plan),'ok');
+  }catch(e){log('Smart Auto failed: '+(e&&e.message||e),'error');toast('Smart Auto failed: '+_mskFailReason(e),'warn');}
+  finally{autoEnhance._busy=false;if(btn){btn.disabled=false;btn.textContent=label;}done();autoSync();}
+}
+function _autoSetMasks(list,sel){
+  fxState.masks=list;if(fxImages[fxCurIdx])fxImages[fxCurIdx].masks=list;
+  mskSel=sel!=null?sel:Math.max(0,Math.min(mskSel,list.length-1));_mskTexDirty=true;
+  const tg=document.getElementById('tg-local');if(list.length&&tg&&!tg.classList.contains('on'))toggleFX('local');
+  mskRebuild();fxUpdate();
+}
 const _AE_KEYS=['exp','bl','wh','temp','tint','hi','sh','con','vib']; // same order as _AE_IDS
 const _aeVal=id=>+document.getElementById(id)?.value;
-function _autoIsOn(){return!!_autoEnh&&_autoEnh.item===curItem()&&_AE_IDS.every((id,i)=>_aeVal(id)===_autoEnh.set[i]);}
+function _autoToneHolds(){return!!_autoEnh&&_autoEnh.item===curItem()&&_AE_IDS.every((id,i)=>_aeVal(id)===_autoEnh.set[i]);}
+function _autoIsOn(){return _autoToneHolds()&&!_autoEnh.masks;}
+// The masks are still there and as Smart Auto left them (an edited one is the user's now).
+const _autoMaskSig=m=>JSON.stringify(_MSK_AMOUNT_KEYS.map(k=>m[k]||0));
+function _autoSmartIsOn(){return _autoToneHolds()&&!!_autoEnh.masks&&_autoEnh.masks.every(x=>fxState.masks.some(m=>m.id===x.id&&_autoMaskSig(m)===x.sig));}
 // Keeps the button state and the Amount row honest after an edit, undo or photo switch.
 function autoSync(){
   const btn=document.querySelector('[onclick="autoEnhance()"]'),row=document.getElementById('row-auto-amt');if(!btn||!row)return;
   btn.classList.toggle('on',_autoIsOn());
+  {const sb=document.querySelector('[onclick="autoSmart()"]');if(sb)sb.classList.toggle('on',_autoSmartIsOn());}
   const live=!!_autoEnh&&_autoEnh.item===curItem()&&_AE_IDS.some((id,i)=>_autoEnh.full[i]!==0&&_aeVal(id)===_autoEnh.set[i]);
   row.style.display=live?'':'none';
   if(live){const sl=document.getElementById('sl-auto-amt');sl.value=_autoEnh.amt;document.getElementById('vl-auto-amt').textContent=_autoEnh.amt;if(typeof fxPaintSlider==='function')fxPaintSlider(sl);}
@@ -161,13 +283,16 @@ function autoAmount(v){
   _autoEnh.amt=+v;
   _AE_IDS.forEach((id,i)=>{const el=document.getElementById(id);if(!el||+el.value!==_autoEnh.set[i])return;
     const n=Math.max(-100,Math.min(100,Math.round(_autoEnh.full[i]*v/100)));el.value=n;_autoEnh.set[i]=n;if(typeof fxPaintSlider==='function')fxPaintSlider(el);});
+  // Mask strength follows too, up to each mask's own maximum of 100.
+  let touched=false;(_autoEnh.masks||[]).forEach(x=>{const m=fxState.masks.find(q=>q.id===x.id);if(m&&(m.amount==null?100:m.amount)===x.amt){m.amount=x.amt=Math.min(100,+v);touched=true;}});
+  if(touched)mskAmountSync();
   fxUpdate();
 }
-function _autoApply(P){
+function _autoApply(P,masks){
   const full=_AE_KEYS.map(k=>P[k]||0);
   _AE_IDS.forEach((id,i)=>{const el=document.getElementById(id);if(el){el.value=full[i];if(typeof fxPaintSlider==='function')fxPaintSlider(el);}});
   if(!document.getElementById('tg-adjust').classList.contains('on'))toggleFX('adjust');
-  _autoEnh={item:curItem(),amt:100,full,set:full.slice()};
+  _autoEnh={item:curItem(),amt:100,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
   fxUpdate();
 }
 async function autoEnhance(){

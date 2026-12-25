@@ -93,6 +93,47 @@ try {
     return { asked, ok: Number.isFinite(r.exp), same: JSON.stringify(r) };
   });
   check(face.asked === 'scrfd_detect' && face.same === JSON.stringify(look.plain), 'A failed face detector falls back to the whole photo');
+  // Smart Auto. The native models are replaced by known rasters; everything after them is the real code.
+  await page.evaluate(() => fxSelectImage(1)); await page.waitForTimeout(500);
+  await page.evaluate(() => {
+    window.__set = (rect, val) => { const { w, h } = samInputDims(), px = new Uint8ClampedArray(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (x / w >= rect[0] && x / w < rect[2] && y / h >= rect[1] && y / h < rect[3]) px[y * w + x] = 255; return { px, w, h, ...val }; };
+    window.__real = { sky: _skyBuild, det: _mskSubjectFromDetections, scene: mskSceneEnsure, plan: autoSmartPlan };
+    window.__stub = () => { window.__TAURI__ = { core: { invoke: async () => { throw new Error('stub'); } } };
+      mskSceneEnsure = async () => {}; _mskSubjectFromDetections = async () => __set([0.6, 0.5, 0.9, 1], { label: 'Dog', backend: 'sam2_box' });
+      _skyBuild = async () => __set([0, 0, 1, 0.4], { backend: 'landscape:sky' });
+      autoSmartPlan = () => ({ subject: { exp: 0.5, sh: 0.1 }, sky: { exp: -0.2, hi: -0.2, sat: 0.1 }, background: { exp: -0.2, sat: -0.06 } }); };
+    window.__unstub = () => { delete window.__TAURI__; _skyBuild = __real.sky; _mskSubjectFromDetections = __real.det; mskSceneEnsure = __real.scene; autoSmartPlan = __real.plan; };
+    window.__m = () => ({ names: fxState.masks.map(m => m.name), amt: fxState.masks.map(m => m.amount == null ? 100 : m.amount), on: document.querySelector('[onclick="autoSmart()"]').classList.contains('on'), auto: document.querySelector('[onclick="autoEnhance()"]').classList.contains('on'), row: __row(), local: document.getElementById('tg-local').classList.contains('on') });
+    // mean coverage of mask i inside a displayed-frame rectangle (0..1, top-down)
+    window.__cov = (i, r) => { const m = fxState.masks[i]; let s = 0, n = 0; for (let y = Math.ceil(r[1] * m.mtH); y < r[3] * m.mtH; y++) for (let x = Math.ceil(r[0] * m.mtW); x < r[2] * m.mtW; x++) { s += m.px[y * m.mtW + x]; n++; } return s / n / 255; };
+    fxState.masks = [{ ..._mskAdjustDefaults(), ..._mskSkinDefaults(), type: 'linear', x0: .5, y0: .9, x1: .5, y1: .4, feather: .5, name: 'Mine', id: 'mine' }]; mskSel = 0; mskRebuild(); fxUpdate();
+  });
+  await page.waitForTimeout(600);
+  const web = await page.evaluate(async () => { await autoSmart(); return { ...__m(), v: __v() }; });
+  check(web.names.every(n => n === 'Mine' || n === 'Auto Sky') && web.on && web.v.some(v => v), 'Smart Auto runs without the desktop models', JSON.stringify(web.names));
+  await page.evaluate(() => autoSmart()); await page.waitForTimeout(600);
+  await page.evaluate(() => __stub());
+  let m = await page.evaluate(async () => { await autoSmart(); return __m(); });
+  check(JSON.stringify(m.names) === JSON.stringify(['Mine', 'Auto Dog', 'Auto Sky', 'Auto Background']) && m.on && !m.auto && m.row && m.local, 'Smart Auto adds its masks after yours', JSON.stringify(m));
+  const cov = await page.evaluate(() => [__cov(1, [.65, .55, .85, .95]), __cov(1, [0, 0, .5, 1]), __cov(2, [.05, .05, .95, .35]), __cov(3, [.65, .55, .85, .95]), __cov(3, [.05, .05, .95, .35]), __cov(3, [.05, .5, .5, .95])]);
+  check(cov[0] > .95 && cov[1] < .05 && cov[2] > .95 && cov[3] < .05 && cov[4] < .05 && cov[5] > .95, 'Background excludes both the subject and the sky', cov.map(v => v.toFixed(2)).join(' '));
+  await page.waitForTimeout(600);
+  await amount(40); m = await page.evaluate(() => __m()); check(JSON.stringify(m.amt) === '[100,40,40,40]' && m.on, 'Amount scales only the automatic masks', JSON.stringify(m.amt));
+  await amount(150); m = await page.evaluate(() => __m()); check(JSON.stringify(m.amt) === '[100,100,100,100]', 'Mask strength stops at its own maximum');
+  await page.evaluate(() => { fxState.masks[1].exp = 0.9; autoSync(); }); m = await page.evaluate(() => __m()); check(!m.on, 'Editing an automatic mask makes Smart Auto run fresh, not undo');
+  m = await page.evaluate(async () => { await autoSmart(); return __m(); }); check(m.names.length === 4 && m.on, 'Running again replaces its masks instead of stacking them', m.names.length + ' masks');
+  await page.waitForTimeout(600);
+  m = await page.evaluate(async () => { await autoSmart(); return { ...__m(), v: __v() }; }); check(JSON.stringify(m.names) === '["Mine"]' && m.v.every(v => v === 0) && !m.row, 'Second click removes only what Smart Auto added');
+  await page.waitForTimeout(600); await page.evaluate(() => autoSmart()); await page.waitForTimeout(900);
+  await page.evaluate(() => fxUndoBtnClick(new MouseEvent('click'))); await page.waitForTimeout(400);
+  m = await page.evaluate(() => ({ ...__m(), v: __v() })); check(JSON.stringify(m.names) === '["Mine"]' && m.v.every(v => v === 0) && !m.on, 'One undo takes all of it back', JSON.stringify(m.names));
+  // The photo is cropped to its right half: masks must follow the displayed frame.
+  const geo = await page.evaluate(async () => { const it = curItem(); it.geom = { ...(it.geom || defGeom()), crop: { x: .5, y: 0, w: .5, h: 1 } }; updateWork(); await autoSmart(); const i = fxState.masks.findIndex(q => q.name === 'Auto Dog'); const r = [__cov(i, [.25, .55, .75, .95]), __cov(i, [0, .55, .15, .95])]; await autoSmart(); it.geom = defGeom(); updateWork(); return r; });
+  check(geo[0] > .95 && geo[1] < .05, 'Masks line up on a cropped photo', geo.map(v => v.toFixed(2)).join(' '));
+  const full = await page.evaluate(async () => { const mine = fxState.masks[0]; fxState.masks = Array.from({ length: MSK_MAX - 1 }, (_, i) => ({ ...mine, id: 'u' + i })); await autoSmart(); return fxState.masks.map(q => q.name).slice(-1)[0] + fxState.masks.length + '/' + MSK_MAX; });
+  check(full === 'Auto Dog8/8', 'At the mask limit the subject wins', full);
+  await page.evaluate(() => __unstub());
+
   check(!errors.length, 'No page errors', errors.join(' | '));
   await page.evaluate(() => autoEnhance()); await page.waitForTimeout(400);
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });

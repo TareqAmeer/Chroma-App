@@ -37,4 +37,13 @@ darker than its scene, after CAPE (Kaufman, Lischinski, Werman 2012).
 Measured on 71 of the 563 training photos, mean brightness error against Lightroom's Auto without a look (0-255):
 Kodak 5222 28.3 -> 16.4, Ektar 100 Endura Premier 29.3 -> 21.5, Classic Neg 7.4 -> 6.4, A Beach Preset 6.9 -> 6.4.
 Sky-heavy photos needed no special case: exposure was already within 0.2 stops of Lightroom's on average.
+
 `autoToneRender()` mirrors `basicAdjust()` in the shader; `npm run auto:test` fails if the two drift apart.
+
+## Smart Auto (2026-12-25)
+`autoSmart()` = overall Auto plus up to three ordinary, editable masks (`smartAuto:true`): the detected person or
+animal, the sky, and the background. `autoSmartPlan()` decides from the photo as rendered; an area that looks right
+gets no mask. Subject and Background need the desktop models; elsewhere only a clearly blue sky is used.
+Tuned by eye on 22 of the training photos. Two rules came from failures seen there: sky that is blown in the
+original is never darkened (it turned flat grey), and a subject is lifted mainly with exposure, since Shadows alone
+washed out dark fur. Rasters are mapped through crop/rotation before use (`autoSmartRasters`).
