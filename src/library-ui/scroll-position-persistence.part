@@ -108,17 +108,21 @@
     libMain.addEventListener('keydown', (event) => {
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) cancelGalleryRestoreForInput();
     });
-    let raf = 0;
+    let raf = 0, anchorTimer = 0;
     libMain.addEventListener('scroll', () => {
+      // The anchor walks and measures the mounted cards, so it is taken when scrolling rests, not on every frame.
+      const folder = state.currentFolder;
+      clearTimeout(anchorTimer);
+      anchorTimer = setTimeout(() => {
+        if (!folder || state.currentFolder !== folder || !state.open || !state.expanded_view || state.unified_view || galleryScrollTransitionPending) return;
+        const anchor = captureGalleryScrollAnchor();
+        if (anchor) galleryScrollByFolder.set(folder, anchor);
+      }, 120);
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
         if (state.currentFolder) {
           scrollByFolder.set(state.currentFolder, libMain.scrollTop);
-          if (state.open && state.expanded_view && !state.unified_view && !galleryScrollTransitionPending) {
-            const anchor = captureGalleryScrollAnchor();
-            if (anchor) galleryScrollByFolder.set(state.currentFolder, anchor);
-          }
         }
       });
     }, { passive: true });
