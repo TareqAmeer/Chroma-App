@@ -18,7 +18,7 @@ targets:
         NSPhotoLibraryAddUsageDescription: Tests saving edits to Photos.
         UILaunchScreen: {}
         NSAppTransportSecurity: {NSAllowsLocalNetworking: true}
-    settings: {PRODUCT_BUNDLE_IDENTIFIER: com.tareq.chromasmith.photokittest}
+    settings: {PRODUCT_BUNDLE_IDENTIFIER: com.tareq.chromasmith.photokittest, OTHER_LDFLAGS: "-Wl,-dead_strip_dylibs"} # no libswiftWebKit: iOS 18 simulators lack it
   UITests:
     type: bundle.ui-testing
     platform: iOS

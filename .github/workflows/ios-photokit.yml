@@ -103,3 +103,5 @@ jobs:
           set -o pipefail
           xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | grep -E "error:|warning: .*(PhotosEditSaver|PhotoPairPlugin)|\*\* BUILD"
+          # The same missing library would stop the real app from opening on iOS 18.
+          echo "needs libswiftWebKit: $(find build/Build/Products/Release-iphoneos/App.app -type f -perm +111 -exec sh -c 'otool -L "$1" 2>/dev/null | grep -q swiftWebKit && echo "$1"' _ {} \; | tr '\n' ' ')"

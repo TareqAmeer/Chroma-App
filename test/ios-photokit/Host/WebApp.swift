@@ -6,7 +6,12 @@ import WebKit
 @MainActor
 final class WebApp: NSObject, WKScriptMessageHandler {
     private var note: (String) -> Void = { _ in }
-    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) { note("web app: \(message.body)") }
+    private var finish: (([String: Any]) -> Void)?
+    func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+        guard message.name == "done" else { note("web app: \(message.body)"); return }
+        finish?(message.body as? [String: Any] ?? ["failed": "no result"])
+        finish = nil
+    }
 
     struct Output { let still: Data, clip: Data, recipe: Data, info: String }
 
@@ -48,6 +53,7 @@ final class WebApp: NSObject, WKScriptMessageHandler {
         self.note = note
         let config = WKWebViewConfiguration()
         config.userContentController.add(self, name: "note")
+        config.userContentController.add(self, name: "done")
         config.userContentController.addUserScript(WKUserScript(source: Self.bridge, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         let host = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first!
         let web = WKWebView(frame: CGRect(x: 0, y: 120, width: host.bounds.width, height: host.bounds.height - 120), configuration: config)
@@ -56,9 +62,19 @@ final class WebApp: NSObject, WKScriptMessageHandler {
         web.load(URLRequest(url: URL(string: "http://127.0.0.1:8123/chromasmith-22.html?mlib=1")!))
         while web.isLoading || web.url == nil { try await Task.sleep(nanoseconds: 200_000_000) }
         note("web app loaded")
-        let result = try await web.callAsyncJavaScript(Self.script, arguments: [
+        // Not callAsyncJavaScript: its Swift version links libswiftWebKit, which iOS 18 simulators lack, so the app dies at launch.
+        // https://developer.apple.com/forums/thread/785964
+        let arguments = String(decoding: try JSONSerialization.data(withJSONObject: [
             "id": assetIdentifier, "still": try Data(contentsOf: still).base64EncodedString(), "movie": try Data(contentsOf: movie).base64EncodedString()
-        ], contentWorld: .page) as! [String: Any]
+        ]), as: UTF8.self)
+        let result: [String: Any] = await withCheckedContinuation { done in
+            finish = { done.resume(returning: $0) }
+            web.evaluateJavaScript("""
+            (async({id,still,movie})=>{\(Self.script)})(\(arguments))
+              .then(r=>webkit.messageHandlers.done.postMessage(r),e=>webkit.messageHandlers.done.postMessage({failed:String(e?.message||e)}));0
+            """, completionHandler: nil)
+        }
+        if let failed = result["failed"] as? String { throw NSError(domain: failed, code: 1) }
         func bytes(_ key: String) throws -> Data {
             guard let text = result[key] as? String, let data = Data(base64Encoded: text) else { throw CocoaError(.fileReadCorruptFile) }
             return data
