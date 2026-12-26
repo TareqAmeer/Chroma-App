@@ -337,7 +337,7 @@ function fxInitEdges(){
     const w=lay.getBoundingClientRect().right-railW-x;
     // Same gesture closes the panel: dragging it below usable width is the user saying "gone",
     // not "38px wide". Any rail click reopens it, so this needs no restore button of its own.
-    if(w<60){document.body.classList.add('panel-closed');
+    if(w<60){document.body.classList.add('panel-closed');mskToolLeaveSync();
       document.querySelectorAll('#fx-toolrail .fx-rail-btn').forEach(b=>b.classList.remove('on'));return;}
     document.body.classList.remove('panel-closed');
     fxPanelWidth(w);
@@ -376,7 +376,7 @@ function fxSection(name,noSheet){
   // the grid column collapses and the photo reflows wider. noSheet (programmatic re-selects
   // from applyFxLayout/buildToolRail) never toggles, so layout rebuilds can't flap the panel.
   if(dx&&!noSheet&&isActive&&!document.body.classList.contains('panel-closed')){
-    document.body.classList.add('panel-closed');
+    document.body.classList.add('panel-closed');mskToolLeaveSync();
     document.querySelectorAll('#fx-toolrail .fx-rail-btn').forEach(b=>b.classList.remove('on'));
     // Was a single early renderPreview() that pinned #fx-canvas to a fixed inline px size —
     // for the rest of the ~200ms grid-column transition the container kept animating while
@@ -392,6 +392,7 @@ function fxSection(name,noSheet){
   if(dx)document.body.classList.remove('panel-closed');
   document.querySelectorAll('.fx-ctrl.sec-active').forEach(c=>c.classList.remove('sec-active'));
   cards.forEach(c=>c.classList.add('sec-active'));
+  mskToolLeaveSync();
   document.querySelectorAll('#fx-secnav .fx-sec-btn,#fx-toolrail .fx-rail-btn').forEach(b=>b.classList.toggle('on',b.dataset.sec===name));
   const panel=document.querySelector('.fx-panel');if(panel)panel.scrollTop=0;
   // Phones open straight to the controls: a tool picked from the bar should never land folded.

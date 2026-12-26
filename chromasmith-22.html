@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1226T';
+const BUILD='1.1226U';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -19023,7 +19023,8 @@ async function samEnsureEncoded2(img,rgb,w,h,opts={}){
     _sam2Token=token;
     // Silently upgrade the current mask in place if it already has a scribble — matches the RAW
     // refine's "gets better without asking" UX rather than requiring a fresh stroke.
-    const m=fxState.masks[mskSel];
+    // (also when the user has since left Masks, which deselects it)
+    const m=fxState.masks[mskSel]||(fxState.masks.includes(_mskLeftSel)?_mskLeftSel:null);
     if(!opts.noUpgrade&&m&&mskIsAI(m)&&m.aiPoints&&m.aiPoints.length)await samRunPoints(m);
   }catch(e){
     if(opts.throwOnError)throw e;
@@ -22903,7 +22904,7 @@ function _mskRebuildInner(){
   const batchUI=(batchActions?'<div class="btn-row" style="margin-bottom:8px">'+batchActions+'</div>':'')+batchStatus;
   const m=fxState.masks[mskSel];
   mskTeethGuideSync();
-  if(!m){ctl.innerHTML=batchUI+'<div style="font-size:var(--fs-1);color:var(--mut);font-family:var(--sans);margin-top:6px">Add a mask to begin — Radial for faces/subjects, Linear or Sky for skies, Brush to paint any area (e.g. lifting shadow under an eye).</div>';return;}
+  if(!m){ctl.innerHTML=batchUI+'<div style="font-size:var(--fs-1);color:var(--mut);font-family:var(--sans);margin-top:6px">'+(fxState.masks.length?'Select a mask to edit it, or add a new one.':'Add a mask to begin — Radial for faces/subjects, Linear or Sky for skies, Brush to paint any area (e.g. lifting shadow under an eye).')+'</div>';return;}
   let h=batchUI;
   // The mask's own row: name, the "..." menu, and (for raster masks) the paint tools. Everything
   // that shapes the selection is collected into `shape` and rendered inside the Selection group
@@ -23600,10 +23601,36 @@ function mskPeek(on){
 document.addEventListener('keydown',e=>{if(e.key!=='\\'||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const t=e.target;if(t&&t.closest&&t.closest('textarea,select,[contenteditable],input:not([type=checkbox]):not([type=range]):not([type=button]):not([type=color])'))return;const ff=document.getElementById('ff-local');if(!ff||ff.offsetParent===null)return;e.preventDefault();mskPeek(true);});
 document.addEventListener('keyup',e=>{if(e.key==='\\')mskPeek(false);});
 addEventListener('blur',()=>mskPeek(false));
+// Is Masks the tool in use? A phone's lowered sheet and focus mode still count: both are ways to see more
+// of the photo while painting. Pages with neither tool layout show every card at once.
+function mskToolOpen(){
+  const b=document.body.classList;
+  if(!b.contains('deskx')&&!b.contains('mobile-fx'))return true;
+  const card=document.querySelector('.fx-ctrl[data-fxsec="local"]');
+  return !!(card&&card.classList.contains('sec-active'))&&!b.contains('panel-closed')&&!b.contains('tools-open');
+}
+// Leaving Masks (another tool, the panel closed): put every mask tool down and deselect the mask, so no
+// overlay, brush or eyedropper follows the user into the next tool. View state only: the masks, their
+// edits, the undo history and the saved overlay preference stay as they are.
+let _mskLeftSel=null;
+function mskToolLeaveSync(){
+  if(mskToolOpen())return;
+  if(mskSel<0&&mskSolo==null&&!mskPaintMode&&!mskAiTapMode&&!_mskCrEyeActive&&!_mskLumEyeActive)return;
+  _mskLeftSel=fxState.masks[mskSel]||null;
+  mskPeek(false);mskPaintStop();
+  if(mskAiTapMode)mskAiTapToggle(false);
+  if(_mskCrEyeActive)mskCrEyedropper(false);
+  if(_mskLumEyeActive)mskLumEyedropper(false);
+  _mskDrawFor=null;_mskAdjHeld=false;_mskSharpMaskPreview=false;mskHoverIdx=-1;mskSolo=null;mskSel=-1;
+  document.querySelectorAll('.msk-more-menu').forEach(e=>e.remove());
+  mskRebuild();mskOverlaySync();
+  if(fxImages.length)fxScheduleRender();
+}
 // Which mask index the shader should render as a selection map (-1 = normal photo). Gated on the
 // Local Adjustments section being on and a mask being selected; preview render options carry a
 // private token so export/tile callers cannot activate this path with recipe data.
 function mskShowSelIdx(){
+  if(!mskToolOpen())return -1;
   // The overlay obeys ONE switch (mskPreviewMode, toggled by O / the Show selection menu). Painting, adding
   // and erasing never turn it on or change its style behind the user's back; a B&W view only exists when
   // the user picks a B&W style.
@@ -35775,7 +35802,7 @@ function fxToolsOpen(){
   document.querySelectorAll('#fx-tool-grid .fx-sec-btn').forEach(b=>{const d=b.querySelector('.fx-sec-ds');
     if(d&&!d.textContent)d.textContent=(window.CS_SUB||{})[b.dataset.sec]||FX_MOBILE_DESC[b.dataset.sec]||'';});
   document.body.classList.remove('sheet-open');
-  document.body.classList.add('tools-open');
+  document.body.classList.add('tools-open');mskToolLeaveSync();
   {const nv=document.getElementById('fx-mobile-nav');if(nv){const h=nv.offsetHeight;if(h)document.body.style.setProperty('--mnav-h',h+'px');}}
   document.getElementById('fx-nav-tools')?.classList.add('on');
   document.getElementById('fx-nav-looks')?.classList.remove('on');document.getElementById('fx-nav-crop')?.classList.remove('on');
@@ -36156,7 +36183,7 @@ function fxInitEdges(){
     const w=lay.getBoundingClientRect().right-railW-x;
     // Same gesture closes the panel: dragging it below usable width is the user saying "gone",
     // not "38px wide". Any rail click reopens it, so this needs no restore button of its own.
-    if(w<60){document.body.classList.add('panel-closed');
+    if(w<60){document.body.classList.add('panel-closed');mskToolLeaveSync();
       document.querySelectorAll('#fx-toolrail .fx-rail-btn').forEach(b=>b.classList.remove('on'));return;}
     document.body.classList.remove('panel-closed');
     fxPanelWidth(w);
@@ -36195,7 +36222,7 @@ function fxSection(name,noSheet){
   // the grid column collapses and the photo reflows wider. noSheet (programmatic re-selects
   // from applyFxLayout/buildToolRail) never toggles, so layout rebuilds can't flap the panel.
   if(dx&&!noSheet&&isActive&&!document.body.classList.contains('panel-closed')){
-    document.body.classList.add('panel-closed');
+    document.body.classList.add('panel-closed');mskToolLeaveSync();
     document.querySelectorAll('#fx-toolrail .fx-rail-btn').forEach(b=>b.classList.remove('on'));
     // Was a single early renderPreview() that pinned #fx-canvas to a fixed inline px size —
     // for the rest of the ~200ms grid-column transition the container kept animating while
@@ -36211,6 +36238,7 @@ function fxSection(name,noSheet){
   if(dx)document.body.classList.remove('panel-closed');
   document.querySelectorAll('.fx-ctrl.sec-active').forEach(c=>c.classList.remove('sec-active'));
   cards.forEach(c=>c.classList.add('sec-active'));
+  mskToolLeaveSync();
   document.querySelectorAll('#fx-secnav .fx-sec-btn,#fx-toolrail .fx-rail-btn').forEach(b=>b.classList.toggle('on',b.dataset.sec===name));
   const panel=document.querySelector('.fx-panel');if(panel)panel.scrollTop=0;
   // Phones open straight to the controls: a tool picked from the bar should never land folded.

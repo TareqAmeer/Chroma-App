@@ -113,7 +113,8 @@ async function samEnsureEncoded2(img,rgb,w,h,opts={}){
     _sam2Token=token;
     // Silently upgrade the current mask in place if it already has a scribble — matches the RAW
     // refine's "gets better without asking" UX rather than requiring a fresh stroke.
-    const m=fxState.masks[mskSel];
+    // (also when the user has since left Masks, which deselects it)
+    const m=fxState.masks[mskSel]||(fxState.masks.includes(_mskLeftSel)?_mskLeftSel:null);
     if(!opts.noUpgrade&&m&&mskIsAI(m)&&m.aiPoints&&m.aiPoints.length)await samRunPoints(m);
   }catch(e){
     if(opts.throwOnError)throw e;
