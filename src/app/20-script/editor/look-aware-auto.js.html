@@ -61,9 +61,16 @@ function autoLikeLightroom(px){
   const E=0.886-8.148*geo-27.565*q(.98),S=16.1-7.23*geo,Hi=-22.2-89*bright,B=-11.5-24.3*q(.05),V=16-22.3*ch;
   // The same picture with our sliders. The limits are for near-black and near-white photos, where the rule overshoots: a stage
   // with one spotlit person turned milky, an overexposed beach turned grey.
-  const cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
-  return{exp:cl(1+0.87*E,-12,16),con:cl(13.5-1.05*E,0,20),sh:cl(4+0.65*E,-6,20),wh:cl(1-1.45*E,-20,24),bl:cl(-6+0.7*B-0.45*E,-24,0),
+  const cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v))),part=v=>Math.max(0,Math.min(1,v));
+  const Q={exp:cl(1+0.87*E,-12,16),con:cl(13.5-1.05*E,0,20),sh:cl(4+0.65*E,-6,20),wh:cl(1-1.45*E,-20,24),bl:cl(-6+0.7*B-0.45*E,-24,0),
     vib:cl(6+0.5*V,0,14),hi:0,temp:0,tint:0,'drc-sh':cl(-1.5+0.7*S,0,42),'drc-hl':cl(2-0.15*Hi,0,20)};
+  // Washed out: exposure alone turns clipped white into grey. Deepen the middle tones and colours and keep white near white.
+  const over=part((-E-6)/14);
+  if(over){Q.con=cl(Q.con+24*over,0,45);Q.sh=cl(Q.sh-36*over,-45,20);Q.wh=cl(Q.wh+24*over,-20,45);Q.hi=cl(-51*over,-40,0);Q.vib=cl(Q.vib+30*over,0,45);Q['drc-hl']=cl(Q['drc-hl']-12*over,0,20);}
+  // Dark with nothing bright in it (often a RAW exposed for the highlights): safe to brighten by up to two stops.
+  const dim=part((0.64-q(.98))/0.08)*part((E-12)/10);
+  if(dim){Q.exp=cl(Q.exp+24*dim,-12,Math.min(40,1.15*E));Q.wh=cl(Q.wh+20*dim,-20,24);Q.bl=cl(Q.bl+24*dim,-24,0);Q['drc-sh']=cl(Q['drc-sh']+20*dim,0,60);}
+  return Q;
 }
 // local=false (video, which has no per-frame area map): the older model's result with small Shadows/Highlights on the tone curve.
 function autoKeepContrast(px,w,h,P,local=true){

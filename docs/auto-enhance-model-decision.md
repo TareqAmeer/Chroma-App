@@ -77,7 +77,14 @@ of 7. On the 12: 6.2 -> 5.6, but closer on only some; photos that hardly need a 
 Lightroom would. The measurements were chosen while looking at all 20, so the held-out figures are a little optimistic.
 Limits: exposure -12..+16, because the plain rule turned a stage scene milky and an overexposed beach grey. Tareq judged
 Lightroom's own result on 05 (one spotlit person, +1.25 EV) overexposed, so near-white areas may grow by at most 2% of the photo.
-RAW is not checked yet. The photos are private and not in the repository.
+Tareq preferred Lightroom's 13 (overexposed beach): darkening alone made clipped white grey, so washed-out photos now also get
+more contrast, deeper mid-tones and vibrance (13: 8.5 -> 4.4, 18: 5.9 -> 4.0; tuned on these two, so not an independent test).
+
+RAW, 6 of the same shots, Lightroom Auto with Camera Standard against our RAW develop plus Auto: untouched 19.0, before this
+RAW check 14.4, now 11.8. The errors are larger than for JPEG because the develop itself differs. A dim RAW with nothing bright
+in it needed +2 EV, so exposure may pass +16 there. 12 (sun in frame) is not improved by Auto (7.5 -> 9.3). Lightroom brings back
+sky colour in 13 from RAW data that our 8-bit develop has already clipped; Auto cannot.
+The photos are private and not in the repository.
 
 ## Smart Auto (2026-12-25)
 `autoSmart()` = overall Auto plus up to three ordinary, editable masks (`smartAuto:true`): the detected person or

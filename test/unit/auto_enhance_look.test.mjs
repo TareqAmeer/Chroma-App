@@ -41,7 +41,16 @@ test('Auto picks brightness like Lightroom does, inside safe limits', () => {
   const ramp = (lo, hi) => img(x => { const v = lo + (hi - lo) * x / (W - 1); return [v, v * 0.97, v * 0.93]; });
   const exp = d => ae.autoKeepContrast(d, W, H, ae.autoEnhanceParams(d)).exp;
   const dusk = exp(ramp(5, 130)), normal = exp(ramp(10, 235)), washed = exp(ramp(150, 253));
-  assert.ok(dusk >= 8 && dusk <= 16, `dusk ${dusk}`); assert.ok(Math.abs(normal) <= 5, `normal ${normal}`); assert.ok(washed <= -6 && washed >= -12, `washed out ${washed}`);
+  assert.ok(dusk >= 8 && dusk <= 32, `dusk ${dusk}`); // 20 = one stop; two stops is the most any photo gets
+  assert.ok(Math.abs(normal) <= 5, `normal ${normal}`); assert.ok(washed <= -6 && washed >= -12, `washed out ${washed}`);
+});
+
+// Tareq preferred Lightroom's beach photo to an Auto that only darkened it: clipped white went grey and colours faded.
+test('a washed-out photo gets deeper tones and colour while white stays near white', () => {
+  const beach = img((x, y) => y < 30 ? [255, 255, 255] : [235 - (y - 30) * 0.6, 222 - (y - 30) * 0.9, 205 - (y - 30) * 1.2]);
+  const Q = ae.autoKeepContrast(beach, W, H, ae.autoEnhanceParams(beach)), out = ae.autoToneRender(ae.autoLocalTone(beach, W, H, Q), Q), at = (d, y) => d.slice(y * W * 4, y * W * 4 + 3);
+  const sat = c => Math.max(...c) - Math.min(...c);
+  assert.ok(at(out, 5)[1] >= 225, `white ${at(out, 5)}`); assert.ok(at(out, 70)[1] < at(beach, 70)[1] - 10); assert.ok(sat(at(out, 70)) > sat(at(beach, 70)), JSON.stringify(Q));
 });
 
 test('a lit subject in a dark scene does not burn out', () => {
