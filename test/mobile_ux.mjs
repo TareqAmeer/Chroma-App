@@ -32,7 +32,7 @@ async function exercise(name, engine) {
   const browser = await engine.launch(name === 'Chromium' ? {args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']} : {});
   const context = await browser.newContext({viewport:{width:360,height:780},hasTouch:true,isMobile:true});
   await context.addInitScript(() => {
-    localStorage.setItem('chromasmith-tour-seen-v1','1');localStorage.setItem('cs_install_seen','1');
+    localStorage.setItem('chromasmith-tour-seen-v1','1');localStorage.setItem('cs_install_seen','1');localStorage.setItem('cs-update-check','off');
     window.nativeCalls = []; window.nativeBack = {};
     window.Capacitor = {isNativePlatform:()=>true, getPlatform:()=> 'android', Plugins:{
       App:{addListener:async (event,cb)=>{window.nativeBack[event]=cb;return {remove(){}};},minimizeApp:async()=>window.nativeCalls.push('minimize')},

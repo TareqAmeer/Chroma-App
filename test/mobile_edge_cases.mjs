@@ -25,7 +25,7 @@ async function exercise(name,engine){
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true});page.setDefaultTimeout(30000);
  const errors=[];page.on('pageerror',e=>{if(/due to access control checks/.test(e.message))return;errors.push(e.message);}); // WebKit reports a cancelled fetch as an uncatchable pageerror (WebKit bug 182918; PouchDB #8802 filters it the same way)await page.route('https://**/*',r=>r.abort());
  await page.addInitScript(()=>{
-  localStorage.setItem('chromasmith-tour-seen-v1','1');localStorage.setItem('cs_install_seen','1');
+  localStorage.setItem('chromasmith-tour-seen-v1','1');localStorage.setItem('cs_install_seen','1');localStorage.setItem('cs-update-check','off');
   window.savedFiles={};window.nativeCalls=[];window.nativeWriteCount=0;
   window.Capacitor={isNativePlatform:()=>true,getPlatform:()=> 'android',Plugins:{
    App:{addListener:async()=>({remove(){}}),minimizeApp:async()=>{}},

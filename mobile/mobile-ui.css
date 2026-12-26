@@ -80,6 +80,8 @@ body.sk2.mobile-fx .fx-preview-col{min-height:0}
   body.sk2.mobile-fx #phone-context{flex-wrap:wrap}
   .phone-dialog section{max-width:640px;margin:0 auto;max-height:95dvh}
 }
+/* Phones open on the gallery, so the update notice sits above it, below the .phone-dialog sheets. */
+#cs-update{z-index:9100}
 #mlib{position:fixed;inset:0;z-index:9000;background:var(--mbg,#1c1c1c);color:var(--mink,#f2f0ea);display:none;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);font:calc(14px * var(--phone-text-scale,1)) var(--sans,system-ui);box-sizing:border-box}
 #mlib.open{display:flex}#mlib .top,#mlib .mh{display:flex;align-items:center;gap:8px;padding:8px 12px;flex:none}
 #mlib .top .wm{flex:1;font-size:15px}#mlib .top svg{width:24px;height:24px;flex:none}
