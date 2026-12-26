@@ -2353,11 +2353,7 @@ fn open_url_native(url: String) -> Result<(), String> {
     if !url.starts_with("https://") && !url.starts_with("http://") {
         return Err("refusing to open a non-http(s) URL".into());
     }
-    std::process::Command::new("open")
-        .arg(&url)
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| format!("couldn't open the system browser: {e}"))
+    platform::open_url(&url)
 }
 
 // Trackpad haptic feedback — hapt() (chromasmith-22.html) previously ONLY fired on
@@ -2439,6 +2435,9 @@ struct PlatformCapabilities {
     reveal_label: &'static str,
     #[serde(rename = "modKey")]
     mod_key: &'static str,
+    // Installed from the Microsoft Store: the Store updates it, so the app never offers a download.
+    #[serde(rename = "storeInstall")]
+    store_install: bool,
 }
 
 #[tauri::command]
@@ -2459,6 +2458,7 @@ fn platform_capabilities() -> PlatformCapabilities {
         video_poster: true,
         reveal_label: if macos { "Finder" } else { "Explorer" },
         mod_key: if macos { "⌘" } else { "Ctrl" },
+        store_install: platform::is_store_install(),
     }
 }
 
@@ -3576,10 +3576,7 @@ async fn oauth_loopback_flow(auth_url_template: String) -> Result<OAuthResult, S
     let auth_url = auth_url_template
         .replace("{PORT}", &port.to_string())
         .replace("%7BPORT%7D", &port.to_string());
-    std::process::Command::new("open")
-        .arg(&auth_url)
-        .spawn()
-        .map_err(|e| format!("couldn't open the system browser: {e}"))?;
+    platform::open_url(&auth_url)?;
 
     // Watchdog: Google only ever calls the redirect if the user finishes sign-in. If they
     // close the tab instead, accept() below would block forever — after 3 minutes, connect to

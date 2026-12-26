@@ -243,6 +243,20 @@ pub fn eject(path: &Path) -> Result<(), String> {
     }
 }
 
+/// Open an http(s) URL in the default browser. Callers check the scheme.
+pub fn open_url(url: &str) -> Result<(), String> {
+    std::process::Command::new("open")
+        .arg(url)
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("couldn't open the system browser: {e}"))
+}
+
+/// The Mac app is only published as a .dmg, never through a store.
+pub fn is_store_install() -> bool {
+    false
+}
+
 /// Reveal a file in Finder — standard file-browser context-menu expectation.
 pub fn reveal_in_file_manager(path: &str) -> Result<(), String> {
     std::process::Command::new("open")

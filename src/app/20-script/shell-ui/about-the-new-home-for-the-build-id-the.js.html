@@ -10,7 +10,8 @@ function csAbout(){
     +'<p style="margin:0 0 14px;color:var(--mut)">Photos are never uploaded. Every LUT, grain and '
     +'halation pass runs in your browser; the app works with the network switched off.</p>'
     +`<div style="display:flex;gap:8px;align-items:center;color:var(--mut);font-size:var(--fs-1);margin-bottom:16px">`
-    +`<span>Version</span><span style="font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--txt)">v. ${BUILD}</span></div>`
+    +`<span>Version</span><span style="font-family:var(--mono);font-variant-numeric:tabular-nums;color:var(--txt)">${APP_VERSION} (${BUILD})</span></div>`
+    +(csUpdatesApply()?'<div style="margin-bottom:16px;font-size:var(--fs-1)">'+csUpdateSettingHtml()+'<div class="btn-row" style="margin:8px 0 0"><button class="btn bgh" data-about="updates" onclick="document.getElementById(\'cs-modal-ov\').remove();csUpdateNow()">Check now</button></div></div>':'')
     // CHR-182: the shortcut editor (rebind, conflicts, reset to defaults) is reachable from Settings.
     +'<div class="fx-sub" style="border-top:1px solid var(--bdr);margin-bottom:8px">Keyboard</div>'
     +'<div class="btn-row" style="margin:0 0 16px"><button class="btn bgh" data-about="shortcuts" onclick="document.getElementById(\'cs-modal-ov\').remove();chromasmithShowShortcuts()">Customise keyboard shortcuts…</button></div>'

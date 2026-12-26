@@ -52,29 +52,64 @@ async function capAlbumId(){ // find-or-create the "Chromasmith" album; identifi
   return(_capAlbum=id);
 }
 function capAndroid(){return capNative()&&window.Capacitor.getPlatform&&window.Capacitor.getPlatform()==='android';}
-// Sideloaded Android builds don't auto-update: the release CI attaches an empty "build-<BUILD>.txt"
-// asset, so a differing name on the latest GitHub release means a newer APK exists.
-async function capUpdateCheck(){
-  if(!capAndroid())return;
-  try{
-    const r=await fetch('https://api.github.com/repos/TareqAmeer/Chroma-App/releases/latest',{mode:'cors'});
-    if(!r.ok)return;
-    const j=await r.json(),a=(j.assets||[]).find(x=>/^build-.+\.txt$/.test(x.name));
-    if(!a||a.name==='build-'+BUILD+'.txt')return;
-    const apk=(j.assets||[]).find(x=>/\.apk$/.test(x.name));
-    const b=document.createElement('div');
-    b.style.cssText='position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9999;background:var(--sur);color:var(--tx,#eee);border-radius:12px;padding:12px 14px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 24px rgba(0,0,0,.4);font-size:14px';
-    b.innerHTML='<span style="flex:1">New version '+(j.tag_name||'')+' available</span><a style="color:inherit;font-weight:600" target="_blank" rel="noopener">Download</a><button style="background:none;border:0;color:inherit;font-size:18px" aria-label="Dismiss">×</button>';
-    b.querySelector('a').href=apk?apk.browser_download_url:j.html_url;
-    b.querySelector('button').onclick=()=>{clearInterval(lift);b.remove();};
-    document.body.appendChild(b);
-    // Sit above the Studio bottom nav (Looks/Tools/Crop/Export) instead of covering it: a fixed bottom banner
-    // swallowed taps on Export and its Download link opened the browser. The nav comes and goes with the view.
-    const place=()=>{const n=document.getElementById('fx-mobile-nav'),r=n&&n.getBoundingClientRect();
-      const h=r&&r.height>0&&getComputedStyle(n).display!=='none'?Math.max(0,innerHeight-r.top):0;
-      b.style.bottom=h?(h+12)+'px':'calc(12px + env(safe-area-inset-bottom))';};
-    const lift=setInterval(place,500);place();
-  }catch(e){}
+// Update notices for the installed apps (Android, iOS, macOS, Windows). Nothing is sent until the user says yes: the
+// first launch after the welcome asks once, and "Check for updates" stays in Settings (phones) and About (desktop).
+// Yes = at most one request a day to GitHub's public release list; no photo, edit or identifier is sent.
+// The website updates itself, and a Microsoft Store install is updated by the Store, so neither ever asks.
+const CS_RELEASES='https://github.com/TareqAmeer/Chroma-App/releases';
+function csVersionNewer(a,b){ // is version a newer than b? "v1.2.12" > "1.2.11"; anything unreadable counts as not newer
+  const p=v=>/^v?\d+(\.\d+)*$/.test(String(v||''))?String(v).replace(/^v/,'').split('.').map(Number):null,x=p(a),y=p(b);
+  if(!x||!y)return false;
+  for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0;}
+  return false;
+}
+function csUpdatesApply(){return (!!window.__TAURI__||capNative())&&!(window.CS_PLATFORM&&window.CS_PLATFORM.storeInstall);}
+function csUpdatesOn(){try{return localStorage.getItem('cs-update-check')==='on';}catch(e){return false;}}
+function csUpdatesSet(on){try{localStorage.setItem('cs-update-check',on?'on':'off');}catch(e){}}
+async function csUpdateFetch(){ // newest release as {tag,url}; throws when it cannot be reached
+  const r=await fetch('https://api.github.com/repos/TareqAmeer/Chroma-App/releases/latest',{mode:'cors',credentials:'omit'});
+  if(!r.ok)throw new Error('GitHub answered '+r.status);
+  const j=await r.json(),found={tag:j.tag_name,url:CS_RELEASES+'/latest'};
+  try{localStorage.setItem('cs-update-found',JSON.stringify({...found,at:Date.now()}));}catch(e){}
+  return found;
+}
+function csUpdateBar(text,actions,onClose){
+  document.getElementById('cs-update')?.remove();
+  const d=document.createElement('div');d.id='cs-update';d.setAttribute('role','status');
+  const t=document.createElement('span');t.textContent=text;d.appendChild(t);
+  const add=(label,cls,fn)=>{const b=document.createElement('button');b.type='button';b.className='btn '+cls;b.textContent=label;b.onclick=()=>{d.remove();fn&&fn();};d.appendChild(b);return b;};
+  actions.forEach(([label,cls,fn])=>add(label,cls,fn));
+  if(onClose)add('×','bgh',onClose).setAttribute('aria-label','Dismiss');
+  document.body.appendChild(d);
+}
+function csOpenRelease(url){
+  if(window.__TAURI__)window.__TAURI__.core.invoke('open_url_native',{url}).catch(e=>toast('Could not open the browser: '+e));
+  else window.open(url,'_blank','noopener');
+}
+function csUpdateOffer(f){
+  csUpdateBar('Chromasmith '+f.tag.replace(/^v/,'')+' is available.',[['Download','bsec',()=>csOpenRelease(f.url)]],
+    ()=>{try{localStorage.setItem('cs-update-skip',f.tag);}catch(e){}});
+}
+async function csUpdateLaunch(){
+  if(!csUpdatesApply())return;
+  let choice=null,seen=null,f=null,skip=null;
+  try{choice=localStorage.getItem('cs-update-check');seen=localStorage.getItem('chromasmith-tour-seen-v1');skip=localStorage.getItem('cs-update-skip');f=JSON.parse(localStorage.getItem('cs-update-found')||'null');}catch(e){}
+  if(choice===null){
+    // Not during the welcome, and never on top of an open dialog: the next launch asks instead.
+    if(seen&&!document.getElementById('cs-modal-ov'))csUpdateBar('Check for new versions? This contacts GitHub once a day. Your photos stay on this device.',
+      [['Check','bsec',()=>{csUpdatesSet(true);csUpdateLaunch();}],['No thanks','bgh',()=>csUpdatesSet(false)]]);
+    return;
+  }
+  if(choice!=='on')return;
+  if(!f||!(Date.now()-f.at<864e5&&Date.now()>=f.at)){try{f=await csUpdateFetch();}catch(e){return;}} // offline: try next launch
+  if(csVersionNewer(f.tag,APP_VERSION)&&f.tag!==skip)csUpdateOffer(f);
+}
+async function csUpdateNow(){ // "Check now": an explicit request, so it works with the daily check off and says the result
+  try{const f=await csUpdateFetch();if(csVersionNewer(f.tag,APP_VERSION))csUpdateOffer(f);else toast('You have the latest version ('+APP_VERSION+')',true);}
+  catch(e){toast('Could not check for updates. Are you online?');}
+}
+function csUpdateSettingHtml(){
+  return csUpdatesApply()?'<label style="display:flex;gap:8px;align-items:center"><input data-updates type="checkbox" onchange="csUpdatesSet(this.checked)"'+(csUpdatesOn()?' checked':'')+'>Check for updates daily (contacts GitHub)</label>':'';
 }
 // Android only: keep the system-bar strips the same colour as the page under them. mobile-editor.js picks light/dark bar
 // glyphs from the page background (right for iOS, where the bar is transparent over the page); on Android the strip is the
@@ -90,7 +125,7 @@ if(capAndroid()){
     bp.setColor({color:'#'+m.slice(0,3).map(v=>('0'+Math.round(+v).toString(16)).slice(-2)).join('')});}catch(e){}};
   let t=0;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(sync,300);}).observe(document.documentElement,{attributes:true,subtree:true,attributeFilter:['class','style']});
   setTimeout(sync,500);setTimeout(sync,2500);}
-setTimeout(capUpdateCheck,4000);
+setTimeout(csUpdateLaunch,4000);
 // Gallery (mobile/mobile-library.js): the phone shells and every browser, where it also keeps opened photos through a
 // refresh. Not the desktop app or its ?libtest=1 test page (those have the desktop Library). ?mlib=1 runs the phone-app
 // flow in a browser; ?mlib=0 switches the gallery off.

@@ -1,0 +1,85 @@
+// ── Look-aware Auto ─────────────────────────────────────────────────────────────
+// The look (LUT) runs BEFORE the Tone sliders and the print profile after them, but the model above
+// is fitted on photos without either. So Auto first decides what the photo needs on its own, renders
+// that as the reference, then re-fits exposure/highlights/vibrance so the photo WITH its look and print
+// lands at the same brightness. The look keeps its own contrast, black point and colour cast.
+// autoToneRender mirrors basicAdjust() in the lut shader for the sliders Auto sets.
+function autoToneRender(d,P){
+  const cl=v=>v<0?0:v>1?1:v,l2s=c=>c<=0.0031308?c*12.92:1.055*Math.pow(c,1/2.4)-0.055;
+  const S=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;S[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  const G=Math.pow(2,(P.exp||0)/20),T=(P.temp||0)/100,I=(P.tint||0)/100,K=1+(P.con||0)/200;
+  const gr=G*(1+0.22*T)*(1+0.05*I),gg=G*(1-0.14*I),gb=G*(1-0.22*T)*(1+0.05*I);
+  const R=new Float32Array(256),Gn=new Float32Array(256),B=new Float32Array(256),con=v=>cl((v-0.5)*K+0.5);
+  for(let i=0;i<256;i++){R[i]=con(cl(l2s(S[i]*gr)));Gn[i]=con(cl(l2s(S[i]*gg)));B[i]=con(cl(l2s(S[i]*gb)));}
+  const gm=(v,m,s)=>Math.exp(-(v-m)*(v-m)/(2*s*s)),Z=new Float32Array(1025);
+  for(let i=0;i<=1024;i++){const v=i/1024;Z[i]=(P.sh||0)/100*0.30*gm(v,.25,.20)+(P.hi||0)/100*0.30*gm(v,.80,.16)+(P.wh||0)/100*0.18*gm(v,.92,.10)+(P.bl||0)/100*0.22*gm(v,.10,.12);}
+  const o=new Uint8ClampedArray(d.length),vib=(P.vib||0)/100;
+  for(let i=0;i<d.length;i+=4){
+    let r=R[d[i]],g=Gn[d[i+1]],b=B[d[i+2]];
+    const t=Z[Math.round((0.2126*r+0.7152*g+0.0722*b)*1024)];r=cl(r+t);g=cl(g+t);b=cl(b+t);
+    const l=0.2126*r+0.7152*g+0.0722*b,mx=Math.max(r,g,b),mn=Math.min(r,g,b),k=1+vib*(1-(mx>0?(mx-mn)/mx:0));
+    o[i]=(l+(r-l)*k)*255;o[i+1]=(l+(g-l)*k)*255;o[i+2]=(l+(b-l)*k)*255;o[i+3]=255;
+  }
+  return o;
+}
+// key = mean of the quartiles (robust to a bright sky or a dark void), top = p95, clip = share at 250+, chroma = mean max-min; 0-255.
+function autoToneStats(d,inside){
+  const H=new Uint32Array(256);let n=0,ch=0;
+  for(let i=0,p=0;i<d.length;i+=4,p++){if(inside&&!inside(p))continue;const r=d[i],g=d[i+1],b=d[i+2];H[Math.round(0.2126*r+0.7152*g+0.0722*b)]++;ch+=Math.max(r,g,b)-Math.min(r,g,b);n++;}
+  const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i;}return 255;};
+  return{n,key:(q(.25)+q(.5)+q(.75))/3,med:q(.5),p75:q(.75),top:q(.95),clip:n?H.subarray(250).reduce((a,b)=>a+b,0)/n:0,chroma:n?ch/n:0};
+}
+// px = the photo, graded = the photo through its look, print = optional function for the print profile.
+function autoFitLook(px,graded,P,print){
+  const ref=autoToneStats(autoToneRender(px,P)),Q={...P},show=q=>{const o=autoToneRender(graded,q);return autoToneStats(print?print(o):o);};
+  let lo=P.exp-20,hi=P.exp+20;                         // at most one stop either way
+  for(let i=0;i<7;i++){const m=(lo+hi)/2;if(show({...Q,exp:m}).key<ref.key)lo=m;else hi=m;}
+  Q.exp=Math.round(Math.max(-60,Math.min(60,P.exp+0.75*((lo+hi)/2-P.exp)))); // 0.75: keep some of the look's own density
+  // Extra exposure must not cost highlights: hold the top end near the brighter of the reference and the old result.
+  const old=show(P),h0=Q.hi,over=m=>{const s=show(Q);return s.top>Math.max(ref.top,old.top)+m||s.clip>Math.max(ref.clip,old.clip)+0.01;};
+  while(Q.hi>Math.max(-100,h0-40)&&over(4))Q.hi=Math.max(-100,Q.hi-5);
+  while(Q.exp>P.exp&&over(12))Q.exp--;       // Highlights alone was not enough: give exposure back
+  // A saturated look needs less added vibrance. Never below zero: that would fight the look itself.
+  while(Q.vib>0&&show(Q).chroma>ref.chroma)Q.vib=Math.max(0,Q.vib-2);
+  return Q;
+}
+// Backlit faces (after CAPE, Kaufman/Lischinski/Werman 2012): when a face is darker than the scene around it, move its 75th
+// percentile halfway to 120/255, mostly with Shadows. A face that is not in shade is left alone, whatever its skin tone.
+// boxes: [{x0,y0,x1,y1}] as 0..1 fractions of the photo.
+function autoLiftFaces(graded,w,h,P,boxes,print){
+  if(!boxes||!boxes.length)return P;
+  const inFace=p=>{const x=(p%w+0.5)/w,y=(((p/w)|0)+0.5)/h;return boxes.some(b=>{const mx=(b.x1-b.x0)*0.15,my=(b.y1-b.y0)*0.15;return x>b.x0+mx&&x<b.x1-mx&&y>b.y0+my&&y<b.y1-my;});};
+  const draw=q=>{const o=autoToneRender(graded,q);return print?print(o):o;},face=q=>autoToneStats(draw(q),inFace);
+  const f0=face(P);if(!f0.n)return P;
+  const rest=autoToneStats(draw(P),p=>!inFace(p));
+  if(f0.p75>=120||f0.p75>=rest.med)return P;
+  const goal=f0.p75+(120-f0.p75)/2;let Q=P;
+  for(let t=1;t<=8&&face(Q).p75<goal;t++)Q={...P,exp:Math.min(60,P.exp+t),sh:Math.min(100,P.sh+5*t),hi:Math.max(-100,P.hi-2*t)};
+  return Q;
+}
+// Faces in a working image, as 0..1 boxes. Desktop only (SCRFD); elsewhere, or on any failure, none.
+async function autoFaceBoxes(src){
+  if(!window.__TAURI__)return[];
+  try{
+    const W=src.naturalWidth||src.width,H=src.naturalHeight||src.height,k=Math.min(1,1280/Math.max(W,H)),w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k));
+    const d=resizePx(src,w,h),rgb=new Uint8Array(w*h*3);for(let i=0,j=0;i<d.length;i+=4){rgb[j++]=d[i];rgb[j++]=d[i+1];rgb[j++]=d[i+2];}
+    return((await _samFramedInvoke('scrfd_detect',{width:w,height:h},rgb))||[]).map(f=>({x0:f.x0/w,y0:f.y0/h,x1:f.x1/w,y1:f.y1/h}));
+  }catch(e){log('Auto-enhance: face detection unavailable, using the whole photo','warn');return[];}
+}
+// The current look and print profile as pixel functions (null when off).
+function autoLookFns(){
+  const lut=fxState.lut,mix=fxState.lutMix!=null?fxState.lutMix:1;
+  let print=null;if(fxState.print){const pl=lutFromBytes(b64ToBytes(PRINT_PRESETS[fxState.print]));print=d=>applyLUTtoPx(d,pl);}
+  const look=lut&&mix>0?d=>{const o=applyLUTtoPx(d,lut);if(mix<1)for(let i=0;i<o.length;i++)o[i]=d[i]+(o[i]-d[i])*mix;return o;}:null;
+  return{look,print};
+}
+// Full Auto for a working image: slider values that suit the photo with its current look.
+async function autoEnhanceFor(src,opt={}){
+  const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
+  const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
+  const px=resizePx(src,w,h);let P=autoEnhanceParams(px);
+  const{look,print}=autoLookFns(),graded=look?look(px):px;
+  if(look||print)P=autoFitLook(px,graded,P,print);
+  if(opt.faces!==false)P=autoLiftFaces(graded,w,h,P,await autoFaceBoxes(src),print);
+  return P;
+}

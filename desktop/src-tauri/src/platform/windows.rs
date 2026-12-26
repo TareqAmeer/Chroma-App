@@ -258,6 +258,23 @@ pub fn eject(path: &Path) -> Result<(), String> {
     }
 }
 
+/// Open an http(s) URL in the default browser. Callers check the scheme. Not `cmd /c start`: cmd
+/// would treat the `&` in a query string as a command separator.
+pub fn open_url(url: &str) -> Result<(), String> {
+    std::process::Command::new("rundll32")
+        .args(["url.dll,FileProtocolHandler", url])
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("couldn't open the system browser: {e}"))
+}
+
+/// Microsoft Store (MSIX) packages always run from the protected `WindowsApps` folder.
+pub fn is_store_install() -> bool {
+    std::env::current_exe().is_ok_and(|p| {
+        p.components().any(|c| c.as_os_str().eq_ignore_ascii_case("WindowsApps"))
+    })
+}
+
 /// Reveals a file in Explorer, selected — the Win32 analogue of `open -R`.
 pub fn reveal_in_file_manager(path: &str) -> Result<(), String> {
     std::process::Command::new("explorer")

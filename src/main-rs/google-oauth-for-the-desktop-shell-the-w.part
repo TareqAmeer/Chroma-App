@@ -40,10 +40,7 @@ async fn oauth_loopback_flow(auth_url_template: String) -> Result<OAuthResult, S
     let auth_url = auth_url_template
         .replace("{PORT}", &port.to_string())
         .replace("%7BPORT%7D", &port.to_string());
-    std::process::Command::new("open")
-        .arg(&auth_url)
-        .spawn()
-        .map_err(|e| format!("couldn't open the system browser: {e}"))?;
+    platform::open_url(&auth_url)?;
 
     // Watchdog: Google only ever calls the redirect if the user finishes sign-in. If they
     // close the tab instead, accept() below would block forever — after 3 minutes, connect to

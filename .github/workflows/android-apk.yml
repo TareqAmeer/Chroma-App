@@ -49,19 +49,39 @@ jobs:
           ./build-ios.sh
           npx cap sync android
 
-      # Keep ONE debug signing key across runs so new APKs install over old ones (Android refuses
-      # an update signed by a different key). Never-expiring cache key; regenerated only if evicted.
-      - uses: actions/cache@v4
-        with:
-          path: ~/.android/debug.keystore
-          key: chromasmith-android-debug-keystore
+      # Android refuses an update signed by a different key, so every build must use the same one. It lives in
+      # the ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD repo secrets (docs/android-shell.md, "Signing
+      # key"). Up to v1.2.11 each build got its own throwaway key, so no release could install over another.
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            printf %s "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/chromasmith.p12"
+            keytool -list -keystore "$RUNNER_TEMP/chromasmith.p12" -storepass "$KEYSTORE_PASSWORD" -alias chromasmith
+            echo "CHROMASMITH_KEYSTORE=$RUNNER_TEMP/chromasmith.p12" >> "$GITHUB_ENV"
+          elif [ "${GITHUB_REF#refs/tags/v}" != "$GITHUB_REF" ]; then
+            echo "::error::A release needs the permanent signing key. Run tools/scripts/android-signing-setup.sh once."; exit 1
+          else
+            echo "::warning::No permanent signing key: this APK will not install over another build."
+          fi
 
       - name: Build APK
+        env:
+          CHROMASMITH_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk Chromasmith.apk
+
+      - name: Check the APK carries the permanent key
+        if: env.CHROMASMITH_KEYSTORE != ''
+        run: |
+          signer=$("$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs android/Chromasmith.apk)
+          echo "$signer"
+          grep -qi 6fdeaa01be9f4076d576223f98696ca0200586aec730d3e08a5ce7b365d95459 <<< "$signer" || { echo "::error::Signed with the wrong key: this APK would not update installed apps."; exit 1; }
 
       - uses: actions/upload-artifact@v4
         with:
@@ -69,7 +89,8 @@ jobs:
           path: android/Chromasmith.apk
           retention-days: 30
 
-      # The in-app update check compares this asset's name with the running BUILD.
+      # Installs up to v1.2.11 compare this asset's name with their own BUILD to notice a new release. Newer
+      # apps compare the release's version number instead (csUpdateLaunch).
       - name: Stamp build marker
         if: startsWith(github.ref, 'refs/tags/v')
         run: |

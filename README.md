@@ -245,7 +245,7 @@ No. Everything runs on your device, in the browser or the desktop app. Your phot
 The web app has the full editor: looks, film effects, colour tools, masks and export. The desktop app adds the photo library, card import, on-device search, face tagging and the desktop-only tools such as HDR and focus stacking.
 
 **Does it work offline?**  
-Yes. After the first load the web app keeps working without a connection, and the desktop app never needs one.
+Yes. After the first load the web app keeps working without a connection, and the desktop app never needs one. The installed apps ask before checking GitHub for new versions, and you can leave that off.
 
 **Which RAW files can it open?**  
 Camera RAW files from any camera are decoded locally on your device. JPEG, PNG and TIFF open everywhere.
@@ -280,6 +280,10 @@ The whole editor is one HTML file with plain JavaScript and no framework or buil
 
 No account, no telemetry, no uploads, no backend. Photos are read, processed and written on the
 device you are using. The web build works with the network disconnected after its first load.
+
+The installed apps ask once whether to check for new versions. If you say yes, they contact GitHub at most once a
+day to read the latest release number. If you say no, they make no update requests. Google Photos and Lightroom only
+connect when you sign in to them.
 
 ---
 

@@ -27,7 +27,7 @@ the native plugins and the system UI only exist here.
 | AC-12 | Force-stop + relaunch keeps the imported photo in the gallery (IndexedDB persistence). | CDP |
 | AC-13 | The Back button in the Studio does not exit the app. | `keyevent 4`, `dumpsys` |
 | AC-14 | Sharing an image to Chromasmith from another app (`ACTION_SEND`) imports it. Uses a MediaStore `content://` URI with a read grant, as a real share sheet does (`file://` is blocked by scoped storage). | `am start -a SEND` |
-| AC-16 | The "new version available" banner (`capUpdateCheck`) must not cover or intercept taps on the Studio bottom nav (Looks / Tools / Crop / Export). | `elementFromPoint` at the Export button |
+| AC-16 | The "new version available" banner (`csUpdateLaunch`) must not cover or intercept taps on the Studio bottom nav (Looks / Tools / Crop / Export). | `elementFromPoint` at the Export button |
 | AC-15 | No uncaught JS errors / unhandled rejections (logcat `Capacitor/Console` level E) during the whole run. | logcat |
 
 Informational (recorded, never gated): time to gallery, time to first Studio render, WebView version,

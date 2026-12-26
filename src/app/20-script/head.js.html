@@ -1,13 +1,19 @@
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1226K';
+const BUILD='1.1226N';
+// Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
+const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
   {date:'2026-12-25',items:[
+    'The installed apps can tell you when a new version is out. The check is off until you say yes.',
+    'The Mac app starts faster and scrolls large libraries more smoothly.',
+    'Phones: every tool in the toolbar opens at the Simple level.',
+    'Browsers keep your opened photos and edits through a refresh.',
     'iPhone: an edited RAW photo or Live Photo can be saved back onto the original in Apple Photos. Live Photos keep their motion, with the edit applied to it, and Revert in Photos brings the original back.',
     'Auto-enhance now takes your look into account, and an Auto amount slider lets you ease it up or down.',
     'New Smart Auto adds editable masks for a shaded subject, the sky and a distracting background when they need it.'

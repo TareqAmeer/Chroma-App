@@ -10,11 +10,12 @@ on:
       - 'vendor/fflate/**'
       - 'test/mobile_ux.mjs'
       - 'test/mobile_edge_cases.mjs'
+      - 'test/update_notice.mjs'
       - 'test/mobile_photos_saveback.mjs'
       - 'package*.json'
       - '.github/workflows/mobile-ux.yml'
   pull_request:
-    paths: ['mobile/**', 'chromasmith-22.html', 'test/mobile_ux.mjs', 'test/mobile_edge_cases.mjs', 'test/mobile_photos_saveback.mjs', 'package*.json']
+    paths: ['mobile/**', 'chromasmith-22.html', 'test/mobile_ux.mjs', 'test/mobile_edge_cases.mjs', 'test/update_notice.mjs', 'test/mobile_photos_saveback.mjs', 'package*.json']
 permissions:
   contents: read
 # macOS runners are scarce: a newer push to a pull request replaces its older run. Runs on main all finish.
@@ -44,6 +45,9 @@ jobs:
       - name: Mobile edge cases (Chromium + WebKit)
         if: ${{ !cancelled() && steps.ux.outcome != 'skipped' }}
         run: node test/mobile_edge_cases.mjs --all
+      - name: Update notice in the installed apps
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
+        run: npm run update:test
       - uses: actions/upload-artifact@v4
         if: always()
         with:
