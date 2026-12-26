@@ -94,9 +94,9 @@ async function autoSmart(){
     if(curItem()!==item)return;
     const P=await autoEnhanceFor(src,{faces:!R.subj}); // a subject mask does the lifting better than a global change
     if(curItem()!==item)return;
-    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),px=resizePx(src,w,h);
+    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),own=resizePx(src,w,h),px=autoLocalTone(own,w,h,P);
     const{look,print}=autoLookFns(),graded=look?look(px):px,drawn=autoToneRender(graded,P),o=print?print(drawn):drawn;
-    const at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,plan=autoSmartPlan(o,at(R.subj),at(R.sky),autoBlownFn(px,graded,P));
+    const at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,plan=autoSmartPlan(o,at(R.subj),at(R.sky),autoBlownFn(own,graded,P));
     // Keep the user's own masks; replace only what an earlier Smart Auto left behind.
     const keep=fxState.masks.filter(m=>!m.smartAuto),add=[];
     if(plan.subject)add.push(_autoMask(item,'Auto '+(R.subj.label||'Subject'),R.subj,plan.subject,{aiSelectionMode:'matte'}));
@@ -122,7 +122,7 @@ function _autoSetMasks(list,sel){
   const tg=document.getElementById('tg-local');if(list.length&&tg&&!tg.classList.contains('on'))toggleFX('local');
   mskRebuild();fxUpdate();
 }
-const _AE_KEYS=['exp','bl','wh','temp','tint','hi','sh','con','vib']; // same order as _AE_IDS
+const _AE_KEYS=['exp','bl','wh','temp','tint','hi','sh','con','vib','drc-sh','drc-hl']; // same order as _AE_IDS
 const _aeVal=id=>+document.getElementById(id)?.value;
 function _autoToneHolds(){return!!_autoEnh&&_autoEnh.item===curItem()&&_AE_IDS.every((id,i)=>_aeVal(id)===_autoEnh.set[i]);}
 function _autoIsOn(){return _autoToneHolds()&&!_autoEnh.masks;}
@@ -166,6 +166,6 @@ async function autoEnhance(){
     const P=await autoEnhanceFor(src);
     if(curItem()!==item)return; // photo switched while faces were being found
     _autoApply(P);
-    log(`Auto-enhance: exp ${P.exp}, highlights ${P.hi}, shadows ${P.sh}, contrast ${P.con}, blacks ${P.bl}, whites ${P.wh}, vibrance ${P.vib}, temp ${P.temp}, tint ${P.tint}`,'ok');
+    log(`Auto-enhance: exp ${P.exp}, highlights ${P.hi}, shadows ${P.sh}, area shadows ${P['drc-sh']}, area highlights ${P['drc-hl']}, contrast ${P.con}, blacks ${P.bl}, whites ${P.wh}, vibrance ${P.vib}, temp ${P.temp}, tint ${P.tint}`,'ok');
   }finally{autoEnhance._busy=false;}
 }

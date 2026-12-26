@@ -29,24 +29,42 @@ function autoToneStats(d,inside){
   const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i;}return 255;};
   return{n,key:(q(.25)+q(.5)+q(.75))/3,med:q(.5),p75:q(.75),top:q(.95),clip:n?H.subarray(250).reduce((a,b)=>a+b,0)/n:0,chroma:n?ch/n:0};
 }
+// Auto's Shadows/Highlights: the area-based pair (CHR-289, sliders drc-sh/drc-hl), as the lut shader applies it. It moves
+// whole areas and keeps the texture inside them. Runs on the photo before the look. Returns px itself when both are 0.
+function autoLocalTone(px,w,h,P,map){
+  const s=(P['drc-sh']||0)/100,k=(P['drc-hl']||0)/100;if(!s&&!k)return px;
+  const M=map||drcBuildMap(px,w,h).data,L=new Float32Array(256),o=new Uint8ClampedArray(px.length);
+  for(let i=0;i<256;i++){const c=i/255;L[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  const enc=c=>c<=0.0031308?c*12.92:1.055*Math.pow(Math.min(1,c),1/2.4)-0.055;
+  for(let i=0,p=0;i<px.length;i+=4,p++){
+    const d=M[p],g=Math.exp(Math.max(-1.3862944,Math.min(1.3862944,-(d<0?s:k)*d)));
+    for(let c=0;c<3;c++)o[i+c]=enc(L[px[i+c]]*g)*255;o[i+3]=255;
+  }
+  return o;
+}
 // The model learned Lightroom's slider numbers: Highlights near -50 and Shadows near +35 on almost every photo. Lightroom
-// applies those per region, so clouds and skin keep their texture. Ours are one tone curve for the whole photo, and the same
-// numbers squash everything between them: grey clouds, shiny skin. So only the model's brightness is used, and the photo
-// gets there with exposure and a wider tonal range. Shadows and Highlights stay small, white balance is not touched.
-function autoKeepContrast(px,P){
-  const cl=(v,hi)=>Math.round(Math.max(0,Math.min(hi,v))),show=q=>autoToneRender(px,q),S=q=>autoToneStats(show(q));
-  const own=autoToneStats(px),want=own.key+0.6*(S(P).key-own.key);
-  const Q={exp:0,bl:0,wh:0,temp:0,tint:0,hi:0,sh:0,con:0,vib:cl(P.vib*0.35,10)};
+// applies those per area (local Laplacian filters), so clouds and skin keep their texture. The Shadows/Highlights in Light are
+// one tone curve for the whole photo, and the same numbers there squash everything between them: grey clouds, shiny skin.
+// So the model's Shadows/Highlights drive the area-based pair, exposure closes half of the brightness gap that is left to the
+// model's result, then black point, white point and contrast are set from the histogram. White balance is not touched.
+// local=false (video, which has no per-frame area map): small Shadows/Highlights on the tone curve instead.
+function autoKeepContrast(px,w,h,P,local=true){
+  const cl=(v,hi)=>Math.round(Math.max(0,Math.min(hi,v))),own=autoToneStats(px);
+  const want=own.key+(local?0.5:0.6)*(autoToneStats(autoToneRender(px,P)).key-own.key);
+  const Q={exp:0,bl:0,wh:0,temp:0,tint:0,hi:0,sh:0,con:0,vib:cl(P.vib*0.35,10),'drc-sh':local?cl(P.sh*1.1,50):0,'drc-hl':local?cl(P.hi*-0.3,20):0};
+  const base=autoLocalTone(px,w,h,Q),show=q=>autoToneRender(base,q),S=q=>autoToneStats(show(q));
   let lo=-20,hi=24;for(let i=0;i<7;i++){const m=(lo+hi)/2;if(S({...Q,exp:m}).key<want)lo=m;else hi=m;}
   Q.exp=Math.round((lo+hi)/2);if(Math.abs(Q.exp)<2)Q.exp=0;
   while(Q.exp>0&&S(Q).clip>own.clip+0.008)Q.exp--;
   const H=new Uint32Array(256),o=show(Q),n=o.length>>2;for(let i=0;i<o.length;i+=4)H[Math.round(0.2126*o[i]+0.7152*o[i+1]+0.0722*o[i+2])]++;
   const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i;}return 255;},top=q(.95);
-  Q.bl=0-cl((q(.01)-10)*0.6,12);
-  Q.wh=cl((238-q(.99))*0.5,20);
   Q.con=cl(4+(170-(top-q(.05)))*0.2,20);
-  Q.sh=cl((H.subarray(0,32).reduce((a,b)=>a+b,0)/n-0.12)*80,26); // only when a real part of the photo is near black
-  Q.hi=0-cl((top-225)*0.4,10);
+  if(local){Q.bl=0-cl((q(.01)-8)*0.8,16);Q.wh=cl((240-q(.99))*0.6,24);}
+  else{
+    Q.bl=0-cl((q(.01)-10)*0.6,12);Q.wh=cl((238-q(.99))*0.5,20);
+    Q.sh=cl((H.subarray(0,32).reduce((a,b)=>a+b,0)/n-0.12)*80,26); // only when a real part of the photo is near black
+    Q.hi=0-cl((top-225)*0.4,10);
+  }
   return Q;
 }
 // px = the photo, graded = the photo through its look, print = optional function for the print profile.
@@ -64,7 +82,7 @@ function autoFitLook(px,graded,P,print){
   return Q;
 }
 // Backlit faces (after CAPE, Kaufman/Lischinski/Werman 2012): when a face is darker than the scene around it, move its 75th
-// percentile halfway to 120/255, mostly with Shadows. A face that is not in shade is left alone, whatever its skin tone.
+// percentile halfway to 120/255, with Exposure and Shadows. A face that is not in shade is left alone, whatever its skin tone.
 // boxes: [{x0,y0,x1,y1}] as 0..1 fractions of the photo.
 function autoLiftFaces(graded,w,h,P,boxes,print){
   if(!boxes||!boxes.length)return P;
@@ -97,7 +115,8 @@ function autoLookFns(){
 async function autoEnhanceFor(src,opt={}){
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
   const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
-  const px=resizePx(src,w,h);let P=autoKeepContrast(px,autoEnhanceParams(px));
+  const own=resizePx(src,w,h),it=curItem();let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'));
+  const px=autoLocalTone(own,w,h,P); // everything below sees the photo as the look will
   const{look,print}=autoLookFns(),graded=look?look(px):px;
   if(look||print)P=autoFitLook(px,graded,P,print);
   if(opt.faces!==false)P=autoLiftFaces(graded,w,h,P,await autoFaceBoxes(src),print);

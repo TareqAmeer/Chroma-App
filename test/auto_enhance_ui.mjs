@@ -85,10 +85,11 @@ try {
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h);
     const d = c.getContext('2d').getImageData(0, 0, w, h).data, p = getFXParams({ ...domAdjustVals(), ...P });
     p.adjust.enabled = true; p.masks = []; for (const k of ['grain', 'halation', 'bloom', 'artifacts']) p[k].enabled = false; p.vignette = 0;
-    const o = await processToCanvas(p, c, w, h, () => {}), g = o.getContext('2d').getImageData(0, 0, w, h).data, e = autoToneRender(d, P);
+    const o = await processToCanvas(p, c, w, h, () => {}), g = o.getContext('2d').getImageData(0, 0, w, h).data, e = autoToneRender(autoLocalTone(d, w, h, P), P);
     let s = 0; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s += Math.abs(g[i + k] - e[i + k]);
     return s / (w * h * 3);
   }, look.plain);
+  check(look.plain['drc-sh'] > 0, 'Auto lifts shadows by area', JSON.stringify(look.plain));
   check(diff < 1.5, 'Predicted tones match the real renderer', diff.toFixed(2) + ' of 255');
 
   const face = await page.evaluate(async () => {

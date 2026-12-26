@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { load } from './extract.mjs';
 
 const ae = load(['autoEnhanceRules', 'autoEnhanceFeatures', 'AUTO_FEATURE_NAMES', 'AUTO_MODEL', 'autoEnhanceParams',
-  'autoToneRender', 'autoToneStats', 'autoKeepContrast', 'autoFitLook', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array });
+  'autoToneRender', 'autoToneStats', 'autoLocalTone', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcBuildMap', 'autoKeepContrast', 'autoFitLook', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array, Float32Array });
 const W = 100, H = 80, N = W * H;
 const img = f => { const d = new Uint8ClampedArray(N * 4); for (let i = 0; i < N; i++) d.set([...f(i % W, (i / W) | 0), 255], i * 4); return d; };
 const map = (d, f) => { const o = Uint8ClampedArray.from(d); for (let i = 0; i < d.length; i += 4) [o[i], o[i + 1], o[i + 2]] = f(d[i], d[i + 1], d[i + 2]); return o; };
@@ -25,11 +25,25 @@ test('Auto never flattens a photo: neighbouring tones stay as far apart as they 
   };
   const detail = d => { let t = 0; for (let i = 0; i < d.length - 4; i += 4) if ((i / 4) % W < W - 1) t += Math.abs(d[i + 1] - d[i + 5]); return t; };
   for (const [name, d] of Object.entries(scenes)) {
-    const model = ae.autoEnhanceParams(d), Q = ae.autoKeepContrast(d, model), own = detail(d);
-    assert.ok(detail(ae.autoToneRender(d, Q)) >= own * 0.98, `${name}: ${JSON.stringify(Q)}`);
-    if (name === 'clouds') assert.ok(detail(ae.autoToneRender(d, { ...model, hi: -40, sh: 36, wh: 17, bl: -8 })) < own * 0.9, 'the check sees the flattening it is for');
+    const model = ae.autoEnhanceParams(d), own = detail(d);
+    for (const local of [true, false]) {
+    const Q = ae.autoKeepContrast(d, W, H, model, local), out = ae.autoToneRender(ae.autoLocalTone(d, W, H, Q), Q);
+    assert.ok(detail(out) >= own * 0.98, `${name} ${local}: ${JSON.stringify(Q)}`);
     assert.equal(Q.temp, 0); assert.equal(Q.tint, 0);
+    if (!local) assert.ok(!Q['drc-sh'] && !Q['drc-hl'], 'video has no area map');
+    }
+    if (name === 'clouds') assert.ok(detail(ae.autoToneRender(d, { ...model, hi: -40, sh: 36, wh: 17, bl: -8 })) < own * 0.9, 'the check sees the flattening it is for');
   }
+});
+
+// The map follows strong shapes, so contrast inside a dark area may drop slightly, but not by more than 15%.
+test('Auto lifts a dark area without greying the fine texture inside it', () => {
+  const d = img((x, y) => { const v = y < 40 ? 200 : 40 + 5 * Math.sin(x / 3); return [v, v, v]; });
+  const lit = ae.autoLocalTone(d, W, H, { 'drc-sh': 40, 'drc-hl': 0 });
+  const row = (p, y) => { const v = []; for (let x = 0; x < W; x++) v.push(p[(y * W + x) * 4]); return [v.reduce((a, b) => a + b) / W, Math.max(...v) - Math.min(...v)]; };
+  const [m0, r0] = row(d, 65), [m1, r1] = row(lit, 65);
+  assert.ok(m1 > m0 + 8, `lifted ${m0} -> ${m1}`); assert.ok(r1 >= r0 * 0.85, `texture ${r0} -> ${r1}`);
+  assert.equal(ae.autoLocalTone(d, W, H, zero), d, 'off means untouched');
 });
 
 test('a neutral look keeps the plain Auto exposure, highlights and vibrance', () => {

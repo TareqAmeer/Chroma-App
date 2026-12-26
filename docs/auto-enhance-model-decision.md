@@ -44,11 +44,21 @@ Sky-heavy photos needed no special case: exposure was already within 0.2 stops o
 Tareq's verdict on the first version was "terrible": grey clouds, shiny faces. The model reproduces Lightroom's slider
 numbers (Highlights about -50 and Shadows about +35 on nearly every photo), but Lightroom's result keeps local contrast while
 our Highlights and Shadows are one global tone curve. On 105 of the training photos the old Auto left a median 0.90x of the
-fine contrast (0.78x at the 10th percentile); it is now 1.11x (1.01x). White balance shifts (up to +-40) also came from
-a grey-world rule, not from Lightroom, whose Auto leaves white balance alone. `autoKeepContrast()` now takes only the
-model's brightness and reaches it with exposure and black/white points. Smart Auto's masks use exposure, not Highlights.
+fine contrast (0.78x at the 10th percentile). White balance shifts (up to +-40) also came from
+a grey-world rule, not from Lightroom, whose Auto leaves white balance alone. `autoKeepContrast()` now sends the
+model's Shadows/Highlights to the area-based pair (CHR-289, `drc-sh`/`drc-hl`), closes half of the remaining brightness gap
+with exposure, and sets black point, white point and contrast from the histogram. Video has no per-frame area map, so it uses
+small tone-curve moves instead. Smart Auto's masks use exposure, not Highlights.
 Mean brightness against Lightroom hid all of this: judge Auto by looking at photos, and by contrast kept.
-A real fix for strong Shadows/Highlights would be a detail-preserving mask, as in darktable's tone equalizer.
+
+What Adobe publishes: Lightroom's local tone controls come from local Laplacian filters (Paris, Hasinoff, Kautz 2011;
+https://impact.ref.ac.uk/casestudies/CaseStudy.aspx?Id=29898), and Auto's slider choice is a neural network whose weights are
+not public (https://blog.adobe.com/en/publish/2017/12/12/announcing-december-update-lightroom). Best fit of each method to one
+photo with its Lightroom Auto result (mean RGB error, 4 px boxes, exposure/contrast/saturation also fitted): no local tone
+7.80, one global curve 7.70, edge-aware guided filter 7.54, local Laplacian 7.45, exposure fusion (HDR+/Mertens) 8.30. The
+guided filter was chosen: nearly the same result as local Laplacian and already in the shader. One photo only, and its
+original was rebuilt from an export, so treat small gaps as noise.
+On 85 training photos the new Auto keeps a median 1.00x of the fine contrast (0.94x at p10).
 The brightness errors quoted above were measured before this change.
 
 ## Smart Auto (2026-12-25)
