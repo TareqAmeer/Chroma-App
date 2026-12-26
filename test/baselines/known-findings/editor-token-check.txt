@@ -1,0 +1,118 @@
+[role] .bpri uses --scrim-w1 (role: scrim.white) but selector name implies "primary"
+[role] .msk-warn uses --fs-1 (role: text.size.xs) but selector name implies "warning"
+[role] .msk-warn uses --lh-base (role: text.line-height.base) but selector name implies "warning"
+[role] .msk-warn uses --sp-1 (role: space.xxs) but selector name implies "warning"
+[role] .msk-warn uses --sp-2 (role: space.xs) but selector name implies "warning"
+[role] .look-cell-err uses --op-2 (role: opacity.disabled) but selector name implies "danger"
+[role] .look-cell-err::after uses --fs-2 (role: text.size.sm) but selector name implies "danger"
+[role] .look-cell-err::after uses --mut (role: text.muted) but selector name implies "danger"
+[role] .lm.warn uses --acc (role: action.primary) but selector name implies "warning"
+[role] .bpri,#lib-overlay .lib-btn.on,#lib-overlay .lib-btn.lib-btn-export uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] .bpri,#lib-overlay .lib-btn.on,#lib-overlay .lib-btn.lib-btn-export uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] .bpri:not(:disabled):hover,#lib-overlay .lib-btn.on:hover,#lib-overlay .lib-btn.lib-btn-export:hover uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] .bpri:not(:disabled):hover,#lib-overlay .lib-btn.on:hover,#lib-overlay .lib-btn.lib-btn-export:hover uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] body.sk2 #btn-export-db,body.sk2 .fx-db-pri,body.sk2 .bpri uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] body.sk2 #btn-export-db,body.sk2 .fx-db-pri,body.sk2 .bpri uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] body.sk2 :is(#btn-export-db,.fx-db-pri,#lib-overlay .lib-btn-export) uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] body.sk2 :is(#btn-export-db,.fx-db-pri,#lib-overlay .lib-btn-export) uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] body.sk2 :is(#btn-export-db,.fx-db-pri,#lib-overlay .lib-btn-export) uses --bs-on-acc (role: button.onAccent) but selector name implies "primary"
+[role] body.sk2 :is(#btn-export-db,.fx-db-pri,#lib-overlay .lib-btn-export) :is(.fx-db-ic,svg,.fx-db-lb,.lbl) uses --bs-on-acc (role: button.onAccent) but selector name implies "primary"
+[role] body.sk2 :is(#btn-export-db,.fx-db-pri,#lib-overlay .lib-btn-export):not(:disabled):hover uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] body.sk2 :is(#btn-export-db,.fx-db-pri,#lib-overlay .lib-btn-export):not(:disabled):hover uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] body.sk2 .fx-panel .btn-row:not(.chip-tap,#adj-scope-row,.sk2x-opts,.msk-compose-row,.msk-compose-ops,.msk-createbar,#local-list,#curve-chips,#curve-mode-chips,#cv-ar-chips,#cv-bg-swatches,.crop-orient,[aria-label="Brush mode"]):has(>.btn:is(.bgh,.bsec,.fx-btn-primary)) uses --bs-gap-tight (role: button.gapTight) but selector name implies "primary"
+[role] body.sk2 :is(#fx-confirm-modal,#fx-ask-modal,dialog) :is(.btn.bgh,.btn:not(.bpri,.bsec,.bdng,.fx-btn-primary)) uses --k-color-ink (role: kinetic.color.ink) but selector name implies "primary"
+[role] body.sk2 :is(#fx-confirm-modal,#fx-ask-modal,dialog) :is(.btn.bgh,.btn:not(.bpri,.bsec,.bdng,.fx-btn-primary)) uses --bs-hit (role: button.hit) but selector name implies "primary"
+[role] body.sk2 :is(#fx-confirm-modal,#fx-ask-modal,dialog) :is(.btn.bgh,.btn:not(.bpri,.bsec,.bdng,.fx-btn-primary)):not(:disabled):hover uses --bs-shade-2 (role: button.shade2) but selector name implies "primary"
+[role] body.sk2 :is(#fx-confirm-modal,#fx-ask-modal,dialog) :is(.btn.bpri,.btn.fx-btn-primary) uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] body.sk2 :is(#fx-confirm-modal,#fx-ask-modal,dialog) :is(.btn.bpri,.btn.fx-btn-primary) uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] body.sk2 :is(#fx-confirm-modal,#fx-ask-modal,dialog) :is(.btn.bpri,.btn.fx-btn-primary) uses --bs-on-acc (role: button.onAccent) but selector name implies "primary"
+[role] body.sk2 :is(#fx-confirm-modal,#fx-ask-modal,dialog) :is(.btn.bpri,.btn.fx-btn-primary) uses --bs-hit (role: button.hit) but selector name implies "primary"
+[role] body.sk2 :is(#fx-confirm-modal,#fx-ask-modal,dialog) :is(.btn.bpri,.btn.fx-btn-primary):not(:disabled):hover uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] body.sk2 .btn.bpri:not(#btn-msk-create) uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] body.sk2 .btn.bpri:not(#btn-msk-create) uses --k-color-accent-a (role: kinetic.color.accentA) but selector name implies "primary"
+[role] body.sk2 .btn.bpri:not(#btn-msk-create) uses --bs-on-acc (role: button.onAccent) but selector name implies "primary"
+[role] body.sk2 dialog .btn.bdng:is(.bpri,#fx-confirm-ok) uses --bs-danger (role: button.danger) but selector name implies "primary"
+[role] body.sk2 dialog .btn.bdng:is(.bpri,#fx-confirm-ok) uses --bs-danger (role: button.danger) but selector name implies "primary"
+[role] body.sk2 dialog .btn.bdng:is(.bpri,#fx-confirm-ok) uses --k-color-bg (role: kinetic.color.bg) but selector name implies "primary"
+[color] html.cs-boot-web body::after { background: #121212 }
+[color] :hover::-webkit-scrollbar-thumb,.fx-scrolling::-webkit-scrollbar-thumb { background: rgba(255,255,255,.28) }
+[color] ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.42) }
+[color] body.light :hover::-webkit-scrollbar-thumb,body.light .fx-scrolling::-webkit-scrollbar-thumb { background: rgba(0,0,0,.28) }
+[color] body.light ::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,.42) }
+[spacing] .dz { padding: 22px }
+[color] .msk-depth-preview-dialog::backdrop { background: rgba(0,0,0,.72) }
+[color] .msk-depth-preview-canvas { background: #111 }
+[color] body.light .fx-select:hover { background-color: rgba(0,0,0,.035) }
+[color] .fx-zoom-ctrl button:hover { background: rgba(255,255,255,.12) }
+[spacing] #fx-hist-flash { padding: 26px }
+[color] #fx-hist-flash { background: rgba(0,0,0,.6) }
+[color] .fs-thumb .fs-base-review { background: #b95138 }
+[color] .fs-thumb .fs-base-review { box-shadow: #0008 }
+[spacing] .msk-chip { border-radius: 999px }
+[spacing] .msk-pin { margin: -11px }
+[spacing] .msk-pin { margin: -11px }
+[color] .msk-pin { box-shadow: rgba(0,0,0,.6) }
+[color] .msk-pin:hover { box-shadow: rgba(0,0,0,.6) }
+[color] #msk-brush-cursor::after { border: rgba(255,255,255,.75) }
+[color] .crop-grid-v { background: rgba(255,255,255,.8) }
+[color] .crop-grid-v { box-shadow: rgba(0,0,0,.4) }
+[color] .crop-grid-h { background: rgba(255,255,255,.8) }
+[color] .crop-grid-h { box-shadow: rgba(0,0,0,.4) }
+[color] #fx-face-box { box-shadow: rgba(0,0,0,.5) }
+[color] #fx-face-box { box-shadow: rgba(0,0,0,.5) }
+[spacing] .fx-batch-scope { padding: 7px }
+[color] #cs-drop-ov { background: rgba(0,0,0,.6) }
+[color] #cs-export-done { box-shadow: rgba(0,0,0,.4) }
+[color] body.mobile-fx { background: #121212 }
+[color] body.mobile-fx .fx-preview-col { background: #121212 }
+[color] body.mobile-fx #fx-actionbar { background: #121212 }
+[color] body.mobile-fx .fx-act { color: #f2f2f2 }
+[color] body.mobile-fx .fx-canvas-wrap { background: #121212 }
+[color] body.mobile-fx #fx-quicknav { background: #121212 }
+[color] body.mobile-fx #fx-quicknav button { color: #bbb }
+[color] body.mobile-fx #fx-quicknav button span { color: #f5f5f5 }
+[color] body.mobile-fx #fx-mobile-nav { background: #121212 }
+[color] body.mobile-fx #fx-mobile-nav button { color: #f5f5f5 }
+[color] body.mobile-fx.tools-open #fx-secnav { background: #121212 }
+[color] body.mobile-fx.tools-open #fx-secnav { color: #f3f3f3 }
+[color] body.mobile-fx #fx-tool-cats button { color: #f3f3f3 }
+[color] body.mobile-fx #fx-tool-cats button.on { background: #ffbd00 }
+[color] body.mobile-fx #fx-tool-cats button.on { color: #111 }
+[color] body.mobile-fx #fx-tool-grid .fx-sec-btn { color: #ddd }
+[color] body.mobile-fx #fx-tool-grid .fx-sec-ic { color: #f3f3f3 }
+[spacing] body.mobile-fx #fx-mobile-nav .fx-nav-tabs { gap: 22px }
+[spacing] body.mobile-fx #fx-mobile-nav #fx-nav-export { padding: 22px }
+[spacing] body.mobile-fx #fx-tool-grid { padding: 70px }
+[spacing] body.mobile-fx #fx-tool-grid { padding: 70px }
+[spacing] body.deskx #fx-toolrail { padding: 22px }
+[color] .cl-cell.cl-framed { box-shadow: rgba(0,0,0,.28) }
+[color] .cl-cap.cl-cap-mat { color: #222 }
+[color] .cl-free-item { box-shadow: rgba(0,0,0,.28) }
+[color] .cl-free-item { border: rgba(255,255,255,.82) }
+[spacing] .fx-ctrl-title { padding: 7px }
+[spacing] .fx-info-i { margin: -6px }
+[spacing] #lib-overlay .k-fmenu>div { padding: 7px }
+[spacing] body.sk2 #sk2-stage-h { padding: 30px }
+[spacing] body.sk2 #sk2-stage-h { padding: 22px }
+[spacing] body.sk2 #row-lut-mix { padding: 22px }
+[spacing] body.sk2 .sk2x-hd { padding: 30px }
+[spacing] body.sk2 .sk2x-cap { margin: 22px }
+[color] body.sk2 .sk2x-proof { background: #090909 }
+[color] body.sk2 #lib-overlay .lib-menu,body.sk2 #fx-settings-menu,body.sk2 .fx-bgmenu,body.sk2 .cs-ctx { box-shadow: rgba(0,0,0,.28) }
+[spacing] body.sk2 .cs-ctx-it { padding: 22px }
+[spacing] body.sk2 #lib-overlay #lib-grid-title { padding: 22px }
+[color] body.sk2 #lib-batchbar { box-shadow: rgba(0,0,0,.22) }
+[spacing] body.sk2 details#sk2-hist { margin: -8px }
+[spacing] body.sk2 #sk2-stage-h { padding: 26px }
+[spacing] body.sk2 .fx-settings-cat { padding: 22px }
+[color] body.sk2 #btn-export-db,body.sk2 .fx-db-pri,body.sk2 .bpri,body.sk2 .sk2x-btn,body.sk2 #btn-crop { color: #111 }
+[color] body.sk2 #btn-export-db svg,body.sk2 #btn-export-db svg * { stroke: #111 }
+[color] body.sk2 #lib-overlay #lib-export-btn { color: #111 }
+[color] body.sk2 #lib-overlay #lib-export-btn svg,body.sk2 #lib-overlay #lib-export-btn svg * { stroke: #111 }
+[color] body.sk2 .sk2h-clip.lo.on::after { border-top-color: #58f }
+[color] body.sk2 .sk2h-clip.lo.on::after { border-left-color: #58f }
+[color] body.sk2 #cs-brand-tog::before { background: #ff8a5c }
+[color] body.sk2 #cs-brand-tog::before { background: #e02d14 }
+[color] #fx-swipe-hud { background: rgba(0,0,0,.72) }
+[spacing] body.sk2:not(.mobile-fx) .fx-ctrl-chev { margin: -4px }
+[spacing] body.sk2:not(.mobile-fx) .fx-ctrl-chev { margin: -6px }

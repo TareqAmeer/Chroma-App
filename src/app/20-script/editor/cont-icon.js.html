@@ -146,6 +146,7 @@ function fxToolsOpen(){
   requestAnimationFrame(()=>renderPreview());
 }
 function fxToolsClose(){
+  fxAutoLooksCancel();
   document.body.classList.remove('tools-open');
   document.getElementById('fx-nav-tools')?.classList.add('on');
   fxLiveFit(360);

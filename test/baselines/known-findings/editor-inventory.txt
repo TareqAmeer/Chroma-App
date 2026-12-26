@@ -1,0 +1,990 @@
+[topbar] [no-photo] dynamic-data row count: wireframe 2 vs app 0
+[topbar] [no-photo] MISSING 3x  icon   (wireframe has 10, app has 7)
+[topbar] [no-photo] MISSING 1x  input   (wireframe has 1, app has 0)
+[topbar] [no-photo] MISSING 1x  button:"All FX"   (wireframe has 1, app has 0)
+[topbar] [no-photo] MISSING 1x  button:"Export"   (wireframe has 1, app has 0)
+[topbar] [no-photo] EXTRA   1x  text:"All FX"   (app has 1, wireframe has 0)
+[topbar] [no-photo] EXTRA   1x  button:"▾"   (app has 1, wireframe has 0)
+[topbar] [no-photo] EXTRA   1x  text:"Export"   (app has 1, wireframe has 0)
+[topbar] [no-photo] atom count: wireframe 20 vs app 17
+[topbar] [no-photo] font-size 12px: wireframe uses it on 2 text atom(s), app on 3
+[topbar] [no-photo] order@0: wireframe icon vs app button
+[rail] [no-photo] MISSING 4x  button   (wireframe has 11, app has 7)
+[rail] [no-photo] MISSING 4x  icon   (wireframe has 11, app has 7)
+[rail] [no-photo] MISSING 1x  text:"Looks"   (wireframe has 1, app has 0)
+[rail] [no-photo] MISSING 1x  text:"Adjust"   (wireframe has 1, app has 0)
+[rail] [no-photo] MISSING 1x  text:"Color"   (wireframe has 1, app has 0)
+[rail] [no-photo] MISSING 1x  text:"Detail"   (wireframe has 1, app has 0)
+[rail] [no-photo] MISSING 1x  text:"Retouch"   (wireframe has 1, app has 0)
+[rail] [no-photo] MISSING 1x  text:"Film"   (wireframe has 1, app has 0)
+[rail] [no-photo] MISSING 1x  text:"Frame"   (wireframe has 1, app has 0)
+[rail] [no-photo] MISSING 1x  text:"Export"   (wireframe has 1, app has 0)
+[rail] [no-photo] MISSING 1x  text:"Info"   (wireframe has 1, app has 0)
+[rail] [no-photo] EXTRA   1x  text:"Look"   (app has 1, wireframe has 0)
+[rail] [no-photo] EXTRA   1x  text:"Light"   (app has 1, wireframe has 0)
+[rail] [no-photo] EXTRA   1x  text:"Colour"   (app has 1, wireframe has 0)
+[rail] [no-photo] EXTRA   1x  text:"Texture"   (app has 1, wireframe has 0)
+[rail] [no-photo] EXTRA   1x  text:"Metadata"   (app has 1, wireframe has 0)
+[rail] [no-photo] atom count: wireframe 33 vs app 21
+[rail] [no-photo] order@2: wireframe text:"Looks" vs app text:"Look"
+[rail] [no-photo] icon off-center by 8.6px within its hit-shape (icon#1)
+[rail] [no-photo] icon off-center by 8.6px within its hit-shape (icon#4)
+[rail] [no-photo] icon off-center by 8.6px within its hit-shape (icon#7)
+[rail] [no-photo] icon off-center by 8.6px within its hit-shape (icon#10)
+[rail] [no-photo] icon off-center by 8.6px within its hit-shape (icon#13)
+[rail] [no-photo] icon off-center by 8.6px within its hit-shape (icon#16)
+[rail] [no-photo] icon off-center by 8.6px within its hit-shape (icon#19)
+[looks-panel] [no-photo] dynamic-data row count: wireframe 2 vs app 0
+[looks-panel] [no-photo] MISSING 1x  text:"Raw profile"   (wireframe has 1, app has 0)
+[looks-panel] [no-photo] MISSING 7x  button   (wireframe has 7, app has 0)
+[looks-panel] [no-photo] MISSING 1x  text:"Adobe Standard"   (wireframe has 1, app has 0)
+[looks-panel] [no-photo] MISSING 7x  icon   (wireframe has 8, app has 1)
+[looks-panel] [no-photo] MISSING 1x  text:"Input"   (wireframe has 1, app has 0)
+[looks-panel] [no-photo] MISSING 1x  text:"sRGB"   (wireframe has 1, app has 0)
+[looks-panel] [no-photo] MISSING 1x  text:"Presets"   (wireframe has 1, app has 0)
+[looks-panel] [no-photo] MISSING 1x  input:"Filter presets…"   (wireframe has 1, app has 0)
+[looks-panel] [no-photo] MISSING 1x  text:"Strength"   (wireframe has 1, app has 0)
+[looks-panel] [no-photo] MISSING 1x  input   (wireframe has 1, app has 0)
+[looks-panel] [no-photo] MISSING 1x  text:"No LUT applied"   (wireframe has 1, app has 0)
+[looks-panel] [no-photo] atom count: wireframe 24 vs app 1
+[looks-panel] [no-photo] font-size 10px: wireframe uses it on 3 text atom(s), app on 0
+[looks-panel] [no-photo] font-size 12px: wireframe uses it on 4 text atom(s), app on 0
+[looks-panel] [no-photo] font-size 11px: wireframe uses it on 1 text atom(s), app on 0
+[looks-panel] [no-photo] order@0: wireframe text:"Raw profile" vs app icon
+[adjust-panel] [no-photo] dynamic-data row count: wireframe 0 vs app 32
+[adjust-panel] [no-photo] MISSING 1x  button:"Auto-Enhance"   (wireframe has 1, app has 0)
+[adjust-panel] [no-photo] MISSING 1x  text:"+0.30"   (wireframe has 1, app has 0)
+[adjust-panel] [no-photo] MISSING 1x  text:"-15"   (wireframe has 1, app has 0)
+[adjust-panel] [no-photo] MISSING 1x  text:"-22"   (wireframe has 1, app has 0)
+[adjust-panel] [no-photo] MISSING 1x  text:"+18"   (wireframe has 1, app has 0)
+[adjust-panel] [no-photo] MISSING 1x  text:"+6"   (wireframe has 1, app has 0)
+[adjust-panel] [no-photo] MISSING 1x  text:"-8"   (wireframe has 1, app has 0)
+[adjust-panel] [no-photo] MISSING 1x  text:"Raw demosaic"   (wireframe has 1, app has 0)
+[adjust-panel] [no-photo] MISSING 1x  button   (wireframe has 1, app has 0)
+[adjust-panel] [no-photo] MISSING 1x  text:"Standard"   (wireframe has 1, app has 0)
+[adjust-panel] [no-photo] EXTRA   10x  icon   (app has 12, wireframe has 2)
+[adjust-panel] [no-photo] EXTRA   1x  button:"Auto-enhance"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   28x  input   (app has 34, wireframe has 6)
+[adjust-panel] [no-photo] EXTRA   1x  text:"0.00 EV"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Highlights"   (app has 2, wireframe has 1)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Shadows"   (app has 2, wireframe has 1)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Colour"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Temp"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Tint"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Vibrance"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Saturation"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  button:"WB Eyedropper"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Advanced"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Skin Warmth"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Multiscale detail contrast"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Fine"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Small"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Medium"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Residual"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Channel mixer"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Red ← R"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Red ← G"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Red ← B"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Green ← R"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Green ← G"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Green ← B"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Blue ← R"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Blue ← G"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Blue ← B"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Lab adjustments"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Lightness"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Lab contrast"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Chromaticity"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Colour toning"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Shadows a*"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Shadows b*"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Highlights a*"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Highlights b*"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Highlight reconstruction"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Mode"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Off"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] EXTRA   1x  text:"Dynamic range (Retinex)"   (app has 1, wireframe has 0)
+[adjust-panel] [no-photo] atom count: wireframe 24 vs app 93
+[adjust-panel] [no-photo] font-size 12px: wireframe uses it on 14 text atom(s), app on 1
+[adjust-panel] [no-photo] font-size 10px: wireframe uses it on 1 text atom(s), app on 0
+[adjust-panel] [no-photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 46
+[adjust-panel] [no-photo] order@0: wireframe button:"Auto-Enhance" vs app icon
+[crop-panel] [no-photo] dynamic-data row count: wireframe 1 vs app 0
+[crop-panel] [no-photo] MISSING 2x  text:"Transform"   (wireframe has 2, app has 0)
+[crop-panel] [no-photo] MISSING 1x  text:"Aspect"   (wireframe has 1, app has 0)
+[crop-panel] [no-photo] MISSING 1x  button:"Swap portrait/landscape"   (wireframe has 1, app has 0)
+[crop-panel] [no-photo] MISSING 3x  button   (wireframe has 5, app has 2)
+[crop-panel] [no-photo] MISSING 2x  icon   (wireframe has 5, app has 3)
+[crop-panel] [no-photo] MISSING 1x  text:"Straighten"   (wireframe has 1, app has 0)
+[crop-panel] [no-photo] MISSING 1x  input   (wireframe has 1, app has 0)
+[crop-panel] [no-photo] MISSING 1x  button:"Auto level"   (wireframe has 1, app has 0)
+[crop-panel] [no-photo] MISSING 1x  button:"Set region…"   (wireframe has 1, app has 0)
+[crop-panel] [no-photo] MISSING 1x  text:"3×3 (Rule of thirds)"   (wireframe has 1, app has 0)
+[crop-panel] [no-photo] EXTRA   1x  select   (app has 1, wireframe has 0)
+[crop-panel] [no-photo] atom count: wireframe 34 vs app 21
+[crop-panel] [no-photo] font-size 10px: wireframe uses it on 4 text atom(s), app on 0
+[crop-panel] [no-photo] font-size 13px: wireframe uses it on 2 text atom(s), app on 15
+[crop-panel] [no-photo] font-size 11px: wireframe uses it on 11 text atom(s), app on 0
+[crop-panel] [no-photo] font-size 12px: wireframe uses it on 6 text atom(s), app on 0
+[crop-panel] [no-photo] order@0: wireframe text:"Transform" vs app icon
+[detail-panel] [no-photo] dynamic-data row count: wireframe 16 vs app 0
+[detail-panel] [no-photo] MISSING 1x  text:"Noise reduction"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"RAW noise reduction"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 5x  button:"i"   (wireframe has 5, app has 0)
+[detail-panel] [no-photo] MISSING 1x  button:"Off"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  button:"Fast"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  button:"High"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"High strength"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 17x  input   (wireframe has 17, app has 0)
+[detail-panel] [no-photo] MISSING 1x  button:"Denoise now"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  button:"Cancel"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 3x  button   (wireframe has 3, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Sparkle-optimized RAW"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Luminance"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Color"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Detail"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Sharpen"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Highlight desaturation"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Tames RAW sensor noise (especially high "   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Lens correction"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Auto (lens profile)"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Distortion"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Vignette"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Chromatic aberration"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Vertical"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Horizontal"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Rotate"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Scale"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Defringe"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Manual lens (no EXIF)"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 2x  icon   (wireframe has 2, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Lens"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"None (auto-detect)"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Focal length (mm)"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Deconvolution"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Recovers real detail lost to lens/sensor"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Amount"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] MISSING 1x  text:"Radius"   (wireframe has 1, app has 0)
+[detail-panel] [no-photo] atom count: wireframe 60 vs app 0
+[detail-panel] [no-photo] font-size 10px: wireframe uses it on 6 text atom(s), app on 0
+[detail-panel] [no-photo] font-size 9px: wireframe uses it on 5 text atom(s), app on 0
+[detail-panel] [no-photo] font-size 11px: wireframe uses it on 4 text atom(s), app on 0
+[detail-panel] [no-photo] font-size 12px: wireframe uses it on 23 text atom(s), app on 0
+[color-panel] [no-photo] dynamic-data row count: wireframe 10 vs app 0
+[color-panel] [no-photo] MISSING 1x  text:"Tone curve"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 12x  button   (wireframe has 12, app has 0)
+[color-panel] [no-photo] MISSING 1x  button:"Point"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  button:"Parametric"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  button:"RGB"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  button:"R"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  button:"G"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  button:"B"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 2x  icon   (wireframe has 2, app has 0)
+[color-panel] [no-photo] MISSING 1x  text:"Color mixer"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 2x  text:"Hue"   (wireframe has 2, app has 0)
+[color-panel] [no-photo] MISSING 10x  input   (wireframe has 10, app has 0)
+[color-panel] [no-photo] MISSING 2x  text:"Saturation"   (wireframe has 2, app has 0)
+[color-panel] [no-photo] MISSING 2x  text:"Luminance"   (wireframe has 2, app has 0)
+[color-panel] [no-photo] MISSING 1x  text:"Point color"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  button:"Pick from photo"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  button:"i"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  text:"Range"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  button:"Delete point"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  text:"Colour wheels"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  text:"Shadows"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  text:"Lift"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  text:"Midtones"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  text:"Gamma"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  text:"Highlights"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  text:"Gain"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  text:"Shadow brightness"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  text:"Midtone brightness"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] MISSING 1x  text:"Highlight brightness"   (wireframe has 1, app has 0)
+[color-panel] [no-photo] atom count: wireframe 53 vs app 0
+[color-panel] [no-photo] font-size 10px: wireframe uses it on 7 text atom(s), app on 0
+[color-panel] [no-photo] font-size 11px: wireframe uses it on 9 text atom(s), app on 0
+[color-panel] [no-photo] font-size 12px: wireframe uses it on 12 text atom(s), app on 0
+[color-panel] [no-photo] font-size 9px: wireframe uses it on 1 text atom(s), app on 0
+[retouch-panel] [no-photo] dynamic-data row count: wireframe 3 vs app 4
+[retouch-panel] [no-photo] MISSING 1x  text:"Retouch"   (wireframe has 1, app has 0)
+[retouch-panel] [no-photo] MISSING 1x  button   (wireframe has 1, app has 0)
+[retouch-panel] [no-photo] EXTRA   1x  input   (app has 4, wireframe has 3)
+[retouch-panel] [no-photo] EXTRA   1x  button:"Erase repairs"   (app has 1, wireframe has 0)
+[retouch-panel] [no-photo] EXTRA   1x  text:"Advanced"   (app has 1, wireframe has 0)
+[retouch-panel] [no-photo] EXTRA   1x  button:"Delete spot"   (app has 1, wireframe has 0)
+[retouch-panel] [no-photo] EXTRA   1x  button:"Visualise spots"   (app has 1, wireframe has 0)
+[retouch-panel] [no-photo] EXTRA   1x  text:"Local AI erase"   (app has 1, wireframe has 0)
+[retouch-panel] [no-photo] EXTRA   1x  text:"Brush size"   (app has 1, wireframe has 0)
+[retouch-panel] [no-photo] EXTRA   1x  button:"Brush object to erase"   (app has 1, wireframe has 0)
+[retouch-panel] [no-photo] EXTRA   1x  button:"Generate candidates"   (app has 1, wireframe has 0)
+[retouch-panel] [no-photo] atom count: wireframe 16 vs app 23
+[retouch-panel] [no-photo] font-size 10px: wireframe uses it on 2 text atom(s), app on 0
+[retouch-panel] [no-photo] font-size 9px: wireframe uses it on 1 text atom(s), app on 0
+[retouch-panel] [no-photo] font-size 11px: wireframe uses it on 2 text atom(s), app on 1
+[retouch-panel] [no-photo] font-size 12px: wireframe uses it on 6 text atom(s), app on 2
+[retouch-panel] [no-photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 15
+[retouch-panel] [no-photo] order@0: wireframe text:"Retouch" vs app icon
+[masks-panel] [no-photo] dynamic-data row count: wireframe 9 vs app 1
+[masks-panel] [no-photo] MISSING 7x  icon   (wireframe has 16, app has 9)
+[masks-panel] [no-photo] MISSING 1x  text:"Sky"   (wireframe has 2, app has 1)
+[masks-panel] [no-photo] MISSING 1x  text:"Inv"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Radial 1"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Skin — Ana"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  button:"Add mask"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Draw"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Detect"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Subject"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Skin tone"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 2x  text:"Range"   (wireframe has 2, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Colour range"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Luminance range"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Depth range"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Sky — selection"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Reset"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Covers 34% of the frame"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Feather"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 9x  input   (wireframe has 9, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Invert"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  button:"Refine edges"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 2x  button:"i"   (wireframe has 2, app has 0)
+[masks-panel] [no-photo] MISSING 1x  button:"Add"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  button:"Subtract"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  button:"Intersect"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Sky — adjust"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Reset All"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"|"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Amount"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Exposure"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Contrast"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Temp"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Saturation"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Texture"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Overlay"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Show on photo"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  button:"Overlay"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  button:"Isolate"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  button:"Selection"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  button:"Off"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Overlay opacity"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] MISSING 1x  text:"Edge only"   (wireframe has 1, app has 0)
+[masks-panel] [no-photo] EXTRA   4x  button   (app has 9, wireframe has 5)
+[masks-panel] [no-photo] EXTRA   1x  text:"+"   (app has 1, wireframe has 0)
+[masks-panel] [no-photo] EXTRA   1x  text:"Create New Mask"   (app has 1, wireframe has 0)
+[masks-panel] [no-photo] EXTRA   1x  text:"Color"   (app has 1, wireframe has 0)
+[masks-panel] [no-photo] EXTRA   1x  text:"Luminance"   (app has 1, wireframe has 0)
+[masks-panel] [no-photo] EXTRA   1x  text:"Add a mask to begin — Radial for faces/s"   (app has 1, wireframe has 0)
+[masks-panel] [no-photo] atom count: wireframe 77 vs app 28
+[masks-panel] [no-photo] font-size 10px: wireframe uses it on 5 text atom(s), app on 0
+[masks-panel] [no-photo] font-size 12px: wireframe uses it on 24 text atom(s), app on 7
+[masks-panel] [no-photo] font-size 9px: wireframe uses it on 6 text atom(s), app on 0
+[masks-panel] [no-photo] font-size 16px: wireframe uses it on 1 text atom(s), app on 0
+[masks-panel] [no-photo] font-size 11px: wireframe uses it on 11 text atom(s), app on 0
+[masks-panel] [no-photo] font-size 21px: wireframe uses it on 0 text atom(s), app on 1
+[masks-panel] [no-photo] font-size 17px: wireframe uses it on 0 text atom(s), app on 1
+[masks-panel] [no-photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 1
+[masks-panel] [no-photo] x-offset of icon: wireframe 6px vs app -7px (Δ13)
+[masks-panel] [no-photo] order@2: wireframe text:"Sky" vs app button
+[film-panel] [no-photo] dynamic-data row count: wireframe 15 vs app 0
+[film-panel] [no-photo] MISSING 1x  text:"Film grain"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 9x  button   (wireframe has 9, app has 0)
+[film-panel] [no-photo] MISSING 4x  text:"Amount"   (wireframe has 4, app has 0)
+[film-panel] [no-photo] MISSING 15x  input   (wireframe has 15, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Film format"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"65mm — fine"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 2x  icon   (wireframe has 2, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Size"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Grain motion"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Gate weave"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Film breath"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Halation"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 2x  text:"Radius"   (wireframe has 2, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Shadow protect"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 4x  button:"i"   (wireframe has 4, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"White glow"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"No remjet"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Extreme"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Bloom"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Threshold"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Film artifacts"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Dust"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Scratches"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Light leak"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Dust colour"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  button:"Both"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  button:"Black"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  button:"White"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  button:"Re-roll"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] MISSING 1x  text:"Vignette"   (wireframe has 1, app has 0)
+[film-panel] [no-photo] atom count: wireframe 60 vs app 0
+[film-panel] [no-photo] font-size 10px: wireframe uses it on 7 text atom(s), app on 0
+[film-panel] [no-photo] font-size 12px: wireframe uses it on 20 text atom(s), app on 0
+[film-panel] [no-photo] font-size 9px: wireframe uses it on 4 text atom(s), app on 0
+[film-panel] [no-photo] font-size 11px: wireframe uses it on 3 text atom(s), app on 0
+[frame-panel] [no-photo] dynamic-data row count: wireframe 3 vs app 0
+[frame-panel] [no-photo] MISSING 1x  text:"Border"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 3x  button   (wireframe has 3, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"Inner colour"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 2x  text:"#000000"   (wireframe has 2, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"Inner thickness"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 3x  input   (wireframe has 3, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"Outer colour"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"#FFFFFF"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"Outer thickness"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"Style"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"None"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 2x  icon   (wireframe has 2, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"Edge text"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  input:"e.g. KODAK PORTRA 400 12A"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"Canvas"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"Fit"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"no matte"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"1:1"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"4:5"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"3:4"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"4:3"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"9:16"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"16:9"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"3:2"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"2:3"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"Zoom"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"Background"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] MISSING 1x  text:"Custom colour"   (wireframe has 1, app has 0)
+[frame-panel] [no-photo] atom count: wireframe 34 vs app 0
+[frame-panel] [no-photo] font-size 10px: wireframe uses it on 5 text atom(s), app on 0
+[frame-panel] [no-photo] font-size 16px: wireframe uses it on 16 text atom(s), app on 0
+[frame-panel] [no-photo] font-size 12px: wireframe uses it on 5 text atom(s), app on 0
+[export-panel] [no-photo] dynamic-data row count: wireframe 2 vs app 0
+[export-panel] [no-photo] MISSING 1x  text:"Output"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Filename"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 2x  button:"i"   (wireframe has 2, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"v1.0"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  input:"photo"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Format"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 5x  button   (wireframe has 5, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Auto (match source)"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 4x  icon   (wireframe has 4, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Quality"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 2x  input   (wireframe has 2, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Resize (long edge)"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Full size"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Output sharpening"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Off"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"HDR (gain map)"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Watermark"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  input:"© Your Name"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Opacity"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Preset"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Export preset"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"— none —"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  button:"Save current…"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  button:"Delete"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Match series"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  button:"Match to this photo"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  button:"Clear"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  text:"Export"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  button:"Current photo"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  button:"All photos"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] MISSING 1x  button:"Export"   (wireframe has 1, app has 0)
+[export-panel] [no-photo] atom count: wireframe 40 vs app 0
+[export-panel] [no-photo] font-size 10px: wireframe uses it on 10 text atom(s), app on 0
+[export-panel] [no-photo] font-size 9px: wireframe uses it on 2 text atom(s), app on 0
+[export-panel] [no-photo] font-size 11px: wireframe uses it on 3 text atom(s), app on 0
+[export-panel] [no-photo] font-size 12px: wireframe uses it on 14 text atom(s), app on 0
+[info-panel] [no-photo] dynamic-data row count: wireframe 1 vs app 0
+[info-panel] [no-photo] MISSING 1x  text:"Date"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Aug 14, 2026"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Dimensions"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"6000×4000"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"ISO"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Aperture"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"ƒ/1.8"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Shutter"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"1/250"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Focal"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"35mm"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"File Name"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"P1010423.RW2"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Size"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"24.6 MB"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"File Format"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"RW2"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Lens Model"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"LUMIX S 35mm F1.8"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Camera Make"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Panasonic"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Camera Model"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"DC-S9"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"People"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Ana"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Marcus"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Who is this?"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  button:"Scan this photo for faces"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"portrait"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 3x  text:"×"   (wireframe has 3, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"golden hour"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"lisbon"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  input:"Add a keyword…"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"Suggested"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"rooftop"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"summer"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] MISSING 1x  text:"smiling"   (wireframe has 1, app has 0)
+[info-panel] [no-photo] EXTRA   1x  text:"Tags"   (app has 1, wireframe has 0)
+[info-panel] [no-photo] EXTRA   1x  text:"Versions & History"   (app has 1, wireframe has 0)
+[info-panel] [no-photo] EXTRA   1x  text:"Versions are saved with photos opened fr"   (app has 1, wireframe has 0)
+[info-panel] [no-photo] EXTRA   1x  button:"Save as new version…"   (app has 1, wireframe has 0)
+[info-panel] [no-photo] EXTRA   1x  button:"Edit history"   (app has 1, wireframe has 0)
+[info-panel] [no-photo] EXTRA   1x  text:"Save a named version as a checkpoint, th"   (app has 1, wireframe has 0)
+[info-panel] [no-photo] EXTRA   1x  text:"Compare"   (app has 1, wireframe has 0)
+[info-panel] [no-photo] EXTRA   1x  text:"Make current"   (app has 1, wireframe has 0)
+[info-panel] [no-photo] atom count: wireframe 41 vs app 10
+[info-panel] [no-photo] font-size 10px: wireframe uses it on 3 text atom(s), app on 0
+[info-panel] [no-photo] font-size 11px: wireframe uses it on 28 text atom(s), app on 0
+[info-panel] [no-photo] font-size 9px: wireframe uses it on 5 text atom(s), app on 0
+[info-panel] [no-photo] font-size 12px: wireframe uses it on 5 text atom(s), app on 4
+[info-panel] [no-photo] font-size 15px: wireframe uses it on 0 text atom(s), app on 4
+[info-panel] [no-photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 2
+[info-panel] [no-photo] order@1: wireframe text:"Date" vs app text:"Keywords"
+[toolsmenu] [no-photo] MISSING 1x  text:"Gamut warning"
+[toolsmenu] [no-photo] EXTRA   8x  button
+[toolsmenu] [no-photo] EXTRA   1x  icon
+[toolsmenu] [no-photo] EXTRA   1x  text:"All FX settings…"
+[viewmenu] [no-photo] MISSING 1x  text:"Appearance"
+[viewmenu] [no-photo] MISSING 1x  text:"Dark"
+[viewmenu] [no-photo] MISSING 1x  text:"Light"
+[viewmenu] [no-photo] EXTRA   1x  text:"Preview"
+[viewmenu] [no-photo] EXTRA   11x  button
+[viewmenu] [no-photo] EXTRA   1x  text:"True 1:1 view"
+[viewmenu] [no-photo] EXTRA   1x  text:"Studio background…"
+[viewmenu] [no-photo] EXTRA   1x  text:"Scope overlay"
+[viewmenu] [no-photo] EXTRA   1x  text:"Photo transitions"
+[viewmenu] [no-photo] EXTRA   2x  icon
+[viewmenu] [no-photo] EXTRA   1x  text:"Build previews in background"
+[viewmenu] [no-photo] EXTRA   1x  text:"Pin histogram"
+[viewmenu] [no-photo] EXTRA   1x  text:"Editor level"
+[viewmenu] [no-photo] EXTRA   1x  text:"Simple"
+[viewmenu] [no-photo] EXTRA   1x  text:"Standard"
+[viewmenu] [no-photo] EXTRA   1x  text:"Pro"
+[viewmenu] [no-photo] EXTRA   1x  text:"Tool bar"
+[viewmenu] [no-photo] EXTRA   1x  text:"Every tool in the bar"
+[topbar] [photo] MISSING 1x  icon   (wireframe has 10, app has 9)
+[topbar] [photo] MISSING 1x  button:"All FX"   (wireframe has 1, app has 0)
+[topbar] [photo] MISSING 1x  button:"Export"   (wireframe has 1, app has 0)
+[topbar] [photo] EXTRA   2x  button   (app has 9, wireframe has 7)
+[topbar] [photo] EXTRA   1x  text:"All FX"   (app has 1, wireframe has 0)
+[topbar] [photo] EXTRA   1x  button:"▾"   (app has 1, wireframe has 0)
+[topbar] [photo] EXTRA   1x  text:"Export"   (app has 1, wireframe has 0)
+[topbar] [photo] atom count: wireframe 20 vs app 22
+[topbar] [photo] font-size 12px: wireframe uses it on 2 text atom(s), app on 3
+[topbar] [photo] order@0: wireframe icon vs app button
+[rail] [photo] MISSING 4x  button   (wireframe has 11, app has 7)
+[rail] [photo] MISSING 4x  icon   (wireframe has 11, app has 7)
+[rail] [photo] MISSING 1x  text:"Looks"   (wireframe has 1, app has 0)
+[rail] [photo] MISSING 1x  text:"Adjust"   (wireframe has 1, app has 0)
+[rail] [photo] MISSING 1x  text:"Color"   (wireframe has 1, app has 0)
+[rail] [photo] MISSING 1x  text:"Detail"   (wireframe has 1, app has 0)
+[rail] [photo] MISSING 1x  text:"Retouch"   (wireframe has 1, app has 0)
+[rail] [photo] MISSING 1x  text:"Film"   (wireframe has 1, app has 0)
+[rail] [photo] MISSING 1x  text:"Frame"   (wireframe has 1, app has 0)
+[rail] [photo] MISSING 1x  text:"Export"   (wireframe has 1, app has 0)
+[rail] [photo] MISSING 1x  text:"Info"   (wireframe has 1, app has 0)
+[rail] [photo] EXTRA   1x  text:"Look"   (app has 1, wireframe has 0)
+[rail] [photo] EXTRA   1x  text:"Light"   (app has 1, wireframe has 0)
+[rail] [photo] EXTRA   1x  text:"Colour"   (app has 1, wireframe has 0)
+[rail] [photo] EXTRA   1x  text:"Texture"   (app has 1, wireframe has 0)
+[rail] [photo] EXTRA   1x  text:"Metadata"   (app has 1, wireframe has 0)
+[rail] [photo] atom count: wireframe 33 vs app 21
+[rail] [photo] order@2: wireframe text:"Looks" vs app text:"Look"
+[rail] [photo] icon off-center by 8.6px within its hit-shape (icon#1)
+[rail] [photo] icon off-center by 8.6px within its hit-shape (icon#4)
+[rail] [photo] icon off-center by 8.6px within its hit-shape (icon#7)
+[rail] [photo] icon off-center by 8.6px within its hit-shape (icon#10)
+[rail] [photo] icon off-center by 8.6px within its hit-shape (icon#13)
+[rail] [photo] icon off-center by 8.6px within its hit-shape (icon#16)
+[rail] [photo] icon off-center by 8.6px within its hit-shape (icon#19)
+[looks-panel] [photo] dynamic-data row count: wireframe 2 vs app 1
+[looks-panel] [photo] MISSING 1x  text:"Raw profile"   (wireframe has 1, app has 0)
+[looks-panel] [photo] MISSING 7x  button   (wireframe has 7, app has 0)
+[looks-panel] [photo] MISSING 1x  text:"Adobe Standard"   (wireframe has 1, app has 0)
+[looks-panel] [photo] MISSING 7x  icon   (wireframe has 8, app has 1)
+[looks-panel] [photo] MISSING 1x  text:"Input"   (wireframe has 1, app has 0)
+[looks-panel] [photo] MISSING 1x  text:"sRGB"   (wireframe has 1, app has 0)
+[looks-panel] [photo] MISSING 1x  text:"Presets"   (wireframe has 1, app has 0)
+[looks-panel] [photo] MISSING 1x  input:"Filter presets…"   (wireframe has 1, app has 0)
+[looks-panel] [photo] MISSING 1x  text:"Strength"   (wireframe has 1, app has 0)
+[looks-panel] [photo] MISSING 1x  input   (wireframe has 1, app has 0)
+[looks-panel] [photo] MISSING 1x  text:"No LUT applied"   (wireframe has 1, app has 0)
+[looks-panel] [photo] EXTRA   1x  input:"Search looks…"   (app has 1, wireframe has 0)
+[looks-panel] [photo] EXTRA   1x  button:"All"   (app has 1, wireframe has 0)
+[looks-panel] [photo] EXTRA   1x  button:"User Looks"   (app has 1, wireframe has 0)
+[looks-panel] [photo] EXTRA   1x  button:"C41 Still"   (app has 1, wireframe has 0)
+[looks-panel] [photo] EXTRA   1x  button:"Cinema"   (app has 1, wireframe has 0)
+[looks-panel] [photo] EXTRA   1x  button:"Reversal"   (app has 1, wireframe has 0)
+[looks-panel] [photo] EXTRA   1x  button:"Instant"   (app has 1, wireframe has 0)
+[looks-panel] [photo] EXTRA   1x  button:"Niche"   (app has 1, wireframe has 0)
+[looks-panel] [photo] EXTRA   1x  button:"B&W"   (app has 1, wireframe has 0)
+[looks-panel] [photo] EXTRA   1x  button:"Film"   (app has 1, wireframe has 0)
+[looks-panel] [photo] EXTRA   1x  button:"Spektrafilm"   (app has 1, wireframe has 0)
+[looks-panel] [photo] atom count: wireframe 24 vs app 12
+[looks-panel] [photo] font-size 10px: wireframe uses it on 3 text atom(s), app on 0
+[looks-panel] [photo] font-size 12px: wireframe uses it on 4 text atom(s), app on 0
+[looks-panel] [photo] font-size 11px: wireframe uses it on 1 text atom(s), app on 0
+[looks-panel] [photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 11
+[looks-panel] [photo] order@0: wireframe text:"Raw profile" vs app icon
+[adjust-panel] [photo] dynamic-data row count: wireframe 0 vs app 32
+[adjust-panel] [photo] MISSING 1x  button:"Auto-Enhance"   (wireframe has 1, app has 0)
+[adjust-panel] [photo] MISSING 1x  text:"+0.30"   (wireframe has 1, app has 0)
+[adjust-panel] [photo] MISSING 1x  text:"-15"   (wireframe has 1, app has 0)
+[adjust-panel] [photo] MISSING 1x  text:"-22"   (wireframe has 1, app has 0)
+[adjust-panel] [photo] MISSING 1x  text:"+18"   (wireframe has 1, app has 0)
+[adjust-panel] [photo] MISSING 1x  text:"+6"   (wireframe has 1, app has 0)
+[adjust-panel] [photo] MISSING 1x  text:"-8"   (wireframe has 1, app has 0)
+[adjust-panel] [photo] MISSING 1x  text:"Raw demosaic"   (wireframe has 1, app has 0)
+[adjust-panel] [photo] MISSING 1x  button   (wireframe has 1, app has 0)
+[adjust-panel] [photo] MISSING 1x  text:"Standard"   (wireframe has 1, app has 0)
+[adjust-panel] [photo] EXTRA   10x  icon   (app has 12, wireframe has 2)
+[adjust-panel] [photo] EXTRA   1x  button:"Auto-enhance"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   28x  input   (app has 34, wireframe has 6)
+[adjust-panel] [photo] EXTRA   1x  text:"0.00 EV"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Highlights"   (app has 2, wireframe has 1)
+[adjust-panel] [photo] EXTRA   1x  text:"Shadows"   (app has 2, wireframe has 1)
+[adjust-panel] [photo] EXTRA   1x  text:"Colour"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Temp"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Tint"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Vibrance"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Saturation"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  button:"WB Eyedropper"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Advanced"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Skin Warmth"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Multiscale detail contrast"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Fine"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Small"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Medium"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Residual"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Channel mixer"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Red ← R"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Red ← G"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Red ← B"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Green ← R"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Green ← G"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Green ← B"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Blue ← R"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Blue ← G"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Blue ← B"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Lab adjustments"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Lightness"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Lab contrast"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Chromaticity"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Colour toning"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Shadows a*"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Shadows b*"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Highlights a*"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Highlights b*"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Highlight reconstruction"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Mode"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Off"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] EXTRA   1x  text:"Dynamic range (Retinex)"   (app has 1, wireframe has 0)
+[adjust-panel] [photo] atom count: wireframe 24 vs app 93
+[adjust-panel] [photo] font-size 12px: wireframe uses it on 14 text atom(s), app on 1
+[adjust-panel] [photo] font-size 10px: wireframe uses it on 1 text atom(s), app on 0
+[adjust-panel] [photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 46
+[adjust-panel] [photo] order@0: wireframe button:"Auto-Enhance" vs app icon
+[crop-panel] [photo] dynamic-data row count: wireframe 1 vs app 0
+[crop-panel] [photo] MISSING 2x  text:"Transform"   (wireframe has 2, app has 0)
+[crop-panel] [photo] MISSING 1x  text:"Aspect"   (wireframe has 1, app has 0)
+[crop-panel] [photo] MISSING 1x  button:"Swap portrait/landscape"   (wireframe has 1, app has 0)
+[crop-panel] [photo] MISSING 3x  button   (wireframe has 5, app has 2)
+[crop-panel] [photo] MISSING 2x  icon   (wireframe has 5, app has 3)
+[crop-panel] [photo] MISSING 1x  text:"Straighten"   (wireframe has 1, app has 0)
+[crop-panel] [photo] MISSING 1x  input   (wireframe has 1, app has 0)
+[crop-panel] [photo] MISSING 1x  button:"Auto level"   (wireframe has 1, app has 0)
+[crop-panel] [photo] MISSING 1x  button:"Set region…"   (wireframe has 1, app has 0)
+[crop-panel] [photo] MISSING 1x  text:"3×3 (Rule of thirds)"   (wireframe has 1, app has 0)
+[crop-panel] [photo] EXTRA   1x  select   (app has 1, wireframe has 0)
+[crop-panel] [photo] atom count: wireframe 34 vs app 21
+[crop-panel] [photo] font-size 10px: wireframe uses it on 4 text atom(s), app on 0
+[crop-panel] [photo] font-size 13px: wireframe uses it on 2 text atom(s), app on 15
+[crop-panel] [photo] font-size 11px: wireframe uses it on 11 text atom(s), app on 0
+[crop-panel] [photo] font-size 12px: wireframe uses it on 6 text atom(s), app on 0
+[crop-panel] [photo] order@0: wireframe text:"Transform" vs app icon
+[detail-panel] [photo] dynamic-data row count: wireframe 16 vs app 0
+[detail-panel] [photo] MISSING 1x  text:"Noise reduction"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"RAW noise reduction"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 5x  button:"i"   (wireframe has 5, app has 0)
+[detail-panel] [photo] MISSING 1x  button:"Off"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  button:"Fast"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  button:"High"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"High strength"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 17x  input   (wireframe has 17, app has 0)
+[detail-panel] [photo] MISSING 1x  button:"Denoise now"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  button:"Cancel"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 3x  button   (wireframe has 3, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Sparkle-optimized RAW"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Luminance"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Color"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Detail"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Sharpen"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Highlight desaturation"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Tames RAW sensor noise (especially high "   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Lens correction"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Auto (lens profile)"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Distortion"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Vignette"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Chromatic aberration"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Vertical"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Horizontal"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Rotate"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Scale"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Defringe"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Manual lens (no EXIF)"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 2x  icon   (wireframe has 2, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Lens"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"None (auto-detect)"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Focal length (mm)"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Deconvolution"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Recovers real detail lost to lens/sensor"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Amount"   (wireframe has 1, app has 0)
+[detail-panel] [photo] MISSING 1x  text:"Radius"   (wireframe has 1, app has 0)
+[detail-panel] [photo] atom count: wireframe 60 vs app 0
+[detail-panel] [photo] font-size 10px: wireframe uses it on 6 text atom(s), app on 0
+[detail-panel] [photo] font-size 9px: wireframe uses it on 5 text atom(s), app on 0
+[detail-panel] [photo] font-size 11px: wireframe uses it on 4 text atom(s), app on 0
+[detail-panel] [photo] font-size 12px: wireframe uses it on 23 text atom(s), app on 0
+[color-panel] [photo] dynamic-data row count: wireframe 10 vs app 0
+[color-panel] [photo] MISSING 1x  text:"Tone curve"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 12x  button   (wireframe has 12, app has 0)
+[color-panel] [photo] MISSING 1x  button:"Point"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  button:"Parametric"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  button:"RGB"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  button:"R"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  button:"G"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  button:"B"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 2x  icon   (wireframe has 2, app has 0)
+[color-panel] [photo] MISSING 1x  text:"Color mixer"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 2x  text:"Hue"   (wireframe has 2, app has 0)
+[color-panel] [photo] MISSING 10x  input   (wireframe has 10, app has 0)
+[color-panel] [photo] MISSING 2x  text:"Saturation"   (wireframe has 2, app has 0)
+[color-panel] [photo] MISSING 2x  text:"Luminance"   (wireframe has 2, app has 0)
+[color-panel] [photo] MISSING 1x  text:"Point color"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  button:"Pick from photo"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  button:"i"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  text:"Range"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  button:"Delete point"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  text:"Colour wheels"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  text:"Shadows"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  text:"Lift"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  text:"Midtones"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  text:"Gamma"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  text:"Highlights"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  text:"Gain"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  text:"Shadow brightness"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  text:"Midtone brightness"   (wireframe has 1, app has 0)
+[color-panel] [photo] MISSING 1x  text:"Highlight brightness"   (wireframe has 1, app has 0)
+[color-panel] [photo] atom count: wireframe 53 vs app 0
+[color-panel] [photo] font-size 10px: wireframe uses it on 7 text atom(s), app on 0
+[color-panel] [photo] font-size 11px: wireframe uses it on 9 text atom(s), app on 0
+[color-panel] [photo] font-size 12px: wireframe uses it on 12 text atom(s), app on 0
+[color-panel] [photo] font-size 9px: wireframe uses it on 1 text atom(s), app on 0
+[retouch-panel] [photo] dynamic-data row count: wireframe 3 vs app 4
+[retouch-panel] [photo] MISSING 1x  text:"Retouch"   (wireframe has 1, app has 0)
+[retouch-panel] [photo] MISSING 1x  button   (wireframe has 1, app has 0)
+[retouch-panel] [photo] EXTRA   1x  input   (app has 4, wireframe has 3)
+[retouch-panel] [photo] EXTRA   1x  button:"Erase repairs"   (app has 1, wireframe has 0)
+[retouch-panel] [photo] EXTRA   1x  text:"Advanced"   (app has 1, wireframe has 0)
+[retouch-panel] [photo] EXTRA   1x  button:"Delete spot"   (app has 1, wireframe has 0)
+[retouch-panel] [photo] EXTRA   1x  button:"Visualise spots"   (app has 1, wireframe has 0)
+[retouch-panel] [photo] EXTRA   1x  text:"Local AI erase"   (app has 1, wireframe has 0)
+[retouch-panel] [photo] EXTRA   1x  text:"Brush size"   (app has 1, wireframe has 0)
+[retouch-panel] [photo] EXTRA   1x  button:"Brush object to erase"   (app has 1, wireframe has 0)
+[retouch-panel] [photo] EXTRA   1x  button:"Generate candidates"   (app has 1, wireframe has 0)
+[retouch-panel] [photo] atom count: wireframe 16 vs app 23
+[retouch-panel] [photo] font-size 10px: wireframe uses it on 2 text atom(s), app on 0
+[retouch-panel] [photo] font-size 9px: wireframe uses it on 1 text atom(s), app on 0
+[retouch-panel] [photo] font-size 11px: wireframe uses it on 2 text atom(s), app on 1
+[retouch-panel] [photo] font-size 12px: wireframe uses it on 6 text atom(s), app on 2
+[retouch-panel] [photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 15
+[retouch-panel] [photo] order@0: wireframe text:"Retouch" vs app icon
+[masks-panel] [photo] dynamic-data row count: wireframe 9 vs app 1
+[masks-panel] [photo] MISSING 1x  text:"Sky"   (wireframe has 2, app has 1)
+[masks-panel] [photo] MISSING 1x  text:"Inv"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Radial 1"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Skin — Ana"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  button:"Add mask"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Draw"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Detect"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Skin tone"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 2x  text:"Range"   (wireframe has 2, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Colour range"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Luminance range"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Depth range"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Sky — selection"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Reset"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Covers 34% of the frame"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Feather"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 9x  input   (wireframe has 9, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Invert"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  button:"Refine edges"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 2x  button:"i"   (wireframe has 2, app has 0)
+[masks-panel] [photo] MISSING 1x  button:"Add"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  button:"Subtract"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  button:"Intersect"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Sky — adjust"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Reset All"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"|"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Amount"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Exposure"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Contrast"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Temp"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Saturation"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Texture"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Overlay"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Show on photo"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  button:"Overlay"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  button:"Isolate"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  button:"Selection"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  button:"Off"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Overlay opacity"   (wireframe has 1, app has 0)
+[masks-panel] [photo] MISSING 1x  text:"Edge only"   (wireframe has 1, app has 0)
+[masks-panel] [photo] EXTRA   11x  button   (app has 16, wireframe has 5)
+[masks-panel] [photo] EXTRA   1x  text:"+"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Create New Mask"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Detected"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Detection failed."   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  button:"Retry"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Auto Subject"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Objects"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Background"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Foreground"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Skin"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Color"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Luminance"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Depth"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Add a mask to begin — Radial for faces/s"   (app has 1, wireframe has 0)
+[masks-panel] [photo] atom count: wireframe 77 vs app 52
+[masks-panel] [photo] font-size 10px: wireframe uses it on 5 text atom(s), app on 0
+[masks-panel] [photo] font-size 12px: wireframe uses it on 24 text atom(s), app on 17
+[masks-panel] [photo] font-size 9px: wireframe uses it on 6 text atom(s), app on 0
+[masks-panel] [photo] font-size 16px: wireframe uses it on 1 text atom(s), app on 0
+[masks-panel] [photo] font-size 11px: wireframe uses it on 11 text atom(s), app on 0
+[masks-panel] [photo] font-size 21px: wireframe uses it on 0 text atom(s), app on 1
+[masks-panel] [photo] font-size 17px: wireframe uses it on 0 text atom(s), app on 1
+[masks-panel] [photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 1
+[masks-panel] [photo] x-offset of icon: wireframe 6px vs app -7px (Δ13)
+[masks-panel] [photo] order@2: wireframe text:"Sky" vs app button
+[film-panel] [photo] dynamic-data row count: wireframe 15 vs app 0
+[film-panel] [photo] MISSING 1x  text:"Film grain"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 9x  button   (wireframe has 9, app has 0)
+[film-panel] [photo] MISSING 4x  text:"Amount"   (wireframe has 4, app has 0)
+[film-panel] [photo] MISSING 15x  input   (wireframe has 15, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Film format"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"65mm — fine"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 2x  icon   (wireframe has 2, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Size"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Grain motion"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Gate weave"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Film breath"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Halation"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 2x  text:"Radius"   (wireframe has 2, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Shadow protect"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 4x  button:"i"   (wireframe has 4, app has 0)
+[film-panel] [photo] MISSING 1x  text:"White glow"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"No remjet"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Extreme"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Bloom"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Threshold"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Film artifacts"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Dust"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Scratches"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Light leak"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Dust colour"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  button:"Both"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  button:"Black"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  button:"White"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  button:"Re-roll"   (wireframe has 1, app has 0)
+[film-panel] [photo] MISSING 1x  text:"Vignette"   (wireframe has 1, app has 0)
+[film-panel] [photo] atom count: wireframe 60 vs app 0
+[film-panel] [photo] font-size 10px: wireframe uses it on 7 text atom(s), app on 0
+[film-panel] [photo] font-size 12px: wireframe uses it on 20 text atom(s), app on 0
+[film-panel] [photo] font-size 9px: wireframe uses it on 4 text atom(s), app on 0
+[film-panel] [photo] font-size 11px: wireframe uses it on 3 text atom(s), app on 0
+[frame-panel] [photo] dynamic-data row count: wireframe 3 vs app 0
+[frame-panel] [photo] MISSING 1x  text:"Border"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 3x  button   (wireframe has 3, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"Inner colour"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 2x  text:"#000000"   (wireframe has 2, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"Inner thickness"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 3x  input   (wireframe has 3, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"Outer colour"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"#FFFFFF"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"Outer thickness"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"Style"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"None"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 2x  icon   (wireframe has 2, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"Edge text"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  input:"e.g. KODAK PORTRA 400 12A"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"Canvas"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"Fit"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"no matte"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"1:1"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"4:5"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"3:4"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"4:3"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"9:16"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"16:9"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"3:2"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"2:3"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"Zoom"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"Background"   (wireframe has 1, app has 0)
+[frame-panel] [photo] MISSING 1x  text:"Custom colour"   (wireframe has 1, app has 0)
+[frame-panel] [photo] atom count: wireframe 34 vs app 0
+[frame-panel] [photo] font-size 10px: wireframe uses it on 5 text atom(s), app on 0
+[frame-panel] [photo] font-size 16px: wireframe uses it on 16 text atom(s), app on 0
+[frame-panel] [photo] font-size 12px: wireframe uses it on 5 text atom(s), app on 0
+[export-panel] [photo] dynamic-data row count: wireframe 2 vs app 0
+[export-panel] [photo] MISSING 1x  text:"Output"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Filename"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 2x  button:"i"   (wireframe has 2, app has 0)
+[export-panel] [photo] MISSING 1x  text:"v1.0"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  input:"photo"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Format"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 5x  button   (wireframe has 5, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Auto (match source)"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 4x  icon   (wireframe has 4, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Quality"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 2x  input   (wireframe has 2, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Resize (long edge)"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Full size"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Output sharpening"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Off"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  text:"HDR (gain map)"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Watermark"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  input:"© Your Name"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Opacity"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Preset"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Export preset"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  text:"— none —"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  button:"Save current…"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  button:"Delete"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Match series"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  button:"Match to this photo"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  button:"Clear"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  text:"Export"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  button:"Current photo"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  button:"All photos"   (wireframe has 1, app has 0)
+[export-panel] [photo] MISSING 1x  button:"Export"   (wireframe has 1, app has 0)
+[export-panel] [photo] atom count: wireframe 40 vs app 0
+[export-panel] [photo] font-size 10px: wireframe uses it on 10 text atom(s), app on 0
+[export-panel] [photo] font-size 9px: wireframe uses it on 2 text atom(s), app on 0
+[export-panel] [photo] font-size 11px: wireframe uses it on 3 text atom(s), app on 0
+[export-panel] [photo] font-size 12px: wireframe uses it on 14 text atom(s), app on 0
+[info-panel] [photo] dynamic-data row count: wireframe 1 vs app 0
+[info-panel] [photo] MISSING 1x  text:"Date"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Aug 14, 2026"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Dimensions"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"6000×4000"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"ISO"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Aperture"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"ƒ/1.8"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Shutter"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"1/250"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Focal"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"35mm"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"File Name"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"P1010423.RW2"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Size"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"24.6 MB"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"File Format"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"RW2"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Lens Model"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"LUMIX S 35mm F1.8"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Camera Make"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Panasonic"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Camera Model"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"DC-S9"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"People"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Ana"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Marcus"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Who is this?"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  button:"Scan this photo for faces"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"portrait"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 3x  text:"×"   (wireframe has 3, app has 0)
+[info-panel] [photo] MISSING 1x  text:"golden hour"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"lisbon"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  input:"Add a keyword…"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"Suggested"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"rooftop"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"summer"   (wireframe has 1, app has 0)
+[info-panel] [photo] MISSING 1x  text:"smiling"   (wireframe has 1, app has 0)
+[info-panel] [photo] EXTRA   1x  text:"Preview 486×364"   (app has 1, wireframe has 0)
+[info-panel] [photo] EXTRA   1x  text:"Tags"   (app has 1, wireframe has 0)
+[info-panel] [photo] EXTRA   1x  text:"Versions & History"   (app has 1, wireframe has 0)
+[info-panel] [photo] EXTRA   1x  text:"Versions are saved with photos opened fr"   (app has 1, wireframe has 0)
+[info-panel] [photo] EXTRA   1x  button:"Save as new version…"   (app has 1, wireframe has 0)
+[info-panel] [photo] EXTRA   1x  button:"Edit history"   (app has 1, wireframe has 0)
+[info-panel] [photo] EXTRA   1x  text:"Save a named version as a checkpoint, th"   (app has 1, wireframe has 0)
+[info-panel] [photo] EXTRA   1x  text:"Compare"   (app has 1, wireframe has 0)
+[info-panel] [photo] EXTRA   1x  text:"Make current"   (app has 1, wireframe has 0)
+[info-panel] [photo] atom count: wireframe 41 vs app 11
+[info-panel] [photo] font-size 10px: wireframe uses it on 3 text atom(s), app on 0
+[info-panel] [photo] font-size 11px: wireframe uses it on 28 text atom(s), app on 1
+[info-panel] [photo] font-size 9px: wireframe uses it on 5 text atom(s), app on 0
+[info-panel] [photo] font-size 12px: wireframe uses it on 5 text atom(s), app on 4
+[info-panel] [photo] font-size 15px: wireframe uses it on 0 text atom(s), app on 4
+[info-panel] [photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 2
+[info-panel] [photo] order@1: wireframe text:"Date" vs app text:"Preview 486×364"
+[toolsmenu] [photo] MISSING 1x  text:"Gamut warning"
+[toolsmenu] [photo] EXTRA   8x  button
+[toolsmenu] [photo] EXTRA   1x  icon
+[toolsmenu] [photo] EXTRA   1x  text:"All FX settings…"
+[viewmenu] [photo] MISSING 1x  text:"Appearance"
+[viewmenu] [photo] MISSING 1x  text:"Dark"
+[viewmenu] [photo] MISSING 1x  text:"Light"
+[viewmenu] [photo] EXTRA   1x  text:"Preview"
+[viewmenu] [photo] EXTRA   11x  button
+[viewmenu] [photo] EXTRA   1x  text:"True 1:1 view"
+[viewmenu] [photo] EXTRA   1x  text:"Studio background…"
+[viewmenu] [photo] EXTRA   1x  text:"Scope overlay"
+[viewmenu] [photo] EXTRA   1x  text:"Photo transitions"
+[viewmenu] [photo] EXTRA   2x  icon
+[viewmenu] [photo] EXTRA   1x  text:"Build previews in background"
+[viewmenu] [photo] EXTRA   1x  text:"Pin histogram"
+[viewmenu] [photo] EXTRA   1x  text:"Editor level"
+[viewmenu] [photo] EXTRA   1x  text:"Simple"
+[viewmenu] [photo] EXTRA   1x  text:"Standard"
+[viewmenu] [photo] EXTRA   1x  text:"Pro"
+[viewmenu] [photo] EXTRA   1x  text:"Tool bar"
+[viewmenu] [photo] EXTRA   1x  text:"Every tool in the bar"
+[iconshape] topbar/no-photo#0: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/no-photo#1: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/no-photo#2: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/no-photo#3: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/no-photo#4: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/no-photo#5: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/no-photo#6: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/no-photo#0: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/no-photo#1: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/no-photo#2: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/no-photo#3: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/no-photo#4: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/no-photo#5: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/no-photo#6: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] crop-panel/no-photo#1: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] crop-panel/no-photo#2: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/photo#0: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/photo#1: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/photo#2: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/photo#3: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/photo#4: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/photo#5: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/photo#6: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/photo#7: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] topbar/photo#8: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/photo#0: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/photo#1: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/photo#2: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/photo#3: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/photo#4: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/photo#5: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] rail/photo#6: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] crop-panel/photo#1: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[iconshape] crop-panel/photo#2: icon shape changed since the last committed baseline — verify this is intentional, not a swapped glyph
+[disabledstate] topbar/no-photo#6(button): was enabled at the last committed baseline, now disabled — verify this is intentional, not a broken disabled-state gate

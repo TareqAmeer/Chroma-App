@@ -71,10 +71,12 @@ try {
 
   console.log('1. First open (red landscape)');
   await card(1).dblclick();
-  await page.waitForFunction(() => typeof FX !== 'undefined' && FX.w > 0, null, { timeout: 15000 });
-  await waitPhase('idle');
-  const g1 = await geom();
-  let img = await shot();
+  // The first photo also compiles every shader: up to 27 s on a CI Mac without a GPU.
+  await page.waitForFunction(() => typeof FX !== 'undefined' && FX.w > 0, null, { timeout: 60000 });
+  await waitPhase('idle', 60000);
+  // Idle is also the phase BEFORE the reveal starts, so wait for the photo itself.
+  let g1 = await geom(), img = await shot();
+  for (const until = Date.now() + 60000; Date.now() < until && !((await phase()) === 'idle' && near(px(img, g1.zoom.x + g1.zoom.w / 2, g1.zoom.y + g1.zoom.h * 0.6), RED));) { await page.waitForTimeout(250); g1 = await geom(); img = await shot(); }
   if (near(px(img, g1.zoom.x + g1.zoom.w / 2, g1.zoom.y + g1.zoom.h * 0.6), RED)) ok(`landscape visible at ${fmt(g1.zoom)}`); else fail(`landscape not visible after first open (centre pixel ${px(img, g1.zoom.x + g1.zoom.w / 2, g1.zoom.y + g1.zoom.h * 0.6)})`);
 
   console.log('2. Landscape → portrait (step mode: each animation starts paused)');
@@ -113,7 +115,7 @@ try {
   const topNew = px(img, g.zoom.x + g.zoom.w / 2, g.zoom.y + g.zoom.h * 0.3), botNew = px(img, g.zoom.x + g.zoom.w / 2, g.zoom.y + g.zoom.h * 0.8);
   if (near(topNew, BLUE, 60)) ok('fill 50%: top half shows the new photo'); else fail(`fill 50%: top half should be blue, got ${topNew}`);
   if (near(botNew, bg)) ok('fill 50%: bottom half still empty'); else fail(`fill 50%: bottom half should be background ${bg}, got ${botNew}`);
-  await finishPaused(); await page.waitForTimeout(50);
+  await finishPaused(); await waitPhase('settling', 5000).catch(() => {}); // step mode holds the phase, a slow machine only reaches it later
   if ((await phase()) === 'settling') ok('settle: border fades after the fill'); else fail(`expected settling after fill, got ${await phase()}`);
   await finishPaused();
   await page.evaluate(() => { window.__revealStep = false; });

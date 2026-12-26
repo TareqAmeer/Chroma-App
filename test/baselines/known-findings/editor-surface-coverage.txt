@@ -1,0 +1,54 @@
+MISSING  #cs-brand  (seen in: editor, library)
+MISSING  #sk2-sub  (seen in: editor, library, phone)
+MISSING  #fneg-status  (seen in: phone)
+MISSING  #fx-quicknav  (seen in: phone)
+MISSING  #fx-mobile-nav  (seen in: phone)
+MISSING  #sk2-rail-mk  (seen in: app source (hidden at load))
+MISSING  #sk2-hist  (seen in: app source (hidden at load))
+MISSING  #cs-pagebar  (seen in: app source (hidden at load))
+MISSING  #cp-pairs-hint  (seen in: app source (hidden at load))
+MISSING  #fx-performance-menu  (seen in: app source (hidden at load))
+MISSING  #fx-appearance-menu  (seen in: app source (hidden at load))
+MISSING  #msk-createbar  (seen in: app source (hidden at load))
+MISSING  #msk-create-grid  (seen in: app source (hidden at load))
+MISSING  #msk-viewbar  (seen in: app source (hidden at load))
+MISSING  #msk-overlay-row  (seen in: app source (hidden at load))
+MISSING  #ck-msk-overlay  (seen in: app source (hidden at load))
+MISSING  #fx-heal-overlay  (seen in: app source (hidden at load))
+MISSING  #fx-grid-overlay  (seen in: app source (hidden at load))
+MISSING  #fx-nav-looks  (seen in: app source (hidden at load))
+MISSING  #fx-nav-tools  (seen in: app source (hidden at load))
+MISSING  #fx-nav-crop  (seen in: app source (hidden at load))
+MISSING  #fx-nav-export  (seen in: app source (hidden at load))
+MISSING  #cl-mode-grid  (seen in: app source (hidden at load))
+MISSING  #cl-free-hint  (seen in: app source (hidden at load))
+MISSING  #cl-split  (seen in: app source (hidden at load))
+MISSING  #cs-modal-title  (seen in: app source (hidden at load))
+MISSING  #msk-embedded-fallback-dialog  (seen in: app source (hidden at load))
+MISSING  #msk-ai-prompt-hint  (seen in: app source (hidden at load))
+MISSING  #fx-hist-flash  (seen in: app source (hidden at load))
+MISSING  #fx-looks-empty  (seen in: app source (hidden at load))
+MISSING  #fx-tool-grid  (seen in: app source (hidden at load))
+MISSING  #fx-sheet-strip  (seen in: app source (hidden at load))
+MISSING  #lib-pane-library  (seen in: library source (hidden at load))
+MISSING  #lib-pane-thumbnails  (seen in: library source (hidden at load))
+MISSING  #lib-pane-panels  (seen in: library source (hidden at load))
+MISSING  #lib-grid-title  (seen in: library source (hidden at load))
+MISSING  #recipe-batch-history-title  (seen in: library source (hidden at load))
+MISSING  #lib-info-analyze  (seen in: library source (hidden at load))
+MISSING  #lib-info-ai-all  (seen in: library source (hidden at load))
+MISSING  #lib-cull-time-picker  (seen in: library source (hidden at load))
+MISSING  #lib-survey-grid  (seen in: library source (hidden at load))
+MISSING  #lib-kw-progress  (seen in: library source (hidden at load))
+MISSING  #lib-people-grid  (seen in: library source (hidden at load))
+MISSING  #lib-smart-album-dialog  (seen in: library source (hidden at load))
+COVERS_HIDES_SURFACE  #msk-prevmode-hint  listed as part of "fxsec-local" but not in the DOM when the parent is shown — capture it: its own surface with openSteps, or a named state of "fxsec-local" whose capture opens it
+COVERS_HIDES_SURFACE  #msk-col-picker  listed as part of "fxsec-local" but not in the DOM when the parent is shown — capture it: its own surface with openSteps, or a named state of "fxsec-local" whose capture opens it
+COVERS_HIDES_SURFACE  #fx-export-prog-bar  listed as part of "fxsec-export" but hidden when the parent is shown — it opens separately — capture it: its own surface with openSteps, or a named state of "fxsec-export" whose capture opens it
+COVERS_HIDES_SURFACE  #hdr-info  listed as part of "hdr-about" but hidden when the parent is shown — it opens separately — capture it: its own surface with openSteps, or a named state of "hdr-about" whose capture opens it
+COVERS_HIDES_SURFACE  #lib-selection-action-hint  listed as part of "lib-top" but not in the DOM when the parent is shown — capture it: its own surface with openSteps, or a named state of "lib-top" whose capture opens it
+COVERS_HIDES_SURFACE  #lib-filters-panel-head  listed as part of "lib-filters-panel" but hidden when the parent is shown — it opens separately — capture it: its own surface with openSteps, or a named state of "lib-filters-panel" whose capture opens it
+COVERS_HIDES_SURFACE  #lib-side-tab-library  listed as part of "lib-side" but hidden when the parent is shown — it opens separately — capture it: its own surface with openSteps, or a named state of "lib-side" whose capture opens it
+COVERS_HIDES_SURFACE  #lib-side-tab-develop  listed as part of "lib-side" but hidden when the parent is shown — it opens separately — capture it: its own surface with openSteps, or a named state of "lib-side" whose capture opens it
+COVERS_HIDES_SURFACE  #lib-info-suggest-chips  listed as part of "lib-info" but not in the DOM when the parent is shown — capture it: its own surface with openSteps, or a named state of "lib-info" whose capture opens it
+COVERS_HIDES_SURFACE  #lib-empty-clear  listed as part of "lib-empty-nomatch" but not in the DOM when the parent is shown — capture it: its own surface with openSteps, or a named state of "lib-empty-nomatch" whose capture opens it

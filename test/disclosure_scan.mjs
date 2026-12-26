@@ -66,6 +66,12 @@ const b2 = await bootEditor({ withPhoto: true });
 const p2 = b2.page;
 await p2.setViewportSize({ width: 1440, height: 900 });
 let cur = await p2.evaluate(scan);
+// The Looks gallery is built in idle time, after the photo opens: give controls time to appear before
+// calling one lost (a busy CI Mac was still building it). A control that never appears still fails below.
+if (!update && fs.existsSync(BASE)) {
+  const expected = Object.keys(JSON.parse(fs.readFileSync(BASE, 'utf8')).controls);
+  for (const end = Date.now() + 30000; Date.now() < end && expected.some((k) => !(k in cur)); cur = await p2.evaluate(scan)) await p2.waitForTimeout(250);
+}
 // mask-active state: add a radial mask, controls must still all exist
 await p2.evaluate(() => { try { if (typeof mskAdd === 'function') mskAdd('radial'); } catch (e) {} });
 await p2.waitForTimeout(300);

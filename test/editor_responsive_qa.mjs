@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture } from './wireframe_diff_lib.mjs';
+import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture, skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 import { checkAspectRatioInvariant, checkClipping, checkResizerCoverage } from './wireframe_checks_lib.mjs';
 import { LAYOUT_AXES } from './layout_axes.mjs';
 
@@ -131,11 +131,11 @@ const AUDIT_FN = `(containerIds) => {
 }`;
 
 const page = await b.newPage({ ...DETERMINISTIC_CONTEXT_OPTIONS });
+await skipFirstRunWelcome(page);
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
 await page.goto(`http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&deskx=1`, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await page.waitForTimeout(1500);
 await page.evaluate(() => {
-  document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
   if (typeof applyFxLayout === 'function') applyFxLayout();
 });
 await page.keyboard.press('Escape'); // exit the boot-watchdog Library full-view race — see editor_wireframe_diff.mjs's comment
@@ -162,6 +162,7 @@ const CONTAINERS = ['fx-deskbar', 'fx-toolrail'];
 const combos = LAYOUT_AXES.reduce((acc, ax) => acc.flatMap((c) => ax.states.map((s) => [...c, [ax.name, ...s]])), [[]]);
 findings.push(...await checkResizerCoverage(page, LAYOUT_AXES.map((a) => a.resizer), 'page load'));
 for (const vp of VIEWPORTS) {
+  const heldClips = new Set();
   await page.setViewportSize({ width: vp.w, height: vp.h });
   await page.waitForTimeout(200);
   for (const combo of combos) {
@@ -175,7 +176,15 @@ for (const vp of VIEWPORTS) {
     for (const w of result.wrapped) {
       findings.push({ viewport: vp.label, where, kind: 'WRAP', detail: `[${w.id}] label "${w.text}" wrapped to a second line (${w.h}px tall vs ${w.lineH}px line-height)` });
     }
-    for (const f of await checkClipping(page, '#fx-deskbar, .fx-layout', vp.label)) findings.push({ ...f, where });
+    // The photo is resized a frame or more after the layout, which on a slow machine can be later
+    // than the wait above. So clipping counts only if it is still there after up to 3 s. Once a
+    // finding has held at this window size it is not timed again in the other layouts.
+    let clips = await checkClipping(page, '#fx-deskbar, .fx-layout', vp.label);
+    for (let t = 0; t < 12 && clips.some((f) => !heldClips.has(f.detail)); t++) {
+      await page.waitForTimeout(250);
+      clips = await checkClipping(page, '#fx-deskbar, .fx-layout', vp.label);
+    }
+    for (const f of clips) { heldClips.add(f.detail); findings.push({ ...f, where }); }
   }
 }
 // Back to defaults so the aspect sweep below measures the normal layout.

@@ -523,7 +523,7 @@ async function exportQueue(){
     finally{await openPhoto(current);window.MobileExport?.endBatch();}
   });});return opts.closed;
 }
-async function open(doFlush=true){if(doFlush){await flush();await refreshThumb();}build();root.classList.add('open');document.querySelector('.fx-layout')?.setAttribute('inert','');await render();const last=!WEB&&openedId?{id:openedId,inEditor:false}:null;if(last)localStorage.setItem(LAST,JSON.stringify(last));}
+async function open(doFlush=true){window.fxAutoLooksCancel?.();if(doFlush){await flush();await refreshThumb();}build();root.classList.add('open');document.querySelector('.fx-layout')?.setAttribute('inert','');await render();const last=!WEB&&openedId?{id:openedId,inEditor:false}:null;if(last)localStorage.setItem(LAST,JSON.stringify(last));}
 function closeGallery(){if(!openedId&&!WEB){toast('Open a photo first');return;}close();}
 function close(){root?.classList.remove('open');const layout=document.querySelector('.fx-layout');if(layout)layout.inert=!!UI().dialog;setSelecting(false);}
 window.chromasmithOpenGallery=()=>safe(()=>open());window.chromasmithToggleLibrary=()=>root?.classList.contains('open')?closeGallery():safe(()=>open());

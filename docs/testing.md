@@ -97,6 +97,10 @@ gitignored. It exists because these defects are invisible in a screenshot of the
 only appear once a panel grows tall; reading its JSON is also far cheaper than round-tripping
 screenshots through a model.
 
+**`test/speed_vs_previous.mjs`** wraps `perf_bench` and `recipe_batch_responsiveness`. GitHub's Macs differ by a factor
+of two in speed, so in CI a missed *time* limit is checked against the previous commit on the same machine: more than 25 %
+slower fails, otherwise the machine is slow and it passes. Locally the fixed limits decide. Every other failure always fails.
+
 **`test/perf_bench.mjs`** holds seven budgets, each anchored to a real pre-optimisation
 measurement: `_boxFilterJS` ×6 @2048×1365 (was 1996ms), retained undo history with a brush mask
 (was 9.5MB for a *512×384* mask), renders during a 30-event slider drag (was **1** — grading a

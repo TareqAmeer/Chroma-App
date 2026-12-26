@@ -51,7 +51,7 @@ async function main() {
       const file = new File([bytes], 'portrait.png', { type: 'image/png' });
       await window.loadFXImages([file]);
     }, { b64: fixtureB64 });
-    await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 15000 });
+    await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 60000 });
 
     const result = await page.evaluate(async () => {
       const P = window.getFXParams();

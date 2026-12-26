@@ -235,7 +235,11 @@ function fxHistFlash(verb,label){
   el.classList.add('on');clearTimeout(_fxHistFlashT);
   _fxHistFlashT=setTimeout(()=>el.classList.remove('on'),900);
 }
+// Edits are recorded 400 ms after the last change. Record a waiting one now, so that Undo/Redo or the next one-click
+// edit straight after it never skips or swallows a step.
+function fxHistoryFlush(){if(_fxHistPushTimer){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=null;fxHistoryPush();}}
 async function fxUndo(){
+  fxHistoryFlush();
   if(fxHistIdx<=0){log('Nothing to undo','info');return;}
   const from=fxHistIdx;fxHistIdx--;await _fxHistoryTransition(from,fxHistIdx);
   if(typeof hapt==='function')hapt();
@@ -243,6 +247,7 @@ async function fxUndo(){
   fxSyncTopbarDisabled();
 }
 async function fxRedo(){
+  fxHistoryFlush();
   if(fxHistIdx>=fxHistory.length-1){log('Nothing to redo','info');return;}
   const from=fxHistIdx;fxHistIdx++;await _fxHistoryTransition(from,fxHistIdx);
   if(typeof hapt==='function')hapt();

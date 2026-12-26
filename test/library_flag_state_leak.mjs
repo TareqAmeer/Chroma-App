@@ -7,6 +7,7 @@ import { test as base, expect } from '@playwright/test';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const ROOT = process.cwd();
 
@@ -30,13 +31,9 @@ const test = base.extend({
   lib: async ({ page, server }, use) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    await skipFirstRunWelcome(page, { dismissed: true });
     await page.goto(`${server}/desktop/dist/index.html?libtest=1&libn=5&deskx=1`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1200);
-    const welcome = page.locator('#cs-modal-ov [data-tour-action="close"]');
-    if (await welcome.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) await welcome.click();
-    await page.evaluate(() => {
-      document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
-    });
     await page.keyboard.press('Escape');
     await page.waitForTimeout(150);
     await use({ page, errors });
@@ -45,6 +42,7 @@ const test = base.extend({
 });
 
 test('E5: flagging a photo does not leak onto a different photo after switching', async ({ lib: { page } }) => {
+  test.slow(); // opening the first photo compiles the whole software-GL shader: ~10s alone, ~25s on a busy CI Mac
   const cards = page.locator('.lib-card');
   await expect(cards.first()).toBeVisible();
 

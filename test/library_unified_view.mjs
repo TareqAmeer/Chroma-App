@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const root = process.cwd();
 const server = createServer(async (req, res) => {
@@ -15,14 +16,27 @@ const server = createServer(async (req, res) => {
 }).listen(0, '127.0.0.1');
 await new Promise((resolve) => server.once('listening', resolve));
 
+// .fx-layout animates its columns, so a fixed delay can measure the panes part-way (a slow CI Mac read
+// a 23px Library pane 100ms after the switch). Wait until the pane width has held still instead.
+const layoutSettled = (page) => page.evaluate(async () => {
+  const lib = document.getElementById('lib-overlay');
+  let last = -1, still = 0;
+  for (const end = performance.now() + 15000; still < 5 && performance.now() < end;) {
+    await new Promise((r) => setTimeout(r, 50));
+    const w = lib.getBoundingClientRect().width;
+    const moving = document.getAnimations().some((a) => a.playState === 'running' && /width|grid-template/.test(a.transitionProperty || ''));
+    still = !moving && w === last ? still + 1 : 0; last = w;
+  }
+});
+
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await skipFirstRunWelcome(page);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto(`http://127.0.0.1:${server.address().port}/desktop/dist/index.html?libtest=1&libn=18&deskx=1`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(1400);
-  await page.evaluate(() => document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); }));
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('#lib-grid .lib-card'));
   const initial = await page.evaluate(() => ({
@@ -41,7 +55,7 @@ try {
   await page.waitForFunction(() => document.getElementById('lib-overlay').classList.contains('full'));
   await page.evaluate(() => window.__libToggleUnifiedView(true));
   await page.waitForFunction(() => document.body.classList.contains('lib-unified-view'));
-  await page.waitForTimeout(100);
+  await layoutSettled(page);
 
   const unified = await page.evaluate(() => {
     const overlay = document.getElementById('lib-overlay');
@@ -75,17 +89,17 @@ try {
   await page.mouse.move(dragX - 24, dragY, { steps: 3 });
   await page.mouse.move(dragX - 48, dragY, { steps: 3 });
   await page.mouse.up();
-  await page.waitForTimeout(150);
+  await layoutSettled(page);
   const after = await page.locator('#lib-overlay').evaluate((el) => el.getBoundingClientRect().width);
   const savedWidth = Number(await page.evaluate(() => localStorage.getItem('chromasmith_lib_unified_w')));
   if (Math.abs(after - before) < 30 || savedWidth < 300) throw new Error(`unified divider did not resize the Gallery pane: ${before} -> ${after}`);
 
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(1200);
-  await page.evaluate(() => document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); }));
+  await page.waitForFunction(() => document.body?.classList.contains('lib-unified-view'), null, { timeout: 45000 });
   const persisted = await page.evaluate(() => ({ enabled: localStorage.getItem('chromasmith_lib_unified_view') === '1', width: Number(localStorage.getItem('chromasmith_lib_unified_w')), mode: document.body.classList.contains('lib-unified-view') }));
   if (!persisted.enabled || !persisted.mode || Math.abs(persisted.width - after) > 3) throw new Error(`unified preference/width was not restored after reload: ${JSON.stringify(persisted)}`);
-  await page.waitForFunction(() => document.body.classList.contains('lib-unified-view') && document.querySelector('#lib-grid .lib-card'), { timeout: 45000 });
+  await page.waitForFunction(() => document.body.classList.contains('lib-unified-view') && document.querySelector('#lib-grid .lib-card'), null, { timeout: 45000 });
+  await layoutSettled(page);
   const restored = await page.locator('#lib-overlay').evaluate((el) => el.getBoundingClientRect().width);
   if (Math.abs(restored - after) > 3 || errors.length) throw new Error(`unified preference/width did not restore cleanly; width=${restored}, errors=${errors.join('; ')}`);
 

@@ -28,7 +28,7 @@ import { test as base, expect } from '@playwright/test';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { settleForCapture } from './wireframe_diff_lib.mjs';
+import { settleForCapture, skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const ROOT = process.cwd();
 
@@ -61,18 +61,14 @@ const test = base.extend({
   lib: async ({ page, server }, use) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    await skipFirstRunWelcome(page, { dismissed: true });
     await page.goto(`${server}/desktop/dist/index.html?libtest=1&libcat=1&libn=60`, { waitUntil: 'domcontentloaded' });
     // Readiness = the grid has painted real cards. An auto-retrying assertion, not a sleep:
     // fixed sleeps are the documented main source of flake and this repo already has two
     // harnesses suffering from exactly that.
     await expect(page.locator('#lib-grid .lib-card').first()).toBeVisible({ timeout: 20000 });
-    // The first-run welcome modal (#cs-modal-ov, "Skip for now") covers the whole window and
-    // intercepts every pointer event, so wait for it and dismiss it the way a user would.
-    const welcome = page.locator('#cs-modal-ov [data-tour-action="close"]');
-    if (await welcome.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) await welcome.click();
     await expect(page.locator('#cs-modal-ov')).toHaveCount(0);
     await page.evaluate(() => {
-      document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
       document.getElementById('lib-overlay')?.classList.add('full');
     });
     await settleForCapture(page);

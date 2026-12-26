@@ -20,6 +20,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const ROOT = process.cwd();
 const server = createServer(async (req, res) => {
@@ -38,6 +39,7 @@ const port = server.address().port;
 const browser = await chromium.launch();
 const page = await browser.newPage();
 page.on('pageerror', (e) => console.log('[pageerror]', e.message));
+await skipFirstRunWelcome(page, { dismissed: true });
 await page.goto(`http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&deskx=1`, { waitUntil: 'domcontentloaded' });
 await page.waitForTimeout(1500);
 

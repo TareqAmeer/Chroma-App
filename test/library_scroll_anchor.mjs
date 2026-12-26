@@ -2,6 +2,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const root = process.cwd();
 const server = createServer(async (req, res) => {
@@ -24,6 +25,7 @@ await new Promise((resolve) => server.once('listening', resolve));
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await skipFirstRunWelcome(page);
   await page.goto(`http://127.0.0.1:${server.address().port}/desktop/dist/index.html?libtest=1&libn=719`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForFunction(() => {
     const grid = document.getElementById('lib-grid');
@@ -37,6 +39,19 @@ try {
     if (window.__seenMetrics !== seen) { window.__seenMetrics = seen; window.__seenAt = performance.now(); }
     return performance.now() - window.__seenAt > 400;
   }, { timeout: 20000 });
+  // The grid first uses an estimated row height and corrects it once thumbnails have laid out. Wait for
+  // that correction, or it can land between the two readings below and look like the refresh moved the photos.
+  await page.evaluate(async () => {
+    const cards = () => [...document.querySelectorAll('#lib-grid .lib-card[data-path]')];
+    let still = 0;
+    for (const end = performance.now() + 20000; still < 10; still++) {
+      if (performance.now() > end) throw new Error('grid row height never settled');
+      await new Promise((r) => setTimeout(r, 50));
+      const m = window.__libState().m, c = cards();
+      const live = c[m.cols] ? c[m.cols].getBoundingClientRect().top - c[0].getBoundingClientRect().top : 0;
+      if (Math.abs(live - m.rowH) > 1) still = -1;
+    }
+  });
 
   const before = await page.evaluate(async () => {
     const grid = document.getElementById('lib-grid');

@@ -79,7 +79,7 @@ async function main() {
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       await window.loadFXImages([new File([arr], 'portrait.png', { type: 'image/png' })]);
     }, fixture);
-    await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 15000 });
+    await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 60000 });
     await page.waitForFunction(() => typeof fxWork !== 'undefined' && !!fxWork && !!curItem()?.img,
       null, { timeout: 15000 });
     await page.evaluate(() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));

@@ -24,8 +24,9 @@ const COMPONENT_CLASSES = [
   '.look-cell', '.fs-thumb', '.hdr-btn', '.fx-chip', '.fx-preset-chev',
 ];
 
+// Prefers an instance that is not the selected one: a selected chip keeps its selected look on hover, by design.
 function readRestState(sel) {
-  const el = [...document.querySelectorAll(sel)].find((e) => {
+  const el = [...document.querySelectorAll(sel)].sort((x, y) => x.matches('.on,.sel') - y.matches('.on,.sel')).find((e) => {
     const b = e.getBoundingClientRect();
     return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden';
   });
@@ -41,7 +42,7 @@ function readRestState(sel) {
   };
 }
 function findVisible(sel) {
-  return [...document.querySelectorAll(sel)].find((e) => {
+  return [...document.querySelectorAll(sel)].sort((x, y) => x.matches('.on,.sel') - y.matches('.on,.sel')).find((e) => {
     const b = e.getBoundingClientRect();
     return b.width > 0 && b.height > 0 && getComputedStyle(e).visibility !== 'hidden';
   });
@@ -51,8 +52,21 @@ function snapStyle(el) {
   return { bg: cs.backgroundColor, color: cs.color, border: cs.borderColor, outline: cs.outlineStyle + ' ' + cs.outlineWidth + ' ' + cs.outlineColor, boxShadow: cs.boxShadow, opacity: cs.opacity, transform: cs.transform };
 }
 
+// Read until the style differs from rest, or 3s pass: a page still busy with its first photo can take longer
+// than one fixed delay to paint a hover. A state that truly never changes is still reported.
+async function changedStyle(page, handle, rest) {
+  let snap;
+  for (const end = Date.now() + 3000; ;) {
+    await page.waitForTimeout(150);
+    snap = await handle.evaluate(snapStyle);
+    if (JSON.stringify(snap) !== JSON.stringify(rest) || Date.now() > end) return snap;
+  }
+}
+
 const b = await bootEditor();
 const { page } = b;
+// The Looks gallery is built in idle time after the photo opens; its chips and cells are two of the classes below.
+await page.waitForFunction(() => [...document.querySelectorAll('.look-cell:not(.sel)')].some((e) => e.getBoundingClientRect().height > 0), null, { timeout: 30000 });
 const findings = [];
 
 for (const sel of COMPONENT_CLASSES) {
@@ -66,8 +80,7 @@ for (const sel of COMPONENT_CLASSES) {
 
   // Hover
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.waitForTimeout(150);
-  const hoverSnap = await handle.evaluate(snapStyle);
+  const hoverSnap = await changedStyle(page, handle, rest);
   await page.mouse.move(5, 5); // reset
 
   const hoverChanged = JSON.stringify(hoverSnap) !== JSON.stringify(rest);
@@ -75,8 +88,7 @@ for (const sel of COMPONENT_CLASSES) {
 
   // Focus
   await handle.evaluate((el) => el.focus && el.focus());
-  await page.waitForTimeout(100);
-  const focusSnap = await handle.evaluate(snapStyle);
+  const focusSnap = await changedStyle(page, handle, rest);
   await handle.evaluate((el) => el.blur && el.blur());
 
   const focusChanged = JSON.stringify(focusSnap) !== JSON.stringify(rest);

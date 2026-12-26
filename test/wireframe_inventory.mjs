@@ -18,7 +18,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
-import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture,
+import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture, skipFirstRunWelcome,
   writeReport, recheck, printRecheck } from './wireframe_diff_lib.mjs';
 import { checkRadiusConsistency, checkHeightConsistency, checkFilledControlContrast,
   checkMenuViewportOverflow, checkIconColorDifferentiation } from './wireframe_checks_lib.mjs';
@@ -259,14 +259,12 @@ await settleForCapture(wf);
 
 const app = await b.newPage({ viewport: VIEWPORT, ...DETERMINISTIC_CONTEXT_OPTIONS });
 app.on('pageerror', (e) => console.log('[pageerror]', e.message));
+await skipFirstRunWelcome(app);
 // `libcat=1` turns on the catalog-feature mocks (date tree, Needs Review / Not-Face-Scanned
 // counts, People/Albums/Devices names, Drives) — without it those sections render structurally
 // empty and every one of their rows reads as a false "MISSING" finding here.
 await app.goto(`http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&libcat=1&libn=60`, { waitUntil: 'domcontentloaded', timeout: 60000 });
 await app.waitForTimeout(2500);
-await app.evaluate(() => {
-  document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
-});
 await app.evaluate(() => { document.getElementById('lib-overlay')?.classList.add('full'); });
 // The date tree starts with only its root open (dateExpanded = {'__root__'}) — years/months
 // collapse by default, same as the real product. The wireframe's static mock instead shows a
@@ -385,6 +383,10 @@ try {
 // row sits on --surface-tile-1. So the assertion is a MEASURED perceptual delta, benchmarked
 // against the wireframe's own (rgba(255,255,255,.08), ~17/255) — not mere inequality.
 function parseRgb(c) {
+  // color-mix() computes to "color(srgb r g b / a)" with 0..1 channels. Unparsed, a real hover tint
+  // was read as "no change" and reported as a 0.0/255 lift.
+  const s = /color\(srgb ([\d.e+-]+) ([\d.e+-]+) ([\d.e+-]+)(?: \/ ([\d.e+-]+))?\)/.exec(c || '');
+  if (s) return { r: s[1] * 255, g: s[2] * 255, b: s[3] * 255, a: s[4] === undefined ? 1 : +s[4] };
   const m = /rgba?\(([^)]+)\)/.exec(c || ''); if (!m) return null;
   const p = m[1].split(',').map((x) => parseFloat(x));
   return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 };

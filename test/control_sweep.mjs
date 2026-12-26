@@ -65,7 +65,7 @@ async function boot(page, port, s, storageBaseline) {
       const f = new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], 'portrait.png', { type: 'image/png' });
       if (typeof window.loadFXImages === 'function') await window.loadFXImages([f]);
     }, b64);
-    await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages && fxImages.length > 0, undefined, { timeout: 10000 }).catch(() => {});
+    await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages && fxImages.length > 0, undefined, { timeout: 60000 }).catch(() => {});
     // Loading the portrait can open the First edit coach after the pre-fixture Escape above.
     // It covers the Gallery collection controls and makes valid targets look unreachable.
     await page.keyboard.press('Escape');

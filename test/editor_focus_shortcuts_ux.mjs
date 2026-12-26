@@ -26,7 +26,7 @@ await page.evaluate(async () => {
   const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
   await loadFXImages([new File([blob], 'big.png', { type: 'image/png' })]);
 });
-await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 20000 });
+await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 60000 });
 await page.evaluate(() => { try { localStorage.removeItem('chromasmith-shortcuts-v1'); } catch (_) {} });
 // Dismiss the first-edit guide if it appears, then make sure nothing holds keyboard focus.
 await page.keyboard.press('Escape');

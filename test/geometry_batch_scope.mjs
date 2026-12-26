@@ -34,7 +34,7 @@ export async function loadGeometryFixtures(page, root = process.cwd()) {
     if (typeof fxSection === 'function') fxSection('rotate', true);
     await loadFXImages(files);
   }, files);
-  await page.waitForFunction(() => Array.isArray(fxImages) && fxImages.length === 3 && fxCurIdx === 0, null, { timeout: 15000 });
+  await page.waitForFunction(() => Array.isArray(fxImages) && fxImages.length === 3 && fxCurIdx === 0, null, { timeout: 60000 });
 }
 
 export async function exerciseGeometryBatch(page, { onConfirmDialog } = {}) {

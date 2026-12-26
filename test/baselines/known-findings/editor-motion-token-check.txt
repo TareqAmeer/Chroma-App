@@ -1,0 +1,41 @@
+[duration] html.cs-boot-web body::after { animation: 1.4s }
+[easing] html.cs-boot-web body::after { animation: ease }
+[duration] *,*::before,*::after { transition-duration: .01ms }
+[duration] *,*::before,*::after { animation-duration: .01ms }
+[duration] #fx-hist-flash { transition: .18s }
+[duration] .look-fav { transition: .12s }
+[duration] .msk-handle { transition: .12s }
+[duration] .msk-ai-busy .msk-ai-spin { animation: .8s }
+[duration] #fx-render-busy .msk-ai-spin { animation: .8s }
+[duration] #msk-ai-busy-cv .msk-ai-spin { animation: .8s }
+[duration] .msk-scene .msk-ai-spin { animation: .8s }
+[duration] #db-title-status.spin::before { animation: .8s }
+[duration] #fx-photo-work-status::before { animation: .8s }
+[duration] #fx-toast.progress::before { animation: 1.1s }
+[easing] #fx-toast.progress::before { animation: ease }
+[duration] #row-lut-mix.lk-flash { animation: .9s }
+[easing] #row-lut-mix.lk-flash { animation: ease }
+[duration] body.mobile-fx .look-cell canvas { animation: 1.2s }
+[easing] body.mobile-fx .look-cell canvas { animation: ease }
+[duration] .theme-sw-knob { transition: .18s }
+[duration] body.fx-exporting #db-export svg { animation: 1.1s }
+[duration] body.fx-exporting #db-export svg { animation-duration: 3s }
+[duration] body.sk2 .sk2-mark .sk2-mk-l { transition: .22s }
+[duration] body.sk2 .sk2-mark .sk2-mk-l { transition: .22s }
+[duration] body.sk2 #lib-overlay .lib-menu .opt::before,body.sk2 #lib-overlay .lib-menu button.opt-action::before,body.sk2 .fx-settings-cat::before,body.sk2 .fx-ovf-item::before { transition: .12s }
+[easing] body.sk2 #lib-overlay .lib-menu .opt::before,body.sk2 #lib-overlay .lib-menu button.opt-action::before,body.sk2 .fx-settings-cat::before,body.sk2 .fx-ovf-item::before { transition: ease }
+[duration] body.sk2 .cs-act.busy .cs-act-btn .lib-act-ring { animation: 1s }
+[duration] body.sk2 .cs-act.done { animation: 8s }
+[duration] body.sk2 details#sk2-hist>summary::before { transition: .15s }
+[duration] body.sk2 details.fx-info-part>summary::before { transition: .15s }
+[duration] body.sk2.deskx #lib-overlay:not(.full) .lib-card { transition: .12s }
+[duration] body.sk2 .fx-ctrl { animation: .14s }
+[easing] body.sk2 .fx-ctrl { animation: ease }
+[duration] body.sk2 details.sk2-hist>summary::after { transition: .14s }
+[duration] body.sk2 #fx-toolrail .fx-rail-btn::before,body.sk2 #fx-toolrail .fx-rail-btn.enabled::before { transition: .28s }
+[easing] body.sk2 #fx-toolrail .fx-rail-btn::before,body.sk2 #fx-toolrail .fx-rail-btn.enabled::before { transition: cubic-bezier(.2,.7,.2,1) }
+[duration] body.sk2 #fx-toolrail .fx-rail-lb::after,body.sk2 #fx-toolrail .fx-rail-lb[data-ab]::after { transition: .2s }
+[duration] body.sk2 .sk2-open i::after { animation: 1.1s }
+[easing] body.sk2 .sk2-open i::after { animation: ease }
+[duration] body.mobile-fx .fx-dragging { transition: .12s }
+[duration] #fx-swipe-hud { transition: .2s }
