@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1226Y';
+const BUILD='1.1226Z';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -26715,12 +26715,13 @@ function expToneApply(d,ev,model){
 const expModelFor=it=>it&&typeof RAW_FILE_EXT_RE!=='undefined'&&RAW_FILE_EXT_RE.test('.'+(it.ext||''))?2:1;
 // The user moved Exposure. Coming from 0 there is nothing saved to preserve, so it becomes a new-model edit; an older edit keeps its own.
 // The value before the move is read at the start of each gesture, whatever loaded it (saved edit, paste, undo, reset).
-let _expBefore=0;
-const _expRead=()=>{const e=document.getElementById('sl-adj-exp');if(e)_expBefore=+e.value;};
-['pointerdown','keydown','wheel','focusin'].forEach(t=>window.addEventListener(t,_expRead,{capture:true,passive:true}));
+// Back at 0 the model means nothing, so it returns to 0 too and Tone does not count as changed.
+let _expBefore=[0,0]; // [Exposure, model] at the start of the gesture
+const _expEls=()=>['sl-adj-exp','sl-adj-exp-model'].map(id=>document.getElementById(id));
+['pointerdown','keydown','wheel','focusin'].forEach(t=>window.addEventListener(t,()=>{const[e,m]=_expEls();if(e&&m)_expBefore=[+e.value,+m.value];},{capture:true,passive:true}));
 function expModelTouch(){
-  const el=document.getElementById('sl-adj-exp-model');
-  if(el&&!_expBefore)el.value=expModelFor(curItem());
+  const[e,m]=_expEls();
+  if(e&&m)m.value=!+e.value?0:_expBefore[0]?_expBefore[1]:expModelFor(curItem());
 }
 function autoToneRender(d,P){
   const E=(P.exp||0)/20,X=expToneApply(d,E,P['exp-model']),G=X===d?Math.pow(2,E):1;d=X;
@@ -27039,7 +27040,7 @@ function autoAmount(v){
 function _autoApply(P,masks){
   const full=_AE_KEYS.map(k=>P[k]||0);
   _AE_IDS.forEach((id,i)=>{const el=document.getElementById(id);if(el){el.value=full[i];if(typeof fxPaintSlider==='function')fxPaintSlider(el);}});
-  {const m=document.getElementById('sl-adj-exp-model');if(m)m.value=P['exp-model']||0;}
+  {const m=document.getElementById('sl-adj-exp-model');if(m)m.value=P.exp&&P['exp-model']||0;}
   if(!document.getElementById('tg-adjust').classList.contains('on'))toggleFX('adjust');
   _autoEnh={item:curItem(),amt:100,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
   fxUpdate();

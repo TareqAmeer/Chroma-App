@@ -104,11 +104,12 @@ try {
   const saved = await page.evaluate(async () => {
     const e = document.getElementById('sl-adj-exp'), m = document.getElementById('sl-adj-exp-model'), it = curItem(), ext = it.ext, drag = v => { e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, r = {}, keep = getUISnapshot();
     fxResetSection('adjust'); drag(-20); r.fresh = m.value; const now = getUISnapshot(); drag(-30); r.again = m.value;
+    e.value = 0; e.dispatchEvent(new Event('input', { bubbles: true })); r.zero = m.value; e.value = 15; e.dispatchEvent(new Event('input', { bubbles: true })); r.through = m.value;
     const old = structuredClone(now); delete old.sliders['adj-exp-model']; await applyUISnapshot(old); r.oldEdit = [m.value, e.value]; drag(-25); r.oldDragged = m.value;
     await applyUISnapshot(now); r.newEdit = m.value; fxResetSection('adjust'); r.reset = [e.value, m.value];
     it.ext = 'rw2'; drag(10); r.raw = m.value; it.ext = ext; fxResetSection('adjust'); await applyUISnapshot(keep); fxUpdate(); return r;
   });
-  check(JSON.stringify(saved) === JSON.stringify({ fresh: '1', again: '1', oldEdit: ['0', '-20'], oldDragged: '0', newEdit: '1', reset: ['0', '0'], raw: '2' }), 'New edits get the new exposure, saved edits keep theirs', JSON.stringify(saved));
+  check(JSON.stringify(saved) === JSON.stringify({ fresh: '1', again: '1', zero: '0', through: '1', oldEdit: ['0', '-20'], oldDragged: '0', newEdit: '1', reset: ['0', '0'], raw: '2' }), 'New edits get the new exposure, saved edits keep theirs', JSON.stringify(saved));
   check(look.plain['drc-sh'] > 0, 'Auto lifts shadows by area', JSON.stringify(look.plain));
   check(diff < 1.5, 'Predicted tones match the real renderer', diff.toFixed(2) + ' of 255');
 
