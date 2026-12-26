@@ -62,7 +62,7 @@ try {
   await rail('masks');
   assert.equal((await state(page)).sel, -1, 'nothing is selected on return');
   assert.match(await page.locator('#local-ctl').innerText(), /Select a mask to edit it/);
-  await page.locator('#local-list > *').first().click();
+  await page.locator('#local-list > * > span:not(.msk-li-ctl)').first().click(); // the name: the row's middle can be its mute button
   assert.equal((await state(page)).shown, 0, 'selecting the mask brings the overlay back');
 
   await page.evaluate(() => mskAdd('brush'));
