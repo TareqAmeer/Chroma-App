@@ -362,15 +362,17 @@ async function main() {
   let base = null;
   if (existsSync(BASELINE) && !WRITE_BASELINE) base = JSON.parse(await readFile(BASELINE, 'utf8'));
 
+  const speed = [];
   console.log('metric                budget      measured    baseline   status');
   console.log('---------------------------------------------------------------------');
-  let fail = false;
+  let fail = false, slow = false; // slow: only a time limit missed (exit 2, see speed_vs_previous.mjs)
   for (const [k, b] of Object.entries(BUDGETS)) {
     if (LARGE_ONLY && !LARGE_KEYS.includes(k)) continue;
     const v = m[k];
     const infoOnly = LARGE_KEYS.includes(k) && b.unit === 'ms' && !m.large_hw_gpu;
     const ok = infoOnly || (b.cmp === 'lt' ? v <= b.budget : v >= b.budget);
-    if (!ok) fail = true;
+    if (!ok && b.unit === 'ms') slow = true; else if (!ok) fail = true;
+    if (b.unit === 'ms' && !infoOnly) speed.push({ name: k, value: v, limit: b.budget, better: 'lower' });
     console.log(`${k.padEnd(21)} ${(b.cmp === 'lt' ? '<=' : '>=') + fmt(k, b.budget)}`.padEnd(35)
       + `${fmt(k, v)}`.padEnd(12)
       + `${base && base[k] != null ? fmt(k, base[k]) : '—'}`.padEnd(11)
@@ -385,8 +387,7 @@ async function main() {
       + `GPU buffers ${m.gpu_buf_mb}MB fit / ${m.gpu_buf_mb_zoomed}MB zoomed, tile cache ${m.tile_cache_mb}MB, tile mean err ${m.tile_mean_err}, `
       + `full-res requests per zoom gesture ${m.proxy_zoom_full_req}, promoted ${m.proxy_promoted}, underlay ready ${m.underlay_ready_ms}ms after zoom, first 1:1 render ${m.first_1to1_render_ms}ms of the ${m.first_1to1_ms}ms`
       + `\nGPU: ${m.large_gpu}${m.large_hw_gpu ? '' : ' (software — ms budgets not enforced)'}; tile abs max err ${m.tile_abs_max_err}; loupe ${m.loupe_before} -> ${m.loupe_after}`);
-    console.log(`\nRESULT: ${fail ? 'FAIL' : 'PASS'}`);
-    return fail ? 1 : 0;
+    return finish(fail, slow, speed);
   }
   const errOk = m.boxfilter_max_err <= 1e-3;
   if (!errOk) fail = true;
@@ -413,8 +414,12 @@ async function main() {
   if (!fqOk) fail = true;
   console.log(`proxy zoom: one full-quality request per gesture, full frame swapped in  ${fqOk ? 'PASS' : 'FAIL'}`);
   console.log(`context: mask ${m.mask_dims} (${m.mask_px} px), ${m.history_entries} history entries`);
-  console.log(`\nRESULT: ${fail ? 'FAIL' : 'PASS'}`);
-  return fail ? 1 : 0;
+  return finish(fail, slow, speed);
+}
+function finish(fail, slow, speed) {
+  for (const s of speed) console.log(`SPEED ${JSON.stringify(s)}`);
+  console.log(`\nRESULT: ${fail ? 'FAIL' : slow ? 'FAIL (time limits only)' : 'PASS'}`);
+  return fail ? 1 : slow ? 2 : 0;
 }
 
 // ── 7. Large-image zoom/pan. Own page so the 24MP frame and its GPU buffers cannot skew the

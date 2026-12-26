@@ -70,8 +70,13 @@ try {
     }
     return { frames, maxFrameGapMs };
   });
-  assert.ok(responsiveness.frames >= 20, `expected animation frames during active batch, got ${responsiveness.frames}`);
-  assert.ok(responsiveness.maxFrameGapMs < 250, `Library UI frame gap reached ${responsiveness.maxFrameGapMs.toFixed(1)}ms`);
+  // Speed limits decide at the end (exit 2, see speed_vs_previous.mjs), so the checks below always run.
+  const speed = [
+    { name: 'batch_frames', value: responsiveness.frames, limit: 20, better: 'higher' },
+    { name: 'batch_frame_gap_ms', value: +responsiveness.maxFrameGapMs.toFixed(1), limit: 250, better: 'lower' },
+  ];
+  for (const m of speed) console.log(`SPEED ${JSON.stringify(m)}`);
+  const slow = speed.filter((m) => (m.better === 'lower' ? m.value > m.limit : m.value < m.limit));
 
   // Open an ordinary Library control while the 5,000-item batch is still active.
   await page.locator('#lib-sort-btn').click();
@@ -93,7 +98,8 @@ try {
   );
   await page.evaluate(() => window.__libtestLargeBatchPromise);
   assert.deepEqual(errors, [], `browser errors during responsiveness run: ${errors.join('\n')}`);
-  console.log(`PASS: ${COUNT}-item batch remained active; ${responsiveness.frames} animation frames (max ${responsiveness.maxFrameGapMs.toFixed(1)}ms); sort menu responded; cancellation completed.`);
+  if (slow.length) { console.log(`FAIL: too slow during the batch: ${slow.map((m) => `${m.name} ${m.value} (limit ${m.limit})`).join(', ')}`); process.exitCode = 2; }
+  else console.log(`PASS: ${COUNT}-item batch remained active; ${responsiveness.frames} animation frames (max ${responsiveness.maxFrameGapMs.toFixed(1)}ms); sort menu responded; cancellation completed.`);
   await page.close();
 } finally {
   await browser?.close();

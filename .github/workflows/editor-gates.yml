@@ -60,11 +60,14 @@ concurrency:
 jobs:
   ui-gates:
     runs-on: macos-latest
+    env:
+      SPEED_BASE: HEAD^1 # pull request: main as it is now; push to main: the commit before
     timeout-minutes: 110 # 50 to 75 minutes seen, depending on the Mac GitHub hands out
     steps:
       - uses: actions/checkout@v4
         with:
           lfs: true
+          fetch-depth: 2 # the previous version, for the speed checks (test/speed_vs_previous.mjs)
 
       # 24, not 20/22: library:batch-test uses `node --test --test-isolation=none`, which older
       # versions reject as a bad option.
