@@ -99,7 +99,8 @@ screenshots through a model.
 
 **`test/speed_vs_previous.mjs`** wraps `perf_bench` and `recipe_batch_responsiveness`. GitHub's Macs differ by a factor
 of two in speed, so in CI a missed *time* limit is checked against the previous commit on the same machine: more than 25 %
-slower fails, otherwise the machine is slow and it passes. Locally the fixed limits decide. Every other failure always fails.
+slower fails, otherwise the machine is slow and it passes. Before it fails, both versions are timed up to four more times
+and the best of each is compared, because a single timing can double by chance. Locally the fixed limits decide. Every other failure always fails.
 
 **`test/perf_bench.mjs`** holds seven budgets, each anchored to a real pre-optimisation
 measurement: `_boxFilterJS` ×6 @2048×1365 (was 1996ms), retained undo history with a brush mask
