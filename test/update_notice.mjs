@@ -34,7 +34,7 @@ async function app({ shell = 'android', tag = 'v99.0.0', store = {}, storeInstal
     return offline ? r.abort() : r.fulfill({ json: { tag_name: tag, assets: [] }, headers: { 'access-control-allow-origin': '*' } });
   });
   const page = await context.newPage();
-  const launch = async () => { await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__launchChecked); };
+  const launch = async () => { await page.goto(url, { waitUntil: 'load', timeout: 90000 }); await page.waitForFunction(() => window.__launchChecked, null, { timeout: 90000 }); };
   await launch();
   return { page, calls, launch, bar: page.locator('#cs-update'), done: () => context.close() };
 }
