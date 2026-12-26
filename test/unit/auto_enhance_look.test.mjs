@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { load } from './extract.mjs';
 
 const ae = load(['autoEnhanceRules', 'autoEnhanceFeatures', 'AUTO_FEATURE_NAMES', 'AUTO_MODEL', 'autoEnhanceParams',
-  'autoToneRender', 'autoToneStats', 'autoLocalTone', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcBuildMap', 'autoLikeLightroom', 'autoKeepContrast', 'autoFitLook', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array, Float32Array });
+  'EXP_RAW_CURVE','expToneTable','expToneApply','autoToneRender', 'autoToneStats', 'autoLocalTone', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcBuildMap', 'autoLikeLightroom', 'autoKeepContrast', 'autoFitLook', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array, Float32Array });
 const W = 100, H = 80, N = W * H;
 const img = f => { const d = new Uint8ClampedArray(N * 4); for (let i = 0; i < N; i++) d.set([...f(i % W, (i / W) | 0), 255], i * 4); return d; };
 const map = (d, f) => { const o = Uint8ClampedArray.from(d); for (let i = 0; i < d.length; i += 4) [o[i], o[i + 1], o[i + 2]] = f(d[i], d[i + 1], d[i + 2]); return o; };
@@ -42,7 +42,7 @@ test('Auto picks brightness like Lightroom does, inside safe limits', () => {
   const exp = d => ae.autoKeepContrast(d, W, H, ae.autoEnhanceParams(d)).exp;
   const dusk = exp(ramp(5, 130)), normal = exp(ramp(10, 235)), washed = exp(ramp(150, 253));
   assert.ok(dusk >= 8 && dusk <= 32, `dusk ${dusk}`); // 20 = one stop; two stops is the most any photo gets
-  assert.ok(Math.abs(normal) <= 5, `normal ${normal}`); assert.ok(washed <= -6 && washed >= -12, `washed out ${washed}`);
+  assert.ok(Math.abs(normal) <= 5, `normal ${normal}`); assert.ok(washed <= -6 && washed >= -40, `washed out ${washed}`);
 });
 
 // Tareq preferred Lightroom's beach photo to an Auto that only darkened it: clipped white went grey and colours faded.
@@ -50,7 +50,7 @@ test('a washed-out photo gets deeper tones and colour while white stays near whi
   const beach = img((x, y) => y < 30 ? [255, 255, 255] : [235 - (y - 30) * 0.6, 222 - (y - 30) * 0.9, 205 - (y - 30) * 1.2]);
   const Q = ae.autoKeepContrast(beach, W, H, ae.autoEnhanceParams(beach)), out = ae.autoToneRender(ae.autoLocalTone(beach, W, H, Q), Q), at = (d, y) => d.slice(y * W * 4, y * W * 4 + 3);
   const sat = c => Math.max(...c) - Math.min(...c);
-  assert.ok(at(out, 5)[1] >= 225, `white ${at(out, 5)}`); assert.ok(at(out, 70)[1] < at(beach, 70)[1] - 10); assert.ok(sat(at(out, 70)) > sat(at(beach, 70)), JSON.stringify(Q));
+  assert.ok(at(out, 5)[1] >= 235, `white ${at(out, 5)}`); assert.ok(at(out, 70)[1] < at(beach, 70)[1] - 10); assert.ok(sat(at(out, 70)) > sat(at(beach, 70)), JSON.stringify(Q));
 });
 
 test('a lit subject in a dark scene does not burn out', () => {
@@ -150,4 +150,17 @@ test('Smart Auto with no subject and no sky plans nothing', () => assert.equal(O
 test('coverage is averaged down, so thin areas survive', () => {
   const o = ae.autoCoverAt(new Uint8ClampedArray(64).map((_, i) => i % 8 === 0 ? 255 : 0), 8, 8, 2, 2);
   assert.deepEqual([...o], [64, 0, 64, 0]);
+});
+
+// Tareq chose "New edits only": an edit saved without an exposure model must keep the plain gain it was made with.
+test('exposure models: old edits keep the plain gain, new ones keep white white', () => {
+  for (const ev of [-3, -1, 1, 3]) for (const m of [undefined, 0]) assert.equal(ae.expToneTable(ev, m), null);
+  assert.equal(ae.expToneTable(1, 1), null, 'brightening a JPEG is still the plain gain'); assert.equal(ae.expToneTable(0, 2), null);
+  const px = v => Uint8ClampedArray.from([...v, 255]), go = (v, ev, m) => [...ae.expToneApply(px(v), ev, m)].slice(0, 3);
+  for (const m of [1, 2]) for (const ev of [-5, -2, -0.5, ...(m === 2 ? [0.5, 2, 5] : [])]) {
+    assert.ok(Math.min(...go([255, 255, 255], ev, m)) >= 254, `white ${ev} ${m} ${go([255, 255, 255], ev, m)}`); assert.deepEqual(go([0, 0, 0], ev, m), [0, 0, 0]);
+    let last = -1; for (let v = 0; v < 256; v++) { const [r, g, b] = go([v, v, v], ev, m); assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 1, 'grey stays grey'); assert.ok(g >= last, `rises ${ev} ${m} at ${v}`); last = g; if (v > 40 && v < 215) assert.ok(ev < 0 ? g < v : g > v, `${ev} ${m} ${v}->${g}`); }
+  }
+  assert.ok(go([150, 200, 235], -1, 1)[2] - go([150, 200, 235], -1, 1)[0] > 85, 'a pale sky gets its colour back');
+  const old = ae.autoToneRender(px([128, 128, 128]), { ...zero, exp: 20 }); assert.ok(Math.abs(old[0] - 175) <= 1, `one stop ${old[0]}`);
 });

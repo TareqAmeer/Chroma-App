@@ -227,6 +227,7 @@ vec2 vidUV(vec2 u){
 // the edited image, as real film would). adjOn gates the whole block (default 0 = bypass,
 // byte-identical to before). exposure in stops; contrast/temp/tint/tone/sat/vib in -1..1.
 uniform float adjOn,adjExp,adjCon,adjHi,adjSh,adjWh,adjBl,adjTemp,adjTint,adjVib,adjSat,adjSharp,adjSharpDetail,adjSharpRadius,adjSharpMask,adjSharpMaskPreview,adjClarity,adjSkin,adjDehaze,adjTexture;
+uniform float adjExpMode;uniform vec4 adjExpTb[17]; // exposure as a white-preserving curve: see expToneTable (JS)
 uniform float adjWavelet1,adjWavelet2,adjWavelet3,adjWaveletResidual;
 uniform float useVlog;   // input transform: 1 = source is Panasonic V-Log (convert to Rec.709 first)
 // CHR-262 film negative: out = fnOut * (in / base)^-p per channel, applied to every source tap (fnTex).

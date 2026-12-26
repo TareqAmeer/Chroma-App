@@ -39,8 +39,8 @@ function autoSmartPlan(o,subj,sky,blownAt){
 }
 // Clipped in the photo itself, or pushed over the top by Auto's own exposure (masks run after that clip).
 function autoBlownFn(px,graded,P){
-  const g=Math.pow(2,(P.exp||0)/20),lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},lo=(d,p)=>Math.min(d[p*4],d[p*4+1],d[p*4+2]);
-  return p=>lo(px,p)>=244||lin(lo(graded,p))*g>=0.9;
+  const ev=(P.exp||0)/20,E=expToneApply(graded,ev,P['exp-model']),g=E===graded?Math.pow(2,ev):1,lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},lo=(d,p)=>Math.min(d[p*4],d[p*4+1],d[p*4+2]);
+  return p=>lo(px,p)>=244||lin(lo(E,p))*g>=0.9;
 }
 // Coverage raster -> 0..255 at another size, box-averaged so thin subjects survive.
 function autoCoverAt(px,mw,mh,w,h){
@@ -152,6 +152,7 @@ function autoAmount(v){
 function _autoApply(P,masks){
   const full=_AE_KEYS.map(k=>P[k]||0);
   _AE_IDS.forEach((id,i)=>{const el=document.getElementById(id);if(el){el.value=full[i];if(typeof fxPaintSlider==='function')fxPaintSlider(el);}});
+  {const m=document.getElementById('sl-adj-exp-model');if(m)m.value=P['exp-model']||0;}
   if(!document.getElementById('tg-adjust').classList.contains('on'))toggleFX('adjust');
   _autoEnh={item:curItem(),amt:100,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
   fxUpdate();

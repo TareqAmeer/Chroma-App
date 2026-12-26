@@ -86,6 +86,21 @@ in it needed +2 EV, so exposure may pass +16 there. 12 (sun in frame) is not imp
 sky colour in 13 from RAW data that our 8-bit develop has already clipped; Auto cannot.
 The photos are private and not in the repository.
 
+### Exposure like Lightroom's (2026-12-26)
+Tareq still preferred Lightroom on 13 (JPEG and RAW) and the 02 RAW. Measured causes: our Exposure is a plain gain on the finished
+picture, so darkening turns white grey, and on a RAW it acts after the camera profile's tone curve while Lightroom's acts before it.
+`expToneTable()` (in `look-aware-auto.js.html`) adds two exposure models, saved per edit in the hidden slider `sl-adj-exp-model`:
+- 0: the plain gain. Tareq chose "New edits only", so an edit saved without a model stays on 0 and renders exactly as before.
+- 1 (JPEG etc.): darkening uses the curve of the Adobe DNG SDK (`dng_function_exposure_tone`, dng_render.cpp), white stays white.
+- 2 (RAW): the same behind the profile's tone curve, by undoing one stand-in curve, applying exposure and redoing it.
+A new edit gets its model when Exposure leaves 0 (`expModelTouch`) or Auto runs. Both curves act on the largest and smallest channel
+in linear ProPhoto (hue-preserving, like the DCP bake). The shader (`expTone`) and `expToneApply` must stay in step; `auto:test` checks it.
+Same error measure: 13 JPEG 4.4 -> 2.3, 18 JPEG 4.0 -> 2.3, all 20 JPEGs 5.4 -> 5.2; RAW 13 16.4 -> 13.5, 02 12.8 -> 6.4, all six 11.8 -> 10.2.
+12 and 04 RAW did not improve (9.2 -> 9.3, 6.6 -> 7.3). Exposure strength was tuned on these photos, so these are not independent tests; the
+rule for bright scenes was also checked on 247 RAW exposure values from Lightroom (mean error 0.21 -> 0.20 stops).
+Still missing: values the decoder clips at white after white balance (the horizon in 13). Keeping them and rebuilding clipped channels
+brought 13 RAW to 12.0 in a test, but needs a second decode mode in the browser and in `raw_decode.rs`.
+
 ## Smart Auto (2026-12-25)
 `autoSmart()` = overall Auto plus up to three ordinary, editable masks (`smartAuto:true`): the detected person or
 animal, the sky, and the background. `autoSmartPlan()` decides from the photo as rendered; an area that looks right

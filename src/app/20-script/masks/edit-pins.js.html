@@ -234,7 +234,7 @@ function _mskDrawMoved(d,e){const[px,py,W,H]=mskHandlePos(e);return Math.hypot((
 window.addEventListener('resize',()=>{if(typeof mskOverlaySync==='function')mskOverlaySync();if(typeof redeyeOverlaySync==='function')redeyeOverlaySync();});
 
 // ══ UNDO / REDO ═══════════════════════════════════════════════════════════════
-const _FX_SNAP_SLIDERS=['adj-exp','adj-con','adj-hi','adj-sh','adj-wh','adj-bl',
+const _FX_SNAP_SLIDERS=['adj-exp','adj-exp-model','adj-con','adj-hi','adj-sh','adj-wh','adj-bl',
   // adj-dehaze was missing here (T2, editor_ux_spec.json: a script cross-checking this list
   // against the DOM's real sl- ids found it 2026-09-10) — present in _SESS_SLIDERS (session
   // save/restore) but absent from the undo-history/copy-paste/.fx-mod snapshot, same class of

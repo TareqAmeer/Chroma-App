@@ -89,6 +89,26 @@ try {
     let s = 0; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s += Math.abs(g[i + k] - e[i + k]);
     return s / (w * h * 3);
   }, look.plain);
+  // Exposure models (New edits only): the shader must match the JS curve, and an older edit must keep its plain gain.
+  const model = await page.evaluate(async () => {
+    const w = 64, h = 64, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h);
+    for (let i = 0; i < w * h; i++) { im.data[i * 4] = (i % 64) * 4; im.data[i * 4 + 1] = (i >> 6) * 4; im.data[i * 4 + 2] = (i * 7) % 256; im.data[i * 4 + 3] = 255; } x.putImageData(im, 0, 0);
+    const out = async (exp, m) => { const v = Object.fromEntries(ADJ_FIELDS.map(f => [f, ADJ_DEFAULTS[f] || 0])); v.exp = exp; v['exp-model'] = m; const p = getFXParams(v); p.adjust.enabled = true; p.masks = []; for (const k of ['grain', 'halation', 'bloom', 'artifacts']) p[k].enabled = false; p.vignette = 0;
+      return (await processToCanvas(p, c, w, h, () => {})).getContext('2d').getImageData(0, 0, w, h).data; };
+    const far = (a, b) => { let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m; }, off = [];
+    for (const [e, m] of [[-60, 1], [-20, 1], [20, 1], [-40, 2], [30, 2], [40, 2]]) off.push([e, m, far(await out(e, m), autoToneRender(im.data, { exp: e, 'exp-model': m }))]);
+    return { off, old: far(await out(-20, 0), autoToneRender(im.data, { exp: -20 })), differs: far(await out(-20, 0), await out(-20, 1)) };
+  });
+  check(model.off.every(v => v[2] <= 3), 'Both exposure curves match the real renderer', JSON.stringify(model.off));
+  check(model.old <= 2 && model.differs > 20, 'An edit without a model still gets the plain gain', JSON.stringify([model.old, model.differs]));
+  const saved = await page.evaluate(async () => {
+    const e = document.getElementById('sl-adj-exp'), m = document.getElementById('sl-adj-exp-model'), it = curItem(), ext = it.ext, drag = v => { e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, r = {}, keep = getUISnapshot();
+    fxResetSection('adjust'); drag(-20); r.fresh = m.value; const now = getUISnapshot(); drag(-30); r.again = m.value;
+    const old = structuredClone(now); delete old.sliders['adj-exp-model']; await applyUISnapshot(old); r.oldEdit = [m.value, e.value]; drag(-25); r.oldDragged = m.value;
+    await applyUISnapshot(now); r.newEdit = m.value; fxResetSection('adjust'); r.reset = [e.value, m.value];
+    it.ext = 'rw2'; drag(10); r.raw = m.value; it.ext = ext; fxResetSection('adjust'); await applyUISnapshot(keep); fxUpdate(); return r;
+  });
+  check(JSON.stringify(saved) === JSON.stringify({ fresh: '1', again: '1', oldEdit: ['0', '-20'], oldDragged: '0', newEdit: '1', reset: ['0', '0'], raw: '2' }), 'New edits get the new exposure, saved edits keep theirs', JSON.stringify(saved));
   check(look.plain['drc-sh'] > 0, 'Auto lifts shadows by area', JSON.stringify(look.plain));
   check(diff < 1.5, 'Predicted tones match the real renderer', diff.toFixed(2) + ' of 255');
 

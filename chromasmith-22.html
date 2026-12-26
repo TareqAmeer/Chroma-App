@@ -4417,7 +4417,7 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
             <button class="btn bgh" onclick="autoSmart()" title="Auto-enhance plus editable masks where an area needs its own fix: a shaded person or pet, the sky, a distracting background. Subject and Background need the desktop app. Click again to undo.">Smart Auto</button>
           </div>
           <div class="fx-row" id="row-auto-amt" style="display:none" title="How much of Auto-enhance to apply. Sliders you changed yourself stay as they are."><div class="fx-label">Auto amount</div><input class="fx-slider" type="range" min="0" max="150" value="100" id="sl-auto-amt" oninput="autoAmount(this.value)"><div class="fx-val" id="vl-auto-amt">100</div></div>
-          <div class="fx-row"><div class="fx-label">Exposure</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-exp" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-exp">0</div></div>
+          <div class="fx-row"><div class="fx-label">Exposure</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-exp" oninput="expModelTouch();fxUpdate()"><div class="fx-val" id="vl-adj-exp">0</div><input type="range" min="0" max="2" value="0" id="sl-adj-exp-model" style="display:none" aria-hidden="true" tabindex="-1"></div>
           <div class="fx-row"><div class="fx-label">Contrast</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-con" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-con">0</div></div>
           <div class="fx-row"><div class="fx-label">Highlights</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-hi" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-hi">0</div></div>
           <div class="fx-row"><div class="fx-label">Shadows</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-sh" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-sh">0</div></div>
@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1226W';
+const BUILD='1.1226X';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -8859,6 +8859,7 @@ vec2 vidUV(vec2 u){
 // the edited image, as real film would). adjOn gates the whole block (default 0 = bypass,
 // byte-identical to before). exposure in stops; contrast/temp/tint/tone/sat/vib in -1..1.
 uniform float adjOn,adjExp,adjCon,adjHi,adjSh,adjWh,adjBl,adjTemp,adjTint,adjVib,adjSat,adjSharp,adjSharpDetail,adjSharpRadius,adjSharpMask,adjSharpMaskPreview,adjClarity,adjSkin,adjDehaze,adjTexture;
+uniform float adjExpMode;uniform vec4 adjExpTb[17]; // exposure as a white-preserving curve: see expToneTable (JS)
 uniform float adjWavelet1,adjWavelet2,adjWavelet3,adjWaveletResidual;
 uniform float useVlog;   // input transform: 1 = source is Panasonic V-Log (convert to Rec.709 first)
 // CHR-262 film negative: out = fnOut * (in / base)^-p per channel, applied to every source tap (fnTex).
@@ -9228,11 +9229,26 @@ vec3 rtColour(vec3 c){
   lin=useTonemap<0.5?clamp(lin,0.0,1.0):max(lin,0.0);
   return vec3(l2sp(lin.r),l2sp(lin.g),l2sp(lin.b));
 }
+// Exposure through a curve (adjExpMode 1) instead of a plain gain. The table holds sqrt(curve(u*u)) at 68 even steps of u. As in the
+// Adobe DNG SDK, it runs in linear ProPhoto on the largest and smallest channel, and the middle one keeps its place
+// between them, so hue holds and white stays white. JS mirror: expToneApply.
+float expT(float x){
+  float p=sqrt(clamp(x,0.0,1.0))*67.0;int i=int(min(p,66.0)),j=i+1;
+  float y=mix(adjExpTb[i>>2][i&3],adjExpTb[j>>2][j&3],p-float(i));
+  return y*y+max(x-1.0,0.0);
+}
+vec3 expTone(vec3 l){
+  vec3 v=max(vec3(dot(vec3(0.529346,0.330073,0.140581),l),dot(vec3(0.098374,0.873461,0.028165),l),dot(vec3(0.016883,0.117672,0.865444),l)),0.0);
+  float hi=max(v.r,max(v.g,v.b)),lo=min(v.r,min(v.g,v.b)),H=expT(hi);
+  if(hi-lo<1e-6)return vec3(H);
+  float L=expT(lo);v=L+(v-lo)*((H-L)/(hi-lo));
+  return max(vec3(dot(vec3(2.0340758,-0.7273341,-0.3067418),v),dot(vec3(-0.2288131,1.2317301,-0.0029168),v),dot(vec3(-0.0085698,-0.1532866,1.1618564),v)),0.0);
+}
 vec3 basicAdjust(vec3 c){
   if(adjOn<0.5)return c;
   // exposure + white balance in linear light
   vec3 lin=vec3(s2lp(c.r),s2lp(c.g),s2lp(c.b));
-  lin*=exp2(adjExp);
+  if(adjExpMode>0.5)lin=expTone(lin);else lin*=exp2(adjExp);
   lin.r*=1.0+0.22*adjTemp; lin.b*=1.0-0.22*adjTemp;          // temp: + warmer
   lin.g*=1.0-0.14*adjTint; lin.r*=1.0+0.05*adjTint; lin.b*=1.0+0.05*adjTint; // tint: + magenta
   c=vec3(l2sp(lin.r),l2sp(lin.g),l2sp(lin.b));
@@ -11239,7 +11255,7 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
        mskShowSelColor:(opts&&opts.previewOnly===MSK_PREVIEW_RENDER_TOKEN&&opts.showSelColor)?opts.showSelColor:[1,.15,.15],
        mskShowSharpMask:(opts&&opts.previewOnly===MSK_PREVIEW_RENDER_TOKEN&&opts.showSharpMask!=null)?opts.showSharpMask:-1,
       uvOffL,uvScaleL,
-      adjOn:A.enabled?1:0,adjExp:A.exposure||0,adjCon:A.contrast||0,adjHi:A.highlights||0,
+      adjOn:A.enabled?1:0,adjExp:A.exposure||0,...expToneUniforms(A),adjCon:A.contrast||0,adjHi:A.highlights||0,
       adjSh:A.shadows||0,adjWh:A.whites||0,adjBl:A.blacks||0,adjTemp:A.temp||0,
       // saturation/vibrance moved to the comp pass (applied AFTER the print stage, Dehancer
       // grade-after-print order) — zero them here so they aren't applied twice.
@@ -15858,7 +15874,7 @@ function fxScheduleRender(){
     renderPreview();
   },180);
 }
-const ADJ_RESET_FIELDS=['adj-exp','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-hl-mode','adj-drc-sh','adj-drc-hl'];
+const ADJ_RESET_FIELDS=['adj-exp','adj-exp-model','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-hl-mode','adj-drc-sh','adj-drc-hl'];
 function resetAdjust(){
   ADJ_RESET_FIELDS.forEach(id=>{const sl=document.getElementById('sl-'+id);if(sl)sl.value=parseFloat(sl.defaultValue||0);});
   fxPaintAllSliders(document.querySelector('.fx-ctrl[data-fxsec="adjust"]'));
@@ -24566,7 +24582,7 @@ function _mskDrawMoved(d,e){const[px,py,W,H]=mskHandlePos(e);return Math.hypot((
 window.addEventListener('resize',()=>{if(typeof mskOverlaySync==='function')mskOverlaySync();if(typeof redeyeOverlaySync==='function')redeyeOverlaySync();});
 
 // ══ UNDO / REDO ═══════════════════════════════════════════════════════════════
-const _FX_SNAP_SLIDERS=['adj-exp','adj-con','adj-hi','adj-sh','adj-wh','adj-bl',
+const _FX_SNAP_SLIDERS=['adj-exp','adj-exp-model','adj-con','adj-hi','adj-sh','adj-wh','adj-bl',
   // adj-dehaze was missing here (T2, editor_ux_spec.json: a script cross-checking this list
   // against the DOM's real sl- ids found it 2026-09-10) — present in _SESS_SLIDERS (session
   // save/restore) but absent from the undo-history/copy-paste/.fx-mod snapshot, same class of
@@ -24659,7 +24675,7 @@ const PASTE_CATEGORIES=[
   {key:'lut',label:'Look (LUT + Print profile)',sliders:['lut-mix'],toggles:[],selects:['sel-lut','sel-print']},
   {key:'curves',label:'Curves + Color Mixer',sliders:[],toggles:['tg-curves','tg-hsl','tg-pointcolor'],selects:[],extra:['curves','curveMode','curveParam','hsl','pointColors']},
   {key:'wheels',label:'Colour Wheels',sliders:[],toggles:['tg-wheels'],selects:[],extra:['wheels']},
-  {key:'adjust',label:'Tone',sliders:['adj-exp','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-dehaze','adj-texture','adj-hl-mode','adj-drc-sh','adj-drc-hl'],toggles:['tg-adjust'],selects:[]},
+  {key:'adjust',label:'Tone',sliders:['adj-exp','adj-exp-model','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-dehaze','adj-texture','adj-hl-mode','adj-drc-sh','adj-drc-hl'],toggles:['tg-adjust'],selects:[]},
   {key:'filmneg',label:'Film Negative',sliders:['fneg-exp','fneg-red','fneg-blue','fneg-br','fneg-bg','fneg-bb','fneg-bx','fneg-by','fneg-domain','fneg-source'],toggles:['tg-filmneg'],selects:['sel-fneg-mode']},
   {key:'nr',label:'Noise Reduction',sliders:['nr-lum','nr-col','nr-det','nr-con','nr-color-detail','nr-smooth','nr-hldesat'],toggles:['tg-nr'],selects:[]},
   {key:'deconv',label:'Deconvolution',sliders:['deconv-amt','deconv-rad'],toggles:['tg-deconv'],selects:[]},
@@ -24763,6 +24779,8 @@ function applyUISnapshot(s,opts){
   if(s.sliders&&s.sliders['adj-exp']!==undefined&&s.ver!==2){
     s.sliders['adj-exp']=Math.max(-100,Math.min(100,parseFloat(s.sliders['adj-exp'])*(20/50)));
   }
+  // An edit saved before the exposure model existed keeps the plain gain it was made with. Same absent-key rule: only when it sets Exposure.
+  if(s.sliders&&s.sliders['adj-exp']!==undefined&&s.sliders['adj-exp-model']===undefined)s.sliders['adj-exp-model']=0;
   // Retouch. An ABSENT key means "leave alone" (selective paste, same rule as `selects` — see
   // the harness note in CLAUDE.md §2); an explicit null means "this state had no repairs", which
   // is what makes undoing back past the first spot actually clear it.
@@ -26658,10 +26676,56 @@ function autoEnhanceParams(data){
 // that as the reference, then re-fits exposure/highlights/vibrance so the photo WITH its look and print
 // lands at the same brightness. The look keeps its own contrast, black point and colour cast.
 // autoToneRender mirrors basicAdjust() in the lut shader for the sliders Auto sets.
+//
+// Exposure models (slider sl-adj-exp-model, hidden; saved with the edit so an old edit never changes):
+//   0  plain gain in linear light. Every edit made before BUILD 1.1227.
+//   1  JPEG and other finished pictures: darkening follows the Adobe DNG SDK's exposure curve, which leaves white white instead of
+//      turning it grey. Brightening is the plain gain.
+//   2  RAW: the same, applied to the scene brightness BEHIND the camera profile's tone curve, as Lightroom does. The curve is undone,
+//      exposure applied, the curve put back. One curve stands in for every profile: the Panasonic and Sony ones are all close to it.
+// sqrt(tone(u*u)) for u=0..1 in 40 steps, from "Panasonic DC-S9 Camera Standard".
+const EXP_RAW_CURVE=[0,.0161,.0323,.0484,.0699,.0953,.1365,.1864,.2361,.2877,.3372,.384,.4296,.4714,.5108,.5475,.5816,.6159,.6486,.6793,.7088,.7382,.7648,.7903,.8133,.8335,.8532,.8706,.8879,.9039,.9183,.9322,.9434,.9537,.9628,.9712,.9785,.9861,.9928,.9985,1];
+// The curve for ev stops, as sqrt(T(u*u)) at u=i/67 (68 values = the shader's 17 vec4s). null = the plain gain is right.
+function expToneTable(ev,model){
+  if(!ev||!model||(model<2&&ev>0))return null;
+  const C=EXP_RAW_CURVE,N=C.length-1,raw=model>=2,k=Math.pow(2,ev),a=16/9*(1-k),b=k-0.5*a,out=new Float32Array(68);
+  const fwd=u=>{const p=Math.min(1,Math.max(0,u))*N,i=Math.min(N-1,p|0);return C[i]+(C[i+1]-C[i])*(p-i);};
+  const inv=y=>{let i=0;while(i<N-1&&C[i+1]<y)i++;return(i+(y-C[i])/(C[i+1]-C[i]))/N;};
+  for(let i=0;i<68;i++){
+    const u=raw?inv(i/67):i/67,x=u*u,y=Math.sqrt(Math.max(0,ev>0?Math.min(1,x*k):x<=0.25?x*k:(a*x+b)*x+1-a-b));
+    out[i]=raw?fwd(y):y;
+  }
+  return out;
+}
+function expToneUniforms(A){const t=A.expModel?expToneTable(A.exposure,A.expModel):null;return t?{adjExpMode:1,'adjExpTb[0]':t}:{adjExpMode:0};}
+// 8-bit pixels through that curve (mirrors expTone in the lut shader). Returns d itself when there is nothing to do.
+function expToneApply(d,ev,model){
+  const t=expToneTable(ev,model);if(!t)return d;
+  const S=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;S[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  const T=x=>{const p=Math.sqrt(x<0?0:x>1?1:x)*67,i=Math.min(66,p|0),y=t[i]+(t[i+1]-t[i])*(p-i);return y*y;},enc=c=>255*(c<=0?0:c<=0.0031308?c*12.92:1.055*Math.pow(c<1?c:1,1/2.4)-0.055);
+  const o=new Uint8ClampedArray(d.length);
+  for(let i=0;i<d.length;i+=4){
+    const r=S[d[i]],g=S[d[i+1]],b=S[d[i+2]],x=0.529346*r+0.330073*g+0.140581*b,y=0.098374*r+0.873461*g+0.028165*b,z=0.016883*r+0.117672*g+0.865444*b;
+    const hi=Math.max(x,y,z),lo=Math.min(x,y,z),H=T(hi),L=hi-lo<1e-6?H:T(lo),k=hi-lo<1e-6?0:(H-L)/(hi-lo),X=L+(x-lo)*k,Y=L+(y-lo)*k,Z=L+(z-lo)*k;
+    o[i]=enc(2.0340758*X-0.7273341*Y-0.3067418*Z);o[i+1]=enc(-0.2288131*X+1.2317301*Y-0.0029168*Z);o[i+2]=enc(-0.0085698*X-0.1532866*Y+1.1618564*Z);o[i+3]=255;
+  }
+  return o;
+}
+const expModelFor=it=>it&&typeof RAW_FILE_EXT_RE!=='undefined'&&RAW_FILE_EXT_RE.test('.'+(it.ext||''))?2:1;
+// The user moved Exposure. Coming from 0 there is nothing saved to preserve, so it becomes a new-model edit; an older edit keeps its own.
+// The value before the move is read at the start of each gesture, whatever loaded it (saved edit, paste, undo, reset).
+let _expBefore=0;
+const _expRead=()=>{const e=document.getElementById('sl-adj-exp');if(e)_expBefore=+e.value;};
+['pointerdown','keydown','wheel','focusin'].forEach(t=>window.addEventListener(t,_expRead,{capture:true,passive:true}));
+function expModelTouch(){
+  const el=document.getElementById('sl-adj-exp-model');
+  if(el&&!_expBefore)el.value=expModelFor(curItem());
+}
 function autoToneRender(d,P){
+  const E=(P.exp||0)/20,X=expToneApply(d,E,P['exp-model']),G=X===d?Math.pow(2,E):1;d=X;
   const cl=v=>v<0?0:v>1?1:v,l2s=c=>c<=0.0031308?c*12.92:1.055*Math.pow(c,1/2.4)-0.055;
   const S=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;S[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
-  const G=Math.pow(2,(P.exp||0)/20),T=(P.temp||0)/100,I=(P.tint||0)/100,K=1+(P.con||0)/200;
+  const T=(P.temp||0)/100,I=(P.tint||0)/100,K=1+(P.con||0)/200;
   const gr=G*(1+0.22*T)*(1+0.05*I),gg=G*(1-0.14*I),gb=G*(1-0.22*T)*(1+0.05*I);
   const R=new Float32Array(256),Gn=new Float32Array(256),B=new Float32Array(256),con=v=>cl((v-0.5)*K+0.5);
   for(let i=0;i<256;i++){R[i]=con(cl(l2s(S[i]*gr)));Gn[i]=con(cl(l2s(S[i]*gg)));B[i]=con(cl(l2s(S[i]*gb)));}
@@ -26701,36 +26765,52 @@ function autoLocalTone(px,w,h,P,map){
 // values that give the same picture with OUR sliders (Shadows/Highlights on the area-based pair). Fitted on 12 of Tareq's photos
 // with their Lightroom Auto exports and checked on 7 others; exposure also uses 68 more photos with Lightroom values.
 // How, and the numbers: docs/auto-enhance-model-decision.md. White balance is not touched, as in Lightroom.
-function autoLikeLightroom(px){
+function autoLikeLightroom(px,model=1){
   const lin=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
-  const H=new Uint32Array(256),n=px.length>>2;let geo=0,ch=0;
-  for(let i=0;i<px.length;i+=4){
-    const r=px[i],g=px[i+1],b=px[i+2];
-    geo+=Math.log2(0.2126*lin[r]+0.7152*lin[g]+0.0722*lin[b]+0.001);
-    ch+=Math.max(r,g,b)-Math.min(r,g,b);H[Math.round(0.2126*r+0.7152*g+0.0722*b)]++;
-  }
-  geo/=n;ch/=n*255;
-  const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i/255;}return 1;},bright=H.subarray(230).reduce((a,b)=>a+b,0)/n;
-  // Lightroom's likely choice. Exposure in our units (20 = one stop).
-  const E=0.886-8.148*geo-27.565*q(.98),S=16.1-7.23*geo,Hi=-22.2-89*bright,B=-11.5-24.3*q(.05),V=16-22.3*ch;
+  // Lightroom's likely choice for a picture. Exposure in our units (20 = one stop).
+  const guess=d=>{
+    const H=new Uint32Array(256),n=d.length>>2;let geo=0,ch=0;
+    for(let i=0;i<d.length;i+=4){
+      const r=d[i],g=d[i+1],b=d[i+2];
+      geo+=Math.log2(0.2126*lin[r]+0.7152*lin[g]+0.0722*lin[b]+0.001);
+      ch+=Math.max(r,g,b)-Math.min(r,g,b);H[Math.round(0.2126*r+0.7152*g+0.0722*b)]++;
+    }
+    geo/=n;ch/=n*255;
+    const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i/255;}return 1;},bright=H.subarray(230).reduce((a,b)=>a+b,0)/n,top=q(.98);
+    return{E:0.886-8.148*geo-27.565*top,S:16.1-7.23*geo,Hi:-22.2-89*bright,B:-11.5-24.3*q(.05),V:16-22.3*ch,top};
+  };
+  const cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v))),part=v=>Math.max(0,Math.min(1,v)),g=guess(px),{E,S,Hi,B,V,top}=g;
   // The same picture with our sliders. The limits are for near-black and near-white photos, where the rule overshoots: a stage
   // with one spotlit person turned milky, an overexposed beach turned grey.
-  const cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v))),part=v=>Math.max(0,Math.min(1,v));
   const Q={exp:cl(1+0.87*E,-12,16),con:cl(13.5-1.05*E,0,20),sh:cl(4+0.65*E,-6,20),wh:cl(1-1.45*E,-20,24),bl:cl(-6+0.7*B-0.45*E,-24,0),
-    vib:cl(6+0.5*V,0,14),hi:0,temp:0,tint:0,'drc-sh':cl(-1.5+0.7*S,0,42),'drc-hl':cl(2-0.15*Hi,0,20)};
-  // Washed out: exposure alone turns clipped white into grey. Deepen the middle tones and colours and keep white near white.
-  const over=part((-E-6)/14);
-  if(over){Q.con=cl(Q.con+24*over,0,45);Q.sh=cl(Q.sh-36*over,-45,20);Q.wh=cl(Q.wh+24*over,-20,45);Q.hi=cl(-51*over,-40,0);Q.vib=cl(Q.vib+30*over,0,45);Q['drc-hl']=cl(Q['drc-hl']-12*over,0,20);}
-  // Dark with nothing bright in it (often a RAW exposed for the highlights): safe to brighten by up to two stops.
-  const dim=part((0.64-q(.98))/0.08)*part((E-12)/10);
+    vib:cl(6+0.5*V,0,14),hi:0,temp:0,tint:0,'drc-sh':cl(-1.5+0.7*S,0,42),'drc-hl':cl(2-0.15*Hi,0,20),'exp-model':model};
+  // Nothing bright in it (often a RAW exposed for the highlights): safe to brighten by up to two stops.
+  const calm=part((0.64-top)/0.08);
+  if(model===2){
+    // RAW: exposure acts behind the tone curve and does nearly all the work, so the other sliders are chosen from the picture AFTER it.
+    // Bright photos have more room to come down, and calm ones to go up, than a finished picture; with bright areas present, go up less.
+    const e=E/20,up=calm*(e+0.5*Math.max(0,e-1))+(1-calm)*(e>0.6?0.6+0.3*(e-0.6):e),ev=e<0?e+1.5*Math.min(0,e+0.6):up;
+    Q.exp=cl(20*ev,-40,40);
+    const a=guess(expToneApply(px,Q.exp/20,2)),lift=part(ev-1); // lift: two stops up leaves deep shadows behind
+    Object.assign(Q,{con:cl(14-20*lift,-20,20),sh:cl(4+24*lift,0,40),wh:1,bl:cl(-6+0.7*a.B,-24,0),vib:cl(6+0.5*a.V,0,14),'drc-sh':cl(-1.5+0.7*a.S+12*lift,0,60),'drc-hl':cl(2-0.15*a.Hi,0,20)});
+    return Q;
+  }
+  // Too bright: the white-preserving exposure curve can follow Lightroom all the way down. Middle tones get a little darker and
+  // the colours come back; Shadows and Blacks must not work against it.
+  const over=part((-E-2)/5);
+  if(over){
+    const o=part(-E/20),D={exp:cl(E,-40,0),hi:-20*o,sh:4-24*o,con:14-24*o,wh:1-12*o,vib:cl(6+0.5*V,0,14)+28*o,bl:cl(-6+0.7*B,-24,0)*(1-o),'drc-sh':cl(-1.5+0.7*S,0,42)*(1-o),'drc-hl':cl(2-0.15*Hi,0,20)*(1-o)};
+    for(const k in D)Q[k]=cl(Q[k]+(D[k]-Q[k])*over,-45,45);
+  }
+  const dim=calm*part((E-12)/10);
   if(dim){Q.exp=cl(Q.exp+24*dim,-12,Math.min(40,1.15*E));Q.wh=cl(Q.wh+20*dim,-20,24);Q.bl=cl(Q.bl+24*dim,-24,0);Q['drc-sh']=cl(Q['drc-sh']+20*dim,0,60);}
   return Q;
 }
 // local=false (video, which has no per-frame area map): the older model's result with small Shadows/Highlights on the tone curve.
-function autoKeepContrast(px,w,h,P,local=true){
+function autoKeepContrast(px,w,h,P,local=true,model=1){
   const cl=(v,hi)=>Math.round(Math.max(0,Math.min(hi,v))),own=autoToneStats(px);
   if(local){
-    const Q=autoLikeLightroom(px),base=autoLocalTone(px,w,h,Q);
+    const Q=autoLikeLightroom(px,model),base=autoLocalTone(px,w,h,Q);
     // A lit subject in a dark scene must not burn out: near-white areas may grow by 2% of the photo at most.
     const white=d=>{let c=0;for(let i=0;i<d.length;i+=4)if(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]>=235)c++;return c/(d.length>>2);};
     const max=white(px)+0.02;while(Q.exp>0&&white(autoToneRender(base,Q))>max)Q.exp--;
@@ -26797,7 +26877,7 @@ function autoLookFns(){
 async function autoEnhanceFor(src,opt={}){
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
   const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
-  const own=resizePx(src,w,h),it=curItem();let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'));
+  const own=resizePx(src,w,h),it=curItem();let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it));
   const px=autoLocalTone(own,w,h,P); // everything below sees the photo as the look will
   const{look,print}=autoLookFns(),graded=look?look(px):px;
   if(look||print)P=autoFitLook(px,graded,P,print);
@@ -26845,8 +26925,8 @@ function autoSmartPlan(o,subj,sky,blownAt){
 }
 // Clipped in the photo itself, or pushed over the top by Auto's own exposure (masks run after that clip).
 function autoBlownFn(px,graded,P){
-  const g=Math.pow(2,(P.exp||0)/20),lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},lo=(d,p)=>Math.min(d[p*4],d[p*4+1],d[p*4+2]);
-  return p=>lo(px,p)>=244||lin(lo(graded,p))*g>=0.9;
+  const ev=(P.exp||0)/20,E=expToneApply(graded,ev,P['exp-model']),g=E===graded?Math.pow(2,ev):1,lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},lo=(d,p)=>Math.min(d[p*4],d[p*4+1],d[p*4+2]);
+  return p=>lo(px,p)>=244||lin(lo(E,p))*g>=0.9;
 }
 // Coverage raster -> 0..255 at another size, box-averaged so thin subjects survive.
 function autoCoverAt(px,mw,mh,w,h){
@@ -26958,6 +27038,7 @@ function autoAmount(v){
 function _autoApply(P,masks){
   const full=_AE_KEYS.map(k=>P[k]||0);
   _AE_IDS.forEach((id,i)=>{const el=document.getElementById(id);if(el){el.value=full[i];if(typeof fxPaintSlider==='function')fxPaintSlider(el);}});
+  {const m=document.getElementById('sl-adj-exp-model');if(m)m.value=P['exp-model']||0;}
   if(!document.getElementById('tg-adjust').classList.contains('on'))toggleFX('adjust');
   _autoEnh={item:curItem(),amt:100,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
   fxUpdate();
@@ -27505,7 +27586,7 @@ function exportPresetListRefresh(selectName){
 }
 // ── Session save / restore ──────────────────────────────────────────────────────
 const _SESS_KEY='chromasmith-session-v1';
-const _SESS_SLIDERS=['sl-adj-exp','sl-adj-con','sl-adj-hi','sl-adj-sh','sl-adj-wh','sl-adj-bl',
+const _SESS_SLIDERS=['sl-adj-exp','sl-adj-exp-model','sl-adj-con','sl-adj-hi','sl-adj-sh','sl-adj-wh','sl-adj-bl',
   'sl-adj-temp','sl-adj-tint','sl-adj-vib','sl-adj-sat','sl-adj-clarity','sl-adj-sharp','sl-adj-sharp-radius','sl-adj-sharp-detail','sl-adj-sharp-mask','sl-adj-wavelet-1','sl-adj-wavelet-2','sl-adj-wavelet-3','sl-adj-wavelet-res','sl-adj-mix-rr','sl-adj-mix-rg','sl-adj-mix-rb','sl-adj-mix-gr','sl-adj-mix-gg','sl-adj-mix-gb','sl-adj-mix-br','sl-adj-mix-bg','sl-adj-mix-bb','sl-adj-lab-l','sl-adj-lab-con','sl-adj-lab-chroma','sl-adj-tone-sa','sl-adj-tone-sb','sl-adj-tone-ha','sl-adj-tone-hb','sl-adj-skin','sl-adj-dehaze','sl-adj-texture','sl-adj-hl-mode','sl-adj-drc-sh','sl-adj-drc-hl','sl-fneg-exp','sl-fneg-red','sl-fneg-blue','sl-fneg-br','sl-fneg-bg','sl-fneg-bb','sl-fneg-bx','sl-fneg-by','sl-fneg-domain','sl-fneg-source','sl-nr-lum','sl-nr-col','sl-nr-det','sl-nr-con','sl-nr-color-detail','sl-nr-smooth','sl-nr-hldesat','sl-deconv-amt','sl-deconv-rad',
   'sl-lens-dist','sl-lens-vig','sl-lens-ca','sl-lens-defr','sl-lens-pv','sl-lens-ph','sl-lens-rot','sl-lens-scale','sl-lens-asp','sl-lens-ox','sl-lens-oy',
   'sl-upright-amt','sl-heal-feather',
@@ -27574,6 +27655,7 @@ function loadSession(userTriggered){
     const raw=localStorage.getItem(_SESS_KEY);if(!raw)return;
     const s=JSON.parse(raw);
     if(s['sl-adj-exp']!=null&&s._ver!==2)s['sl-adj-exp']=Math.max(-100,Math.min(100,parseFloat(s['sl-adj-exp'])*(20/50)));
+    if(s['sl-adj-exp']!=null&&s['sl-adj-exp-model']==null)s['sl-adj-exp-model']=0; // saved before the exposure model existed
     _SESS_SLIDERS.forEach(id=>{const el=document.getElementById(id);if(el&&s[id]!=null)el.value=s[id];});
     {if(typeof _upAmtLabel==='function')_upAmtLabel();const hf=document.getElementById('sl-heal-feather'),hv=document.getElementById('vl-heal-feather');if(hf&&hv){hv.textContent=hf.value;if(typeof fxPaintSlider==='function')fxPaintSlider(hf);}}
     _SESS_TOGGLES.forEach(id=>{
@@ -28216,7 +28298,7 @@ function matchSeriesClear(){
 }
 let _adjSharpMaskPreview=false;
 let _mskSharpMaskPreview=false;
-const ADJ_FIELDS=['exp','con','hi','sh','wh','bl','temp','tint','vib','sat','clarity','sharp','sharp-radius','sharp-detail','sharp-mask','wavelet-1','wavelet-2','wavelet-3','wavelet-res','mix-rr','mix-rg','mix-rb','mix-gr','mix-gg','mix-gb','mix-br','mix-bg','mix-bb','lab-l','lab-con','lab-chroma','tone-sa','tone-sb','tone-ha','tone-hb','skin','dehaze','texture','hl-mode','drc-sh','drc-hl'];
+const ADJ_FIELDS=['exp','exp-model','con','hi','sh','wh','bl','temp','tint','vib','sat','clarity','sharp','sharp-radius','sharp-detail','sharp-mask','wavelet-1','wavelet-2','wavelet-3','wavelet-res','mix-rr','mix-rg','mix-rb','mix-gr','mix-gg','mix-gb','mix-br','mix-bg','mix-bb','lab-l','lab-con','lab-chroma','tone-sa','tone-sb','tone-ha','tone-hb','skin','dehaze','texture','hl-mode','drc-sh','drc-hl'];
 function domAdjustVals(){const o={};ADJ_FIELDS.forEach(f=>o[f]=adjVal('sl-adj-'+f));return o;}
 // Non-zero slider defaults; a missing key (older recipes/snapshots) falls back to these.
 const ADJ_DEFAULTS={'sharp-detail':50,'sharp-radius':1,'mix-rr':100,'mix-gg':100,'mix-bb':100};
@@ -28244,6 +28326,7 @@ function computeAdjustBlock(v){
   v=v||domAdjustVals();
   return{enabled:(document.getElementById('tg-adjust')||{classList:{contains:()=>false}}).classList.contains('on'),
     exposure:(v.exp||0)/20,   // ±5 stops (slider stays -100..100)
+    expModel:v['exp-model']||0, // 0 = plain gain (edits saved before BUILD 1.1227), 1/2 = see expToneTable
     contrast:(v.con||0)/200,  // ±0.5
     highlights:(v.hi||0)/100, shadows:(v.sh||0)/100,
     whites:(v.wh||0)/100, blacks:(v.bl||0)/100,

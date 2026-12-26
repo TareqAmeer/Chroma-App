@@ -4,10 +4,56 @@
 // that as the reference, then re-fits exposure/highlights/vibrance so the photo WITH its look and print
 // lands at the same brightness. The look keeps its own contrast, black point and colour cast.
 // autoToneRender mirrors basicAdjust() in the lut shader for the sliders Auto sets.
+//
+// Exposure models (slider sl-adj-exp-model, hidden; saved with the edit so an old edit never changes):
+//   0  plain gain in linear light. Every edit made before BUILD 1.1227.
+//   1  JPEG and other finished pictures: darkening follows the Adobe DNG SDK's exposure curve, which leaves white white instead of
+//      turning it grey. Brightening is the plain gain.
+//   2  RAW: the same, applied to the scene brightness BEHIND the camera profile's tone curve, as Lightroom does. The curve is undone,
+//      exposure applied, the curve put back. One curve stands in for every profile: the Panasonic and Sony ones are all close to it.
+// sqrt(tone(u*u)) for u=0..1 in 40 steps, from "Panasonic DC-S9 Camera Standard".
+const EXP_RAW_CURVE=[0,.0161,.0323,.0484,.0699,.0953,.1365,.1864,.2361,.2877,.3372,.384,.4296,.4714,.5108,.5475,.5816,.6159,.6486,.6793,.7088,.7382,.7648,.7903,.8133,.8335,.8532,.8706,.8879,.9039,.9183,.9322,.9434,.9537,.9628,.9712,.9785,.9861,.9928,.9985,1];
+// The curve for ev stops, as sqrt(T(u*u)) at u=i/67 (68 values = the shader's 17 vec4s). null = the plain gain is right.
+function expToneTable(ev,model){
+  if(!ev||!model||(model<2&&ev>0))return null;
+  const C=EXP_RAW_CURVE,N=C.length-1,raw=model>=2,k=Math.pow(2,ev),a=16/9*(1-k),b=k-0.5*a,out=new Float32Array(68);
+  const fwd=u=>{const p=Math.min(1,Math.max(0,u))*N,i=Math.min(N-1,p|0);return C[i]+(C[i+1]-C[i])*(p-i);};
+  const inv=y=>{let i=0;while(i<N-1&&C[i+1]<y)i++;return(i+(y-C[i])/(C[i+1]-C[i]))/N;};
+  for(let i=0;i<68;i++){
+    const u=raw?inv(i/67):i/67,x=u*u,y=Math.sqrt(Math.max(0,ev>0?Math.min(1,x*k):x<=0.25?x*k:(a*x+b)*x+1-a-b));
+    out[i]=raw?fwd(y):y;
+  }
+  return out;
+}
+function expToneUniforms(A){const t=A.expModel?expToneTable(A.exposure,A.expModel):null;return t?{adjExpMode:1,'adjExpTb[0]':t}:{adjExpMode:0};}
+// 8-bit pixels through that curve (mirrors expTone in the lut shader). Returns d itself when there is nothing to do.
+function expToneApply(d,ev,model){
+  const t=expToneTable(ev,model);if(!t)return d;
+  const S=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;S[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  const T=x=>{const p=Math.sqrt(x<0?0:x>1?1:x)*67,i=Math.min(66,p|0),y=t[i]+(t[i+1]-t[i])*(p-i);return y*y;},enc=c=>255*(c<=0?0:c<=0.0031308?c*12.92:1.055*Math.pow(c<1?c:1,1/2.4)-0.055);
+  const o=new Uint8ClampedArray(d.length);
+  for(let i=0;i<d.length;i+=4){
+    const r=S[d[i]],g=S[d[i+1]],b=S[d[i+2]],x=0.529346*r+0.330073*g+0.140581*b,y=0.098374*r+0.873461*g+0.028165*b,z=0.016883*r+0.117672*g+0.865444*b;
+    const hi=Math.max(x,y,z),lo=Math.min(x,y,z),H=T(hi),L=hi-lo<1e-6?H:T(lo),k=hi-lo<1e-6?0:(H-L)/(hi-lo),X=L+(x-lo)*k,Y=L+(y-lo)*k,Z=L+(z-lo)*k;
+    o[i]=enc(2.0340758*X-0.7273341*Y-0.3067418*Z);o[i+1]=enc(-0.2288131*X+1.2317301*Y-0.0029168*Z);o[i+2]=enc(-0.0085698*X-0.1532866*Y+1.1618564*Z);o[i+3]=255;
+  }
+  return o;
+}
+const expModelFor=it=>it&&typeof RAW_FILE_EXT_RE!=='undefined'&&RAW_FILE_EXT_RE.test('.'+(it.ext||''))?2:1;
+// The user moved Exposure. Coming from 0 there is nothing saved to preserve, so it becomes a new-model edit; an older edit keeps its own.
+// The value before the move is read at the start of each gesture, whatever loaded it (saved edit, paste, undo, reset).
+let _expBefore=0;
+const _expRead=()=>{const e=document.getElementById('sl-adj-exp');if(e)_expBefore=+e.value;};
+['pointerdown','keydown','wheel','focusin'].forEach(t=>window.addEventListener(t,_expRead,{capture:true,passive:true}));
+function expModelTouch(){
+  const el=document.getElementById('sl-adj-exp-model');
+  if(el&&!_expBefore)el.value=expModelFor(curItem());
+}
 function autoToneRender(d,P){
+  const E=(P.exp||0)/20,X=expToneApply(d,E,P['exp-model']),G=X===d?Math.pow(2,E):1;d=X;
   const cl=v=>v<0?0:v>1?1:v,l2s=c=>c<=0.0031308?c*12.92:1.055*Math.pow(c,1/2.4)-0.055;
   const S=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;S[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
-  const G=Math.pow(2,(P.exp||0)/20),T=(P.temp||0)/100,I=(P.tint||0)/100,K=1+(P.con||0)/200;
+  const T=(P.temp||0)/100,I=(P.tint||0)/100,K=1+(P.con||0)/200;
   const gr=G*(1+0.22*T)*(1+0.05*I),gg=G*(1-0.14*I),gb=G*(1-0.22*T)*(1+0.05*I);
   const R=new Float32Array(256),Gn=new Float32Array(256),B=new Float32Array(256),con=v=>cl((v-0.5)*K+0.5);
   for(let i=0;i<256;i++){R[i]=con(cl(l2s(S[i]*gr)));Gn[i]=con(cl(l2s(S[i]*gg)));B[i]=con(cl(l2s(S[i]*gb)));}
@@ -47,36 +93,52 @@ function autoLocalTone(px,w,h,P,map){
 // values that give the same picture with OUR sliders (Shadows/Highlights on the area-based pair). Fitted on 12 of Tareq's photos
 // with their Lightroom Auto exports and checked on 7 others; exposure also uses 68 more photos with Lightroom values.
 // How, and the numbers: docs/auto-enhance-model-decision.md. White balance is not touched, as in Lightroom.
-function autoLikeLightroom(px){
+function autoLikeLightroom(px,model=1){
   const lin=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
-  const H=new Uint32Array(256),n=px.length>>2;let geo=0,ch=0;
-  for(let i=0;i<px.length;i+=4){
-    const r=px[i],g=px[i+1],b=px[i+2];
-    geo+=Math.log2(0.2126*lin[r]+0.7152*lin[g]+0.0722*lin[b]+0.001);
-    ch+=Math.max(r,g,b)-Math.min(r,g,b);H[Math.round(0.2126*r+0.7152*g+0.0722*b)]++;
-  }
-  geo/=n;ch/=n*255;
-  const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i/255;}return 1;},bright=H.subarray(230).reduce((a,b)=>a+b,0)/n;
-  // Lightroom's likely choice. Exposure in our units (20 = one stop).
-  const E=0.886-8.148*geo-27.565*q(.98),S=16.1-7.23*geo,Hi=-22.2-89*bright,B=-11.5-24.3*q(.05),V=16-22.3*ch;
+  // Lightroom's likely choice for a picture. Exposure in our units (20 = one stop).
+  const guess=d=>{
+    const H=new Uint32Array(256),n=d.length>>2;let geo=0,ch=0;
+    for(let i=0;i<d.length;i+=4){
+      const r=d[i],g=d[i+1],b=d[i+2];
+      geo+=Math.log2(0.2126*lin[r]+0.7152*lin[g]+0.0722*lin[b]+0.001);
+      ch+=Math.max(r,g,b)-Math.min(r,g,b);H[Math.round(0.2126*r+0.7152*g+0.0722*b)]++;
+    }
+    geo/=n;ch/=n*255;
+    const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i/255;}return 1;},bright=H.subarray(230).reduce((a,b)=>a+b,0)/n,top=q(.98);
+    return{E:0.886-8.148*geo-27.565*top,S:16.1-7.23*geo,Hi:-22.2-89*bright,B:-11.5-24.3*q(.05),V:16-22.3*ch,top};
+  };
+  const cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v))),part=v=>Math.max(0,Math.min(1,v)),g=guess(px),{E,S,Hi,B,V,top}=g;
   // The same picture with our sliders. The limits are for near-black and near-white photos, where the rule overshoots: a stage
   // with one spotlit person turned milky, an overexposed beach turned grey.
-  const cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v))),part=v=>Math.max(0,Math.min(1,v));
   const Q={exp:cl(1+0.87*E,-12,16),con:cl(13.5-1.05*E,0,20),sh:cl(4+0.65*E,-6,20),wh:cl(1-1.45*E,-20,24),bl:cl(-6+0.7*B-0.45*E,-24,0),
-    vib:cl(6+0.5*V,0,14),hi:0,temp:0,tint:0,'drc-sh':cl(-1.5+0.7*S,0,42),'drc-hl':cl(2-0.15*Hi,0,20)};
-  // Washed out: exposure alone turns clipped white into grey. Deepen the middle tones and colours and keep white near white.
-  const over=part((-E-6)/14);
-  if(over){Q.con=cl(Q.con+24*over,0,45);Q.sh=cl(Q.sh-36*over,-45,20);Q.wh=cl(Q.wh+24*over,-20,45);Q.hi=cl(-51*over,-40,0);Q.vib=cl(Q.vib+30*over,0,45);Q['drc-hl']=cl(Q['drc-hl']-12*over,0,20);}
-  // Dark with nothing bright in it (often a RAW exposed for the highlights): safe to brighten by up to two stops.
-  const dim=part((0.64-q(.98))/0.08)*part((E-12)/10);
+    vib:cl(6+0.5*V,0,14),hi:0,temp:0,tint:0,'drc-sh':cl(-1.5+0.7*S,0,42),'drc-hl':cl(2-0.15*Hi,0,20),'exp-model':model};
+  // Nothing bright in it (often a RAW exposed for the highlights): safe to brighten by up to two stops.
+  const calm=part((0.64-top)/0.08);
+  if(model===2){
+    // RAW: exposure acts behind the tone curve and does nearly all the work, so the other sliders are chosen from the picture AFTER it.
+    // Bright photos have more room to come down, and calm ones to go up, than a finished picture; with bright areas present, go up less.
+    const e=E/20,up=calm*(e+0.5*Math.max(0,e-1))+(1-calm)*(e>0.6?0.6+0.3*(e-0.6):e),ev=e<0?e+1.5*Math.min(0,e+0.6):up;
+    Q.exp=cl(20*ev,-40,40);
+    const a=guess(expToneApply(px,Q.exp/20,2)),lift=part(ev-1); // lift: two stops up leaves deep shadows behind
+    Object.assign(Q,{con:cl(14-20*lift,-20,20),sh:cl(4+24*lift,0,40),wh:1,bl:cl(-6+0.7*a.B,-24,0),vib:cl(6+0.5*a.V,0,14),'drc-sh':cl(-1.5+0.7*a.S+12*lift,0,60),'drc-hl':cl(2-0.15*a.Hi,0,20)});
+    return Q;
+  }
+  // Too bright: the white-preserving exposure curve can follow Lightroom all the way down. Middle tones get a little darker and
+  // the colours come back; Shadows and Blacks must not work against it.
+  const over=part((-E-2)/5);
+  if(over){
+    const o=part(-E/20),D={exp:cl(E,-40,0),hi:-20*o,sh:4-24*o,con:14-24*o,wh:1-12*o,vib:cl(6+0.5*V,0,14)+28*o,bl:cl(-6+0.7*B,-24,0)*(1-o),'drc-sh':cl(-1.5+0.7*S,0,42)*(1-o),'drc-hl':cl(2-0.15*Hi,0,20)*(1-o)};
+    for(const k in D)Q[k]=cl(Q[k]+(D[k]-Q[k])*over,-45,45);
+  }
+  const dim=calm*part((E-12)/10);
   if(dim){Q.exp=cl(Q.exp+24*dim,-12,Math.min(40,1.15*E));Q.wh=cl(Q.wh+20*dim,-20,24);Q.bl=cl(Q.bl+24*dim,-24,0);Q['drc-sh']=cl(Q['drc-sh']+20*dim,0,60);}
   return Q;
 }
 // local=false (video, which has no per-frame area map): the older model's result with small Shadows/Highlights on the tone curve.
-function autoKeepContrast(px,w,h,P,local=true){
+function autoKeepContrast(px,w,h,P,local=true,model=1){
   const cl=(v,hi)=>Math.round(Math.max(0,Math.min(hi,v))),own=autoToneStats(px);
   if(local){
-    const Q=autoLikeLightroom(px),base=autoLocalTone(px,w,h,Q);
+    const Q=autoLikeLightroom(px,model),base=autoLocalTone(px,w,h,Q);
     // A lit subject in a dark scene must not burn out: near-white areas may grow by 2% of the photo at most.
     const white=d=>{let c=0;for(let i=0;i<d.length;i+=4)if(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]>=235)c++;return c/(d.length>>2);};
     const max=white(px)+0.02;while(Q.exp>0&&white(autoToneRender(base,Q))>max)Q.exp--;
@@ -143,7 +205,7 @@ function autoLookFns(){
 async function autoEnhanceFor(src,opt={}){
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
   const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
-  const own=resizePx(src,w,h),it=curItem();let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'));
+  const own=resizePx(src,w,h),it=curItem();let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it));
   const px=autoLocalTone(own,w,h,P); // everything below sees the photo as the look will
   const{look,print}=autoLookFns(),graded=look?look(px):px;
   if(look||print)P=autoFitLook(px,graded,P,print);
