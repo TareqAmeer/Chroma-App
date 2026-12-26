@@ -16,6 +16,19 @@ export function best(runs) {
   return out;
 }
 
+// Compares, and while something looks slower takes another run of each version, up to `extra` times. One timing can
+// double by chance, so two runs of each are enough to clear a version but not to call it slower. A version that really
+// is slower stays slower however often it runs. (Sampling until the answer is clear: https://github.com/asayers/cbdr)
+export function compare(now, before, more, extra) {
+  let rows = verdict(best(now), best(before));
+  for (let i = 0; i < extra && rows.some((r) => !r.ok && r.before != null); i++) {
+    const pair = more();
+    now = [...now, pair.now]; before = [...before, pair.before];
+    rows = verdict(best(now), best(before));
+  }
+  return { rows, runs: before.length };
+}
+
 export function verdict(now, before) {
   return Object.values(now).flatMap((s) => {
     const lower = s.better === 'lower';
