@@ -1,7 +1,7 @@
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1225F';
+const BUILD='1.1226A';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -13,7 +13,9 @@ const WHATSNEW=[
     'The installed apps can tell you when a new version is out. The check is off until you say yes.',
     'The Mac app starts faster and scrolls large libraries more smoothly.',
     'Phones: every tool in the toolbar opens at the Simple level.',
-    'Browsers keep your opened photos and edits through a refresh.'
+    'Browsers keep your opened photos and edits through a refresh.',
+    'Auto-enhance now takes your look into account, and an Auto amount slider lets you ease it up or down.',
+    'New Smart Auto adds editable masks for a shaded subject, the sky and a distracting background when they need it.'
   ]},
   {date:'2026-10-11',items:[
     'Batch scope status now follows the active tool and photo, including per-photo masks and geometry.'

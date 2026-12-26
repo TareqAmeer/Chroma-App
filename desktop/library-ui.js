@@ -951,6 +951,15 @@
           window.__libtestCatalogEntries = entries;
           // Server-side search (q.text): the real command filters by name, so the mock does too.
           const hit = q.text ? entries.filter((e) => e.name.toLowerCase().includes(String(q.text).toLowerCase())) : entries;
+          // ?libpage=N answers in pages and in the asked order like the real command, so paging can be tested.
+          const pageSize = parseInt((/[?&]libpage=(\d+)/.exec(location.search) || [])[1] || '0', 10);
+          if (pageSize) {
+            (window.__libtestPageQueries ||= []).push({ offset: q.offset || 0, sort: q.sort, sortDir: q.sortDir });
+            const key = q.sort === 'name' ? (e) => e.name.toLowerCase() : (e) => e.mtime, up = q.sortDir === 'asc' ? 1 : -1;
+            const rows = hit.slice().sort((a, b) => (key(a) < key(b) ? -up : key(a) > key(b) ? up : 0)), from = q.offset || 0;
+            const page = rows.slice(from, from + pageSize);
+            return new Promise((resolve) => setTimeout(() => resolve({ total: rows.length, capped: from + page.length < rows.length, entries: page }), 60));
+          }
           return Promise.resolve({ total: hit.length, capped: false, entries: hit });
         }
         if (!/[?&]libcat=1/.test(location.search)) return Promise.resolve({ total: 0, capped: false, entries: [] });
@@ -2813,7 +2822,7 @@
       overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
     body.deskx #lib-overlay:not(.full) .lib-strip-flag{flex:none;width:7px;height:7px;border-radius:50%}
     /* The same markup therefore costs the grid nothing — it is inert until the filmstrip. */
-    body.deskx #lib-overlay:not(.full) #lib-main{padding:10px}
+    body.deskx #lib-overlay:not(.full) #lib-main{padding:10px;overflow-anchor:none} /* the strip holds its own place, see stripApply */
 
     /* minmax(0,1fr), not 1fr — a bare 1fr track never shrinks below its content's min-content
        size, so a wide thumbnail image blew the grid (and the whole 120px column) out past the
@@ -4158,12 +4167,27 @@
   // shape (minus offset) so a filter change or a scroll-triggered "load more" can re-issue it.
   // Album/Exported/Lightroom-cloud views never set this and keep their existing, unpaged,
   // client-side-filtered behavior untouched.
+  /// The catalog must page in the order the grid shows. It used to send newest-first pages whatever the user's sort was;
+  /// any other order then slotted each new page ABOVE or between the photos on screen, which moved the scroll position,
+  /// landed near the end again and loaded the next page: the gallery ran off on its own (test/library_paged_sort.mjs).
+  function catalogSortFields() {
+    return { sort: state.sortBy, sortDir: state.sortDir === 'desc' ? 'desc' : 'asc' };
+  }
+  function isCatalogPagedView() {
+    return !!(state._catalogPaged && state._catalogBaseQuery && (state.source === 'folder' || state.source === 'catalog'));
+  }
+  /// True while state.entries already is in the order the user picked, straight from the catalog.
+  function entriesInCatalogOrder() {
+    const q = state._catalogBaseQuery, want = catalogSortFields();
+    return isCatalogPagedView() && q.sort === want.sort && q.sortDir === want.sortDir;
+  }
   function catalogFilterFields() {
     // rating/favorite/edited/label are safe here because set_sidecar (library.rs) now writes
     // them into the catalog the instant the user changes a rating/flag/edit — see
     // CatalogQuery's own doc comment on sync_sidecar_fields_run for why that write-through is
     // what makes this different from just reading the DB's (previously stale) copy.
     return {
+      ...catalogSortFields(),
       // L5: the live search text is answered by the catalog (name/place/keyword/auto-tag) so it covers
       // every photo, not just the loaded pages. Lowercased by the search box already.
       text: state.search ? state.search : null,
@@ -4198,8 +4222,10 @@
     if (!state._catalogBaseQuery) return false;
     state._catalogLoadingMore = true;
     try {
-      const q = { ...state._catalogBaseQuery, offset: state.entries.length };
+      const base = state._catalogBaseQuery;
+      const q = { ...base, offset: state.entries.length };
       const page = await invoke('catalog_query', { q });
+      if (state._catalogBaseQuery !== base) return false; // the view, sort or search changed meanwhile: not its page
       // Same offline-filtering note as query_run's own: entries already excludes offline rows
       // when includeOffline was false, so simple concatenation is correct — nothing to dedupe,
       // since OFFSET always continues the same ORDER BY the first page used.
@@ -4209,6 +4235,7 @@
       // L2: light fields come from the rows; only rows the catalog has not parsed yet read the sidecar.
       const staleNew = seedLightSidecars(page.entries);
       if (staleNew.length) await getSidecarsBatch(staleNew);
+      if (state._catalogBaseQuery !== base) return false;
       state.entries = state.entries.concat(page.entries);
       getMetaBatch(newPaths).catch(() => {});
       upgradeEditedSidecars(page.entries).then((any) => { if (any && state._catalogPaged) renderGrid(); }).catch(() => {});
@@ -4259,11 +4286,15 @@
   }
   /// L5: re-run the current catalog view's base query with the new search text, from offset 0.
   /// A newer call (or a view change) makes any older in-flight response a no-op via _searchToken.
+  /// A new sort order starts at the top, fetched in that order.
+  function applySortChange() {
+    if (isCatalogPagedView()) catalogApplySearch(); else renderGrid();
+  }
   async function catalogApplySearch() {
     const base = state._catalogBaseQuery;
     if (!base) return false;
     const token = (state._searchToken = (state._searchToken || 0) + 1);
-    const q = { ...base, text: state.search ? state.search : null, offset: 0, limit: CATALOG_PAGE_SIZE };
+    const q = { ...base, ...catalogSortFields(), text: state.search ? state.search : null, offset: 0, limit: CATALOG_PAGE_SIZE };
     try {
       const page = await invoke('catalog_query', { q });
       if (token !== state._searchToken || state._catalogBaseQuery !== base) return false; // stale response
@@ -4271,6 +4302,7 @@
       if (stale.length) await getSidecarsBatch(stale);
       if (token !== state._searchToken || state._catalogBaseQuery !== base) return false;
       state._catalogBaseQuery = { ...q, offset: undefined };
+      state._expandedStacks.clear(); // the fresh rows are all collapsed
       state.entries = page.entries.filter((e) => e.is_image || e.is_video);
       state._catalogTotal = page.total;
       state._catalogCapped = page.capped;
@@ -4416,6 +4448,7 @@
   function virtUpdate(force, fill) {
     const gridEl = document.getElementById('lib-grid');
     if (!gridEl || !state._virtOn) return;
+    if (_strip) { stripUpdate(force); return; }
     const all = state._virtAll || [];
     const m = state._virtMetrics;
     if (!m) return;
@@ -4457,6 +4490,150 @@
     });
     pruneThumbQueue();
   }
+  // ── Filmstrip windowing ─────────────────────────────────────────────────────────────────
+  // The strip beside the photo shows each frame at its own shape, so its rows have different heights. The grid's
+  // windowing above assumes one row height: in the strip every window shift moved the photos, the re-measure then moved
+  // the scroll position, that shifted the window again, and the strip kept scrolling after the user had stopped
+  // (test/library_filmstrip_scroll.mjs). Here every row has its own height, a photo keeps its place in the content while
+  // things above it change size (the top spacer absorbs the difference), and the scroll position is left to the user.
+  const STRIP_OVER = 1200, STRIP_KEEP = 400; // px mounted beyond the view, and px left when the window moves on
+  const _stripRatios = new Map(); // path -> thumbnail height / width
+  let _strip = null, _stripExtra = 0, _stripSettleQueued = false;
+  function stripShown() { // false once the same grid has become the full Library
+    return !document.getElementById('lib-overlay').classList.contains('full') && !document.body.classList.contains('lib-unified-view');
+  }
+  function stripRowHeight(s, i) {
+    return Math.max(40, s.w * (_stripRatios.get(s.list[i].path) ?? s.est)) + _stripExtra + s.gap;
+  }
+  function stripOffsets(s) { // offs[i] = top of row i if everything were laid out; offs[n] = total
+    const offs = new Float64Array(s.h.length + 1);
+    for (let i = 0; i < s.h.length; i++) offs[i + 1] = offs[i] + s.h[i];
+    return offs;
+  }
+  function stripRowAt(offs, y) {
+    let lo = 0, hi = offs.length - 2;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (offs[mid] <= y) lo = mid; else hi = mid - 1; }
+    return Math.max(0, lo);
+  }
+  /// The row to hold in place, and where it sits in the content: the first one that starts inside the view, so a frame
+  /// cut off at the top grows upwards, out of sight; else the one covering the top.
+  function stripAnchor(s, top, offs) {
+    if (s.last >= s.first && top >= s.base) {
+      let y = s.base;
+      for (let i = s.first; i <= s.last; i++) { if (y + s.h[i] > top) return y < top && i < s.last && s.h[i] < 600 ? { idx: i + 1, y: y + s.h[i] } : { idx: i, y }; y += s.h[i]; }
+    }
+    let end = s.base; for (let i = s.first; i <= s.last; i++) end += s.h[i];
+    // Just past the mounted rows: carry on from them. Further away (scroll bar, Home/End): nothing on screen to line up with.
+    const near = s.last >= s.first && top > s.base - STRIP_OVER && top < end + STRIP_OVER && top > 0, drift = near ? s.base - offs[s.first] : 0;
+    const idx = stripRowAt(offs, top - drift);
+    return { idx, y: offs[idx] + drift };
+  }
+  /// Sets up the strip for `list`. `anchor` ({path, viewportOffset}) is the photo to hold in place.
+  function stripStart(gridEl, list, anchor, wasStrip) {
+    const scroller = gridEl.parentElement, w = gridEl.clientWidth;
+    let sum = 0, n = 0;
+    for (const e of list) { const r = _stripRatios.get(e.path); if (r) { sum += r; if (++n === 200) break; } }
+    const s = { list, w, gap: parseFloat(getComputedStyle(gridEl).rowGap) || 0, est: n ? sum / n : 2 / 3, h: new Float64Array(list.length), first: 0, last: -1, base: 0 };
+    for (let i = 0; i < list.length; i++) s.h[i] = stripRowHeight(s, i);
+    _strip = s;
+    const rowH = s.w * s.est + _stripExtra + s.gap;
+    state._virtMetrics = { cols: 1, rowH, cardH: rowH - s.gap, cardW: w };
+    const idx = anchor ? (state._virtPathIndex?.get(anchor.path) ?? -1) : -1;
+    if (idx < 0) { stripUpdate(true); return; }
+    let y = scroller.scrollTop - gridEl.offsetTop + anchor.viewportOffset;
+    if (!wasStrip) { // coming from the full grid: its scroll position means nothing here
+      y = stripOffsets(s)[idx];
+      gridEl.style.minHeight = y + scroller.clientHeight * 2 + 'px';
+      scroller.scrollTop = gridEl.offsetTop + y - anchor.viewportOffset;
+    }
+    stripUpdate(true, { idx, y });
+  }
+  function stripUpdate(force, hold) {
+    const s = _strip, gridEl = document.getElementById('lib-grid');
+    if (!s || !gridEl || !gridEl.clientWidth || !s.list.length || !stripShown()) return;
+    const scroller = gridEl.parentElement, n = s.list.length;
+    const top = Math.max(0, scroller.scrollTop - gridEl.offsetTop), bottom = top + scroller.clientHeight;
+    if (!force && s.last >= s.first) {
+      let end = s.base; for (let i = s.first; i <= s.last; i++) end += s.h[i];
+      if ((s.first === 0 || s.base <= top - STRIP_KEEP) && (s.last === n - 1 || end >= bottom + STRIP_KEEP) && end > top) return;
+    }
+    const a = hold || stripAnchor(s, top, stripOffsets(s));
+    let first = a.idx, y = a.y, last = a.idx, end = a.y + s.h[a.idx];
+    while (first > 0 && y > top - STRIP_OVER) y -= s.h[--first];
+    while (last < n - 1 && end < bottom + STRIP_OVER) end += s.h[++last];
+    if (last >= n - 3) loadMoreCatalogEntries();
+    stripApply(gridEl, scroller, first, last, a, !force);
+    pruneThumbQueue();
+  }
+  function stripApply(gridEl, scroller, first, last, anchor, reuse) {
+    const s = _strip, held = gridEl.style.minHeight;
+    // A shorter grid in the middle of this would make the browser clamp the scroll position.
+    gridEl.style.alignContent = 'start';
+    if (!held) gridEl.style.minHeight = gridEl.offsetHeight + 'px';
+    if (first !== s.first || last !== s.last || !reuse) {
+      renderCards(gridEl, s.list.slice(first, last + 1), s.list, false, { offset: first, reuse, padTop: first > 0 ? 1 : 0, padBot: last < s.list.length - 1 ? 1 : 0 });
+      s.first = first; s.last = last; state._virtRange = [first, last];
+    }
+    const cards = [...gridEl.children].filter((c) => c._reuseTag);
+    for (const c of cards) { // the photo's own shape, held from before its thumbnail arrives
+      const want = String(1 / (_stripRatios.get(c.dataset.path) ?? s.est)), wrap = c.querySelector('.lib-thumb-wrap');
+      if (c._stripShape !== want) { c._stripShape = want; wrap.style.aspectRatio = want; }
+    }
+    cards.forEach((c, k) => { s.h[first + k] = c.getBoundingClientRect().height + s.gap; });
+    if (cards.length) _stripExtra = Math.max(0, cards[0].getBoundingClientRect().height - cards[0].querySelector('.lib-thumb-wrap').getBoundingClientRect().height);
+    const offs = stripOffsets(s);
+    let base = anchor.y - (offs[anchor.idx] - offs[first]), move = 0;
+    // At the very top there is no spacer to absorb a difference, so this is the one place that shifts both together.
+    if (first === 0) move = -base; else if (base < s.gap + 1) move = offs[first] - base;
+    s.base = base = base + move;
+    if (first > 0) gridEl.firstElementChild.style.height = base - s.gap + 'px';
+    if (last < s.list.length - 1) gridEl.lastElementChild.style.height = Math.max(1, offs[s.list.length] - offs[last + 1] - s.gap) + 'px';
+    if (!held) { gridEl.style.minHeight = ''; gridEl.style.alignContent = ''; }
+    if (Math.abs(move) > 0.5) scroller.scrollTop += move;
+  }
+  /// Thumbnails that arrived since the last frame: give their cards the real shape.
+  function stripThumbLoaded(e) {
+    const img = e.target, card = _strip && img.closest && img.closest('.lib-card');
+    if (!card || !card._reuseTag || !img.naturalWidth) return;
+    const ratio = img.naturalHeight / img.naturalWidth;
+    if (Math.abs((_stripRatios.get(card.dataset.path) ?? -1) - ratio) < 0.005) return;
+    _stripRatios.set(card.dataset.path, ratio);
+    if (_stripSettleQueued) return;
+    _stripSettleQueued = true;
+    const run = () => { _stripSettleQueued = false; stripRefit(); };
+    if (document.hidden) setTimeout(run, 60); else requestAnimationFrame(run);
+  }
+  function stripRefit() {
+    const s = _strip, gridEl = document.getElementById('lib-grid');
+    if (!s || !gridEl || !gridEl.clientWidth || s.last < s.first || !stripShown()) return;
+    const scroller = gridEl.parentElement, top = Math.max(0, scroller.scrollTop - gridEl.offsetTop);
+    stripApply(gridEl, scroller, s.first, s.last, stripAnchor(s, top, stripOffsets(s)), true);
+    stripUpdate(false);
+  }
+  /// The strip got wider or narrower: every row scales, the photo at the top of the view stays there.
+  function stripResize() {
+    const s = _strip, gridEl = document.getElementById('lib-grid');
+    if (!s || !gridEl || !gridEl.clientWidth || Math.abs(gridEl.clientWidth - s.w) < 0.5 || !stripShown()) return;
+    const scroller = gridEl.parentElement, top = Math.max(0, scroller.scrollTop - gridEl.offsetTop);
+    const a = stripAnchor(s, top, stripOffsets(s)), into = (top - a.y) / s.h[a.idx];
+    s.w = gridEl.clientWidth;
+    for (let i = 0; i < s.list.length; i++) s.h[i] = stripRowHeight(s, i);
+    const y = stripOffsets(s)[a.idx];
+    gridEl.style.minHeight = y + scroller.clientHeight * 2 + 'px'; // room for the new position
+    scroller.scrollTop = gridEl.offsetTop + y + into * s.h[a.idx];
+    try { stripUpdate(true, { idx: a.idx, y }); } finally { gridEl.style.minHeight = ''; gridEl.style.alignContent = ''; }
+  }
+  function stripScrollTo(gridEl, path, center) {
+    const s = _strip, idx = state._virtPathIndex?.get(path) ?? -1;
+    if (idx < 0 || !gridEl.clientWidth) return;
+    const cardOf = () => gridEl.querySelector(`.lib-card[data-path="${CSS.escape(path)}"]`);
+    if (cardOf()) { scrollCardIntoView(cardOf(), { block: center ? 'center' : 'nearest' }); return; }
+    const scroller = gridEl.parentElement, y = stripOffsets(s)[idx];
+    gridEl.style.minHeight = y + scroller.clientHeight * 2 + 'px';
+    scroller.scrollTop = Math.max(0, gridEl.offsetTop + y - (scroller.clientHeight - s.h[idx]) / 2);
+    try { stripUpdate(true, { idx, y }); } finally { gridEl.style.minHeight = ''; gridEl.style.alignContent = ''; }
+    if (cardOf()) scrollCardIntoView(cardOf(), { block: 'center' });
+  }
   /// Cards that scrolled out of the virtualised window were removed from the DOM, but their queued thumbnail jobs
   /// stayed in the queue (and observed) until the pump got to them. Drop them now: a fast scroll through a big grid
   /// otherwise leaves thousands of dead jobs ahead of the cards the user is actually looking at.
@@ -4486,6 +4663,7 @@
   function virtRemeasure() {
     const gridEl = document.getElementById('lib-grid');
     const old = state._virtMetrics;
+    if (_strip) { stripResize(); return; }
     if (!gridEl || !state._virtOn || !old) return;
     const scroller = gridEl.parentElement;
     // Capture the anchor ONCE per resize burst, from the still-committed old metrics, before any
@@ -4568,6 +4746,7 @@
     if (!path) return;
     const gridEl = document.getElementById('lib-grid');
     if (!gridEl) return;
+    if (_strip) { stripScrollTo(gridEl, path, center); return; }
     if (state._virtOn) {
       // A caller may have toggled expanded/docked view (different column count) just before
       // this runs, without an intervening renderGrid() — refresh so row/scrollTop math below
@@ -7388,12 +7567,13 @@
   /// in; scroll and selection survive. `same` guards against the view changing mid-await.
   async function catalogRequeryInPlace(same) {
     try {
-      const q = { ...state._catalogBaseQuery, offset: 0, limit: Math.max(CATALOG_PAGE_SIZE, state.entries.length) };
+      const base = state._catalogBaseQuery;
+      const q = { ...base, offset: 0, limit: Math.max(CATALOG_PAGE_SIZE, state.entries.length) };
       const page = await invoke('catalog_query', { q });
-      if (!same()) return;
+      if (!same() || state._catalogBaseQuery !== base) return;
       const stale = seedLightSidecars(page.entries);
       if (stale.length) await getSidecarsBatch(stale);
-      if (!same()) return;
+      if (!same() || state._catalogBaseQuery !== base) return;
       state.entries = page.entries.filter((e) => e.is_image || e.is_video);
       state._catalogTotal = page.total;
       state._catalogCapped = page.capped;
@@ -7571,6 +7751,21 @@
       default: return (entry.name || '').toLowerCase();
     }
   }
+  /// The catalog stores capture time in whole seconds: put frames of the same second in the order they were taken.
+  function orderBursts(list, dir) {
+    const frac = (e) => String((state.meta.get(e.path) || {}).subsec || '').replace(/\D/g, '').padEnd(9, '0').slice(0, 9);
+    const out = list.slice();
+    for (let i = 0; i < out.length;) {
+      let j = i + 1;
+      while (j < out.length && out[i].captured != null && out[j].captured === out[i].captured) j++;
+      if (j - i > 1) {
+        const run = out.slice(i, j).map((e) => [frac(e), e]).sort((a, b) => (a[0] < b[0] ? -dir : a[0] > b[0] ? dir : 0));
+        run.forEach((r, k) => { out[i + k] = r[1]; });
+      }
+      i = j;
+    }
+    return out;
+  }
   function sortEntries(list) {
     // "Recently added" arrives newest-added first from the catalog; the default date sort would
     // reorder it by capture date. Any other sort the user picks still applies.
@@ -7586,7 +7781,9 @@
       if (e._stackOf != null) { (members.get(e._stackOf) || members.set(e._stackOf, []).get(e._stackOf)).push(e); }
       else rest.push(e);
     }
-    const sorted = rest.map((entry) => [sortKeyOf(entry), entry])
+    const sorted = entriesInCatalogOrder() && !['rating', 'edited', 'editedts'].includes(state.sortBy) // those three can change while the view is open
+      ? (state.sortBy === 'date' ? orderBursts(rest, dir) : rest)
+      : rest.map((entry) => [sortKeyOf(entry), entry])
       .sort((a, b) => (a[0] < b[0] ? -1 * dir : a[0] > b[0] ? 1 * dir : 0))
       .map((pair) => pair[1]);
     if (!members.size) return sorted;
@@ -10535,6 +10732,12 @@
         scroller,
       };
     }
+    // Keep the grid's height while it is rebuilt: an emptied grid makes the browser clamp scrollTop to 0, and putting it
+    // back is a scroll the user did not make (it also cuts a trackpad fling short in WebKit).
+    if (scrollAnchor) { grid.style.alignContent = 'start'; grid.style.minHeight = grid.offsetHeight + 'px'; }
+    try { renderGridBody(scrollAnchor); } finally { grid.style.minHeight = ''; grid.style.alignContent = ''; }
+  }
+  function renderGridBody(scrollAnchor) {
     grid.innerHTML = '';
     thumbQueueReset(); // drop queued thumbnail jobs from the previous grid/folder
     const overlayEl = document.getElementById('lib-overlay');
@@ -10558,7 +10761,8 @@
     // keep exactly the code they had.
     state._virtAll = shown;
     state._virtPathIndex = navigationCache.index;
-    const virtOn = shown.length >= VIRT_MIN && !isList;
+    const wasStrip = !!_strip; _strip = null;
+    const virtOn = (docked && shown.length > 0) || (shown.length >= VIRT_MIN && !isList); // the filmstrip always: its rows change height as thumbnails arrive
     state._virtOn = virtOn;
     // Item 31: aspect-ratio thumbnails only below VIRT_MIN — virtualization's row/col windowing
     // (virtMetrics) assumes a uniform CSS grid, which the flex-wrap ragged-right layout is not.
@@ -10579,7 +10783,10 @@
       // Hidden filmstrip: nothing can be measured or seen, so keep to the first cards. The ResizeObserver below
       // measures and windows it (centred on the open photo) the moment the strip is shown.
       const stripHidden = docked && document.body.classList.contains('lib-dock-collapsed');
+      const strip = docked && !!grid.clientWidth;
+      if (strip) stripStart(grid, shown, scrollAnchor, wasStrip);
       const seed = stripHidden ? 24 : Math.max(24, 3 * ((state._virtMetrics || {}).cols || 20));
+      if (!strip) {
       renderCards(grid, shown.slice(0, seed), shown, isList, { offset: 0 });
       let seedMetrics = virtMetrics(grid);
       if (seedMetrics && seedMetrics.cols >= seed) { // not even one full row: measure with more cards
@@ -10590,6 +10797,8 @@
       state._virtMetrics = seedMetrics || (stripHidden ? null : state._virtMetrics) || null;
       state._virtRange = null;
       virtUpdate(false); // not forced: the cards just built for the measurement are current, keep them
+      }
+      if (docked && !grid._stripLoad) { grid._stripLoad = true; grid.addEventListener('load', stripThumbLoaded, true); }
       const scroller = grid.parentElement || document.documentElement;
       if (_virtScrollBound) _virtScrollBound.el.removeEventListener('scroll', _virtScrollBound.fn);
       // rAF-coalesced: a scroll fires far more often than a row boundary is crossed, and
@@ -10607,6 +10816,13 @@
         // on that mounted a fresh card set whose thumbnails then forced a ~100ms style recalc each, freezing a
         // 50k Library for minutes after entering Cull (test/library_cull_50k.mjs). Keep the last real metrics.
         if (!w) return;
+        if (docked) {
+          if (!stripShown()) { renderGrid(); return; } // the strip became the full Library without a rebuild
+          if (!_strip) { stripStart(grid, shown, null, false); if (state.openedPath) scrollLibraryToPath(state.openedPath, true); }
+          else if (!document.body.classList.contains('lib-dock-dragging')) stripResize();
+          roW = w;
+          return;
+        }
         const live = virtMetrics(grid), measured = state._virtMetrics;
         if (!measured) { // first real layout of a grid that was rendered while hidden
           roW = w;
@@ -10624,9 +10840,14 @@
     }
     renderGridTail(shown);
     if (!docked) { gridTitleIndex(shown); gridTitleUpdate(); } // the filmstrip has no title band
-    if (scrollAnchor && state._virtOn && state._virtMetrics) {
+    if (scrollAnchor && state._virtOn && state._virtMetrics && !_strip) {
       const index = (state._virtAll || []).findIndex((entry) => entry.path === scrollAnchor.path);
       if (index >= 0) {
+        const offsetNow = () => {
+          const c = grid.querySelector(`.lib-card[data-path="${CSS.escape(scrollAnchor.path)}"]`);
+          return c ? c.getBoundingClientRect().top - scrollAnchor.scroller.getBoundingClientRect().top : NaN;
+        };
+        if (Math.abs(offsetNow() - scrollAnchor.viewportOffset) < 1) return; // already in place: do not touch the scroll position
         // Reuse the Library's geometry-aware path scroll: a refresh can coincide with a dock
         // or width change, so the old pixel-to-row conversion may no longer match this grid.
         scrollLibraryToPath(scrollAnchor.path, false, true);
@@ -12314,7 +12535,7 @@
       localStorage.setItem('chromasmith_lib_thumbsize', String(state.thumbSize));
     } catch {}
     syncFilterControls();
-    renderGrid();
+    applyCatalogFilterChange();
     renderViewsMenu();
     if (typeof toast === 'function') toast(`View: ${v.name}`, true);
   }
@@ -12641,7 +12862,7 @@
       }
       const sortLabel = overlay.querySelector('#lib-sort-label');
       if (sortLabel) sortLabel.textContent = overlay.querySelector('#lib-sort').selectedOptions[0]?.textContent || 'Date taken';
-      renderGrid();
+      applySortChange();
       if (typeof syncFilterUI === 'function') syncFilterUI();
     };
   }
@@ -14040,7 +14261,7 @@
   if (viewsSel) { viewsSel.onchange = onViewsChange; renderViewsMenu(); }
   const sortSel = overlay.querySelector('#lib-sort');
   sortSel.value = state.sortBy;
-  sortSel.onchange = (e) => { state.sortBy = e.target.value; localStorage.setItem('chromasmith_lib_sort', state.sortBy); renderGrid(); };
+  sortSel.onchange = (e) => { state.sortBy = e.target.value; localStorage.setItem('chromasmith_lib_sort', state.sortBy); applySortChange(); };
   // #13: the standalone #lib-sort-dir button is gone — direction is now the sort menu's own
   // Newest/Oldest radio pair (wired below, near syncSortMenuSel). This function is what's left:
   // the list-view column-header click handler (further down) still needs a way to flip
@@ -14048,7 +14269,7 @@
   function toggleSortDir() {
     state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
     localStorage.setItem('chromasmith_lib_sortdir', state.sortDir);
-    syncSortMenuSel(); renderGrid();
+    syncSortMenuSel(); applySortChange();
   }
 
   // ── Sort pill + popover (design transplant: Library View.html's #btn-sort/#sort-menu) ──
@@ -14072,7 +14293,7 @@
     opt.onclick = () => {
       state.sortDir = opt.dataset.sortdir;
       localStorage.setItem('chromasmith_lib_sortdir', state.sortDir);
-      syncSortMenuSel(); renderGrid();
+      syncSortMenuSel(); applySortChange();
       // Newest/Oldest stays open like every other data-sortdir/data-metaval/data-theme radio
       // group in this menu family — only opt-action rows close the menu (#21 fix).
     };
@@ -14601,7 +14822,8 @@
   function pinOpenedDuringDrag() {
     const g = document.getElementById('lib-grid');
     if (!g || !state.openedPath) return;
-    if (state._virtOn) {
+    if (_strip) stripResize();
+    else if (state._virtOn) {
       const raw = virtMetrics(g), o = state._virtMetrics;
       if (raw && (!o || raw.cols !== o.cols)) { state._virtMetrics = raw; scrollLibraryToPath(state.openedPath, true); return; }
     }
@@ -14631,7 +14853,8 @@
     if (dockWantsClose) { setDockCollapsed(true); return; }
     // Settle: real metrics (spacers were left at the pre-drag row height), then re-pin.
     const g = document.getElementById('lib-grid');
-    if (g && state._virtOn) { const m = virtMetrics(g); if (m) { state._virtMetrics = m; state._virtRange = null; virtUpdate(true); } }
+    if (_strip) stripResize();
+    else if (g && state._virtOn) { const m = virtMetrics(g); if (m) { state._virtMetrics = m; state._virtRange = null; virtUpdate(true); } }
     if (state.openedPath) scrollLibraryToPath(state.openedPath, true);
     const w = fxLayout ? parseInt(getComputedStyle(fxLayout).getPropertyValue('--dock-w-user'), 10) : 0;
     if (w) localStorage.setItem('chromasmith_lib_dock_w', w);
@@ -15036,6 +15259,7 @@
 
   async function runClipTextSearch(text) {
     state.source = 'catalog';
+    state._catalogPaged = false; // ranked results, not a paged query: the previous view's next page must not be appended here
     state.catalogScope = `search:${text}`;
     state.selected.clear();
     // The AI query text lives in the SAME #lib-search box the live filename filter reads from

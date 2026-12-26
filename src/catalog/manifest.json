@@ -135,71 +135,71 @@
   {
    "file": "query.part",
    "firstLine": 7926,
-   "lines": 636
+   "lines": 672
   },
   {
    "file": "date-browser.part",
-   "firstLine": 8562,
+   "firstLine": 8598,
    "lines": 65
   },
   {
    "file": "scan-phase-d-offline-thumbnails.part",
-   "firstLine": 8627,
+   "firstLine": 8663,
    "lines": 30
   },
   {
    "file": "cache-budget.part",
-   "firstLine": 8657,
+   "firstLine": 8693,
    "lines": 184
   },
   {
    "file": "per-root-cache-usage-clearing.part",
-   "firstLine": 8841,
+   "firstLine": 8877,
    "lines": 308
   },
   {
    "file": "guaranteed-offline-tier-hq-offline.part",
-   "firstLine": 9149,
+   "firstLine": 9185,
    "lines": 476
   },
   {
    "file": "focus-sharpness-out-of-focus-review.part",
-   "firstLine": 9625,
+   "firstLine": 9661,
    "lines": 231
   },
   {
    "file": "offline-edit-queue-n1a.part",
-   "firstLine": 9856,
+   "firstLine": 9892,
    "lines": 172
   },
   {
    "file": "rebuild.part",
-   "firstLine": 10028,
+   "firstLine": 10064,
    "lines": 62
   },
   {
    "file": "delete.part",
-   "firstLine": 10090,
+   "firstLine": 10126,
    "lines": 13
   },
   {
    "file": "stacking.part",
-   "firstLine": 10103,
+   "firstLine": 10139,
    "lines": 656
   },
   {
    "file": "keyword-tree.part",
-   "firstLine": 10759,
-   "lines": 3819
+   "firstLine": 10795,
+   "lines": 3853
   },
   {
    "file": "speed-index-bench-cache-size-and-review.part",
-   "firstLine": 14578,
+   "firstLine": 14648,
    "lines": 545
   },
   {
    "file": "import-duplicate-lookup-incremental-inde.part",
-   "firstLine": 15123,
+   "firstLine": 15193,
    "lines": 104
   }
  ]

@@ -1,6 +1,8 @@
 # Auto-enhance: learned model decision (2026-10-18)
 
-**Decision: no learned model is bundled. `autoEnhanceParams()` (deterministic, linear-light) stays.**
+**Decision: no third-party learned model is bundled.** What does ship is `AUTO_MODEL`, a tiny ridge regressor
+from histogram features to our Tone sliders, fitted by `tools/autotrain/` on the owner's own photos with
+Lightroom's Auto values as labels. `autoEnhanceRules()` is the fallback.
 Every candidate that predicts good tone/colour was trained on data that forbids commercial use,
 or has no licence at all. Checked 2026-10-18.
 
@@ -24,3 +26,24 @@ Expert-retouched before/after pairs under a permissive licence (none known), or 
 of CC0/own photos graded by the team. A tiny slider regressor (features -> 9 Basic sliders) could
 then be trained and shipped as ONNX following `superres.rs`. Training it on the outputs of
 `autoEnhanceParams` itself would only reproduce it, so it is not worth doing.
+
+## Look-aware Auto (2026-12-25)
+The model is fitted on photos without a look, but the look runs before the Tone sliders and the print profile
+after them. `autoFitLook()` renders what Auto would do to the plain photo, then re-fits exposure, highlights and
+vibrance so the photo with its look lands at that brightness. Contrast, blacks, whites and white balance are
+left alone so the look keeps its character. `autoLiftFaces()` (desktop, SCRFD boxes) lifts a face only when it is
+darker than its scene, after CAPE (Kaufman, Lischinski, Werman 2012).
+
+Measured on 71 of the 563 training photos, mean brightness error against Lightroom's Auto without a look (0-255):
+Kodak 5222 28.3 -> 16.4, Ektar 100 Endura Premier 29.3 -> 21.5, Classic Neg 7.4 -> 6.4, A Beach Preset 6.9 -> 6.4.
+Sky-heavy photos needed no special case: exposure was already within 0.2 stops of Lightroom's on average.
+
+`autoToneRender()` mirrors `basicAdjust()` in the shader; `npm run auto:test` fails if the two drift apart.
+
+## Smart Auto (2026-12-25)
+`autoSmart()` = overall Auto plus up to three ordinary, editable masks (`smartAuto:true`): the detected person or
+animal, the sky, and the background. `autoSmartPlan()` decides from the photo as rendered; an area that looks right
+gets no mask. Subject and Background need the desktop models; elsewhere only a clearly blue sky is used.
+Tuned by eye on 22 of the training photos. Two rules came from failures seen there: sky that is blown in the
+original is never darkened (it turned flat grey), and a subject is lifted mainly with exposure, since Shadows alone
+washed out dark fur. Rasters are mapped through crop/rotation before use (`autoSmartRasters`).

@@ -12,12 +12,27 @@
   // shape (minus offset) so a filter change or a scroll-triggered "load more" can re-issue it.
   // Album/Exported/Lightroom-cloud views never set this and keep their existing, unpaged,
   // client-side-filtered behavior untouched.
+  /// The catalog must page in the order the grid shows. It used to send newest-first pages whatever the user's sort was;
+  /// any other order then slotted each new page ABOVE or between the photos on screen, which moved the scroll position,
+  /// landed near the end again and loaded the next page: the gallery ran off on its own (test/library_paged_sort.mjs).
+  function catalogSortFields() {
+    return { sort: state.sortBy, sortDir: state.sortDir === 'desc' ? 'desc' : 'asc' };
+  }
+  function isCatalogPagedView() {
+    return !!(state._catalogPaged && state._catalogBaseQuery && (state.source === 'folder' || state.source === 'catalog'));
+  }
+  /// True while state.entries already is in the order the user picked, straight from the catalog.
+  function entriesInCatalogOrder() {
+    const q = state._catalogBaseQuery, want = catalogSortFields();
+    return isCatalogPagedView() && q.sort === want.sort && q.sortDir === want.sortDir;
+  }
   function catalogFilterFields() {
     // rating/favorite/edited/label are safe here because set_sidecar (library.rs) now writes
     // them into the catalog the instant the user changes a rating/flag/edit — see
     // CatalogQuery's own doc comment on sync_sidecar_fields_run for why that write-through is
     // what makes this different from just reading the DB's (previously stale) copy.
     return {
+      ...catalogSortFields(),
       // L5: the live search text is answered by the catalog (name/place/keyword/auto-tag) so it covers
       // every photo, not just the loaded pages. Lowercased by the search box already.
       text: state.search ? state.search : null,
@@ -52,8 +67,10 @@
     if (!state._catalogBaseQuery) return false;
     state._catalogLoadingMore = true;
     try {
-      const q = { ...state._catalogBaseQuery, offset: state.entries.length };
+      const base = state._catalogBaseQuery;
+      const q = { ...base, offset: state.entries.length };
       const page = await invoke('catalog_query', { q });
+      if (state._catalogBaseQuery !== base) return false; // the view, sort or search changed meanwhile: not its page
       // Same offline-filtering note as query_run's own: entries already excludes offline rows
       // when includeOffline was false, so simple concatenation is correct — nothing to dedupe,
       // since OFFSET always continues the same ORDER BY the first page used.
@@ -63,6 +80,7 @@
       // L2: light fields come from the rows; only rows the catalog has not parsed yet read the sidecar.
       const staleNew = seedLightSidecars(page.entries);
       if (staleNew.length) await getSidecarsBatch(staleNew);
+      if (state._catalogBaseQuery !== base) return false;
       state.entries = state.entries.concat(page.entries);
       getMetaBatch(newPaths).catch(() => {});
       upgradeEditedSidecars(page.entries).then((any) => { if (any && state._catalogPaged) renderGrid(); }).catch(() => {});
@@ -113,11 +131,15 @@
   }
   /// L5: re-run the current catalog view's base query with the new search text, from offset 0.
   /// A newer call (or a view change) makes any older in-flight response a no-op via _searchToken.
+  /// A new sort order starts at the top, fetched in that order.
+  function applySortChange() {
+    if (isCatalogPagedView()) catalogApplySearch(); else renderGrid();
+  }
   async function catalogApplySearch() {
     const base = state._catalogBaseQuery;
     if (!base) return false;
     const token = (state._searchToken = (state._searchToken || 0) + 1);
-    const q = { ...base, text: state.search ? state.search : null, offset: 0, limit: CATALOG_PAGE_SIZE };
+    const q = { ...base, ...catalogSortFields(), text: state.search ? state.search : null, offset: 0, limit: CATALOG_PAGE_SIZE };
     try {
       const page = await invoke('catalog_query', { q });
       if (token !== state._searchToken || state._catalogBaseQuery !== base) return false; // stale response
@@ -125,6 +147,7 @@
       if (stale.length) await getSidecarsBatch(stale);
       if (token !== state._searchToken || state._catalogBaseQuery !== base) return false;
       state._catalogBaseQuery = { ...q, offset: undefined };
+      state._expandedStacks.clear(); // the fresh rows are all collapsed
       state.entries = page.entries.filter((e) => e.is_image || e.is_video);
       state._catalogTotal = page.total;
       state._catalogCapped = page.capped;
@@ -270,6 +293,7 @@
   function virtUpdate(force, fill) {
     const gridEl = document.getElementById('lib-grid');
     if (!gridEl || !state._virtOn) return;
+    if (_strip) { stripUpdate(force); return; }
     const all = state._virtAll || [];
     const m = state._virtMetrics;
     if (!m) return;
@@ -311,164 +335,3 @@
     });
     pruneThumbQueue();
   }
-  /// Cards that scrolled out of the virtualised window were removed from the DOM, but their queued thumbnail jobs
-  /// stayed in the queue (and observed) until the pump got to them. Drop them now: a fast scroll through a big grid
-  /// otherwise leaves thousands of dead jobs ahead of the cards the user is actually looking at.
-  function pruneThumbQueue() {
-    if (!_thumbQueue.length) return;
-    const keep = [];
-    let dropped = 0;
-    for (const t of _thumbQueue) {
-      if (t.imgEl && t.imgEl.isConnected) { keep.push(t); continue; }
-      dropped++;
-      if (_thumbIO && t.imgEl) _thumbIO.unobserve(t.imgEl);
-      if (t.imgEl) _thumbByEl.delete(t.imgEl);
-    }
-    if (!dropped) return;
-    _thumbQueue = keep;
-    _thumbDoneCount += dropped; // "will never run" counts as settled (same rule as the pump's own drop path)
-    updateThumbProgress();
-    _resolveThumbPaintWaiters();
-  }
-
-  /// Re-measures cols/rowH after the grid's width changed (dock resizer, window resize) and keeps
-  /// the same photo at the same viewport offset: scrollTop is in pixels, so without this the old
-  /// rowH/cols leave it pointing at a different photo. The anchor is a fractional ITEM index so it
-  /// survives a column-count change too.
-  let _virtRO = null, _virtAnchor = null, _virtRmTimer = 0;
-  let _virtAnchorTop = 0;
-  function virtRemeasure() {
-    const gridEl = document.getElementById('lib-grid');
-    const old = state._virtMetrics;
-    if (!gridEl || !state._virtOn || !old) return;
-    const scroller = gridEl.parentElement;
-    // Capture the anchor ONCE per resize burst, from the still-committed old metrics, before any
-    // relayout/clamping moves scrollTop; commit only after layout settles (transient mid-layout
-    // measurements, e.g. one giant row while thumbnails re-flow, are not real geometry).
-    if (_virtAnchor == null) { _virtAnchor = Math.max(0, scroller.scrollTop - gridEl.offsetTop) / old.rowH * old.cols; _virtAnchorTop = scroller.scrollTop; }
-    clearTimeout(_virtRmTimer);
-    // Card HEIGHT is not measurable right after the width changes (thumbnails size themselves a
-    // beat later: freshly laid-out cards read 40px against a real 279px), but the column count
-    // and card width are. So scale the last good height by the width ratio and take the gap from the fresh layout (row pitch minus card height is right
-    // even while thumbs are unloaded).
-    // Only the geometry changed, so the mounted cards are reused (virtUpdate(false)) instead of rebuilt up to three times.
-    _virtRmTimer = setTimeout(() => {
-      const g = document.getElementById('lib-grid');
-      let anchor = _virtAnchor; _virtAnchor = null;
-      const o = state._virtMetrics;
-      if (!g || !state._virtOn || !o) return;
-      // The user scrolled during the 80ms settle window: a relayout can only CLAMP scrollTop down to
-      // the end, so an unclamped position that moved since the capture is the user's — anchor to it,
-      // or the timer snaps them back to where the burst started (seen while thumbnails load).
-      const maxTop = scroller.scrollHeight - scroller.clientHeight;
-      let seen = null; // the card the user is looking at now, and its offset from the viewport top
-      if (Math.abs(scroller.scrollTop - _virtAnchorTop) > 1 && scroller.scrollTop < maxTop - 1) {
-        const vt = scroller.getBoundingClientRect().top;
-        const card = [...g.querySelectorAll('.lib-card[data-path]')].find((c) => c.getBoundingClientRect().bottom > vt);
-        if (card) seen = { path: card.dataset.path, off: card.getBoundingClientRect().top - vt };
-        anchor = Math.max(0, scroller.scrollTop - g.offsetTop) / o.rowH * o.cols;
-      }
-      if (!g.clientWidth) return; // hidden while the settle timer ran: see the ResizeObserver guard
-      const raw = virtMetrics(g);
-      if (!raw || !o.cardW) { if (raw) { state._virtMetrics = raw; state._virtRange = null; virtUpdate(false); } return; }
-      // Same card width = not a resize: the live row pitch IS the truth. Scaling the old height
-      // by a 1.0 ratio kept a stale first-mount measurement (184.75px vs a real 192.5px row)
-      // forever, so every window shift moved content against the spacers and the scroller
-      // jumped backwards mid-wheel (test/probe_gallery_scroll_jitter.mjs).
-      const sameW = Math.abs(raw.cardW - o.cardW) < 0.5 && raw.cols === o.cols;
-      const cardH = sameW ? raw.cardH : o.cardH * raw.cardW / o.cardW;
-      const fresh = sameW ? raw : { cols: raw.cols, cardW: raw.cardW, cardH, rowH: Math.max(1, cardH + (raw.rowH - raw.cardH)) };
-      if (fresh.cols === o.cols && Math.abs(fresh.rowH - o.rowH) < 0.5) return;
-      state._virtMetrics = fresh; state._virtRange = null;
-      // Spacers first (right scrollHeight), then scroll, then re-window.
-      virtUpdate(false);
-      scroller.scrollTop = g.offsetTop + anchor / fresh.cols * fresh.rowH;
-      state._virtRange = null;
-      virtUpdate(false);
-      if (seen) { // exact: put that same card back at the same offset
-        const idx = (state._virtAll || []).findIndex((e) => e.path === seen.path);
-        if (idx >= 0) {
-          scroller.scrollTop = g.offsetTop + Math.floor(idx / fresh.cols) * fresh.rowH - seen.off;
-          state._virtRange = null; virtUpdate(false);
-          const card = g.querySelector(`.lib-card[data-path="${CSS.escape(seen.path)}"]`);
-          if (card) { scroller.scrollTop += card.getBoundingClientRect().top - scroller.getBoundingClientRect().top - seen.off; virtUpdate(false); }
-        }
-      }
-    }, 80);
-  }
-
-  // scrollIntoView() also scrolls every overflow:hidden ancestor horizontally to reveal the card.
-  // #lib-overlay is overflow:hidden, and toggleExpandedView() calls renderGrid() while its 0.12s
-  // width transition is still running (overlay still docked-narrow), so the card sits past the
-  // visible edge and the overlay got scrolled by ~200px that never reverted once it widened —
-  // the whole gallery shifted left (sidebar off-screen, header cut). Only the vertical scroll is
-  // wanted here, so put back every ancestor's (and the window's) horizontal scroll afterwards.
-  function scrollCardIntoView(card, opts) {
-    const kept = [];
-    for (let el = card.parentElement; el; el = el.parentElement) kept.push([el, el.scrollLeft]);
-    const winX = window.scrollX;
-    card.scrollIntoView(opts);
-    for (const [el, x] of kept) if (el.scrollLeft !== x) el.scrollLeft = x;
-    if (window.scrollX !== winX) window.scrollTo(winX, window.scrollY);
-  }
-  /// Scrolls the sidebar grid so the given path's card is visible. Used after opening a photo
-  /// into the editor so the newly-active card doesn't stay scrolled off-screen. Works whether or
-  /// not the grid is virtualized: a virtualized grid may not have mounted a DOM card for `path`
-  /// at all, so this computes the target row from state._virtAll/_virtMetrics and sets scrollTop
-  /// directly (same coordinate space virtUpdate reads: scroller.scrollTop - gridEl.offsetTop),
-  /// then forces a virtUpdate so the row actually mounts. Non-virtualized grids fall back to a
-  /// plain scrollIntoView on the existing card.
-  function scrollLibraryToPath(path, center, cardsCurrent) { // cardsCurrent: just rebuilt by the caller, so reuse them
-    if (!path) return;
-    const gridEl = document.getElementById('lib-grid');
-    if (!gridEl) return;
-    if (state._virtOn) {
-      // A caller may have toggled expanded/docked view (different column count) just before
-      // this runs, without an intervening renderGrid() — refresh so row/scrollTop math below
-      // isn't computed against stale geometry from the old layout.
-      // CHR-125: only invalidate when geometry really changed. Nulling _virtRange every call made
-      // inRange always false, so opening a photo re-centred the strip on it (jump).
-      const fresh = virtMetrics(gridEl);
-      const o = state._virtMetrics;
-      if (fresh && (!o || o.cols !== fresh.cols || Math.abs(o.rowH - fresh.rowH) > 0.5)) { state._virtMetrics = fresh; state._virtRange = null; }
-    }
-    if (state._virtOn && state._virtMetrics) {
-      const idx = state._virtPathIndex?.get(path) ?? -1;
-      if (idx < 0) return;
-      const inRange = state._virtRange && idx >= state._virtRange[0] * state._virtMetrics.cols && idx < (state._virtRange[1] + 1) * state._virtMetrics.cols;
-      if (inRange) {
-        const card = gridEl.querySelector(`.lib-card[data-path="${CSS.escape(path)}"]`);
-        if (card) { scrollCardIntoView(card, { block: center ? 'center' : 'nearest' }); return; }
-      }
-      const scroller = gridEl.parentElement && gridEl.parentElement.scrollHeight > gridEl.parentElement.clientHeight
-        ? gridEl.parentElement : (gridEl.closest('#lib-overlay') || document.documentElement);
-      const row = Math.floor(idx / state._virtMetrics.cols);
-      const targetTop = gridEl.offsetTop + row * state._virtMetrics.rowH;
-      scroller.scrollTop = Math.max(0, targetTop - scroller.clientHeight / 2 + state._virtMetrics.rowH / 2);
-      virtUpdate(!cardsCurrent);
-      return;
-    }
-    const card = gridEl.querySelector(`.lib-card[data-path="${CSS.escape(path)}"]`);
-    if (card) scrollCardIntoView(card, { block: center ? 'center' : 'nearest' });
-  }
-
-  // Thumbnail loader with a small concurrency pool + viewport priority. renderGrid used to
-  // fire one get_thumbnail invoke per card synchronously — opening a 500-RAW folder launched
-  // 500 concurrent Rust decodes at once (the <img loading="lazy"> attribute is useless here,
-  // since the eager invoke IS the expensive part, not the <img> fetch). Cards report
-  // visibility via an IntersectionObserver; visible cards jump the queue.
-  const THUMB_POOL = 10; // was 6: embedded-preview thumbnails are IO-bound, not CPU-bound
-  // _pickNextIdx() below strictly prefers any non-video job over a video one, so a mixed folder
-  // paints ALL its photos (JPEG via the embedded-preview tier, then RAW) before the first clip is
-  // touched. That ordering is about COST, not about blocking: a cold video poster is an
-  // AVFoundation keyframe decode, roughly a RAW thumbnail's worth of work, and every one after
-  // that is a disk-cache hit.
-  // ⚠️ The separate, much smaller video cap this used to carry existed because posters were
-  // decoded in the WebView from a whole-file read with multi-second timeouts. That path is gone
-  // (see videothumb.rs), so the cap is the ordinary pool — kept as a named constant rather than
-  // deleted so it is a one-line change if cold 4K generation ever needs throttling again.
-  let _thumbActiveVideo = 0;
-  const THUMB_POOL_VIDEO = 6; // unchanged by the THUMB_POOL raise: video posters are the CPU-heavy kind
-  let _thumbQueue = []; // [{path, imgEl, visible}]
-  let _thumbActive = 0;
-  let _thumbGen = 0; // bumped per grid rebuild so stale queue entries from the previous folder are dropped
