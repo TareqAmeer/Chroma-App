@@ -13,6 +13,9 @@ async function app({ shell = 'android', tag = 'v99.0.0', store = {}, storeInstal
   await context.addInitScript(({ shell, store, storeInstall }) => {
     if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); for (const [k, v] of Object.entries({ 'chromasmith-tour-seen-v1': '1', cs_install_seen: '1', ...store })) localStorage.setItem(k, v); }
     if (shell !== 'web') window.Capacitor = { isNativePlatform: () => true, getPlatform: () => shell, Plugins: {} };
+    // Flag when the launch check has finished: a fixed wait is too short on a slow machine.
+    const later = window.setTimeout.bind(window);
+    window.setTimeout = (fn, ms, ...args) => fn?.name === 'csUpdateLaunch' ? later(async () => { await fn(); window.__launchChecked = true; }, ms) : later(fn, ms, ...args);
     if (storeInstall) window.CS_PLATFORM = { storeInstall: true };
   }, { shell, store, storeInstall });
   const calls = [];
@@ -21,7 +24,7 @@ async function app({ shell = 'android', tag = 'v99.0.0', store = {}, storeInstal
     return offline ? r.abort() : r.fulfill({ json: { tag_name: tag, assets: [] }, headers: { 'access-control-allow-origin': '*' } });
   });
   const page = await context.newPage();
-  const launch = async () => { await page.goto(url, { waitUntil: 'load' }); await page.waitForTimeout(5000); };
+  const launch = async () => { await page.goto(url, { waitUntil: 'load' }); await page.waitForFunction(() => window.__launchChecked); };
   await launch();
   return { page, calls, launch, bar: page.locator('#cs-update'), done: () => context.close() };
 }
@@ -68,7 +71,7 @@ try {
       const a = await app({ tag: 'v1.0.0', store: { 'cs-update-check': 'on' } });
       await a.page.evaluate(() => csAbout()); await a.page.locator('#cs-modal-ov [data-updates]').uncheck();
       assert.equal(await a.page.evaluate(() => localStorage.getItem('cs-update-check')), 'off');
-      const before = a.calls.length; await a.launch(); assert.equal(a.calls.length, before); await a.done();
+      const before = [...a.calls]; await a.launch(); assert.deepEqual(a.calls, before); await a.done();
     }),
   ]);
 } finally { await browser.close(); }

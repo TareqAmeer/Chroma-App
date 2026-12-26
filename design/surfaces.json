@@ -1023,6 +1023,28 @@
       "note": "also gated on window.chromasmithGetExportHistory being a function (desktop/Tauri bridge, absent in the plain-browser test harness) \u2014 mocked here \u2014 on top of the deskx-hidden class (see ic-split's note)."
     },
     {
+      "id": "cs-update",
+      "openSteps": [
+        {
+          "eval": "csUpdateBar('Check for new versions? This contacts GitHub once a day. Your photos stay on this device.', [['Check', 'bsec'], ['No thanks', 'bgh']])"
+        },
+        {
+          "wait": 150
+        }
+      ],
+      "selector": "#cs-update",
+      "opened": true,
+      "states": {
+        "rest": true,
+        "loaded": true
+      },
+      "note": "Update notice in the installed apps: asks once, then offers a newer release.",
+      "kind": "toast",
+      "wireframe": false,
+      "wireframeFile": null,
+      "group": "B"
+    },
+    {
       "id": "cs-modal",
       "openSteps": [
         {

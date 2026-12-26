@@ -354,6 +354,18 @@ if (!ONLY_ID || ONLY_ID === 'fx-toast') {
   add({ ...entry, kind: 'toast', wireframe: false, wireframeFile: null });
 }
 
+// update notice (#cs-update) in the installed apps; csUpdateLaunch shows it after launch, so open it directly
+if (!ONLY_ID || ONLY_ID === 'cs-update') {
+  const entry = await withSurface(
+    'cs-update',
+    [{ eval: "csUpdateBar('Check for new versions? This contacts GitHub once a day. Your photos stay on this device.', [['Check', 'bsec'], ['No thanks', 'bgh']])" }, { wait: 150 }],
+    '#cs-update',
+    async () => ({ rest: await visibleNow('#cs-update'), loaded: await page.evaluate(() => !!document.getElementById('cs-update')?.textContent.trim()) })
+  );
+  await page.evaluate(() => document.getElementById('cs-update')?.remove());
+  add({ ...entry, kind: 'toast', note: 'Update notice in the installed apps: asks once, then offers a newer release.', wireframe: false, wireframeFile: null });
+}
+
 // native title-attribute tooltips are not modeled as separate surfaces — they're a browser
 // affordance on existing controls, not app-owned markup with independent states.
 
