@@ -12,6 +12,8 @@ async function run(count) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const errors = []; page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => { localStorage.setItem('chromasmith-tour-seen-v1', '1'); localStorage.setItem('chromasmith-first-edit-stage-v1', 'done'); });
+  // While __hold is set, thumbnails wait for it, as those of RAW files not seen before do.
+  await page.addInitScript(() => { const f = OffscreenCanvas.prototype.convertToBlob; OffscreenCanvas.prototype.convertToBlob = async function (...a) { await window.__hold; return f.apply(this, a); }; });
   await page.goto(`http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&deskx=1&libshapes=1&libn=${count}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelectorAll('#lib-grid .lib-card img.loaded').length > 7, null, { timeout: 40000 });
   await page.addStyleTag({ content: '*{overflow-anchor:none!important}' }); // the Mac app's WebKit has no scroll anchoring
@@ -25,13 +27,18 @@ async function run(count) {
     Object.defineProperty(m, 'scrollTop', { configurable: true, get() { return D.get.call(m); }, set(v) { const a = D.get.call(m); D.set.call(m, v); if (!mine && Math.abs(D.get.call(m) - a) > 1) writes++; } });
     const top = () => m.getBoundingClientRect().top;
     const places = () => new Map([...g.querySelectorAll('.lib-card')].map((c) => [c.dataset.path, c.getBoundingClientRect().top - top()]));
-    // Moves the strip by d and returns how far the first whole photo in view strayed from exactly that.
+    // A frame has its photo's shape once the thumbnail is in and the frame was laid out for it.
+    const shaped = (c) => { const i = c.querySelector('.lib-thumb-wrap img'), w = c.querySelector('.lib-thumb-wrap').getBoundingClientRect(); return i.naturalWidth > 1 && Math.abs(w.height / w.width - i.naturalHeight / i.naturalWidth) < 0.03; };
+    const inView = (y) => y >= 0 && y < m.clientHeight;
+    // Moves the strip by d and returns how far the photos in view strayed from exactly that: the first whole one that
+    // already has its shape or, while all are blank, the one that strayed least (a blank frame may still grow).
     const step = async (d) => {
-      const a = places(), s = m.scrollTop;
+      const a = places(), s = m.scrollTop, full = new Set([...g.querySelectorAll('.lib-card')].filter(shaped).map((c) => c.dataset.path));
       if (d) { mine = true; m.scrollTop += d; mine = false; }
       const real = m.scrollTop - s; await raf(); await raf();
-      const b = places(), seen = [...a].find(([k, y]) => y >= 0 && y < m.clientHeight && b.has(k));
-      return seen ? b.get(seen[0]) - seen[1] + real : NaN;
+      const b = places(), seen = [...a].filter(([k, y]) => inView(y) && b.has(k)), off = ([k, y]) => b.get(k) - y + real;
+      const photo = seen.find(([k]) => full.has(k));
+      return photo ? off(photo) : seen.length ? seen.map(off).sort((x, y) => Math.abs(x) - Math.abs(y))[0] : NaN;
     };
     const out = { heights: new Set([...g.querySelectorAll('.lib-card')].map((c) => Math.round(c.offsetHeight))).size, stray: [], idle: [], blank: 0 };
     const roll = async (d, n) => { for (let i = 0; i < n; i++) { const e = await step(d); if (!(Math.abs(e) <= 2)) out.stray.push([d, i, Math.round(e)]); if (![...places().values()].some((y) => y > -60 && y < m.clientHeight / 2)) out.blank++; } };
@@ -41,6 +48,21 @@ async function run(count) {
     out.writes = writes;
     mine = true; m.scrollTop = m.scrollHeight * 0.6; mine = false; await rest(900); // drag the scroll bar far away
     await roll(-60, 15); await rest(500);
+    // Scroll up onto photos whose thumbnails have not arrived, then let them arrive: the photos on screen stay put.
+    if (window.__libState().n > 500) {
+      let release; window.__hold = new Promise((r) => { release = r; });
+      const cards = () => [...g.querySelectorAll('.lib-card')].filter((c) => inView(c.getBoundingClientRect().top - top()));
+      const portrait = (c) => +/(\d+)\.\w+$/.exec(c.dataset.path)[1] % 2 === 0; // ?libshapes=1; a blank frame starts out landscape
+      out.blankAbove = false;
+      for (let i = 0; i < 400 && !out.blankAbove; i++) { await step(-20); const c = cards(); out.blankAbove = c.length > 2 && !shaped(c[0]) && portrait(c[0]) && c.slice(1).some(shaped); }
+      const was = places(), kept = cards().filter(shaped).map((c) => c.dataset.path), blank = cards()[0];
+      const h = blank.offsetHeight; window.__hold = null; release();
+      for (let i = 0; i < 100 && !shaped(blank); i++) await new Promise((r) => setTimeout(r, 50));
+      await raf(); await raf();
+      const now = places();
+      out.fill = { grew: blank.offsetHeight - h, moved: kept.map((k) => Math.round(now.get(k) - was.get(k))) };
+      await rest(500);
+    }
     // Rows still take their shape as thumbnails arrive, so go to the end until it holds still (10 s at most).
     const endGap = () => Math.round(m.getBoundingClientRect().bottom - [...g.querySelectorAll('.lib-card')].at(-1).getBoundingClientRect().bottom);
     for (let i = 0, still = 0; i < 80 && (i < 6 || still < 3); i++) { mine = true; m.scrollTop = m.scrollHeight; mine = false; const was = endGap(); await rest(120); still = endGap() === was && Math.abs(was) < 40 ? still + 1 : 0; }
@@ -62,6 +84,8 @@ async function run(count) {
   const n = `${count} photos`;
   check(`${n}: the strip has frames of different heights`, r.heights > 1, r);
   check(`${n}: photos move exactly as far as the user scrolls`, r.stray.length === 0 && r.blank === 0, r);
+  if (r.fill) check(`${n}: a thumbnail that arrives late does not move the photos already shown`, r.blankAbove && r.fill.grew > 40 && r.fill.moved.length > 0 && r.fill.moved.every((v) => Math.abs(v) <= 2), [r.blankAbove, r.fill]);
+  if (r.fill) console.log(`     late thumbnail: frame changed by ${r.fill.grew}px, photos moved ${JSON.stringify(r.fill.moved)}`);
   check(`${n}: nothing moves once the user stops`, r.idle.every((v) => v <= 2), r.idle);
   check(`${n}: the app does not touch the scroll position while scrolling`, r.writes === 0, r.writes);
   check(`${n}: both ends are reachable`, Math.abs(r.endGap) < 40 && r.firstTop < 40 && r.firstTop >= 0 && !r.padAtTop, r);
