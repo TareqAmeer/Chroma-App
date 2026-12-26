@@ -11,7 +11,8 @@ import { bootEditor } from './editor_state_harness.mjs';
 
 // Swiss v2 folds the histogram, curves and wheels into collapsed sections/tool groups, so a canvas is
 // only measurable after its own section is opened. Read each one after opening its section.
-async function readAll(page) {
+const isSharp = (r, dpr) => !!r && r.visible && (dpr === 1 || r.bufW / r.cssW >= MIN_RATIO);
+async function readAll(page, dpr) {
   const out = {};
   for (const id of CANVAS_IDS) {
     await page.evaluate((id) => {
@@ -21,10 +22,18 @@ async function readAll(page) {
       const sec = el.closest('[data-fxsec]'); if (sec && typeof fxSection === 'function') fxSection(sec.dataset.fxsec);
     }, id);
     await page.waitForTimeout(250);
-    Object.assign(out, await page.evaluate(readCanvasBacking, [id]));
+    // The app redraws these canvases when its next preview render ends, which takes seconds on a slow
+    // machine. Wait for that, and report whatever is there if it never comes.
+    let r = await page.evaluate(readCanvasBacking, [id]);
+    for (const end = Date.now() + 15000; !isSharp(r[id], dpr) && Date.now() < end;) {
+      await page.waitForTimeout(250);
+      r = await page.evaluate(readCanvasBacking, [id]);
+    }
+    Object.assign(out, r);
   }
   return out;
 }
+const MIN_RATIO = 1.4;
 const CANVAS_IDS = ['fx-hist', 'cv-curve', 'cv-wheel-lift', 'cv-wheel-gamma', 'cv-wheel-gain', 'fx-canvas'];
 
 function readCanvasBacking(ids) {
@@ -51,10 +60,10 @@ await page.evaluate(async () => {
   const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
   await window.loadFXImages([new File([blob], 'large.jpg', { type: 'image/jpeg' })]);
 });
-await page.waitForFunction(() => fxImages[0] && fxImages[0].name === 'large', { timeout: 15000 });
+await page.waitForFunction(() => fxImages[0] && fxImages[0].name === 'large', null, { timeout: 60000 });
 await page.evaluate(() => { if (typeof renderPreview === 'function') renderPreview(); if (typeof drawHistogram === 'function') drawHistogram(); });
 await page.waitForTimeout(300);
-const base = await readAll(page);
+const base = await readAll(page, 1);
 
 const findings = [];
 for (const dpr of [2, 3]) {
@@ -67,7 +76,7 @@ for (const dpr of [2, 3]) {
   await page.evaluate(() => window.dispatchEvent(new Event('resize')));
   await page.waitForTimeout(300);
 
-  const after = await readAll(page);
+  const after = await readAll(page, dpr);
   for (const id of CANVAS_IDS) {
     const b0 = base[id], a = after[id];
     if (!a || !a.visible) { findings.push({ dpr, id, kind: 'MISSING', detail: 'not present/visible to check' }); continue; }
@@ -78,7 +87,7 @@ for (const dpr of [2, 3]) {
     // caps browser DPR handling at 2x (chromasmith-22.html's own `Math.min(dpr,2)` for non-native
     // canvases), so at emulated 3x a browser-only canvas topping out at 2x backing resolution is
     // EXPECTED, not a bug. Flag only a canvas that didn't scale AT ALL (still ~1x buffer ratio).
-    if (actualRatioW < 1.4) {
+    if (actualRatioW < MIN_RATIO) {
       findings.push({ dpr, id, kind: 'NOT-SCALED', detail: `backing store ratio ${actualRatioW.toFixed(2)}x at emulated ${dpr}x DPR (buf ${a.bufW}x${a.bufH} / css ${Math.round(a.cssW)}x${Math.round(a.cssH)}) — will render blurry, upscaled from a low-res buffer` });
     }
   }
