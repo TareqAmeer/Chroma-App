@@ -11065,7 +11065,9 @@
         // filename the user already knows (it's the one on screen), and surfacing it in the
         // Library grid too just duplicated chrome.
         const stripInfo = `<div class="lib-strip-info">${entry.path === state.openedPath || !state.showTitle ? '' : `<span class="lib-strip-name">${escName}${entry.missing ? ' (missing)' : ''}</span>`}${stripFlag}</div>`;
-        card.innerHTML = `<div class="lib-thumb-wrap${entry.is_video ? ' lib-thumb-video' : ''}"><img loading="lazy" alt="">${metaStripHtml(entry)}${entry.kind === 'raw' && !(entry.stack_n > 1) ? '<div class="lib-type-r" title="RAW file">R</div>' : ''}
+        // Never lazy in the strip: an image there has no height until it is loaded, and WebKit starts a lazy image only
+        // once its box is in view. A frame cut off at the top stayed blank, and the others took their shape only on screen.
+        card.innerHTML = `<div class="lib-thumb-wrap${entry.is_video ? ' lib-thumb-video' : ''}"><img loading="${stripShown() ? 'eager' : 'lazy'}" alt="">${metaStripHtml(entry)}${entry.kind === 'raw' && !(entry.stack_n > 1) ? '<div class="lib-type-r" title="RAW file">R</div>' : ''}
             <div class="lib-flags">${flagsHtml(sc.label, sc.favorite, sc.color_label)}</div>${starsHtml(sc.rating)}
           </div>
           ${sc.edited ? EDITED_BADGE_HTML : ''}

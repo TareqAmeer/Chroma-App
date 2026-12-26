@@ -14,6 +14,12 @@ async function run(count) {
   await page.addInitScript(() => { localStorage.setItem('chromasmith-tour-seen-v1', '1'); localStorage.setItem('chromasmith-first-edit-stage-v1', 'done'); });
   // While __hold is set, portrait thumbnails wait for it, as those of RAW files not seen before do.
   await page.addInitScript(() => { const f = OffscreenCanvas.prototype.convertToBlob; OffscreenCanvas.prototype.convertToBlob = async function (...a) { if (this.width < this.height) await window.__hold; return f.apply(this, a); }; });
+  // The Mac app's WebKit starts a lazy image only once its own box is in view; Chromium starts it well before that.
+  await page.addInitScript(() => {
+    const D = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src'), held = new WeakMap();
+    const io = new IntersectionObserver((es) => { for (const { target: t, isIntersecting } of es) if (isIntersecting && held.has(t)) { D.set.call(t, held.get(t)); held.delete(t); io.unobserve(t); } });
+    Object.defineProperty(HTMLImageElement.prototype, 'src', { configurable: true, get() { return D.get.call(this); }, set(v) { if (this.loading === 'lazy' && this.isConnected && !this.naturalWidth) { held.set(this, v); io.observe(this); } else D.set.call(this, v); } });
+  });
   await page.goto(`http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&deskx=1&libshapes=1&libn=${count}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelectorAll('#lib-grid .lib-card img.loaded').length > 7, null, { timeout: 40000 });
   await page.addStyleTag({ content: '*{overflow-anchor:none!important}' }); // the Mac app's WebKit has no scroll anchoring
@@ -73,6 +79,14 @@ async function run(count) {
     const endGap = () => Math.round(m.getBoundingClientRect().bottom - [...g.querySelectorAll('.lib-card')].at(-1).getBoundingClientRect().bottom);
     for (let i = 0, still = 0; i < 80 && (i < 6 || still < 3); i++) { mine = true; m.scrollTop = m.scrollHeight; mine = false; const was = endGap(); await rest(120); still = endGap() === was && Math.abs(was) < 40 ? still + 1 : 0; }
     out.endGap = endGap();
+    // Every photo in view gets its picture after a jump, also one cut off by the edge of the view.
+    out.noPicture = [];
+    for (const f of [0.3, 1, 0.99, 0.5, 1]) {
+      mine = true; m.scrollTop = (m.scrollHeight - m.clientHeight) * f; mine = false;
+      const empty = () => [...g.querySelectorAll('.lib-card')].filter((c) => { const r = c.getBoundingClientRect(); return r.bottom > top() + 1 && r.top < top() + m.clientHeight - 1 && !shaped(c); }).length;
+      for (let i = 0; i < 6 || (i < 46 && empty()); i++) await new Promise((r) => setTimeout(r, 50));
+      out.noPicture.push(empty());
+    }
     mine = true; m.scrollTop = 0; mine = false; await raf(); await raf(); await raf();
     out.firstTop = Math.round(g.querySelector('.lib-card').getBoundingClientRect().top - top()); out.padAtTop = g.firstElementChild.classList.contains('lib-virt-pad');
     out.mounted = g.querySelectorAll('.lib-card').length;
@@ -92,6 +106,7 @@ async function run(count) {
   check(`${n}: photos move exactly as far as the user scrolls`, r.stray.length === 0 && r.blank === 0, r);
   (r.fill || []).forEach((f, i) => check(`${n}: a late thumbnail ${i ? 'below a loaded photo' : 'at the top'} does not move the photos under it`, f.found && f.grew > 40 && f.moved.length > 2 && f.moved.every((v) => Math.abs(v) <= 2), f));
   check(`${n}: nothing moves once the user stops`, r.idle.every((v) => v <= 2), r.idle);
+  check(`${n}: no photo in view stays blank after a jump`, r.noPicture.every((v) => v === 0), r.noPicture);
   check(`${n}: the app does not touch the scroll position while scrolling`, r.writes === 0, r.writes);
   check(`${n}: both ends are reachable`, Math.abs(r.endGap) < 40 && r.firstTop < 40 && r.firstTop >= 0 && !r.padAtTop, r);
   check(`${n}: only the photos near the view are mounted`, r.mounted <= 60, r.mounted);
