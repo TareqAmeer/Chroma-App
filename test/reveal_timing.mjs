@@ -71,8 +71,9 @@ try {
 
   console.log('1. First open (red landscape)');
   await card(1).dblclick();
-  await page.waitForFunction(() => typeof FX !== 'undefined' && FX.w > 0, null, { timeout: 15000 });
-  await waitPhase('idle');
+  // The first photo also compiles every shader: up to 27 s on a CI Mac without a GPU.
+  await page.waitForFunction(() => typeof FX !== 'undefined' && FX.w > 0, null, { timeout: 60000 });
+  await waitPhase('idle', 60000);
   const g1 = await geom();
   let img = await shot();
   if (near(px(img, g1.zoom.x + g1.zoom.w / 2, g1.zoom.y + g1.zoom.h * 0.6), RED)) ok(`landscape visible at ${fmt(g1.zoom)}`); else fail(`landscape not visible after first open (centre pixel ${px(img, g1.zoom.x + g1.zoom.w / 2, g1.zoom.y + g1.zoom.h * 0.6)})`);

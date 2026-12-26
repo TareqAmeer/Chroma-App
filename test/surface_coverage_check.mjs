@@ -204,7 +204,7 @@ for (const s of surfaces) {
       } catch { /* a broken step shows up as the parent not being visible below */ }
     }
     await pg.waitForTimeout(300);
-    const res = await pg.evaluate(({ sel, ids }) => {
+    const measure = () => pg.evaluate(({ sel, ids }) => {
       const vis = (el) => el && (!el.checkVisibility || el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) && el.getBoundingClientRect().width > 1 && el.getBoundingClientRect().height > 1;
       let parent = null; try { parent = document.querySelector(sel); } catch {}
       const pb = parent && parent.getBoundingClientRect();
@@ -217,6 +217,9 @@ for (const s of surfaces) {
         return null;
       }).filter(Boolean);
     }, { sel: s.selector || '#' + s.id, ids: s.covers });
+    // A slow machine may still be opening the surface: only what is still wrong after 3 s counts.
+    let res = await measure();
+    for (let i = 0; res.length && i < 10; i++) { await pg.waitForTimeout(300); res = await measure(); }
     for (const r of res) integrity.push({ id: r.id, kind: 'COVERS_HIDES_SURFACE', detail: `listed as part of "${s.id}" but ${r.why} — capture it: its own surface with openSteps, or a named state of "${s.id}" whose capture opens it` });
     await ctx.close();
   }

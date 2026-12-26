@@ -13850,7 +13850,9 @@
     try {
       while (ep.queue.length) {
         const job = ep.queue[0];
-        if (!job.priority && performance.now() - ep.lastInput < 400) { await epSleep(300); continue; }
+        // Starting the hidden instance loads the whole app again on this thread (up to a second on a slow machine), so a
+        // batch paste finishes writing before its thumbnails are redrawn.
+        if (!job.priority && (recipeBatchRuns.size || performance.now() - ep.lastInput < 400)) { await epSleep(300); continue; }
         ep.queue.shift();
         ep.current = job;
         try { await epRunJob(job); ep.failures = 0; }

@@ -36,25 +36,6 @@ try {
   await page.waitForSelector('#lib-grid .lib-card[data-path]');
   await page.waitForTimeout(1200);
 
-  const measureFrames = () => page.evaluate(async () => {
-    let frames = 0;
-    let maxFrameGapMs = 0;
-    let previous = performance.now();
-    const deadline = performance.now() + 800;
-    while (performance.now() < deadline) {
-      await new Promise(resolve => requestAnimationFrame(resolve));
-      const now = performance.now();
-      maxFrameGapMs = Math.max(maxFrameGapMs, now - previous);
-      previous = now;
-      frames++;
-    }
-    return { frames, maxFrameGapMs };
-  });
-  // What this machine draws with no batch running. A Mac without a GPU can idle near 20 frames, so there the batch
-  // may not take more than half of them; anywhere faster the fixed 20 applies.
-  const idle = await measureFrames();
-  const needed = Math.min(20, Math.ceil(idle.frames / 2));
-
   await page.evaluate(count => {
     // Simulate asynchronous native sidecar IPC, leaving the real JS preparation, job runner,
     // activity tray, progress updates and cancellation path under test.
@@ -75,8 +56,21 @@ try {
   await page.locator('#lib-act-pill').click();
   // Details open in the topbar Jobs popover when the shell has one, else inside the pill (renderActivity).
   await page.waitForSelector('#sk2-act-pop .lib-act-pop, #lib-act-pill .lib-act-pop');
-  const responsiveness = await measureFrames();
-  assert.ok(responsiveness.frames >= needed, `expected at least ${needed} animation frames during active batch, got ${responsiveness.frames} (${idle.frames} when idle)`);
+  const responsiveness = await page.evaluate(async () => {
+    let frames = 0;
+    let maxFrameGapMs = 0;
+    let previous = performance.now();
+    const deadline = performance.now() + 800;
+    while (performance.now() < deadline) {
+      await new Promise(resolve => requestAnimationFrame(resolve));
+      const now = performance.now();
+      maxFrameGapMs = Math.max(maxFrameGapMs, now - previous);
+      previous = now;
+      frames++;
+    }
+    return { frames, maxFrameGapMs };
+  });
+  assert.ok(responsiveness.frames >= 20, `expected animation frames during active batch, got ${responsiveness.frames}`);
   assert.ok(responsiveness.maxFrameGapMs < 250, `Library UI frame gap reached ${responsiveness.maxFrameGapMs.toFixed(1)}ms`);
 
   // Open an ordinary Library control while the 5,000-item batch is still active.
@@ -99,7 +93,7 @@ try {
   );
   await page.evaluate(() => window.__libtestLargeBatchPromise);
   assert.deepEqual(errors, [], `browser errors during responsiveness run: ${errors.join('\n')}`);
-  console.log(`PASS: ${COUNT}-item batch remained active; ${responsiveness.frames} animation frames, ${idle.frames} idle (max ${responsiveness.maxFrameGapMs.toFixed(1)}ms); sort menu responded; cancellation completed.`);
+  console.log(`PASS: ${COUNT}-item batch remained active; ${responsiveness.frames} animation frames (max ${responsiveness.maxFrameGapMs.toFixed(1)}ms); sort menu responded; cancellation completed.`);
   await page.close();
 } finally {
   await browser?.close();
