@@ -61,6 +61,24 @@ original was rebuilt from an export, so treat small gaps as noise.
 On 85 training photos the new Auto keeps a median 1.00x of the fine contrast (0.94x at p10).
 The brightness errors quoted above were measured before this change.
 
+## Auto tuned on Lightroom exports (2026-12-26)
+Tareq exported 20 varied JPEGs with Lightroom's Auto and nothing else. The files carry Lightroom's slider values, so both the
+numbers and the resulting pixels are known. What that showed:
+- Our sliders can get close to Lightroom's picture (mean error 2.3; untouched photo 9.5; the previous Auto 6.9). The gap was in
+  choosing values, mostly exposure. Error = Lab lightness error + half the colour error, on 160 px renders.
+- `AUTO_MODEL`'s 563 labels are not a good target for JPEGs: 247 RW2/JPEG pairs share one sidecar (same labels for both).
+- Two measurements explain most of Lightroom's exposure: mean log brightness and the 98th percentile. The same rule fitted on
+  the 20 predicts 68 other photos with r 0.89, apart from a constant offset.
+- White balance was never changed by Lightroom's Auto on any of the 20.
+
+`autoLikeLightroom()` estimates Lightroom's choice from those measurements, then converts it to values for our sliders. The
+conversion was fitted on 12 photos (05 left out). On 7 held-out photos: untouched 7.1, previous Auto 6.3, new 3.9, closer on 6
+of 7. On the 12: 6.2 -> 5.6, but closer on only some; photos that hardly need a change (03, 20) are now moved slightly more than
+Lightroom would. The measurements were chosen while looking at all 20, so the held-out figures are a little optimistic.
+Limits: exposure -12..+16, because the plain rule turned a stage scene milky and an overexposed beach grey. Tareq judged
+Lightroom's own result on 05 (one spotlit person, +1.25 EV) overexposed, so near-white areas may grow by at most 2% of the photo.
+RAW is not checked yet. The photos are private and not in the repository.
+
 ## Smart Auto (2026-12-25)
 `autoSmart()` = overall Auto plus up to three ordinary, editable masks (`smartAuto:true`): the detected person or
 animal, the sky, and the background. `autoSmartPlan()` decides from the photo as rendered; an area that looks right

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { load } from './extract.mjs';
 
 const ae = load(['autoEnhanceRules', 'autoEnhanceFeatures', 'AUTO_FEATURE_NAMES', 'AUTO_MODEL', 'autoEnhanceParams',
-  'autoToneRender', 'autoToneStats', 'autoLocalTone', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcBuildMap', 'autoKeepContrast', 'autoFitLook', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array, Float32Array });
+  'autoToneRender', 'autoToneStats', 'autoLocalTone', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcBuildMap', 'autoLikeLightroom', 'autoKeepContrast', 'autoFitLook', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array, Float32Array });
 const W = 100, H = 80, N = W * H;
 const img = f => { const d = new Uint8ClampedArray(N * 4); for (let i = 0; i < N; i++) d.set([...f(i % W, (i / W) | 0), 255], i * 4); return d; };
 const map = (d, f) => { const o = Uint8ClampedArray.from(d); for (let i = 0; i < d.length; i += 4) [o[i], o[i + 1], o[i + 2]] = f(d[i], d[i + 1], d[i + 2]); return o; };
@@ -34,6 +34,21 @@ test('Auto never flattens a photo: neighbouring tones stay as far apart as they 
     }
     if (name === 'clouds') assert.ok(detail(ae.autoToneRender(d, { ...model, hi: -40, sh: 36, wh: 17, bl: -8 })) < own * 0.9, 'the check sees the flattening it is for');
   }
+});
+
+// Lightroom's Auto on Tareq's photos: dark photos go up by up to a stop, well-exposed ones barely move, washed-out ones come down.
+test('Auto picks brightness like Lightroom does, inside safe limits', () => {
+  const ramp = (lo, hi) => img(x => { const v = lo + (hi - lo) * x / (W - 1); return [v, v * 0.97, v * 0.93]; });
+  const exp = d => ae.autoKeepContrast(d, W, H, ae.autoEnhanceParams(d)).exp;
+  const dusk = exp(ramp(5, 130)), normal = exp(ramp(10, 235)), washed = exp(ramp(150, 253));
+  assert.ok(dusk >= 8 && dusk <= 16, `dusk ${dusk}`); assert.ok(Math.abs(normal) <= 5, `normal ${normal}`); assert.ok(washed <= -6 && washed >= -12, `washed out ${washed}`);
+});
+
+test('a lit subject in a dark scene does not burn out', () => {
+  const stage = img((x, y) => { const v = x > 35 && x < 65 && y > 20 ? 190 + 25 * Math.sin(x / 2) : 6; return [v, v, v]; });
+  const white = d => { let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] >= 235) n++; return n / N; };
+  const Q = ae.autoKeepContrast(stage, W, H, ae.autoEnhanceParams(stage));
+  assert.ok(Q.exp > 0); assert.ok(white(ae.autoToneRender(ae.autoLocalTone(stage, W, H, Q), Q)) <= white(stage) + 0.025, JSON.stringify(Q));
 });
 
 // The map follows strong shapes, so contrast inside a dark area may drop slightly, but not by more than 15%.

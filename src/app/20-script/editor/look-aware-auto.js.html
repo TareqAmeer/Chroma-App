@@ -42,29 +42,50 @@ function autoLocalTone(px,w,h,P,map){
   }
   return o;
 }
-// The model learned Lightroom's slider numbers: Highlights near -50 and Shadows near +35 on almost every photo. Lightroom
-// applies those per area (local Laplacian filters), so clouds and skin keep their texture. The Shadows/Highlights in Light are
-// one tone curve for the whole photo, and the same numbers there squash everything between them: grey clouds, shiny skin.
-// So the model's Shadows/Highlights drive the area-based pair, exposure closes half of the brightness gap that is left to the
-// model's result, then black point, white point and contrast are set from the histogram. White balance is not touched.
-// local=false (video, which has no per-frame area map): small Shadows/Highlights on the tone curve instead.
+// Auto for a photo. The model above learned Lightroom's slider NUMBERS, which on our whole-photo tone curve flatten clouds and
+// skin. This instead estimates what Lightroom's Auto would choose from a few brightness measurements, then converts that into the
+// values that give the same picture with OUR sliders (Shadows/Highlights on the area-based pair). Fitted on 12 of Tareq's photos
+// with their Lightroom Auto exports and checked on 7 others; exposure also uses 68 more photos with Lightroom values.
+// How, and the numbers: docs/auto-enhance-model-decision.md. White balance is not touched, as in Lightroom.
+function autoLikeLightroom(px){
+  const lin=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  const H=new Uint32Array(256),n=px.length>>2;let geo=0,ch=0;
+  for(let i=0;i<px.length;i+=4){
+    const r=px[i],g=px[i+1],b=px[i+2];
+    geo+=Math.log2(0.2126*lin[r]+0.7152*lin[g]+0.0722*lin[b]+0.001);
+    ch+=Math.max(r,g,b)-Math.min(r,g,b);H[Math.round(0.2126*r+0.7152*g+0.0722*b)]++;
+  }
+  geo/=n;ch/=n*255;
+  const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i/255;}return 1;},bright=H.subarray(230).reduce((a,b)=>a+b,0)/n;
+  // Lightroom's likely choice. Exposure in our units (20 = one stop).
+  const E=0.886-8.148*geo-27.565*q(.98),S=16.1-7.23*geo,Hi=-22.2-89*bright,B=-11.5-24.3*q(.05),V=16-22.3*ch;
+  // The same picture with our sliders. The limits are for near-black and near-white photos, where the rule overshoots: a stage
+  // with one spotlit person turned milky, an overexposed beach turned grey.
+  const cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
+  return{exp:cl(1+0.87*E,-12,16),con:cl(13.5-1.05*E,0,20),sh:cl(4+0.65*E,-6,20),wh:cl(1-1.45*E,-20,24),bl:cl(-6+0.7*B-0.45*E,-24,0),
+    vib:cl(6+0.5*V,0,14),hi:0,temp:0,tint:0,'drc-sh':cl(-1.5+0.7*S,0,42),'drc-hl':cl(2-0.15*Hi,0,20)};
+}
+// local=false (video, which has no per-frame area map): the older model's result with small Shadows/Highlights on the tone curve.
 function autoKeepContrast(px,w,h,P,local=true){
   const cl=(v,hi)=>Math.round(Math.max(0,Math.min(hi,v))),own=autoToneStats(px);
-  const want=own.key+(local?0.5:0.6)*(autoToneStats(autoToneRender(px,P)).key-own.key);
-  const Q={exp:0,bl:0,wh:0,temp:0,tint:0,hi:0,sh:0,con:0,vib:cl(P.vib*0.35,10),'drc-sh':local?cl(P.sh*1.1,50):0,'drc-hl':local?cl(P.hi*-0.3,20):0};
-  const base=autoLocalTone(px,w,h,Q),show=q=>autoToneRender(base,q),S=q=>autoToneStats(show(q));
+  if(local){
+    const Q=autoLikeLightroom(px),base=autoLocalTone(px,w,h,Q);
+    // A lit subject in a dark scene must not burn out: near-white areas may grow by 2% of the photo at most.
+    const white=d=>{let c=0;for(let i=0;i<d.length;i+=4)if(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]>=235)c++;return c/(d.length>>2);};
+    const max=white(px)+0.02;while(Q.exp>0&&white(autoToneRender(base,Q))>max)Q.exp--;
+    return Q;
+  }
+  const want=own.key+0.6*(autoToneStats(autoToneRender(px,P)).key-own.key);
+  const Q={exp:0,bl:0,wh:0,temp:0,tint:0,hi:0,sh:0,con:0,vib:cl(P.vib*0.35,10),'drc-sh':0,'drc-hl':0},show=q=>autoToneRender(px,q),S=q=>autoToneStats(show(q));
   let lo=-20,hi=24;for(let i=0;i<7;i++){const m=(lo+hi)/2;if(S({...Q,exp:m}).key<want)lo=m;else hi=m;}
   Q.exp=Math.round((lo+hi)/2);if(Math.abs(Q.exp)<2)Q.exp=0;
   while(Q.exp>0&&S(Q).clip>own.clip+0.008)Q.exp--;
   const H=new Uint32Array(256),o=show(Q),n=o.length>>2;for(let i=0;i<o.length;i+=4)H[Math.round(0.2126*o[i]+0.7152*o[i+1]+0.0722*o[i+2])]++;
   const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i;}return 255;},top=q(.95);
   Q.con=cl(4+(170-(top-q(.05)))*0.2,20);
-  if(local){Q.bl=0-cl((q(.01)-8)*0.8,16);Q.wh=cl((240-q(.99))*0.6,24);}
-  else{
-    Q.bl=0-cl((q(.01)-10)*0.6,12);Q.wh=cl((238-q(.99))*0.5,20);
-    Q.sh=cl((H.subarray(0,32).reduce((a,b)=>a+b,0)/n-0.12)*80,26); // only when a real part of the photo is near black
-    Q.hi=0-cl((top-225)*0.4,10);
-  }
+  Q.bl=0-cl((q(.01)-10)*0.6,12);Q.wh=cl((238-q(.99))*0.5,20);
+  Q.sh=cl((H.subarray(0,32).reduce((a,b)=>a+b,0)/n-0.12)*80,26); // only when a real part of the photo is near black
+  Q.hi=0-cl((top-225)*0.4,10);
   return Q;
 }
 // px = the photo, graded = the photo through its look, print = optional function for the print profile.

@@ -1,7 +1,7 @@
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1226U';
+const BUILD='1.1226V';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -10,7 +10,7 @@ const APP_VERSION='1.2.12';
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
   {date:'2026-12-26',items:[
-    'Auto-enhance and Smart Auto now brighten dark areas on their own, keep the contrast in clouds and faces, and leave white balance alone.',
+    'Auto-enhance and Smart Auto pick brightness much closer to Lightroom\u2019s Auto, keep the contrast in clouds and faces, and leave white balance alone.',
     'Photos shot in Adobe RGB open with their full colours instead of looking muted, and exports no longer carry the wrong colour profile.'
   ]},
   {date:'2026-12-25',items:[
