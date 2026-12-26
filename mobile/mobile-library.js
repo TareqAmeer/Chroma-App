@@ -285,7 +285,9 @@ async function openPhoto(i,{recipe,original=false}={}){
     let r=recipe??(!original&&p.recipe);
     if(!r&&!original&&p.photosAssetIdentifier){
       try{const nativeRecipe=await window.Capacitor?.Plugins?.PhotoPair?.readAdjustment?.({assetIdentifier:p.photosAssetIdentifier});
-        if(nativeRecipe?.recipeJSON){const candidate=b64(JSON.parse(nativeRecipe.recipeJSON));unb64(candidate);r=candidate;await patchPhoto(i,{recipe:r,edited:Date.now()});}}
+        if(nativeRecipe?.recipeJSON){const {photosSource,...saved}=JSON.parse(nativeRecipe.recipeJSON);
+          // A RAW+JPEG pair is one Photos asset but two gallery photos: only the file the edit was made on gets it back.
+          if(!photosSource||(photosSource==='raw')===!!p.photosAssetRaw){const candidate=b64(saved);unb64(candidate);r=candidate;await patchPhoto(i,{recipe:r,edited:Date.now()});}}}
       catch(_){/* An unreadable/foreign adjustment must not prevent opening the source photo. */}
     }
     if(r)await applyUISnapshot(unb64(r));else await window.chromasmithApplyPristineDefault?.();
@@ -420,14 +422,22 @@ function ensureEditorChrome(){
   const q=document.createElement('div');q.id='phone-queue';q.hidden=true;q.innerHTML='<button data-q="prev" aria-label="Previous photo">‹</button><span></span><button data-q="next" aria-label="Next photo">›</button><button data-q="actions" aria-label="Actions">⋯</button>';
   const ctx=$('#phone-context'),anchor=$('#fx-actionbar');if(ctx)ctx.appendChild(q);else if(anchor)anchor.after(q);else document.body.appendChild(q);
   const measure=()=>requestAnimationFrame(()=>{const height=q.hidden||q.parentElement?.id==='phone-context'?'0px':q.offsetHeight+'px';if(document.body.style.getPropertyValue('--phone-queue-height')!==height)document.body.style.setProperty('--phone-queue-height',height);});window.addEventListener('resize',measure);q._measure=measure;
-  q.onclick=e=>{const b=e.target.closest('button');if(!b)return;safe(async()=>{const index=queue.indexOf(openedId);if(b.dataset.q==='prev'&&index>0)await openPhoto(queue[index-1]);if(b.dataset.q==='next'&&index<queue.length-1)await openPhoto(queue[index+1]);if(b.dataset.q==='actions'){const photo=await getPhoto(openedId),saveSource=photo?.photosAssetIdentifier&&!photo.photosAssetRaw?'<button data-queue-photos>Save edit to source in Photos</button>':'';UI().sheet('Selected photos','<p>Each photo keeps its own edits.</p><button data-queue-sync>Sync selected settings</button><button data-queue-export>Export selected photos</button>'+saveSource,(el,close)=>{el.querySelector('[data-queue-sync]').onclick=()=>{close();safe(async()=>{await flush();await pasteTo(queue.filter(i=>i!==openedId),b64(getUISnapshot()),'Sync');});};el.querySelector('[data-queue-export]').onclick=()=>{close();safe(exportQueue);};el.querySelector('[data-queue-photos]')?.addEventListener('click',()=>{close();safe(saveCurrentEditToPhotos);});});}});};
+  q.onclick=e=>{const b=e.target.closest('button');if(!b)return;safe(async()=>{const index=queue.indexOf(openedId);if(b.dataset.q==='prev'&&index>0)await openPhoto(queue[index-1]);if(b.dataset.q==='next'&&index<queue.length-1)await openPhoto(queue[index+1]);if(b.dataset.q==='actions'){const saveSource=await canSaveToPhotos()?'<button data-queue-photos>Save edit to original in Photos</button>':'';UI().sheet('Selected photos','<p>Each photo keeps its own edits.</p><button data-queue-sync>Sync selected settings</button><button data-queue-export>Export selected photos</button>'+saveSource,(el,close)=>{el.querySelector('[data-queue-sync]').onclick=()=>{close();safe(async()=>{await flush();await pasteTo(queue.filter(i=>i!==openedId),b64(getUISnapshot()),'Sync');});};el.querySelector('[data-queue-export]').onclick=()=>{close();safe(exportQueue);};el.querySelector('[data-queue-photos]')?.addEventListener('click',()=>{close();safe(saveCurrentEditToPhotos);});});}});};
+}
+// iOS only: the open photo came out of Apple Photos, so its edit can go back onto that same photo.
+async function canSaveToPhotos(){
+  if(window.Capacitor?.getPlatform?.()!=='ios'||!window.Capacitor.Plugins?.PhotoPair?.saveAdjustment||!openedId)return false;
+  return !!(await getPhoto(openedId))?.photosAssetIdentifier;
 }
 async function saveCurrentEditToPhotos(){
-  const photo=await getPhoto(openedId);if(!photo?.photosAssetIdentifier)throw new Error('This photo was not opened from Apple Photos.');if(photo.photosAssetRaw)throw new Error('Saving back to RAW or RAW+JPEG Photos assets is not supported yet.');
-  if(!await UI().ask('Save edit to Apple Photos?','This saves a non-destructive still-image adjustment to the source Photos asset. The original remains available with Revert to Original. RAW and Live Photos are not supported yet.','Save edit'))return;
+  const photo=await getPhoto(openedId);if(!photo?.photosAssetIdentifier)throw new Error('This photo was not opened from Apple Photos.');
+  if(!await UI().ask('Save edit to Apple Photos?','Photos will show your edit in place of the photo. '+(photo.livePhoto?'The motion gets the same edit and keeps its sound, so saving takes longer. ':'')+'The original'+(photo.photosAssetRaw?' RAW':'')+' is kept, and Revert in Photos brings it back.','Save edit'))return;
   await flush();const previous=window.chromasmithMobileExportDestination;
-  window.chromasmithMobilePhotoAdjustmentAsset=photo.photosAssetIdentifier;window.chromasmithMobileExportDestination='photos-adjustment';
-  try{await exportFX();}finally{window.chromasmithMobilePhotoAdjustmentAsset=null;window.chromasmithMobileExportDestination=previous||'photos';}
+  // Photos only accepts a JPEG here, and it replaces what the library shows, so it is always full size.
+  const force={'sel-exp-fmt':'jpg','sel-exp-size':'0'},kept=Object.keys(force).map(k=>[$('#'+k),$('#'+k)?.value]);
+  for(const [e]of kept)if(e)e.value=force[e.id];
+  window.chromasmithMobilePhotoAdjustmentAsset={identifier:photo.photosAssetIdentifier,live:!!photo.livePhoto,raw:!!photo.photosAssetRaw};window.chromasmithMobileExportDestination='photos-adjustment';
+  try{await exportFX();}finally{for(const [e,v]of kept)if(e)e.value=v;window.chromasmithMobilePhotoAdjustmentAsset=null;window.chromasmithMobileExportDestination=previous||'photos';}
 }
 function syncQueue(){ensureEditorChrome();const q=$('#phone-queue');if(WEB){const home=document.body.classList.contains('mobile-fx')&&$('#phone-context')||document.body;if(q.parentElement!==home)home.appendChild(q);}q.hidden=queue.length<2;const n=queue.indexOf(openedId);q.querySelector('span').textContent=(n+1)+' / '+queue.length;q.querySelector('span').setAttribute('aria-label','Photo '+(n+1)+' of '+queue.length);q.querySelector('[data-q=prev]').disabled=n<=0;q.querySelector('[data-q=next]').disabled=n>=queue.length-1;q._measure?.();}
 function setSelecting(on){selecting=on;selected.clear();root?.classList.toggle('selecting',on);if(root){root.querySelector('[data-a=select]')?.setAttribute('aria-pressed',String(on));root.querySelectorAll('.cell').forEach(c=>{c.classList.remove('sel');c.setAttribute('aria-pressed','false');});selectionCount();}}
@@ -517,7 +527,7 @@ async function open(doFlush=true){window.fxAutoLooksCancel?.();if(doFlush){await
 function closeGallery(){if(!openedId&&!WEB){toast('Open a photo first');return;}close();}
 function close(){root?.classList.remove('open');const layout=document.querySelector('.fx-layout');if(layout)layout.inert=!!UI().dialog;setSelecting(false);}
 window.chromasmithOpenGallery=()=>safe(()=>open());window.chromasmithToggleLibrary=()=>root?.classList.contains('open')?closeGallery():safe(()=>open());
-window.MobileLibrary={importPhotos:()=>safe(async()=>{if(!await importFromPhotos())root?.querySelector('.import-file')?.click();}),open,close,flush,isOpen:()=>!!root?.classList.contains('open'),cancelSelection:()=>{if(!selecting)return false;setSelecting(false);return true;},backup,restoreBackup,openPhoto,importFiles,getPhoto,allPhotos,getBlob,getPairedVideo,saveVersion,pasteTo,trash,restore,get isOpening(){return opening;},get currentId(){return openedId;},get queue(){return [...queue];}};
+window.MobileLibrary={importPhotos:()=>safe(async()=>{if(!await importFromPhotos())root?.querySelector('.import-file')?.click();}),open,close,flush,isOpen:()=>!!root?.classList.contains('open'),cancelSelection:()=>{if(!selecting)return false;setSelecting(false);return true;},backup,restoreBackup,openPhoto,importFiles,getPhoto,allPhotos,getBlob,getPairedVideo,canSaveToPhotos,saveToPhotos:()=>safe(saveCurrentEditToPhotos),saveVersion,pasteTo,trash,restore,get isOpening(){return opening;},get currentId(){return openedId;},get queue(){return [...queue];}};
 window.fxMobileBack=()=>safe(()=>UI().back());
 function saveLeaving(){if(openedId&&!restoring&&!opening){capture(getUISnapshot());if(othersDirty)captureOthers();flush(false).catch(()=>{});}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveLeaving();});window.addEventListener('pagehide',saveLeaving);

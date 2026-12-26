@@ -280,3 +280,7 @@ Still failing, deliberately not touched (design-backlog, not regressions):
   clip + untested `#lib-side-resizer`), `editor:surface-coverage` (39 regions without surfaces.json entries),
   and the advisory-but-failing `editor:token-check`, `icon-check`, `motion-token-check`, `hover-focus-matrix`:
   the Swiss redesign diverges from the wireframes/token lists by design backlog; each needs its own pass.
+
+## Save edits back to Apple Photos
+- `npm run photos:test` (`test/mobile_photos_saveback.mjs`, in the Mobile UX workflow): the real gallery, renderer and clip encoder with the native bridge replaced. Decodes the JPEG and MP4 that would go to Photos.
+- `.github/workflows/ios-photokit.yml` (`test/ios-photokit`, PRs touching `ios/` or `mobile/`): compiles the app's own `PhotosEditSaver.swift` into a small host app and saves, re-saves and reverts still, RAW, RAW+JPEG and Live Photo edits in a simulator's photo library, then runs the web app in a WKWebView for the whole path. A UI test only answers the "modify this photo?" prompts. RAW samples are real CC0 files, downloaded by the workflow: Photos refuses the synthetic DNG from `make_dng.py`.

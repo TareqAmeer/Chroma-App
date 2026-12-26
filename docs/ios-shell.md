@@ -38,8 +38,21 @@ The app launches into it; Back on the editor's home state returns to it. Exporte
 
 ## Share sheet (iOS Share Extension / Android SEND)
 - iOS: `ios/App/ShareExt/` is a Share Extension target (bundle `com.tareq.chromasmith.share`, embedded in the app's PlugIns). It copies shared images (RAW preferred) into the app group `group.com.tareq.chromasmith` (`shared/`), then opens `chromasmith://shared`; `PhotoPairPlugin.takeShared` moves them to temp and the web layer (`checkShared` in `mobile/mobile-library.js`) imports them. No app group (some sideload signers can't provide one) → it opens `chromasmith://import`, which launches the in-app Photos picker. Both targets carry `*.entitlements` with the group; the unsigned CI build ignores them, the signer decides. Not compiled on the dev Mac (no Xcode there) — CI is the first compile.
-- Photos source-edit slice (iOS): `PhotoPairPlugin.pick` now returns the Photos `localIdentifier` with each imported resource. The Gallery stores it with the imported photo; “Save edit to source in Photos” stages one rendered still-image export and calls `saveAdjustment`, which writes a versioned `PHAdjustmentData` recipe plus rendered content through `PHContentEditingOutput`. `readAdjustment` restores only this app’s supported recipe version on re-open. The original remains recoverable through Photos’ Revert to Original. This path currently rejects Live Photos and RAW/RAW+JPEG assets and has no download progress/cancel UI; iCloud-only waiting, multi-asset edits, macOS Photos, and real-device testing remain open.
 - Android: `SEND`/`SEND_MULTIPLE` intent filters on `MainActivity`; `SharedImportPlugin` copies streams to cache and the same `PhotoPair.takeShared` JS call drains them.
+
+## Save edits back to Apple Photos (iOS)
+Export sheet → "Save edit to original in Photos" (also in the queue's ⋯ menu), shown when the open photo came from the Photos picker. The original resources are never replaced; Photos offers Revert.
+- **Flow**: `saveCurrentEditToPhotos` (mobile-library.js) → `exportFX` forced to full-size JPEG → `savePhotosAdjustment` (mobile-export.js) → `PhotoPairPlugin.saveAdjustment` → `PhotosEditSaver.swift`, which has no Capacitor in it so the simulator test can compile the same file.
+- **Stills, RAW, RAW+JPEG**: the JPEG goes to `PHContentEditingOutput.renderedContentURL` (Photos takes JPEG there for every original type). A RAW+JPEG pair is one Photos asset but two gallery photos: the last one saved is what Photos shows. The recipe carries `photosSource` so it is only restored onto the file it was made on.
+- **Live Photos**: `fxRenderLivePhotoClip` renders the stored `.pairedVideo` through the video pipeline with the photo's own look, crop, grain, borders and masks (long edge up to 1920). `PHLivePhotoEditingContext` then asks for each frame and gets the rendered still or the rendered frame at that time; Photos keeps the original sound. ⚠️ Never write a Live Photo through `renderedContentURL`: Photos turns it into a still. Without the clip the save is refused.
+- Not applied to the clip: heal/erase and red-eye (pixels of the still). Masks stay where they are while the clip moves. The saved edit is SDR; Apple has no API that keeps a Live Photo's HDR gain map.
+- Needs WebCodecs, so iOS 16.4 or later for Live Photos.
+- An edit made in Photos or another app is replaced by ours; Revert goes back to the untouched original, not to that edit.
+- **Tests**: `npm run photos:test` (app side, browser) and `.github/workflows/ios-photokit.yml` (`test/ios-photokit`: real photo library in the oldest and newest simulator on the runner, plus the web app in a WKWebView).
+- Still open: iCloud download progress/cancel, saving several photos at once.
+- ⚠️ H.264 High stalls in some WebKit versions (iOS 26.2 simulator, macOS 27): the encoder takes a few frames and never
+  answers, though it reports the setting as supported ([mediabunny 587](https://github.com/Vanilagy/mediabunny/issues/587)).
+  `h264HighStalls()` encodes eight frames once per launch and switches every video export to Baseline when nothing comes out.
 
 ## Running on the iOS Simulator
 - Needs Xcode's iOS platform installed (Settings → Components) and `./build-ios.sh && npx cap sync ios` first (`cap sync` rewrites `ios/App/Podfile` — `git checkout` it afterwards; delete the generated `Podfile.lock`). Use `LANG=en_US.UTF-8` or CocoaPods crashes.

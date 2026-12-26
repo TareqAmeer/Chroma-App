@@ -26,6 +26,10 @@ window.fxMobileExportSheet=function(){
     const q=document.getElementById('sl-exp-q'),row=document.createElement('label');row.className='mm-quality';row.textContent='Quality';
     const range=document.createElement('input');range.type='range';range.min=q.min;range.max=q.max;range.value=q.value;range.setAttribute('aria-label','Export quality');
     const out=document.createElement('output');out.textContent=q.value;range.oninput=()=>{q.value=range.value;q.dispatchEvent(new Event('input',{bubbles:true}));out.textContent=q.value;};row.append(range,out);el.querySelector('[data-options]').appendChild(row);csExportEstimate(root);root.querySelector('.mm-est')&&root.querySelector('[data-go]').before(root.querySelector('.mm-est'));
+    if(app)window.MobileLibrary?.canSaveToPhotos().then(can=>{
+      if(!can||!el.isConnected)return;const b=document.createElement('button');b.type='button';b.dataset.savePhotos='';b.textContent='Save edit to original in Photos';
+      b.onclick=()=>{close();window.MobileLibrary.saveToPhotos();};el.querySelector('[data-go]').after(b);
+    }).catch(()=>{});
     el.querySelector('[data-go]').onclick=async()=>{try{await window.MobileLibrary?.flush();close();await exportFX();}catch(e){toast(e.message);}};
   });return s;
 };
@@ -82,11 +86,44 @@ async function binaryPhotoSave(content,fname){
     catch(error){finish(error);}
   });
 }
+const cacheName=name=>'export/'+String(name).replace(/[\\/:*?"<>|\x00-\x1f]/g,'_');
+// The edited motion of a Live Photo. Kept on the item, so a retry reuses it even after another photo was opened.
+async function livePhotoClip(item){
+  if(item.clip)return item.clip;
+  if(window.MobileLibrary?.currentId!==item.context.id)throw new Error('Open this Live Photo again, then save the edit.');
+  const movie=await window.MobileLibrary.getPairedVideo(item.context.id);
+  if(!movie)throw new Error('The motion of this Live Photo is missing. Import it from Photos again, then save the edit.');
+  const own=!document.getElementById('fx-exp-ov');if(own){fxExportCancel=false;_expOverlay(true);}
+  try{
+    item.clip=await fxRenderLivePhotoClip(movie,{isCancelled:()=>fxExportCancel,onProgress:frac=>{
+      const bar=document.getElementById('eo-fill'),text=document.getElementById('eo-txt'),pct=Math.round(frac*100)+'%';
+      if(bar)bar.style.width=pct;if(text)text.textContent='Applying your edit to the motion… '+pct;}});
+    return item.clip;
+  }finally{if(own)_expOverlay(false);}
+}
+async function savePhotosAdjustment(item){
+  const {Filesystem,PhotoPair}=window.Capacitor.Plugins,asset=item.context?.photosAsset;
+  if(!asset?.identifier||!PhotoPair?.saveAdjustment)throw new Error('The Photos asset could not be identified. Re-import it from Photos and try again.');
+  const staged=[];
+  const stage=async(name,bytes)=>{const path=cacheName(name),r=await Filesystem.writeFile({path,data:_u8b64(bytes),directory:'CACHE',recursive:true});staged.push(path);return r.uri;};
+  const bytes=c=>ArrayBuffer.isView(c)?new Uint8Array(c.buffer,c.byteOffset,c.byteLength):new Uint8Array(c);
+  try{
+    const clip=asset.live?await livePhotoClip(item):null;
+    const call={assetIdentifier:asset.identifier,recipeJSON:JSON.stringify({...item.context.snap,photosSource:asset.raw?'raw':'photo'})};
+    call.renderedPath=await stage(item.fname,bytes(item.content instanceof Blob?await item.content.arrayBuffer():item.content));
+    if(clip)call.renderedClipPath=await stage(item.fname.replace(/\.[^.]+$/,'')+'.mp4',clip);
+    await PhotoPair.saveAdjustment(call);
+  }finally{for(const path of staged)try{await Filesystem.deleteFile({path,directory:'CACHE'});}catch(_){}}
+}
 async function save(items,destination){
   const {Filesystem,Share,Media}=window.Capacitor.Plugins,receipts=[];
   for(const item of items){
     const receipt={ok:false,fname:item.fname,status:'failed',path:'',err:''};
     try{
+      if(destination==='photos-adjustment'){
+        await savePhotosAdjustment(item);
+        receipt.ok=true;receipt.status='updated-source';receipt.path='Photos · original preserved';receipts.push(receipt);continue;
+      }
       const content=item.content instanceof Blob?await item.content.arrayBuffer():item.content;
       if(destination==='photos'){
         if(androidPhotos())await prepareAndroidPhotos();
@@ -94,16 +131,7 @@ async function save(items,destination){
         if(saved){receipt.ok=true;receipt.status='saved';receipt.path='Photos › Chromasmith';receipt.uri=saved.path;receipts.push(receipt);continue;}
       }
       const data=typeof content==='string'?btoa(unescape(encodeURIComponent(content))):_u8b64(ArrayBuffer.isView(content)?new Uint8Array(content.buffer,content.byteOffset,content.byteLength):new Uint8Array(content));
-      if(destination==='photos-adjustment'){
-        const assetIdentifier=item.context?.photosAssetIdentifier,photoPair=window.Capacitor.Plugins.PhotoPair;
-        if(!assetIdentifier||!photoPair?.saveAdjustment)throw new Error('The Photos asset could not be identified. Re-import it from Photos and try again.');
-        const cachePath='export/'+String(item.fname).replace(/[\\/:*?"<>|\x00-\x1f]/g,'_');let tempUri='';
-        try{
-          const staged=await Filesystem.writeFile({path:cachePath,data,directory:'CACHE',recursive:true});tempUri=staged.uri;
-          await photoPair.saveAdjustment({assetIdentifier,renderedPath:tempUri,recipeJSON:JSON.stringify(item.context.snap)});
-          receipt.ok=true;receipt.status='updated-source';receipt.path='Photos · original preserved';
-        }finally{if(tempUri)try{await Filesystem.deleteFile({path:cachePath,directory:'CACHE'});}catch(_){}}
-      }else if(destination==='files'){
+      if(destination==='files'){
         const filename=String(item.fname).replace(/[\\/:*?"<>|\x00-\x1f]/g,'_'),dot=filename.lastIndexOf('.'),base=dot>0?filename.slice(0,dot):filename,ext=dot>0?filename.slice(dot):'';
         let path;
         // Filesystem.writeFile replaces an existing file. Choose a free name first, so
@@ -141,7 +169,7 @@ async function save(items,destination){
 window.capShareFiles=async function(items){
   const destination=window.chromasmithMobileExportDestination||'photos';
   lastDestination=destination;
-  const context={id:window.MobileLibrary?.currentId,snap:getUISnapshot(),version:fxVersion.toFixed(1),photosAssetIdentifier:window.chromasmithMobilePhotoAdjustmentAsset||null};
+  const context={id:window.MobileLibrary?.currentId,snap:getUISnapshot(),version:fxVersion.toFixed(1),photosAsset:window.chromasmithMobilePhotoAdjustmentAsset||null};
   const contextualItems=items.map(item=>({...item,context}));last=await save(contextualItems,destination);retryItems=contextualItems.filter((_,i)=>!last[i].ok);sheetPending=true;
   if(batch){batchReceipts.push(...last);batchRetries.push(...retryItems);}
   window.chromasmithMobileSaveReceipt?.(last);return last;

@@ -7706,13 +7706,14 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1226C';
+const BUILD='1.1226D';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
   {date:'2026-12-25',items:[
+    'iPhone: an edited RAW photo or Live Photo can be saved back onto the original in Apple Photos. Live Photos keep their motion, with the edit applied to it, and Revert in Photos brings the original back.',
     'Auto-enhance now takes your look into account, and an Auto amount slider lets you ease it up or down.',
     'New Smart Auto adds editable masks for a shaded subject, the sky and a distracting background when they need it.'
   ]},
@@ -13220,12 +13221,19 @@ async function withRawDecodeTimeout(raw, decode, ms=180000){ // generous: a real
   }finally{clearTimeout(timer)}
 }
 let _Mediabunny=null;
-async function getMediabunny(){if(!_Mediabunny)_Mediabunny=await import('./vendor/mediabunny/mediabunny.min.mjs');return _Mediabunny;}
+async function getMediabunny(){
+  if(_Mediabunny)return _Mediabunny;
+  let url='./vendor/mediabunny/mediabunny.min.mjs';
+  // The phone shell's file handler has no type for .mjs on older systems, and a module without a script type is refused.
+  if(capNative())url=URL.createObjectURL(new Blob([await(await fetch(url)).arrayBuffer()],{type:'text/javascript'}));
+  try{return(_Mediabunny=await import(url));}finally{if(url.startsWith('blob:'))URL.revokeObjectURL(url);}
+}
 // videoSupported() gates every video affordance (accept attribute, drop handling, transport bar,
 // export format) — never show one you can't honour. Excludes Capacitor/iOS specifically (per
 // CLAUDE.md §12/the video plan: WKWebView memory limits + no streaming write there), NOT Tauri
 // desktop, which is feature-detected the same way the RAW/COI paths already are.
-function videoSupported(){return !!(window.VideoDecoder&&window.VideoEncoder&&window.VideoFrame)&&!capNative();}
+function hasWebCodecs(){return !!(window.VideoDecoder&&window.VideoEncoder&&window.VideoFrame);}
+function videoSupported(){return hasWebCodecs()&&!capNative();} // the few-second clip of a Live Photo is the one exception (fxRenderLivePhotoClip)
 const VID_EXT_RE=/\.(mp4|mov|m4v)$/i;
 // Loads ONE video file via mediabunny and returns a fxImages-shaped entry whose `img` is a
 // rotation-corrected 2D canvas of the first frame — deliberately reusing the EXACT entry shape
@@ -32792,6 +32800,30 @@ function _videoComposeBorderMatte(gradeCanvas,P,dims,borderedCanvas,finalCanvas,
   fctx.drawImage(bordered,(finalW-bw*zoom)/2,(finalH-bh*zoom)/2,bw*zoom,bh*zoom);
   return finalCanvas;
 }
+// Some WebKit versions (seen on iOS 26.2 and macOS 27) report H.264 High as supported, take a few frames, then never
+// output anything, so an export waits forever: https://github.com/Vanilagy/mediabunny/issues/587. No version number
+// identifies them, so encode eight frames once and look. Baseline works there; its files are ~14% larger.
+let _h264Stalls=null;
+function h264HighStalls(w,h,hardwareAcceleration){
+  return _h264Stalls||(_h264Stalls=(async()=>{
+    const k=Math.min(1,1280/Math.max(w,h)),even=n=>Math.max(16,Math.round(n*k/2)*2);
+    const cv=document.createElement('canvas');cv.width=even(w);cv.height=even(h);const c=cv.getContext('2d');
+    let enc=null,timer=0;
+    try{
+      return await new Promise((done,fail)=>{
+        enc=new VideoEncoder({output:()=>done(false),error:fail});
+        enc.configure({codec:'avc1.64002a',width:cv.width,height:cv.height,bitrate:4e6,framerate:30,...(hardwareAcceleration?{hardwareAcceleration}:{})});
+        for(let i=0;i<8;i++){
+          c.fillStyle='hsl('+i*45+' 50% 50%)';c.fillRect(0,0,cv.width,cv.height);
+          const f=new VideoFrame(cv,{timestamp:i*33333,duration:33333});
+          try{enc.encode(f,{keyFrame:!i});}finally{f.close();}
+        }
+        timer=setTimeout(()=>done(true),2000);
+      });
+    }catch(e){return true;}
+    finally{clearTimeout(timer);try{enc?.close();}catch(e){}}
+  })());
+}
 // V2 ("export it, small") — VideoEncoder + mediabunny mux, in-memory (BufferTarget) unless
 // streaming (V3, desktop) is available. Reuses the stills export progress UI.
 // ⚠️ Never getPixels() here — FX.render() draws into FX.cv (a WebGL canvas), and every frame is
@@ -32813,7 +32845,7 @@ async function fxVideoExportSmall(it,job){
   const S=job?job.settings:_fxVideoReadExportSettings(),R=job?job.R:FX;
   const isCancelled=()=>job?job.cancelled:fxExportCancel;
   const P=job?job.P:getFXParams(it.adjustOverride||undefined);
-  if(!videoSupported()){toast('Video export needs a browser with WebCodecs support',false);return;}
+  if(!(job&&job.wantBytes?hasWebCodecs():videoSupported())){toast('Video export needs a browser with WebCodecs support',false);return;}
   const MB=await getMediabunny();
   // Streaming (V3): desktop only, via the native stream_open/write/close commands (see
   // desktop-native.js's chromasmithMakeVideoStreamTarget) — writes land on disk as they're
@@ -32823,7 +32855,7 @@ async function fxVideoExportSmall(it,job){
   const canStream=typeof window.chromasmithMakeVideoStreamTarget==='function';
   const resSel=S.res;
   const resCap=resSel==='source'?Infinity:parseInt(resSel,10);
-  const CAP_LONG_EDGE=Math.min(canStream?Infinity:1080,resCap),CAP_DURATION_S=canStream?Infinity:30;
+  const CAP_LONG_EDGE=Math.min(canStream?Infinity:(job&&job.maxLongEdge)||1080,resCap),CAP_DURATION_S=canStream?Infinity:30;
   const srcW=it.img.width,srcH=it.img.height; // RAW sample dimensions — geometry (below) may change what's actually graded
   // Geometry (A7): crop/rotate/flip/straighten, via the SAME applyGeomTo pipeline stills use
   // (see geomCanvas) — the export loop used to bypass it entirely, silently ignoring the Crop
@@ -32882,7 +32914,8 @@ async function fxVideoExportSmall(it,job){
     progBar=job?null:document.getElementById('fx-export-prog-bar'),progTxt=job?null:document.getElementById('fx-export-prog-txt');
   if(cancelBtn)cancelBtn.style.display='';
   if(progBox)progBox.style.display='block';
-  const setProg=(frac,label)=>{if(progBar)progBar.style.width=Math.round(frac*100)+'%';if(progTxt)progTxt.textContent=label;
+  const setProg=(frac,label)=>{if(job&&job.onProgress){job.onProgress(frac,label);return;}
+    if(progBar)progBar.style.width=Math.round(frac*100)+'%';if(progTxt)progTxt.textContent=label;
     if(job){if(typeof window.libActivityJob==='function')window.libActivityJob('export',{jobId:job.id,label:'Export: '+job.name,done:Math.round(frac*100),total:100,current:label,cancelFn:()=>{job.cancelled=true;}});return;}
     // N3.2: same shared-activity mirror exportFX's setProg does — see that comment.
     if(typeof window.libActivityJob==='function')window.libActivityJob('export',{label:'Exporting video',done:Math.round(frac*100),total:100,current:label,cancelFn:()=>{fxExportCancel=true;}});};
@@ -32941,7 +32974,12 @@ async function fxVideoExportSmall(it,job){
     const wmOn=S.wmOn;
     const lastStage=finalCanvas||framedCanvas||borderedCanvas||R.cv;
     const encSrc=(fadeInS>0||fadeOutS>0||wmOn||lastStage.width!==finalW||lastStage.height!==finalH)?compCanvas:lastStage;
-    const videoSource=new MB.CanvasSource(encSrc,hwOK?{codec,bitrate:BITRATE,hardwareAcceleration:'prefer-hardware'}:{codec,bitrate:BITRATE});
+    const encCfg=hwOK?{codec,bitrate:BITRATE,hardwareAcceleration:'prefer-hardware'}:{codec,bitrate:BITRATE};
+    if(codec==='avc'&&await h264HighStalls(finalW,finalH,encCfg.hardwareAcceleration)){
+      log('This system\'s H.264 High encoder does not respond — using the Baseline profile.','info');
+      encCfg.onEncoderConfig=c=>{c.codec=c.codec.replace(/^avc1\.[0-9a-f]{4}/i,'avc1.42c0');};
+    }
+    const videoSource=new MB.CanvasSource(encSrc,encCfg);
     output.addVideoTrack(videoSource,{frameRate:fps});
     // Audio passthrough (V4): re-mux the ORIGINAL encoded packets unchanged — no decode, no
     // re-encode, so there's no quality loss and no AudioEncoder dependency (which also sidesteps
@@ -33119,6 +33157,7 @@ async function fxVideoExportSmall(it,job){
       log('Video export cancelled','warn');
     }else{
       await output.finalize();
+      if(job&&job.wantBytes){job.bytes=new Uint8Array(output.target.buffer);return;} // the caller owns the result: no file save, no toast
       if(streamTarget){
         const res=await window.chromasmithCloseVideoStream(streamTarget,true);
         log(`Saved to ${res.path}`,'ok');
@@ -33130,7 +33169,7 @@ async function fxVideoExportSmall(it,job){
   }catch(e){
     videoExportFailed=true;
     log('Video export error: '+(e&&e.message||e),'err');console.error(e);
-    toast('Video export failed — see log',false);
+    if(job&&job.wantBytes)job.error=e;else toast('Video export failed — see log',false);
     if(output)try{await output.cancel();}catch(e2){}
     if(streamTarget)try{await window.chromasmithCloseVideoStream(streamTarget,false);}catch(e2){}
   }finally{
@@ -33140,6 +33179,7 @@ async function fxVideoExportSmall(it,job){
     const wasCancelled=cancelled||isCancelled();
     if(job){
       job.result={cancelled:wasCancelled,failed:videoExportFailed};
+      if(job.wantBytes)return;
       if(typeof window.libActivityJobDone==='function')window.libActivityJobDone('export',{jobId:job.id,label:'Export: '+job.name,outcome:wasCancelled?'cancelled':videoExportFailed?'failed':'completed',failedCount:videoExportFailed?1:0});
       return; // the editor was never driven by this job — nothing to restore
     }
@@ -33184,6 +33224,28 @@ function fxVideoExportEnqueue(it){
   toast(ahead?`${name} added to the export queue (${ahead} ahead)`:`Exporting ${name} in the background`,true);
   _fxVqPump();
   return job;
+}
+// The motion half of a Live Photo with the OPEN photo's edit on it (look, crop, grain, borders, masks): same per-frame
+// pipeline as a video export, returned as MP4 bytes instead of saved. Uses its own renderer, never the live FX.
+// Not carried over: heal/erase and red-eye repairs, which belong to the pixels of the still. Sound is left out
+// because Photos keeps the Live Photo's own.
+async function fxRenderLivePhotoClip(blob,opts){
+  const o=opts||{},photo=curItem();
+  if(!photo||photo.kind==='video')throw new Error('Open the Live Photo first.');
+  if(!hasWebCodecs())throw new Error('This iOS version cannot render the motion of a Live Photo. Update iOS and try again.');
+  const clip=await loadFXVideoFile(new File([blob],o.name||'live.mov',{type:'video/quicktime'}),{forExport:true});
+  clip.geom=_fxVqClone(photo.geom);clip.adjustOverride=photo.adjustOverride?_fxVqClone(photo.adjustOverride):photo.adjustOverride;
+  const P=_fxVqClone(getFXParams(clip.adjustOverride||undefined));
+  P.hlg=clip.needsHlg?{enabled:true,lw:400}:{enabled:false};
+  const S={..._fxVideoReadExportSettings(),res:'source',fps:'source',quality:'high',codec:'avc',fadeIn:0,fadeOut:0,muted:true};
+  const R=new FXR(document.createElement('canvas'));
+  if(!R.ok)throw new Error('Could not create the export WebGL renderer');
+  const job={name:clip.name,P,settings:S,R,wantBytes:true,maxLongEdge:1920,onProgress:o.onProgress||(()=>{}),get cancelled(){return !!(o.isCancelled&&o.isCancelled());}};
+  try{R.resetTextureSnapshotFrom(FX);await fxVideoExportSmall(clip,job);}
+  finally{try{R.gl.getExtension('WEBGL_lose_context')?.loseContext();}catch(e){}clip.img.width=clip.img.height=0;}
+  if(job.result&&job.result.cancelled)throw new Error('Save cancelled');
+  if(!job.bytes)throw job.error||new Error('The motion of this Live Photo could not be rendered.');
+  return job.bytes;
 }
 function fxVideoExportCancelJob(id){
   const j=_fxVq.running&&_fxVq.running.id===id?_fxVq.running:null;

@@ -10,10 +10,11 @@ on:
       - 'vendor/fflate/**'
       - 'test/mobile_ux.mjs'
       - 'test/mobile_edge_cases.mjs'
+      - 'test/mobile_photos_saveback.mjs'
       - 'package*.json'
       - '.github/workflows/mobile-ux.yml'
   pull_request:
-    paths: ['mobile/**', 'chromasmith-22.html', 'test/mobile_ux.mjs', 'test/mobile_edge_cases.mjs', 'package*.json']
+    paths: ['mobile/**', 'chromasmith-22.html', 'test/mobile_ux.mjs', 'test/mobile_edge_cases.mjs', 'test/mobile_photos_saveback.mjs', 'package*.json']
 permissions:
   contents: read
 # macOS runners are scarce: a newer push to a pull request replaces its older run. Runs on main all finish.
@@ -32,9 +33,12 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium webkit
+      - id: browsers
+        run: npx playwright install --with-deps chromium webkit
+      - run: npm run photos:test
       - name: Mobile flows (Chromium + WebKit)
         id: ux
+        if: ${{ !cancelled() && steps.browsers.outcome == 'success' }}
         run: node test/mobile_ux.mjs --all
       # Runs even when the flows fail: chained with `&&`, one flow failure hid every edge case.
       - name: Mobile edge cases (Chromium + WebKit)
