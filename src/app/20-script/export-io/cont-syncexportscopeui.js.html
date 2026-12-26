@@ -546,7 +546,7 @@ async function _exportFXRun(opts){
           }
           tm.blob=performance.now();
           if(!isWebp){ // metadata splicing below is JPEG/PNG-specific; WebP ships with no embedded metadata for now
-            if(it.bytes)out=injectMetadata(out,it.bytes,outExt); // restore Exif/ICC/IPTC/XMP (Orientation neutralised) the re-encode dropped
+            if(it.bytes)out=injectMetadata(out,it.bytes,outExt); // restore Exif/IPTC/XMP (Orientation neutralised, source ICC dropped) the re-encode dropped
             out=embedSRGBTag(out,outExt); // NEVER re-embed it.icc (the SOURCE file's own profile) — see embedSRGBTag's comment
             out=injectDPI(out,outExt,it.dpi);
             // Item 1: record which look/print profile produced this export, since nothing else

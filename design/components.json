@@ -116,8 +116,8 @@
       "instances": [
         "desktop/library-ui.js:3026:icon:heart",
         "desktop/library-ui.js:3121:icon:heart",
-        "desktop/library-ui.js:11863:icon:heart",
-        "desktop/library-ui.js:12055:icon:heart"
+        "desktop/library-ui.js:11865:icon:heart",
+        "desktop/library-ui.js:12057:icon:heart"
       ]
     }
   },
@@ -126,73 +126,73 @@
     "dynamicInstances": [
       "chromasmith-22.html:3470:button",
       "chromasmith-22.html:3618:button",
-      "chromasmith-22.html:15879:button",
-      "chromasmith-22.html:15879:button",
-      "chromasmith-22.html:15880:button",
-      "chromasmith-22.html:15880:button",
-      "chromasmith-22.html:17104:button",
-      "chromasmith-22.html:17104:button",
-      "chromasmith-22.html:17313:button",
-      "chromasmith-22.html:25204:button",
-      "chromasmith-22.html:25209:button",
-      "chromasmith-22.html:27326:button",
-      "chromasmith-22.html:27328:button",
-      "chromasmith-22.html:33388:button",
-      "chromasmith-22.html:33606:button",
-      "chromasmith-22.html:33606:button",
-      "chromasmith-22.html:33624:button",
-      "chromasmith-22.html:34993:button",
-      "chromasmith-22.html:35062:button",
-      "chromasmith-22.html:35064:button",
-      "chromasmith-22.html:35065:button",
-      "chromasmith-22.html:35066:button",
-      "chromasmith-22.html:35067:button",
-      "chromasmith-22.html:35071:button",
-      "chromasmith-22.html:35074:button",
-      "chromasmith-22.html:35077:button",
-      "chromasmith-22.html:35093:button",
-      "chromasmith-22.html:35097:button",
-      "chromasmith-22.html:35253:button",
-      "chromasmith-22.html:35253:button",
-      "chromasmith-22.html:35255:button",
-      "chromasmith-22.html:35255:button",
-      "chromasmith-22.html:35291:button",
-      "chromasmith-22.html:35292:button",
-      "chromasmith-22.html:35355:button",
-      "chromasmith-22.html:35356:button",
-      "chromasmith-22.html:35357:button",
-      "chromasmith-22.html:35411:button",
-      "chromasmith-22.html:35913:button",
+      "chromasmith-22.html:15935:button",
+      "chromasmith-22.html:15935:button",
+      "chromasmith-22.html:15936:button",
+      "chromasmith-22.html:15936:button",
+      "chromasmith-22.html:17160:button",
+      "chromasmith-22.html:17160:button",
+      "chromasmith-22.html:17369:button",
+      "chromasmith-22.html:25260:button",
+      "chromasmith-22.html:25265:button",
+      "chromasmith-22.html:27421:button",
+      "chromasmith-22.html:27423:button",
+      "chromasmith-22.html:33483:button",
+      "chromasmith-22.html:33701:button",
+      "chromasmith-22.html:33701:button",
+      "chromasmith-22.html:33719:button",
+      "chromasmith-22.html:35088:button",
+      "chromasmith-22.html:35157:button",
+      "chromasmith-22.html:35159:button",
+      "chromasmith-22.html:35160:button",
+      "chromasmith-22.html:35161:button",
+      "chromasmith-22.html:35162:button",
+      "chromasmith-22.html:35166:button",
+      "chromasmith-22.html:35169:button",
+      "chromasmith-22.html:35172:button",
+      "chromasmith-22.html:35188:button",
+      "chromasmith-22.html:35192:button",
+      "chromasmith-22.html:35348:button",
+      "chromasmith-22.html:35348:button",
+      "chromasmith-22.html:35350:button",
+      "chromasmith-22.html:35350:button",
+      "chromasmith-22.html:35386:button",
+      "chromasmith-22.html:35387:button",
+      "chromasmith-22.html:35450:button",
+      "chromasmith-22.html:35451:button",
+      "chromasmith-22.html:35452:button",
+      "chromasmith-22.html:35506:button",
+      "chromasmith-22.html:36008:button",
       "desktop/library-ui.js:3030:button",
       "desktop/library-ui.js:5827:slider",
       "desktop/library-ui.js:5828:select",
       "desktop/library-ui.js:8534:button",
       "desktop/library-ui.js:9529:button",
       "desktop/library-ui.js:9683:button",
-      "desktop/library-ui.js:11483:button",
-      "desktop/library-ui.js:11544:button",
-      "desktop/library-ui.js:11794:button",
-      "desktop/library-ui.js:11794:button",
+      "desktop/library-ui.js:11485:button",
+      "desktop/library-ui.js:11546:button",
       "desktop/library-ui.js:11796:button",
       "desktop/library-ui.js:11796:button",
-      "desktop/library-ui.js:11797:button",
-      "desktop/library-ui.js:11797:button",
-      "desktop/library-ui.js:11857:button",
-      "desktop/library-ui.js:11864:select",
-      "desktop/library-ui.js:12048:select",
-      "desktop/library-ui.js:12049:select",
-      "desktop/library-ui.js:13117:button",
-      "desktop/library-ui.js:15912:button",
+      "desktop/library-ui.js:11798:button",
+      "desktop/library-ui.js:11798:button",
+      "desktop/library-ui.js:11799:button",
+      "desktop/library-ui.js:11799:button",
+      "desktop/library-ui.js:11859:button",
+      "desktop/library-ui.js:11866:select",
+      "desktop/library-ui.js:12050:select",
+      "desktop/library-ui.js:12051:select",
+      "desktop/library-ui.js:13119:button",
       "desktop/library-ui.js:15914:button",
-      "desktop/library-ui.js:15914:button",
-      "desktop/library-ui.js:17425:button",
-      "desktop/library-ui.js:17425:button",
-      "desktop/library-ui.js:17425:button",
-      "desktop/library-ui.js:17425:button",
-      "desktop/library-ui.js:18425:select",
-      "desktop/library-ui.js:18437:select",
-      "desktop/library-ui.js:18453:select",
-      "desktop/library-ui.js:18928:button"
+      "desktop/library-ui.js:15916:button",
+      "desktop/library-ui.js:15916:button",
+      "desktop/library-ui.js:17427:button",
+      "desktop/library-ui.js:17427:button",
+      "desktop/library-ui.js:17427:button",
+      "desktop/library-ui.js:17427:button",
+      "desktop/library-ui.js:18427:select",
+      "desktop/library-ui.js:18439:select",
+      "desktop/library-ui.js:18455:select",
+      "desktop/library-ui.js:18930:button"
     ],
     "withoutStableSelector": [
       "chromasmith-22.html:451:select",
@@ -278,130 +278,130 @@
       "chromasmith-22.html:5766:button",
       "chromasmith-22.html:5777:button",
       "chromasmith-22.html:5777:button",
-      "chromasmith-22.html:7782:button",
-      "chromasmith-22.html:7785:button",
+      "chromasmith-22.html:7786:button",
       "chromasmith-22.html:7789:button",
-      "chromasmith-22.html:7790:button",
-      "chromasmith-22.html:7792:button",
-      "chromasmith-22.html:12650:select",
-      "chromasmith-22.html:15879:button",
-      "chromasmith-22.html:15879:button",
-      "chromasmith-22.html:15880:button",
-      "chromasmith-22.html:15880:button",
-      "chromasmith-22.html:16904:button",
-      "chromasmith-22.html:17104:button",
-      "chromasmith-22.html:17104:button",
-      "chromasmith-22.html:17134:button",
-      "chromasmith-22.html:17135:button",
-      "chromasmith-22.html:17140:button",
-      "chromasmith-22.html:17141:button",
-      "chromasmith-22.html:17142:button",
-      "chromasmith-22.html:17147:button",
-      "chromasmith-22.html:17148:button",
-      "chromasmith-22.html:17149:button",
-      "chromasmith-22.html:17199:button",
-      "chromasmith-22.html:17199:button",
-      "chromasmith-22.html:17199:button",
-      "chromasmith-22.html:17211:button",
-      "chromasmith-22.html:17211:button",
-      "chromasmith-22.html:17313:button",
-      "chromasmith-22.html:17421:select",
-      "chromasmith-22.html:17686:button",
-      "chromasmith-22.html:17712:button",
-      "chromasmith-22.html:18005:button",
-      "chromasmith-22.html:19194:button",
-      "chromasmith-22.html:19199:button",
-      "chromasmith-22.html:19386:button",
-      "chromasmith-22.html:19387:button",
-      "chromasmith-22.html:19388:button",
-      "chromasmith-22.html:19389:button",
-      "chromasmith-22.html:19390:button",
-      "chromasmith-22.html:19402:button",
-      "chromasmith-22.html:19403:button",
-      "chromasmith-22.html:19408:button",
-      "chromasmith-22.html:19412:button",
-      "chromasmith-22.html:19419:button",
-      "chromasmith-22.html:19420:button",
-      "chromasmith-22.html:19723:button",
-      "chromasmith-22.html:19728:button",
-      "chromasmith-22.html:19805:button",
-      "chromasmith-22.html:19806:button",
-      "chromasmith-22.html:19808:button",
-      "chromasmith-22.html:19808:segmented-control",
-      "chromasmith-22.html:21017:button",
-      "chromasmith-22.html:21025:button",
-      "chromasmith-22.html:21026:button",
-      "chromasmith-22.html:21027:button",
-      "chromasmith-22.html:22761:button",
-      "chromasmith-22.html:22803:button",
-      "chromasmith-22.html:22803:button",
-      "chromasmith-22.html:22873:button",
-      "chromasmith-22.html:22874:button",
-      "chromasmith-22.html:22877:button",
-      "chromasmith-22.html:22879:button",
-      "chromasmith-22.html:22914:button",
-      "chromasmith-22.html:22915:button",
-      "chromasmith-22.html:22916:button",
-      "chromasmith-22.html:22960:button",
-      "chromasmith-22.html:22961:button",
-      "chromasmith-22.html:22962:button",
-      "chromasmith-22.html:22967:button",
-      "chromasmith-22.html:22995:button",
-      "chromasmith-22.html:22996:button",
-      "chromasmith-22.html:22997:button",
-      "chromasmith-22.html:23140:button",
-      "chromasmith-22.html:23166:button",
-      "chromasmith-22.html:23190:button",
-      "chromasmith-22.html:23194:button",
-      "chromasmith-22.html:23204:button",
-      "chromasmith-22.html:23205:button",
-      "chromasmith-22.html:23227:button",
-      "chromasmith-22.html:23275:button",
-      "chromasmith-22.html:24215:button",
-      "chromasmith-22.html:25204:button",
-      "chromasmith-22.html:25209:button",
-      "chromasmith-22.html:27326:button",
-      "chromasmith-22.html:27328:button",
-      "chromasmith-22.html:27330:segmented-control",
-      "chromasmith-22.html:27339:button",
-      "chromasmith-22.html:27339:button",
-      "chromasmith-22.html:27339:button",
-      "chromasmith-22.html:27344:button",
-      "chromasmith-22.html:27344:button",
-      "chromasmith-22.html:27988:button",
-      "chromasmith-22.html:27988:button",
-      "chromasmith-22.html:27988:button",
-      "chromasmith-22.html:27988:icon-button",
-      "chromasmith-22.html:27988:icon-button",
-      "chromasmith-22.html:28664:select",
-      "chromasmith-22.html:29839:select",
-      "chromasmith-22.html:33361:button",
-      "chromasmith-22.html:33606:button",
-      "chromasmith-22.html:33606:button",
-      "chromasmith-22.html:33624:button",
-      "chromasmith-22.html:35062:button",
-      "chromasmith-22.html:35064:button",
-      "chromasmith-22.html:35065:button",
-      "chromasmith-22.html:35066:button",
-      "chromasmith-22.html:35067:button",
-      "chromasmith-22.html:35071:button",
-      "chromasmith-22.html:35074:button",
-      "chromasmith-22.html:35077:button",
-      "chromasmith-22.html:35253:button",
-      "chromasmith-22.html:35253:button",
-      "chromasmith-22.html:35255:button",
-      "chromasmith-22.html:35255:button",
-      "chromasmith-22.html:35291:button",
-      "chromasmith-22.html:35292:button",
-      "chromasmith-22.html:35355:button",
-      "chromasmith-22.html:35356:button",
-      "chromasmith-22.html:35357:button",
-      "chromasmith-22.html:35913:button",
-      "chromasmith-22.html:36820:select",
-      "chromasmith-22.html:36838:select",
-      "chromasmith-22.html:38174:button",
-      "chromasmith-22.html:38538:select",
-      "chromasmith-22.html:38541:button",
+      "chromasmith-22.html:7793:button",
+      "chromasmith-22.html:7794:button",
+      "chromasmith-22.html:7796:button",
+      "chromasmith-22.html:12706:select",
+      "chromasmith-22.html:15935:button",
+      "chromasmith-22.html:15935:button",
+      "chromasmith-22.html:15936:button",
+      "chromasmith-22.html:15936:button",
+      "chromasmith-22.html:16960:button",
+      "chromasmith-22.html:17160:button",
+      "chromasmith-22.html:17160:button",
+      "chromasmith-22.html:17190:button",
+      "chromasmith-22.html:17191:button",
+      "chromasmith-22.html:17196:button",
+      "chromasmith-22.html:17197:button",
+      "chromasmith-22.html:17198:button",
+      "chromasmith-22.html:17203:button",
+      "chromasmith-22.html:17204:button",
+      "chromasmith-22.html:17205:button",
+      "chromasmith-22.html:17255:button",
+      "chromasmith-22.html:17255:button",
+      "chromasmith-22.html:17255:button",
+      "chromasmith-22.html:17267:button",
+      "chromasmith-22.html:17267:button",
+      "chromasmith-22.html:17369:button",
+      "chromasmith-22.html:17477:select",
+      "chromasmith-22.html:17742:button",
+      "chromasmith-22.html:17768:button",
+      "chromasmith-22.html:18061:button",
+      "chromasmith-22.html:19250:button",
+      "chromasmith-22.html:19255:button",
+      "chromasmith-22.html:19442:button",
+      "chromasmith-22.html:19443:button",
+      "chromasmith-22.html:19444:button",
+      "chromasmith-22.html:19445:button",
+      "chromasmith-22.html:19446:button",
+      "chromasmith-22.html:19458:button",
+      "chromasmith-22.html:19459:button",
+      "chromasmith-22.html:19464:button",
+      "chromasmith-22.html:19468:button",
+      "chromasmith-22.html:19475:button",
+      "chromasmith-22.html:19476:button",
+      "chromasmith-22.html:19779:button",
+      "chromasmith-22.html:19784:button",
+      "chromasmith-22.html:19861:button",
+      "chromasmith-22.html:19862:button",
+      "chromasmith-22.html:19864:button",
+      "chromasmith-22.html:19864:segmented-control",
+      "chromasmith-22.html:21073:button",
+      "chromasmith-22.html:21081:button",
+      "chromasmith-22.html:21082:button",
+      "chromasmith-22.html:21083:button",
+      "chromasmith-22.html:22817:button",
+      "chromasmith-22.html:22859:button",
+      "chromasmith-22.html:22859:button",
+      "chromasmith-22.html:22929:button",
+      "chromasmith-22.html:22930:button",
+      "chromasmith-22.html:22933:button",
+      "chromasmith-22.html:22935:button",
+      "chromasmith-22.html:22970:button",
+      "chromasmith-22.html:22971:button",
+      "chromasmith-22.html:22972:button",
+      "chromasmith-22.html:23016:button",
+      "chromasmith-22.html:23017:button",
+      "chromasmith-22.html:23018:button",
+      "chromasmith-22.html:23023:button",
+      "chromasmith-22.html:23051:button",
+      "chromasmith-22.html:23052:button",
+      "chromasmith-22.html:23053:button",
+      "chromasmith-22.html:23196:button",
+      "chromasmith-22.html:23222:button",
+      "chromasmith-22.html:23246:button",
+      "chromasmith-22.html:23250:button",
+      "chromasmith-22.html:23260:button",
+      "chromasmith-22.html:23261:button",
+      "chromasmith-22.html:23283:button",
+      "chromasmith-22.html:23331:button",
+      "chromasmith-22.html:24271:button",
+      "chromasmith-22.html:25260:button",
+      "chromasmith-22.html:25265:button",
+      "chromasmith-22.html:27421:button",
+      "chromasmith-22.html:27423:button",
+      "chromasmith-22.html:27425:segmented-control",
+      "chromasmith-22.html:27434:button",
+      "chromasmith-22.html:27434:button",
+      "chromasmith-22.html:27434:button",
+      "chromasmith-22.html:27439:button",
+      "chromasmith-22.html:27439:button",
+      "chromasmith-22.html:28083:button",
+      "chromasmith-22.html:28083:button",
+      "chromasmith-22.html:28083:button",
+      "chromasmith-22.html:28083:icon-button",
+      "chromasmith-22.html:28083:icon-button",
+      "chromasmith-22.html:28759:select",
+      "chromasmith-22.html:29934:select",
+      "chromasmith-22.html:33456:button",
+      "chromasmith-22.html:33701:button",
+      "chromasmith-22.html:33701:button",
+      "chromasmith-22.html:33719:button",
+      "chromasmith-22.html:35157:button",
+      "chromasmith-22.html:35159:button",
+      "chromasmith-22.html:35160:button",
+      "chromasmith-22.html:35161:button",
+      "chromasmith-22.html:35162:button",
+      "chromasmith-22.html:35166:button",
+      "chromasmith-22.html:35169:button",
+      "chromasmith-22.html:35172:button",
+      "chromasmith-22.html:35348:button",
+      "chromasmith-22.html:35348:button",
+      "chromasmith-22.html:35350:button",
+      "chromasmith-22.html:35350:button",
+      "chromasmith-22.html:35386:button",
+      "chromasmith-22.html:35387:button",
+      "chromasmith-22.html:35450:button",
+      "chromasmith-22.html:35451:button",
+      "chromasmith-22.html:35452:button",
+      "chromasmith-22.html:36008:button",
+      "chromasmith-22.html:36915:select",
+      "chromasmith-22.html:36933:select",
+      "chromasmith-22.html:38269:button",
+      "chromasmith-22.html:38633:select",
+      "chromasmith-22.html:38636:button",
       "desktop/library-ui.js:1699:button",
       "desktop/library-ui.js:2981:button",
       "desktop/library-ui.js:2982:button",
@@ -443,21 +443,21 @@
       "desktop/library-ui.js:9683:button",
       "desktop/library-ui.js:10216:button",
       "desktop/library-ui.js:10216:button",
-      "desktop/library-ui.js:11857:button",
-      "desktop/library-ui.js:12559:select",
-      "desktop/library-ui.js:13707:select",
-      "desktop/library-ui.js:13713:select",
-      "desktop/library-ui.js:13751:select",
-      "desktop/library-ui.js:17425:button",
-      "desktop/library-ui.js:17425:button",
-      "desktop/library-ui.js:17425:button",
-      "desktop/library-ui.js:17425:button",
-      "desktop/library-ui.js:17425:button",
-      "desktop/library-ui.js:18928:button",
-      "desktop/library-ui.js:18952:select",
-      "desktop/library-ui.js:18953:button",
+      "desktop/library-ui.js:11859:button",
+      "desktop/library-ui.js:12561:select",
+      "desktop/library-ui.js:13709:select",
+      "desktop/library-ui.js:13715:select",
+      "desktop/library-ui.js:13753:select",
+      "desktop/library-ui.js:17427:button",
+      "desktop/library-ui.js:17427:button",
+      "desktop/library-ui.js:17427:button",
+      "desktop/library-ui.js:17427:button",
+      "desktop/library-ui.js:17427:button",
+      "desktop/library-ui.js:18930:button",
+      "desktop/library-ui.js:18954:select",
       "desktop/library-ui.js:18955:button",
-      "desktop/library-ui.js:18955:button"
+      "desktop/library-ui.js:18957:button",
+      "desktop/library-ui.js:18957:button"
     ],
     "note": "Source line is authoritative. A missing selector or dynamic declaration is visible debt, not silently treated as covered."
   },
@@ -10149,10 +10149,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:7782:button",
+      "key": "chromasmith-22.html:7786:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 7782,
+      "line": 7786,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10161,21 +10161,6 @@
         "bgh"
       ],
       "label": "Check now",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:7785:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 7785,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "btn",
-        "bgh"
-      ],
-      "label": "Customise keyboard shortcuts…",
       "dynamic": false
     },
     {
@@ -10190,14 +10175,29 @@
         "btn",
         "bgh"
       ],
+      "label": "Customise keyboard shortcuts…",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:7793:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 7793,
+      "tag": "button",
+      "selector": null,
+      "id": null,
+      "classes": [
+        "btn",
+        "bgh"
+      ],
       "label": "Show log",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:7790:button",
+      "key": "chromasmith-22.html:7794:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 7790,
+      "line": 7794,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10209,10 +10209,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:7792:button",
+      "key": "chromasmith-22.html:7796:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 7792,
+      "line": 7796,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10224,10 +10224,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:12650:select",
+      "key": "chromasmith-22.html:12706:select",
       "family": "select",
       "source": "chromasmith-22.html",
-      "line": 12650,
+      "line": 12706,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -10236,50 +10236,50 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:13976:icon:pause",
+      "key": "chromasmith-22.html:14032:icon:pause",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 13976,
+      "line": 14032,
       "selector": null,
       "icon": "pause",
       "size": "18",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:14063:icon:pause",
+      "key": "chromasmith-22.html:14119:icon:pause",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 14063,
+      "line": 14119,
       "selector": null,
       "icon": "pause",
       "size": "18",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:14074:icon:pause",
+      "key": "chromasmith-22.html:14130:icon:pause",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 14074,
+      "line": 14130,
       "selector": null,
       "icon": "pause",
       "size": "18",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:14091:icon:play",
+      "key": "chromasmith-22.html:14147:icon:play",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 14091,
+      "line": 14147,
       "selector": null,
       "icon": "play",
       "size": "18",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:15879:button",
+      "key": "chromasmith-22.html:15935:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 15879,
+      "line": 15935,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10291,10 +10291,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:15879:button",
+      "key": "chromasmith-22.html:15935:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 15879,
+      "line": 15935,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10306,10 +10306,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:15880:button",
+      "key": "chromasmith-22.html:15936:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 15880,
+      "line": 15936,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10321,10 +10321,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:15880:button",
+      "key": "chromasmith-22.html:15936:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 15880,
+      "line": 15936,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10336,10 +10336,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:16767:button",
+      "key": "chromasmith-22.html:16823:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 16767,
+      "line": 16823,
       "tag": "button",
       "selector": "#fx-bgmenu-reset",
       "id": "fx-bgmenu-reset",
@@ -10351,10 +10351,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:16904:button",
+      "key": "chromasmith-22.html:16960:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 16904,
+      "line": 16960,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10363,10 +10363,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:16904:button",
+      "key": "chromasmith-22.html:16960:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 16904,
+      "line": 16960,
       "tag": "button",
       "selector": "[aria-label=\"Dismiss\"]",
       "id": null,
@@ -10377,10 +10377,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:16976:button",
+      "key": "chromasmith-22.html:17032:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 16976,
+      "line": 17032,
       "tag": "button",
       "selector": "#cs-modal-x",
       "id": "cs-modal-x",
@@ -10389,10 +10389,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17104:button",
+      "key": "chromasmith-22.html:17160:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17104,
+      "line": 17160,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10404,10 +10404,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:17104:button",
+      "key": "chromasmith-22.html:17160:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17104,
+      "line": 17160,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10419,10 +10419,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:17105:button",
+      "key": "chromasmith-22.html:17161:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17105,
+      "line": 17161,
       "tag": "button",
       "selector": "#cs-shortcut-reset",
       "id": "cs-shortcut-reset",
@@ -10434,10 +10434,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17105:button",
+      "key": "chromasmith-22.html:17161:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17105,
+      "line": 17161,
       "tag": "button",
       "selector": "#cs-shortcut-export",
       "id": "cs-shortcut-export",
@@ -10449,10 +10449,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17105:button",
+      "key": "chromasmith-22.html:17161:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17105,
+      "line": 17161,
       "tag": "button",
       "selector": "#cs-shortcut-import",
       "id": "cs-shortcut-import",
@@ -10464,10 +10464,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17134:button",
+      "key": "chromasmith-22.html:17190:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17134,
+      "line": 17190,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10479,10 +10479,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17135:button",
+      "key": "chromasmith-22.html:17191:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17135,
+      "line": 17191,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10494,10 +10494,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17140:button",
+      "key": "chromasmith-22.html:17196:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17140,
+      "line": 17196,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10509,10 +10509,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17141:button",
+      "key": "chromasmith-22.html:17197:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17141,
+      "line": 17197,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10524,10 +10524,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17142:button",
+      "key": "chromasmith-22.html:17198:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17142,
+      "line": 17198,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10539,10 +10539,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17147:button",
+      "key": "chromasmith-22.html:17203:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17147,
+      "line": 17203,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10554,10 +10554,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17148:button",
+      "key": "chromasmith-22.html:17204:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17148,
+      "line": 17204,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10569,10 +10569,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17149:button",
+      "key": "chromasmith-22.html:17205:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17149,
+      "line": 17205,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10584,10 +10584,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17199:button",
+      "key": "chromasmith-22.html:17255:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17199,
+      "line": 17255,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10599,10 +10599,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17199:button",
+      "key": "chromasmith-22.html:17255:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17199,
+      "line": 17255,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10614,10 +10614,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17199:button",
+      "key": "chromasmith-22.html:17255:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17199,
+      "line": 17255,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10629,10 +10629,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17211:button",
+      "key": "chromasmith-22.html:17267:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17211,
+      "line": 17267,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10644,10 +10644,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17211:button",
+      "key": "chromasmith-22.html:17267:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17211,
+      "line": 17267,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10659,10 +10659,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17313:button",
+      "key": "chromasmith-22.html:17369:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17313,
+      "line": 17369,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10674,10 +10674,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:17421:select",
+      "key": "chromasmith-22.html:17477:select",
       "family": "select",
       "source": "chromasmith-22.html",
-      "line": 17421,
+      "line": 17477,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -10686,10 +10686,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17686:button",
+      "key": "chromasmith-22.html:17742:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17686,
+      "line": 17742,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10701,10 +10701,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17686:button",
+      "key": "chromasmith-22.html:17742:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17686,
+      "line": 17742,
       "tag": "button",
       "selector": "[aria-label=\"Dismiss\"]",
       "id": null,
@@ -10716,10 +10716,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17712:button",
+      "key": "chromasmith-22.html:17768:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17712,
+      "line": 17768,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10731,10 +10731,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:17712:button",
+      "key": "chromasmith-22.html:17768:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 17712,
+      "line": 17768,
       "tag": "button",
       "selector": "[aria-label=\"Dismiss\"]",
       "id": null,
@@ -10746,10 +10746,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:18005:button",
+      "key": "chromasmith-22.html:18061:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 18005,
+      "line": 18061,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10761,20 +10761,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:18056:icon:nr",
+      "key": "chromasmith-22.html:18112:icon:nr",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 18056,
+      "line": 18112,
       "selector": null,
       "icon": "nr",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19194:button",
+      "key": "chromasmith-22.html:19250:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19194,
+      "line": 19250,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10786,10 +10786,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19199:button",
+      "key": "chromasmith-22.html:19255:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19199,
+      "line": 19255,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10801,10 +10801,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19378:control-row",
+      "key": "chromasmith-22.html:19434:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 19378,
+      "line": 19434,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -10815,10 +10815,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19386:button",
+      "key": "chromasmith-22.html:19442:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19386,
+      "line": 19442,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10830,20 +10830,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19386:icon:wand",
+      "key": "chromasmith-22.html:19442:icon:wand",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 19386,
+      "line": 19442,
       "selector": null,
       "icon": "wand",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19387:button",
+      "key": "chromasmith-22.html:19443:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19387,
+      "line": 19443,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10855,10 +10855,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19388:button",
+      "key": "chromasmith-22.html:19444:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19388,
+      "line": 19444,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10870,10 +10870,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19389:button",
+      "key": "chromasmith-22.html:19445:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19389,
+      "line": 19445,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10885,10 +10885,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19390:button",
+      "key": "chromasmith-22.html:19446:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19390,
+      "line": 19446,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10900,10 +10900,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19401:control-row",
+      "key": "chromasmith-22.html:19457:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 19401,
+      "line": 19457,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -10914,10 +10914,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19402:button",
+      "key": "chromasmith-22.html:19458:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19402,
+      "line": 19458,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10929,20 +10929,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19402:icon:flagGreen",
+      "key": "chromasmith-22.html:19458:icon:flagGreen",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 19402,
+      "line": 19458,
       "selector": null,
       "icon": "flagGreen",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19403:button",
+      "key": "chromasmith-22.html:19459:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19403,
+      "line": 19459,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10954,20 +10954,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19403:icon:flagRed",
+      "key": "chromasmith-22.html:19459:icon:flagRed",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 19403,
+      "line": 19459,
       "selector": null,
       "icon": "flagRed",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19408:button",
+      "key": "chromasmith-22.html:19464:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19408,
+      "line": 19464,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -10979,20 +10979,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19408:icon:star",
+      "key": "chromasmith-22.html:19464:icon:star",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 19408,
+      "line": 19464,
       "selector": null,
       "icon": "star",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19411:control-row",
+      "key": "chromasmith-22.html:19467:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 19411,
+      "line": 19467,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -11003,10 +11003,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19412:button",
+      "key": "chromasmith-22.html:19468:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19412,
+      "line": 19468,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11018,10 +11018,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19413:control-row",
+      "key": "chromasmith-22.html:19469:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 19413,
+      "line": 19469,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -11032,10 +11032,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19414:slider",
+      "key": "chromasmith-22.html:19470:slider",
       "family": "slider",
       "source": "chromasmith-22.html",
-      "line": 19414,
+      "line": 19470,
       "tag": "input",
       "selector": ".fx-slider",
       "id": null,
@@ -11046,10 +11046,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19419:button",
+      "key": "chromasmith-22.html:19475:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19419,
+      "line": 19475,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11061,20 +11061,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19419:icon:export",
+      "key": "chromasmith-22.html:19475:icon:export",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 19419,
+      "line": 19475,
       "selector": null,
       "icon": "export",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19420:button",
+      "key": "chromasmith-22.html:19476:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19420,
+      "line": 19476,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11086,20 +11086,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19420:icon:image",
+      "key": "chromasmith-22.html:19476:icon:image",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 19420,
+      "line": 19476,
       "selector": null,
       "icon": "image",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19722:control-row",
+      "key": "chromasmith-22.html:19778:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 19722,
+      "line": 19778,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -11110,10 +11110,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19723:button",
+      "key": "chromasmith-22.html:19779:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19723,
+      "line": 19779,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11125,10 +11125,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19727:control-row",
+      "key": "chromasmith-22.html:19783:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 19727,
+      "line": 19783,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -11139,10 +11139,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19728:button",
+      "key": "chromasmith-22.html:19784:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19728,
+      "line": 19784,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11154,10 +11154,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19804:control-row",
+      "key": "chromasmith-22.html:19860:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 19804,
+      "line": 19860,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -11168,10 +11168,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19805:button",
+      "key": "chromasmith-22.html:19861:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19805,
+      "line": 19861,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11183,10 +11183,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19806:button",
+      "key": "chromasmith-22.html:19862:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19806,
+      "line": 19862,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11198,10 +11198,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19807:control-row",
+      "key": "chromasmith-22.html:19863:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 19807,
+      "line": 19863,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -11212,10 +11212,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19808:button",
+      "key": "chromasmith-22.html:19864:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 19808,
+      "line": 19864,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11226,10 +11226,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19808:segmented-control",
+      "key": "chromasmith-22.html:19864:segmented-control",
       "family": "segmented-control",
       "source": "chromasmith-22.html",
-      "line": 19808,
+      "line": 19864,
       "tag": "div",
       "selector": null,
       "id": null,
@@ -11240,10 +11240,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19809:control-row",
+      "key": "chromasmith-22.html:19865:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 19809,
+      "line": 19865,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -11254,10 +11254,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:19810:slider",
+      "key": "chromasmith-22.html:19866:slider",
       "family": "slider",
       "source": "chromasmith-22.html",
-      "line": 19810,
+      "line": 19866,
       "tag": "input",
       "selector": ".fx-slider",
       "id": null,
@@ -11268,10 +11268,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:20106:button",
+      "key": "chromasmith-22.html:20162:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 20106,
+      "line": 20162,
       "tag": "button",
       "selector": "#btn-msk-depth-preview",
       "id": "btn-msk-depth-preview",
@@ -11284,10 +11284,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21014:control-row",
+      "key": "chromasmith-22.html:21070:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 21014,
+      "line": 21070,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -11298,10 +11298,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21015:slider",
+      "key": "chromasmith-22.html:21071:slider",
       "family": "slider",
       "source": "chromasmith-22.html",
-      "line": 21015,
+      "line": 21071,
       "tag": "input",
       "selector": ".fx-slider",
       "id": null,
@@ -11312,10 +11312,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21016:control-row",
+      "key": "chromasmith-22.html:21072:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 21016,
+      "line": 21072,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -11326,10 +11326,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21016:slider",
+      "key": "chromasmith-22.html:21072:slider",
       "family": "slider",
       "source": "chromasmith-22.html",
-      "line": 21016,
+      "line": 21072,
       "tag": "input",
       "selector": ".fx-slider",
       "id": null,
@@ -11340,10 +11340,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21017:button",
+      "key": "chromasmith-22.html:21073:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 21017,
+      "line": 21073,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11355,10 +11355,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21025:button",
+      "key": "chromasmith-22.html:21081:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 21025,
+      "line": 21081,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11370,20 +11370,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21025:icon:refine",
+      "key": "chromasmith-22.html:21081:icon:refine",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 21025,
+      "line": 21081,
       "selector": null,
       "icon": "refine",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21026:button",
+      "key": "chromasmith-22.html:21082:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 21026,
+      "line": 21082,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11395,20 +11395,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21026:icon:brush",
+      "key": "chromasmith-22.html:21082:icon:brush",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 21026,
+      "line": 21082,
       "selector": null,
       "icon": "brush",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21027:button",
+      "key": "chromasmith-22.html:21083:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 21027,
+      "line": 21083,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11420,20 +11420,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21326:icon:wand",
+      "key": "chromasmith-22.html:21382:icon:wand",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 21326,
+      "line": 21382,
       "selector": null,
       "icon": "wand",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21637:button",
+      "key": "chromasmith-22.html:21693:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 21637,
+      "line": 21693,
       "tag": "button",
       "selector": "[aria-label=\"'+(off?'Turn on ':'Turn off ')+label+' adjustments for this mask\"]",
       "id": null,
@@ -11445,10 +11445,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21638:button",
+      "key": "chromasmith-22.html:21694:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 21638,
+      "line": 21694,
       "tag": "button",
       "selector": "#msk-ghd-'+key+'",
       "id": "msk-ghd-'+key+'",
@@ -11459,20 +11459,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21639:icon:chevron",
+      "key": "chromasmith-22.html:21695:icon:chevron",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 21639,
+      "line": 21695,
       "selector": null,
       "icon": "chevron",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21651:button",
+      "key": "chromasmith-22.html:21707:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 21651,
+      "line": 21707,
       "tag": "button",
       "selector": "#msk-ghd-'+key+'",
       "id": "msk-ghd-'+key+'",
@@ -11483,20 +11483,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21652:icon:chevron",
+      "key": "chromasmith-22.html:21708:icon:chevron",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 21652,
+      "line": 21708,
       "selector": null,
       "icon": "chevron",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21699:button",
+      "key": "chromasmith-22.html:21755:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 21699,
+      "line": 21755,
       "tag": "button",
       "selector": ".msk-more-it",
       "id": null,
@@ -11507,10 +11507,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21796:button",
+      "key": "chromasmith-22.html:21852:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 21796,
+      "line": 21852,
       "tag": "button",
       "selector": ".msk-more-it'+(on?'",
       "id": null,
@@ -11523,10 +11523,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21819:button",
+      "key": "chromasmith-22.html:21875:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 21819,
+      "line": 21875,
       "tag": "button",
       "selector": "[aria-label=\"Selection disabled; choose a replacement operand\"]",
       "id": null,
@@ -11537,20 +11537,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21819:icon:alertTriangle",
+      "key": "chromasmith-22.html:21875:icon:alertTriangle",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 21819,
+      "line": 21875,
       "selector": null,
       "icon": "alertTriangle",
       "size": "15",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21820:button",
+      "key": "chromasmith-22.html:21876:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 21820,
+      "line": 21876,
       "tag": "button",
       "selector": ".msk-more-it",
       "id": null,
@@ -11561,20 +11561,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21820:icon:copy",
+      "key": "chromasmith-22.html:21876:icon:copy",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 21820,
+      "line": 21876,
       "selector": null,
       "icon": "copy",
       "size": "15",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21825:button",
+      "key": "chromasmith-22.html:21881:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 21825,
+      "line": 21881,
       "tag": "button",
       "selector": ".msk-more-it",
       "id": null,
@@ -11585,20 +11585,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:21825:icon:eyedropper",
+      "key": "chromasmith-22.html:21881:icon:eyedropper",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 21825,
+      "line": 21881,
       "selector": null,
       "icon": "eyedropper",
       "size": "15",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22230:control-row",
+      "key": "chromasmith-22.html:22286:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 22230,
+      "line": 22286,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -11609,10 +11609,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22231:slider",
+      "key": "chromasmith-22.html:22287:slider",
       "family": "slider",
       "source": "chromasmith-22.html",
-      "line": 22231,
+      "line": 22287,
       "tag": "input",
       "selector": ".fx-slider",
       "id": null,
@@ -11623,10 +11623,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22756:button",
+      "key": "chromasmith-22.html:22812:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22756,
+      "line": 22812,
       "tag": "button",
       "selector": ".msk-tile'+(AI_KINDS.includes(t[0].toLowerCase())?'",
       "id": null,
@@ -11638,10 +11638,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22761:button",
+      "key": "chromasmith-22.html:22817:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22761,
+      "line": 22817,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11653,10 +11653,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22803:button",
+      "key": "chromasmith-22.html:22859:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22803,
+      "line": 22859,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11665,10 +11665,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22803:button",
+      "key": "chromasmith-22.html:22859:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22803,
+      "line": 22859,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11677,10 +11677,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22873:button",
+      "key": "chromasmith-22.html:22929:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22873,
+      "line": 22929,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11692,10 +11692,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22874:button",
+      "key": "chromasmith-22.html:22930:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22874,
+      "line": 22930,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11707,10 +11707,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22877:button",
+      "key": "chromasmith-22.html:22933:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22877,
+      "line": 22933,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11722,10 +11722,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22879:button",
+      "key": "chromasmith-22.html:22935:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22879,
+      "line": 22935,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11737,10 +11737,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22898:button",
+      "key": "chromasmith-22.html:22954:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22898,
+      "line": 22954,
       "tag": "button",
       "selector": ".msk-more",
       "id": null,
@@ -11752,20 +11752,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22898:icon:more",
+      "key": "chromasmith-22.html:22954:icon:more",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 22898,
+      "line": 22954,
       "selector": null,
       "icon": "more",
       "size": "16",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22914:button",
+      "key": "chromasmith-22.html:22970:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22914,
+      "line": 22970,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11777,10 +11777,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22915:button",
+      "key": "chromasmith-22.html:22971:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22915,
+      "line": 22971,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11792,10 +11792,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22916:button",
+      "key": "chromasmith-22.html:22972:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22916,
+      "line": 22972,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11807,10 +11807,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22917:button",
+      "key": "chromasmith-22.html:22973:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22917,
+      "line": 22973,
       "tag": "button",
       "selector": "#btn-msk-invert",
       "id": "btn-msk-invert",
@@ -11823,10 +11823,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22938:button",
+      "key": "chromasmith-22.html:22994:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22938,
+      "line": 22994,
       "tag": "button",
       "selector": ".msk-adv-hd",
       "id": null,
@@ -11837,20 +11837,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22938:icon:chevron",
+      "key": "chromasmith-22.html:22994:icon:chevron",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 22938,
+      "line": 22994,
       "selector": null,
       "icon": "chevron",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22958:button",
+      "key": "chromasmith-22.html:23014:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22958,
+      "line": 23014,
       "tag": "button",
       "selector": "#btn-msk-ai-tap",
       "id": "btn-msk-ai-tap",
@@ -11862,20 +11862,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22958:icon:wand",
+      "key": "chromasmith-22.html:23014:icon:wand",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 22958,
+      "line": 23014,
       "selector": null,
       "icon": "wand",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22959:button",
+      "key": "chromasmith-22.html:23015:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22959,
+      "line": 23015,
       "tag": "button",
       "selector": "#btn-msk-ai-box",
       "id": "btn-msk-ai-box",
@@ -11887,10 +11887,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22960:button",
+      "key": "chromasmith-22.html:23016:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22960,
+      "line": 23016,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11902,10 +11902,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22961:button",
+      "key": "chromasmith-22.html:23017:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22961,
+      "line": 23017,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11917,20 +11917,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22961:icon:scissors",
+      "key": "chromasmith-22.html:23017:icon:scissors",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 22961,
+      "line": 23017,
       "selector": null,
       "icon": "scissors",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22962:button",
+      "key": "chromasmith-22.html:23018:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22962,
+      "line": 23018,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11942,20 +11942,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22962:icon:wand",
+      "key": "chromasmith-22.html:23018:icon:wand",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 22962,
+      "line": 23018,
       "selector": null,
       "icon": "wand",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22967:button",
+      "key": "chromasmith-22.html:23023:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22967,
+      "line": 23023,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -11967,10 +11967,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22984:button",
+      "key": "chromasmith-22.html:23040:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22984,
+      "line": 23040,
       "tag": "button",
       "selector": "#btn-msk-paint",
       "id": "btn-msk-paint",
@@ -11982,20 +11982,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22984:icon:brush",
+      "key": "chromasmith-22.html:23040:icon:brush",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 22984,
+      "line": 23040,
       "selector": null,
       "icon": "brush",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22985:button",
+      "key": "chromasmith-22.html:23041:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 22985,
+      "line": 23041,
       "tag": "button",
       "selector": "#btn-msk-erase",
       "id": "btn-msk-erase",
@@ -12007,20 +12007,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22985:icon:eraser",
+      "key": "chromasmith-22.html:23041:icon:eraser",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 22985,
+      "line": 23041,
       "selector": null,
       "icon": "eraser",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22986:control-row",
+      "key": "chromasmith-22.html:23042:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 22986,
+      "line": 23042,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -12031,10 +12031,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22986:slider",
+      "key": "chromasmith-22.html:23042:slider",
       "family": "slider",
       "source": "chromasmith-22.html",
-      "line": 22986,
+      "line": 23042,
       "tag": "input",
       "selector": ".fx-slider",
       "id": null,
@@ -12045,10 +12045,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22987:control-row",
+      "key": "chromasmith-22.html:23043:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 22987,
+      "line": 23043,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -12059,231 +12059,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:22987:slider",
+      "key": "chromasmith-22.html:23043:slider",
       "family": "slider",
       "source": "chromasmith-22.html",
-      "line": 22987,
-      "tag": "input",
-      "selector": ".fx-slider",
-      "id": null,
-      "classes": [
-        "fx-slider"
-      ],
-      "label": null,
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:22988:control-row",
-      "family": "control-row",
-      "source": "chromasmith-22.html",
-      "line": 22988,
-      "tag": "div",
-      "selector": ".fx-row",
-      "id": null,
-      "classes": [
-        "fx-row"
-      ],
-      "label": null,
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:22988:slider",
-      "family": "slider",
-      "source": "chromasmith-22.html",
-      "line": 22988,
-      "tag": "input",
-      "selector": ".fx-slider",
-      "id": null,
-      "classes": [
-        "fx-slider"
-      ],
-      "label": null,
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:22989:control-row",
-      "family": "control-row",
-      "source": "chromasmith-22.html",
-      "line": 22989,
-      "tag": "div",
-      "selector": ".fx-row",
-      "id": null,
-      "classes": [
-        "fx-row"
-      ],
-      "label": "Paint only pixels similar in colour to where the stroke starts, so the brush stops at edges",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:22990:control-row",
-      "family": "control-row",
-      "source": "chromasmith-22.html",
-      "line": 22990,
-      "tag": "div",
-      "selector": ".fx-row",
-      "id": null,
-      "classes": [
-        "fx-row"
-      ],
-      "label": "Caps how strongly a stroke paints; while erasing it is the floor the stroke erases down to (100 erases fully)",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:22990:slider",
-      "family": "slider",
-      "source": "chromasmith-22.html",
-      "line": 22990,
-      "tag": "input",
-      "selector": ".fx-slider",
-      "id": null,
-      "classes": [
-        "fx-slider"
-      ],
-      "label": null,
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:22995:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 22995,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "btn",
-        "bgh"
-      ],
-      "label": "Re-detect sky",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:22996:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 22996,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "btn",
-        "bgh"
-      ],
-      "label": "{if(ok)fxUpdate();})\" title=\"Snap this mask\\'s soft/rough edges to real edges in the photo (a guided",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:22996:icon:refine",
-      "family": "icon",
-      "source": "chromasmith-22.html",
-      "line": 22996,
-      "selector": null,
-      "icon": "refine",
-      "size": "14",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:22997:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 22997,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "btn",
-        "bgh"
-      ],
-      "label": "Clear paint",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23007:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 23007,
-      "tag": "button",
-      "selector": ".msk-swatch",
-      "id": null,
-      "classes": [
-        "pc-chip",
-        "msk-swatch"
-      ],
-      "label": "Sample '+(i+1)+' — click to remove",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23015:slider",
-      "family": "slider",
-      "source": "chromasmith-22.html",
-      "line": 23015,
-      "tag": "input",
-      "selector": ".fx-slider",
-      "id": null,
-      "classes": [
-        "fx-slider"
-      ],
-      "label": null,
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23015:slider",
-      "family": "slider",
-      "source": "chromasmith-22.html",
-      "line": 23015,
-      "tag": "input",
-      "selector": ".fx-slider",
-      "id": null,
-      "classes": [
-        "fx-slider"
-      ],
-      "label": "Restricts this mask to pixels near the picked tones, so a rough shape can still land on one subject only. Combine with the shape to exclude same-coloured objects (pets, wood, sand).",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23032:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 23032,
-      "tag": "button",
-      "selector": "#btn-msk-cr-eye",
-      "id": "btn-msk-cr-eye",
-      "classes": [
-        "btn",
-        "bgh"
-      ],
-      "label": "'+icon('eyedropper',14)+' Pick",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23032:icon:eyedropper",
-      "family": "icon",
-      "source": "chromasmith-22.html",
-      "line": 23032,
-      "selector": null,
-      "icon": "eyedropper",
-      "size": "14",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23034:control-row",
-      "family": "control-row",
-      "source": "chromasmith-22.html",
-      "line": 23034,
-      "tag": "div",
-      "selector": ".fx-row",
-      "id": null,
-      "classes": [
-        "fx-row"
-      ],
-      "label": "One control to widen or narrow the match around the picked samples.",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23034:slider",
-      "family": "slider",
-      "source": "chromasmith-22.html",
-      "line": 23034,
+      "line": 23043,
       "tag": "input",
       "selector": ".fx-slider",
       "id": null,
@@ -12304,39 +12083,125 @@
       "classes": [
         "fx-row"
       ],
-      "label": "Click or drag on the photo to pick the tones to select; Shift-click adds more (up to 5).",
+      "label": null,
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23045:button",
-      "family": "button",
+      "key": "chromasmith-22.html:23044:slider",
+      "family": "slider",
+      "source": "chromasmith-22.html",
+      "line": 23044,
+      "tag": "input",
+      "selector": ".fx-slider",
+      "id": null,
+      "classes": [
+        "fx-slider"
+      ],
+      "label": null,
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23045:control-row",
+      "family": "control-row",
       "source": "chromasmith-22.html",
       "line": 23045,
+      "tag": "div",
+      "selector": ".fx-row",
+      "id": null,
+      "classes": [
+        "fx-row"
+      ],
+      "label": "Paint only pixels similar in colour to where the stroke starts, so the brush stops at edges",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23046:control-row",
+      "family": "control-row",
+      "source": "chromasmith-22.html",
+      "line": 23046,
+      "tag": "div",
+      "selector": ".fx-row",
+      "id": null,
+      "classes": [
+        "fx-row"
+      ],
+      "label": "Caps how strongly a stroke paints; while erasing it is the floor the stroke erases down to (100 erases fully)",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23046:slider",
+      "family": "slider",
+      "source": "chromasmith-22.html",
+      "line": 23046,
+      "tag": "input",
+      "selector": ".fx-slider",
+      "id": null,
+      "classes": [
+        "fx-slider"
+      ],
+      "label": null,
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23051:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 23051,
       "tag": "button",
-      "selector": "#btn-msk-lum-eye",
-      "id": "btn-msk-lum-eye",
+      "selector": null,
+      "id": null,
       "classes": [
         "btn",
         "bgh"
       ],
-      "label": "'+icon('eyedropper',14)+' Pick",
+      "label": "Re-detect sky",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23045:icon:eyedropper",
+      "key": "chromasmith-22.html:23052:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 23052,
+      "tag": "button",
+      "selector": null,
+      "id": null,
+      "classes": [
+        "btn",
+        "bgh"
+      ],
+      "label": "{if(ok)fxUpdate();})\" title=\"Snap this mask\\'s soft/rough edges to real edges in the photo (a guided",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23052:icon:refine",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 23045,
+      "line": 23052,
       "selector": null,
-      "icon": "eyedropper",
+      "icon": "refine",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23046:button",
+      "key": "chromasmith-22.html:23053:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 23046,
+      "line": 23053,
+      "tag": "button",
+      "selector": null,
+      "id": null,
+      "classes": [
+        "btn",
+        "bgh"
+      ],
+      "label": "Clear paint",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23063:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 23063,
       "tag": "button",
       "selector": ".msk-swatch",
       "id": null,
@@ -12348,24 +12213,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23048:control-row",
-      "family": "control-row",
-      "source": "chromasmith-22.html",
-      "line": 23048,
-      "tag": "div",
-      "selector": ".fx-row",
-      "id": null,
-      "classes": [
-        "fx-row"
-      ],
-      "label": null,
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23048:slider",
+      "key": "chromasmith-22.html:23071:slider",
       "family": "slider",
       "source": "chromasmith-22.html",
-      "line": 23048,
+      "line": 23071,
       "tag": "input",
       "selector": ".fx-slider",
       "id": null,
@@ -12376,17 +12227,124 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23063:control-row",
+      "key": "chromasmith-22.html:23071:slider",
+      "family": "slider",
+      "source": "chromasmith-22.html",
+      "line": 23071,
+      "tag": "input",
+      "selector": ".fx-slider",
+      "id": null,
+      "classes": [
+        "fx-slider"
+      ],
+      "label": "Restricts this mask to pixels near the picked tones, so a rough shape can still land on one subject only. Combine with the shape to exclude same-coloured objects (pets, wood, sand).",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23088:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 23088,
+      "tag": "button",
+      "selector": "#btn-msk-cr-eye",
+      "id": "btn-msk-cr-eye",
+      "classes": [
+        "btn",
+        "bgh"
+      ],
+      "label": "'+icon('eyedropper',14)+' Pick",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23088:icon:eyedropper",
+      "family": "icon",
+      "source": "chromasmith-22.html",
+      "line": 23088,
+      "selector": null,
+      "icon": "eyedropper",
+      "size": "14",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23090:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 23063,
+      "line": 23090,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
       "classes": [
         "fx-row"
       ],
-      "label": "Restricts this mask to a near/far band of the photo\\'s estimated depth.",
+      "label": "One control to widen or narrow the match around the picked samples.",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23090:slider",
+      "family": "slider",
+      "source": "chromasmith-22.html",
+      "line": 23090,
+      "tag": "input",
+      "selector": ".fx-slider",
+      "id": null,
+      "classes": [
+        "fx-slider"
+      ],
+      "label": null,
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23100:control-row",
+      "family": "control-row",
+      "source": "chromasmith-22.html",
+      "line": 23100,
+      "tag": "div",
+      "selector": ".fx-row",
+      "id": null,
+      "classes": [
+        "fx-row"
+      ],
+      "label": "Click or drag on the photo to pick the tones to select; Shift-click adds more (up to 5).",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23101:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 23101,
+      "tag": "button",
+      "selector": "#btn-msk-lum-eye",
+      "id": "btn-msk-lum-eye",
+      "classes": [
+        "btn",
+        "bgh"
+      ],
+      "label": "'+icon('eyedropper',14)+' Pick",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23101:icon:eyedropper",
+      "family": "icon",
+      "source": "chromasmith-22.html",
+      "line": 23101,
+      "selector": null,
+      "icon": "eyedropper",
+      "size": "14",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23102:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 23102,
+      "tag": "button",
+      "selector": ".msk-swatch",
+      "id": null,
+      "classes": [
+        "pc-chip",
+        "msk-swatch"
+      ],
+      "label": "Sample '+(i+1)+' — click to remove",
       "dynamic": false
     },
     {
@@ -12400,14 +12358,14 @@
       "classes": [
         "fx-row"
       ],
-      "label": "Darkens and saturates the selected coat — the classic \\'deep, rich colour\\' move (lower exposure, higher saturation), scaled by one strength.",
+      "label": null,
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23105:slider",
+      "key": "chromasmith-22.html:23104:slider",
       "family": "slider",
       "source": "chromasmith-22.html",
-      "line": 23105,
+      "line": 23104,
       "tag": "input",
       "selector": ".fx-slider",
       "id": null,
@@ -12418,10 +12376,52 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23112:control-row",
+      "key": "chromasmith-22.html:23119:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 23112,
+      "line": 23119,
+      "tag": "div",
+      "selector": ".fx-row",
+      "id": null,
+      "classes": [
+        "fx-row"
+      ],
+      "label": "Restricts this mask to a near/far band of the photo\\'s estimated depth.",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23160:control-row",
+      "family": "control-row",
+      "source": "chromasmith-22.html",
+      "line": 23160,
+      "tag": "div",
+      "selector": ".fx-row",
+      "id": null,
+      "classes": [
+        "fx-row"
+      ],
+      "label": "Darkens and saturates the selected coat — the classic \\'deep, rich colour\\' move (lower exposure, higher saturation), scaled by one strength.",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23161:slider",
+      "family": "slider",
+      "source": "chromasmith-22.html",
+      "line": 23161,
+      "tag": "input",
+      "selector": ".fx-slider",
+      "id": null,
+      "classes": [
+        "fx-slider"
+      ],
+      "label": null,
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23168:control-row",
+      "family": "control-row",
+      "source": "chromasmith-22.html",
+      "line": 23168,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -12432,10 +12432,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23113:slider",
+      "key": "chromasmith-22.html:23169:slider",
       "family": "slider",
       "source": "chromasmith-22.html",
-      "line": 23113,
+      "line": 23169,
       "tag": "input",
       "selector": ".fx-slider",
       "id": null,
@@ -12446,10 +12446,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23136:control-row",
+      "key": "chromasmith-22.html:23192:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 23136,
+      "line": 23192,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -12460,10 +12460,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23137:slider",
+      "key": "chromasmith-22.html:23193:slider",
       "family": "slider",
       "source": "chromasmith-22.html",
-      "line": 23137,
+      "line": 23193,
       "tag": "input",
       "selector": ".fx-slider",
       "id": null,
@@ -12474,10 +12474,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23139:segmented-control",
+      "key": "chromasmith-22.html:23195:segmented-control",
       "family": "segmented-control",
       "source": "chromasmith-22.html",
-      "line": 23139,
+      "line": 23195,
       "tag": "div",
       "selector": ".msk-seg",
       "id": null,
@@ -12489,10 +12489,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23140:button",
+      "key": "chromasmith-22.html:23196:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 23140,
+      "line": 23196,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -12503,10 +12503,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23142:button",
+      "key": "chromasmith-22.html:23198:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 23142,
+      "line": 23198,
       "tag": "button",
       "selector": ".msk-swatch'+(th.toLowerCase()===hx?'",
       "id": null,
@@ -12520,129 +12520,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23145:control-row",
+      "key": "chromasmith-22.html:23201:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 23145,
-      "tag": "div",
-      "selector": ".fx-row",
-      "id": null,
-      "classes": [
-        "fx-row"
-      ],
-      "label": null,
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23147:control-row",
-      "family": "control-row",
-      "source": "chromasmith-22.html",
-      "line": 23147,
-      "tag": "div",
-      "selector": ".fx-row",
-      "id": null,
-      "classes": [
-        "fx-row"
-      ],
-      "label": "Measured mean of the selection, and what it converges toward.",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23166:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 23166,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "btn",
-        "bsec"
-      ],
-      "label": "Read the '+subjWord+' tones straight out of the selected area — covers shaded and lit areas without hunting for spots to click.",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23167:icon:wand",
-      "family": "icon",
-      "source": "chromasmith-22.html",
-      "line": 23167,
-      "selector": null,
-      "icon": "wand",
-      "size": "14",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23168:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 23168,
-      "tag": "button",
-      "selector": "#btn-msk-cr-eye",
-      "id": "btn-msk-cr-eye",
-      "classes": [
-        "btn",
-        "'+(_mskCrEyeActive?'bsec':'bgh')+'"
-      ],
-      "label": "' +icon('eyedropper',14)+(_mskCrEyeActive?' Picking — shift-click to add':' Pick manually')+'",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23169:icon:eyedropper",
-      "family": "icon",
-      "source": "chromasmith-22.html",
-      "line": 23169,
-      "selector": null,
-      "icon": "eyedropper",
-      "size": "14",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23189:segmented-control",
-      "family": "segmented-control",
-      "source": "chromasmith-22.html",
-      "line": 23189,
-      "tag": "div",
-      "selector": ".msk-seg",
-      "id": null,
-      "classes": [
-        "seg",
-        "msk-seg"
-      ],
-      "label": null,
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23190:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 23190,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "'+(tgtMode===v?'on':'')+'"
-      ],
-      "label": "'+lb+'",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23194:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 23194,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [],
-      "label": "=3&&i =3&&i '+(i+1)+'",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23198:control-row",
-      "family": "control-row",
-      "source": "chromasmith-22.html",
-      "line": 23198,
+      "line": 23201,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
@@ -12663,144 +12544,98 @@
       "classes": [
         "fx-row"
       ],
-      "label": null,
+      "label": "Measured mean of the selection, and what it converges toward.",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23204:button",
+      "key": "chromasmith-22.html:23222:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 23204,
+      "line": 23222,
       "tag": "button",
       "selector": null,
       "id": null,
       "classes": [
         "btn",
-        "bgh"
+        "bsec"
       ],
-      "label": "Measure this photo\\'s skin and use it as the reference for the whole shoot",
+      "label": "Read the '+subjWord+' tones straight out of the selected area — covers shaded and lit areas without hunting for spots to click.",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23204:icon:eyedropper",
+      "key": "chromasmith-22.html:23223:icon:wand",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 23204,
+      "line": 23223,
+      "selector": null,
+      "icon": "wand",
+      "size": "14",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23224:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 23224,
+      "tag": "button",
+      "selector": "#btn-msk-cr-eye",
+      "id": "btn-msk-cr-eye",
+      "classes": [
+        "btn",
+        "'+(_mskCrEyeActive?'bsec':'bgh')+'"
+      ],
+      "label": "' +icon('eyedropper',14)+(_mskCrEyeActive?' Picking — shift-click to add':' Pick manually')+'",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23225:icon:eyedropper",
+      "family": "icon",
+      "source": "chromasmith-22.html",
+      "line": 23225,
       "selector": null,
       "icon": "eyedropper",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23205:button",
-      "family": "button",
+      "key": "chromasmith-22.html:23245:segmented-control",
+      "family": "segmented-control",
       "source": "chromasmith-22.html",
-      "line": 23205,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "btn",
-        "bgh"
-      ],
-      "label": "Use saved",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23221:control-row",
-      "family": "control-row",
-      "source": "chromasmith-22.html",
-      "line": 23221,
+      "line": 23245,
       "tag": "div",
-      "selector": ".fx-row",
+      "selector": ".msk-seg",
       "id": null,
       "classes": [
-        "fx-row"
-      ],
-      "label": "Measured mean of the '+subjWord+' actually selected (not just your picks), and the target Depth/Warmth resolve to. A guide, not a guarantee — per-pixel results also depend on Preserve and Strength.",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23227:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 23227,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "btn",
-        "bgh"
-      ],
-      "label": "Reset Strength/Depth/Warmth/Preserve/Only darken back to '+(isCoat?'Coat':'Skin')+'\\'s defaults. Does not touch your selection (samples/range) or the target.",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23230:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 23230,
-      "tag": "button",
-      "selector": ".msk-preset",
-      "id": null,
-      "classes": [
-        "btn",
-        "bgh",
-        "msk-preset"
-      ],
-      "label": "'+p.label+'",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23232:control-row",
-      "family": "control-row",
-      "source": "chromasmith-22.html",
-      "line": 23232,
-      "tag": "div",
-      "selector": ".fx-row",
-      "id": null,
-      "classes": [
-        "fx-row"
-      ],
-      "label": "How far the selected tones move toward the target. This is a CONVERGENCE, not a shift: uneven areas even out instead of the darkest simply getting darker.",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:23233:slider",
-      "family": "slider",
-      "source": "chromasmith-22.html",
-      "line": 23233,
-      "tag": "input",
-      "selector": ".fx-slider",
-      "id": null,
-      "classes": [
-        "fx-slider"
+        "seg",
+        "msk-seg"
       ],
       "label": null,
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23248:button",
+      "key": "chromasmith-22.html:23246:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 23248,
+      "line": 23246,
       "tag": "button",
-      "selector": ".msk-adv-hd",
+      "selector": null,
       "id": null,
       "classes": [
-        "msk-adv-hd"
+        "'+(tgtMode===v?'on':'')+'"
       ],
-      "label": "'+icon('chevron',12)+' Advanced",
+      "label": "'+lb+'",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23248:icon:chevron",
-      "family": "icon",
+      "key": "chromasmith-22.html:23250:button",
+      "family": "button",
       "source": "chromasmith-22.html",
-      "line": 23248,
+      "line": 23250,
+      "tag": "button",
       "selector": null,
-      "icon": "chevron",
-      "size": "12",
+      "id": null,
+      "classes": [],
+      "label": "=3&&i =3&&i '+(i+1)+'",
       "dynamic": false
     },
     {
@@ -12814,28 +12649,28 @@
       "classes": [
         "fx-row"
       ],
-      "label": "0 collapses lightness onto the target — it evens out a tan LINE but flattens the shading that gives a body its form. 100 shifts the overall level with shading fully intact.",
+      "label": null,
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23255:slider",
-      "family": "slider",
+      "key": "chromasmith-22.html:23259:control-row",
+      "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 23255,
-      "tag": "input",
-      "selector": ".fx-slider",
+      "line": 23259,
+      "tag": "div",
+      "selector": ".fx-row",
       "id": null,
       "classes": [
-        "fx-slider"
+        "fx-row"
       ],
       "label": null,
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23275:button",
+      "key": "chromasmith-22.html:23260:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 23275,
+      "line": 23260,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -12843,50 +12678,77 @@
         "btn",
         "bgh"
       ],
-      "label": "Reset",
+      "label": "Measure this photo\\'s skin and use it as the reference for the whole shoot",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23282:control-row",
+      "key": "chromasmith-22.html:23260:icon:eyedropper",
+      "family": "icon",
+      "source": "chromasmith-22.html",
+      "line": 23260,
+      "selector": null,
+      "icon": "eyedropper",
+      "size": "14",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23261:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 23261,
+      "tag": "button",
+      "selector": null,
+      "id": null,
+      "classes": [
+        "btn",
+        "bgh"
+      ],
+      "label": "Use saved",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23277:control-row",
       "family": "control-row",
       "source": "chromasmith-22.html",
-      "line": 23282,
+      "line": 23277,
       "tag": "div",
       "selector": ".fx-row",
       "id": null,
       "classes": [
         "fx-row"
       ],
-      "label": "Pick any color to tint the masked area toward — the hue slider below fine-tunes it.",
+      "label": "Measured mean of the '+subjWord+' actually selected (not just your picks), and the target Depth/Warmth resolve to. A guide, not a guarantee — per-pixel results also depend on Preserve and Strength.",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23284:control-row",
-      "family": "control-row",
+      "key": "chromasmith-22.html:23283:button",
+      "family": "button",
       "source": "chromasmith-22.html",
-      "line": 23284,
-      "tag": "div",
-      "selector": ".fx-row",
+      "line": 23283,
+      "tag": "button",
+      "selector": null,
       "id": null,
       "classes": [
-        "fx-row"
+        "btn",
+        "bgh"
       ],
-      "label": null,
+      "label": "Reset Strength/Depth/Warmth/Preserve/Only darken back to '+(isCoat?'Coat':'Skin')+'\\'s defaults. Does not touch your selection (samples/range) or the target.",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23285:slider",
-      "family": "slider",
+      "key": "chromasmith-22.html:23286:button",
+      "family": "button",
       "source": "chromasmith-22.html",
-      "line": 23285,
-      "tag": "input",
-      "selector": "#msk-col-hue",
-      "id": "msk-col-hue",
+      "line": 23286,
+      "tag": "button",
+      "selector": ".msk-preset",
+      "id": null,
       "classes": [
-        "fx-slider",
-        "fx-slider-grad"
+        "btn",
+        "bgh",
+        "msk-preset"
       ],
-      "label": null,
+      "label": "'+p.label+'",
       "dynamic": false
     },
     {
@@ -12900,7 +12762,7 @@
       "classes": [
         "fx-row"
       ],
-      "label": "Negative softens detail inside the mask (skin), positive sharpens it. Works on fine detail only — it does not change tone or color.",
+      "label": "How far the selected tones move toward the target. This is a CONVERGENCE, not a shift: uneven areas even out instead of the darkest simply getting darker.",
       "dynamic": false
     },
     {
@@ -12918,10 +12780,148 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23500:button",
+      "key": "chromasmith-22.html:23304:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 23500,
+      "line": 23304,
+      "tag": "button",
+      "selector": ".msk-adv-hd",
+      "id": null,
+      "classes": [
+        "msk-adv-hd"
+      ],
+      "label": "'+icon('chevron',12)+' Advanced",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23304:icon:chevron",
+      "family": "icon",
+      "source": "chromasmith-22.html",
+      "line": 23304,
+      "selector": null,
+      "icon": "chevron",
+      "size": "12",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23310:control-row",
+      "family": "control-row",
+      "source": "chromasmith-22.html",
+      "line": 23310,
+      "tag": "div",
+      "selector": ".fx-row",
+      "id": null,
+      "classes": [
+        "fx-row"
+      ],
+      "label": "0 collapses lightness onto the target — it evens out a tan LINE but flattens the shading that gives a body its form. 100 shifts the overall level with shading fully intact.",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23311:slider",
+      "family": "slider",
+      "source": "chromasmith-22.html",
+      "line": 23311,
+      "tag": "input",
+      "selector": ".fx-slider",
+      "id": null,
+      "classes": [
+        "fx-slider"
+      ],
+      "label": null,
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23331:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 23331,
+      "tag": "button",
+      "selector": null,
+      "id": null,
+      "classes": [
+        "btn",
+        "bgh"
+      ],
+      "label": "Reset",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23338:control-row",
+      "family": "control-row",
+      "source": "chromasmith-22.html",
+      "line": 23338,
+      "tag": "div",
+      "selector": ".fx-row",
+      "id": null,
+      "classes": [
+        "fx-row"
+      ],
+      "label": "Pick any color to tint the masked area toward — the hue slider below fine-tunes it.",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23340:control-row",
+      "family": "control-row",
+      "source": "chromasmith-22.html",
+      "line": 23340,
+      "tag": "div",
+      "selector": ".fx-row",
+      "id": null,
+      "classes": [
+        "fx-row"
+      ],
+      "label": null,
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23341:slider",
+      "family": "slider",
+      "source": "chromasmith-22.html",
+      "line": 23341,
+      "tag": "input",
+      "selector": "#msk-col-hue",
+      "id": "msk-col-hue",
+      "classes": [
+        "fx-slider",
+        "fx-slider-grad"
+      ],
+      "label": null,
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23344:control-row",
+      "family": "control-row",
+      "source": "chromasmith-22.html",
+      "line": 23344,
+      "tag": "div",
+      "selector": ".fx-row",
+      "id": null,
+      "classes": [
+        "fx-row"
+      ],
+      "label": "Negative softens detail inside the mask (skin), positive sharpens it. Works on fine detail only — it does not change tone or color.",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23345:slider",
+      "family": "slider",
+      "source": "chromasmith-22.html",
+      "line": 23345,
+      "tag": "input",
+      "selector": ".fx-slider",
+      "id": null,
+      "classes": [
+        "fx-slider"
+      ],
+      "label": null,
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:23556:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 23556,
       "tag": "button",
       "selector": ".msk-more-it'+(on&&mskSelViewStyle===v?'",
       "id": null,
@@ -12933,10 +12933,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23501:button",
+      "key": "chromasmith-22.html:23557:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 23501,
+      "line": 23557,
       "tag": "button",
       "selector": ".msk-more-it'+(state?'",
       "id": null,
@@ -12948,30 +12948,30 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23530:icon:chevron",
+      "key": "chromasmith-22.html:23586:icon:chevron",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 23530,
+      "line": 23586,
       "selector": null,
       "icon": "chevron",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:23530:icon:more",
+      "key": "chromasmith-22.html:23586:icon:more",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 23530,
+      "line": 23586,
       "selector": null,
       "icon": "more",
       "size": "16",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:24135:button",
+      "key": "chromasmith-22.html:24191:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 24135,
+      "line": 24191,
       "tag": "button",
       "selector": ".msk-chip",
       "id": null,
@@ -12982,10 +12982,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:24139:button",
+      "key": "chromasmith-22.html:24195:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 24139,
+      "line": 24195,
       "tag": "button",
       "selector": "#'+c.id+'",
       "id": "'+c.id+'",
@@ -12996,10 +12996,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:24215:button",
+      "key": "chromasmith-22.html:24271:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 24215,
+      "line": 24271,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13011,10 +13011,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:24648:button",
+      "key": "chromasmith-22.html:24704:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 24648,
+      "line": 24704,
       "tag": "button",
       "selector": "#paste-cancel",
       "id": "paste-cancel",
@@ -13026,10 +13026,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:24648:button",
+      "key": "chromasmith-22.html:24704:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 24648,
+      "line": 24704,
       "tag": "button",
       "selector": "#paste-confirm",
       "id": "paste-confirm",
@@ -13041,10 +13041,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:25204:button",
+      "key": "chromasmith-22.html:25260:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 25204,
+      "line": 25260,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13055,10 +13055,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:25207:button",
+      "key": "chromasmith-22.html:25263:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 25207,
+      "line": 25263,
       "tag": "button",
       "selector": ".fx-ovf-item",
       "id": null,
@@ -13070,10 +13070,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:25208:button",
+      "key": "chromasmith-22.html:25264:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 25208,
+      "line": 25264,
       "tag": "button",
       "selector": ".fx-ovf-item",
       "id": null,
@@ -13084,10 +13084,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:25208:button",
+      "key": "chromasmith-22.html:25264:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 25208,
+      "line": 25264,
       "tag": "button",
       "selector": ".fx-ovf-item",
       "id": null,
@@ -13098,10 +13098,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:25209:button",
+      "key": "chromasmith-22.html:25265:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 25209,
+      "line": 25265,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13112,10 +13112,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:26903:button",
+      "key": "chromasmith-22.html:26998:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 26903,
+      "line": 26998,
       "tag": "button",
       "selector": "#style-mask-cancel",
       "id": "style-mask-cancel",
@@ -13127,10 +13127,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:26903:button",
+      "key": "chromasmith-22.html:26998:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 26903,
+      "line": 26998,
       "tag": "button",
       "selector": "#style-mask-apply",
       "id": "style-mask-apply",
@@ -13142,20 +13142,20 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27127:icon:folder",
+      "key": "chromasmith-22.html:27222:icon:folder",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 27127,
+      "line": 27222,
       "selector": null,
       "icon": "folder",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27239:button",
+      "key": "chromasmith-22.html:27334:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 27239,
+      "line": 27334,
       "tag": "button",
       "selector": "#emp-go",
       "id": "emp-go",
@@ -13167,10 +13167,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27326:button",
+      "key": "chromasmith-22.html:27421:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 27326,
+      "line": 27421,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13179,10 +13179,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:27328:button",
+      "key": "chromasmith-22.html:27423:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 27328,
+      "line": 27423,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13194,10 +13194,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:27330:segmented-control",
+      "key": "chromasmith-22.html:27425:segmented-control",
       "family": "segmented-control",
       "source": "chromasmith-22.html",
-      "line": 27330,
+      "line": 27425,
       "tag": "div",
       "selector": null,
       "id": null,
@@ -13208,10 +13208,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27339:button",
+      "key": "chromasmith-22.html:27434:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 27339,
+      "line": 27434,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13223,10 +13223,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27339:button",
+      "key": "chromasmith-22.html:27434:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 27339,
+      "line": 27434,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13238,10 +13238,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27339:button",
+      "key": "chromasmith-22.html:27434:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 27339,
+      "line": 27434,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13253,10 +13253,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27344:button",
+      "key": "chromasmith-22.html:27439:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 27344,
+      "line": 27439,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13268,10 +13268,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27344:button",
+      "key": "chromasmith-22.html:27439:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 27344,
+      "line": 27439,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13283,10 +13283,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27738:select",
+      "key": "chromasmith-22.html:27833:select",
       "family": "select",
       "source": "chromasmith-22.html",
-      "line": 27738,
+      "line": 27833,
       "tag": "input",
       "selector": "#fx-kw-add",
       "id": "fx-kw-add",
@@ -13297,10 +13297,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27781:button",
+      "key": "chromasmith-22.html:27876:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 27781,
+      "line": 27876,
       "tag": "button",
       "selector": "#fx-autotag-analyze",
       "id": "fx-autotag-analyze",
@@ -13311,10 +13311,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27786:button",
+      "key": "chromasmith-22.html:27881:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 27786,
+      "line": 27881,
       "tag": "button",
       "selector": "#fx-autotag-all",
       "id": "fx-autotag-all",
@@ -13325,10 +13325,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27988:button",
+      "key": "chromasmith-22.html:28083:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 27988,
+      "line": 28083,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13341,10 +13341,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27988:button",
+      "key": "chromasmith-22.html:28083:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 27988,
+      "line": 28083,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13355,10 +13355,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27988:button",
+      "key": "chromasmith-22.html:28083:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 27988,
+      "line": 28083,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13369,30 +13369,30 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27988:icon:folder",
+      "key": "chromasmith-22.html:28083:icon:folder",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 27988,
+      "line": 28083,
       "selector": null,
       "icon": "folder",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27988:icon:close",
+      "key": "chromasmith-22.html:28083:icon:close",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 27988,
+      "line": 28083,
       "selector": null,
       "icon": "close",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27988:icon-button",
+      "key": "chromasmith-22.html:28083:icon-button",
       "family": "icon-button",
       "source": "chromasmith-22.html",
-      "line": 27988,
+      "line": 28083,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13403,10 +13403,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:27988:icon-button",
+      "key": "chromasmith-22.html:28083:icon-button",
       "family": "icon-button",
       "source": "chromasmith-22.html",
-      "line": 27988,
+      "line": 28083,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13417,10 +13417,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:28664:select",
+      "key": "chromasmith-22.html:28759:select",
       "family": "select",
       "source": "chromasmith-22.html",
-      "line": 28664,
+      "line": 28759,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -13429,10 +13429,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:29839:select",
+      "key": "chromasmith-22.html:29934:select",
       "family": "select",
       "source": "chromasmith-22.html",
-      "line": 29839,
+      "line": 29934,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -13441,10 +13441,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:33361:button",
+      "key": "chromasmith-22.html:33456:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 33361,
+      "line": 33456,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13453,10 +13453,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:33361:button",
+      "key": "chromasmith-22.html:33456:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 33361,
+      "line": 33456,
       "tag": "button",
       "selector": "[aria-label=\"Dismiss\"]",
       "id": null,
@@ -13467,10 +13467,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:33388:button",
+      "key": "chromasmith-22.html:33483:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 33388,
+      "line": 33483,
       "tag": "button",
       "selector": "#allfx-reset",
       "id": "allfx-reset",
@@ -13482,10 +13482,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:33389:button",
+      "key": "chromasmith-22.html:33484:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 33389,
+      "line": 33484,
       "tag": "button",
       "selector": "#allfx-cancel",
       "id": "allfx-cancel",
@@ -13497,10 +13497,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:33390:button",
+      "key": "chromasmith-22.html:33485:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 33390,
+      "line": 33485,
       "tag": "button",
       "selector": "#allfx-save",
       "id": "allfx-save",
@@ -13512,10 +13512,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:33606:button",
+      "key": "chromasmith-22.html:33701:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 33606,
+      "line": 33701,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13527,10 +13527,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:33606:button",
+      "key": "chromasmith-22.html:33701:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 33606,
+      "line": 33701,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13542,20 +13542,20 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:33621:icon:image",
+      "key": "chromasmith-22.html:33716:icon:image",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 33621,
+      "line": 33716,
       "selector": null,
       "icon": "image",
       "size": "16",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:33624:button",
+      "key": "chromasmith-22.html:33719:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 33624,
+      "line": 33719,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -13567,10 +13567,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:34102:button",
+      "key": "chromasmith-22.html:34197:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 34102,
+      "line": 34197,
       "tag": "button",
       "selector": "#fx-ask-cancel",
       "id": "fx-ask-cancel",
@@ -13582,10 +13582,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:34103:button",
+      "key": "chromasmith-22.html:34198:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 34103,
+      "line": 34198,
       "tag": "button",
       "selector": "#fx-ask-ok",
       "id": "fx-ask-ok",
@@ -13597,10 +13597,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:34141:button",
+      "key": "chromasmith-22.html:34236:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 34141,
+      "line": 34236,
       "tag": "button",
       "selector": "#fx-confirm-cancel",
       "id": "fx-confirm-cancel",
@@ -13612,10 +13612,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:34142:button",
+      "key": "chromasmith-22.html:34237:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 34142,
+      "line": 34237,
       "tag": "button",
       "selector": "#fx-confirm-ok",
       "id": "fx-confirm-ok",
@@ -13627,10 +13627,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:34976:button",
+      "key": "chromasmith-22.html:35071:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 34976,
+      "line": 35071,
       "tag": "button",
       "selector": ".fx-page-back",
       "id": null,
@@ -13638,492 +13638,6 @@
         "fx-page-back"
       ],
       "label": "Back to the Studio",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:34993:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 34993,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": null,
-      "dynamic": true
-    },
-    {
-      "key": "chromasmith-22.html:34995:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 34995,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Gallery (L)",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:34996:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 34996,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Open mobile project…",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:34997:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 34997,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Mobile project versions…",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35007:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35007,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Search commands…'+kb('editor.search')+'",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35008:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35008,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Keyboard shortcuts…'+kb('editor.shortcuts')+'",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35010:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35010,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Reset all edits",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35015:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35015,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "About CHRO-MA-SMITH",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35032:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35032,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Rotate 90° CW",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35032:icon:rotateRight",
-      "family": "icon",
-      "source": "chromasmith-22.html",
-      "line": 35032,
-      "selector": null,
-      "icon": "rotateRight",
-      "size": "16",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35033:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35033,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Rotate 90° CCW",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35033:icon:rotateLeft",
-      "family": "icon",
-      "source": "chromasmith-22.html",
-      "line": 35033,
-      "selector": null,
-      "icon": "rotateLeft",
-      "size": "16",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35034:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35034,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Flip horizontal",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35034:icon:flipH",
-      "family": "icon",
-      "source": "chromasmith-22.html",
-      "line": 35034,
-      "selector": null,
-      "icon": "flipH",
-      "size": "16",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35035:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35035,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Flip vertical",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35035:icon:flipV",
-      "family": "icon",
-      "source": "chromasmith-22.html",
-      "line": 35035,
-      "selector": null,
-      "icon": "flipV",
-      "size": "16",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35037:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35037,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Copy edit settings",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35037:icon:copy",
-      "family": "icon",
-      "source": "chromasmith-22.html",
-      "line": 35037,
-      "selector": null,
-      "icon": "copy",
-      "size": "16",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35038:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35038,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Paste edit settings",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35038:icon:paste",
-      "family": "icon",
-      "source": "chromasmith-22.html",
-      "line": 35038,
-      "selector": null,
-      "icon": "paste",
-      "size": "16",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35039:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35039,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Reset photo",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35039:icon:reset",
-      "family": "icon",
-      "source": "chromasmith-22.html",
-      "line": 35039,
-      "selector": null,
-      "icon": "reset",
-      "size": "16",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35041:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35041,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "All FX settings…",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35041:icon:looks",
-      "family": "icon",
-      "source": "chromasmith-22.html",
-      "line": 35041,
-      "selector": null,
-      "icon": "looks",
-      "size": "16",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35062:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35062,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "on':''}"
-      ],
-      "label": "True 1:1 view",
-      "dynamic": true
-    },
-    {
-      "key": "chromasmith-22.html:35063:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35063,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Studio background…",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35064:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35064,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "on':''}"
-      ],
-      "label": "Scope overlay",
-      "dynamic": true
-    },
-    {
-      "key": "chromasmith-22.html:35065:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35065,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "on':''}"
-      ],
-      "label": "Photo transitions",
-      "dynamic": true
-    },
-    {
-      "key": "chromasmith-22.html:35066:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35066,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "on':''}"
-      ],
-      "label": "Develops screen-size previews of your RAWs in the background while you are idle, so photos open faster. Turn off to save CPU.",
-      "dynamic": true
-    },
-    {
-      "key": "chromasmith-22.html:35067:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35067,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "on':''}"
-      ],
-      "label": "Pin histogram",
-      "dynamic": true
-    },
-    {
-      "key": "chromasmith-22.html:35069:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35069,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Reveal lab…",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35071:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35071,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "on':''}"
-      ],
-      "label": "Show gamut warning",
-      "dynamic": true
-    },
-    {
-      "key": "chromasmith-22.html:35074:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35074,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "on':''}"
-      ],
-      "label": "${v[1]}",
-      "dynamic": true
-    },
-    {
-      "key": "chromasmith-22.html:35077:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35077,
-      "tag": "button",
-      "selector": null,
-      "id": null,
-      "classes": [
-        "on':''}"
-      ],
-      "label": "Every tool in the bar",
-      "dynamic": true
-    },
-    {
-      "key": "chromasmith-22.html:35085:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35085,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Cull — full gallery",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35086:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35086,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Edit — studio",
-      "dynamic": false
-    },
-    {
-      "key": "chromasmith-22.html:35087:button",
-      "family": "button",
-      "source": "chromasmith-22.html",
-      "line": 35087,
-      "tag": "button",
-      "selector": ".fx-ovf-item",
-      "id": null,
-      "classes": [
-        "fx-ovf-item"
-      ],
-      "label": "Compare — two-up",
       "dynamic": false
     },
     {
@@ -14137,8 +13651,8 @@
       "classes": [
         "fx-ovf-item"
       ],
-      "label": "Neutral grey surround",
-      "dynamic": false
+      "label": null,
+      "dynamic": true
     },
     {
       "key": "chromasmith-22.html:35090:button",
@@ -14151,7 +13665,7 @@
       "classes": [
         "fx-ovf-item"
       ],
-      "label": "Film look",
+      "label": "Gallery (L)",
       "dynamic": false
     },
     {
@@ -14165,7 +13679,7 @@
       "classes": [
         "fx-ovf-item"
       ],
-      "label": "Colour grade",
+      "label": "Open mobile project…",
       "dynamic": false
     },
     {
@@ -14179,14 +13693,500 @@
       "classes": [
         "fx-ovf-item"
       ],
+      "label": "Mobile project versions…",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35102:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35102,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Search commands…'+kb('editor.search')+'",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35103:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35103,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Keyboard shortcuts…'+kb('editor.shortcuts')+'",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35105:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35105,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Reset all edits",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35110:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35110,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "About CHRO-MA-SMITH",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35127:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35127,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Rotate 90° CW",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35127:icon:rotateRight",
+      "family": "icon",
+      "source": "chromasmith-22.html",
+      "line": 35127,
+      "selector": null,
+      "icon": "rotateRight",
+      "size": "16",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35128:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35128,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Rotate 90° CCW",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35128:icon:rotateLeft",
+      "family": "icon",
+      "source": "chromasmith-22.html",
+      "line": 35128,
+      "selector": null,
+      "icon": "rotateLeft",
+      "size": "16",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35129:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35129,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Flip horizontal",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35129:icon:flipH",
+      "family": "icon",
+      "source": "chromasmith-22.html",
+      "line": 35129,
+      "selector": null,
+      "icon": "flipH",
+      "size": "16",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35130:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35130,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Flip vertical",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35130:icon:flipV",
+      "family": "icon",
+      "source": "chromasmith-22.html",
+      "line": 35130,
+      "selector": null,
+      "icon": "flipV",
+      "size": "16",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35132:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35132,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Copy edit settings",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35132:icon:copy",
+      "family": "icon",
+      "source": "chromasmith-22.html",
+      "line": 35132,
+      "selector": null,
+      "icon": "copy",
+      "size": "16",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35133:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35133,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Paste edit settings",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35133:icon:paste",
+      "family": "icon",
+      "source": "chromasmith-22.html",
+      "line": 35133,
+      "selector": null,
+      "icon": "paste",
+      "size": "16",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35134:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35134,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Reset photo",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35134:icon:reset",
+      "family": "icon",
+      "source": "chromasmith-22.html",
+      "line": 35134,
+      "selector": null,
+      "icon": "reset",
+      "size": "16",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35136:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35136,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "All FX settings…",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35136:icon:looks",
+      "family": "icon",
+      "source": "chromasmith-22.html",
+      "line": 35136,
+      "selector": null,
+      "icon": "looks",
+      "size": "16",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35157:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35157,
+      "tag": "button",
+      "selector": null,
+      "id": null,
+      "classes": [
+        "on':''}"
+      ],
+      "label": "True 1:1 view",
+      "dynamic": true
+    },
+    {
+      "key": "chromasmith-22.html:35158:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35158,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Studio background…",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35159:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35159,
+      "tag": "button",
+      "selector": null,
+      "id": null,
+      "classes": [
+        "on':''}"
+      ],
+      "label": "Scope overlay",
+      "dynamic": true
+    },
+    {
+      "key": "chromasmith-22.html:35160:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35160,
+      "tag": "button",
+      "selector": null,
+      "id": null,
+      "classes": [
+        "on':''}"
+      ],
+      "label": "Photo transitions",
+      "dynamic": true
+    },
+    {
+      "key": "chromasmith-22.html:35161:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35161,
+      "tag": "button",
+      "selector": null,
+      "id": null,
+      "classes": [
+        "on':''}"
+      ],
+      "label": "Develops screen-size previews of your RAWs in the background while you are idle, so photos open faster. Turn off to save CPU.",
+      "dynamic": true
+    },
+    {
+      "key": "chromasmith-22.html:35162:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35162,
+      "tag": "button",
+      "selector": null,
+      "id": null,
+      "classes": [
+        "on':''}"
+      ],
+      "label": "Pin histogram",
+      "dynamic": true
+    },
+    {
+      "key": "chromasmith-22.html:35164:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35164,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Reveal lab…",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35166:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35166,
+      "tag": "button",
+      "selector": null,
+      "id": null,
+      "classes": [
+        "on':''}"
+      ],
+      "label": "Show gamut warning",
+      "dynamic": true
+    },
+    {
+      "key": "chromasmith-22.html:35169:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35169,
+      "tag": "button",
+      "selector": null,
+      "id": null,
+      "classes": [
+        "on':''}"
+      ],
+      "label": "${v[1]}",
+      "dynamic": true
+    },
+    {
+      "key": "chromasmith-22.html:35172:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35172,
+      "tag": "button",
+      "selector": null,
+      "id": null,
+      "classes": [
+        "on':''}"
+      ],
+      "label": "Every tool in the bar",
+      "dynamic": true
+    },
+    {
+      "key": "chromasmith-22.html:35180:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35180,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Cull — full gallery",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35181:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35181,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Edit — studio",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35182:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35182,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Compare — two-up",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35183:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35183,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Neutral grey surround",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35185:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35185,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Film look",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35186:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35186,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
+      "label": "Colour grade",
+      "dynamic": false
+    },
+    {
+      "key": "chromasmith-22.html:35187:button",
+      "family": "button",
+      "source": "chromasmith-22.html",
+      "line": 35187,
+      "tag": "button",
+      "selector": ".fx-ovf-item",
+      "id": null,
+      "classes": [
+        "fx-ovf-item"
+      ],
       "label": "Quick edit",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:35093:button",
+      "key": "chromasmith-22.html:35188:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35093,
+      "line": 35188,
       "tag": "button",
       "selector": ".fx-ovf-item",
       "id": null,
@@ -14197,10 +14197,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:35094:button",
+      "key": "chromasmith-22.html:35189:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35094,
+      "line": 35189,
       "tag": "button",
       "selector": ".fx-ovf-item",
       "id": null,
@@ -14211,10 +14211,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:35095:button",
+      "key": "chromasmith-22.html:35190:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35095,
+      "line": 35190,
       "tag": "button",
       "selector": ".fx-ovf-item",
       "id": null,
@@ -14225,10 +14225,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:35096:button",
+      "key": "chromasmith-22.html:35191:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35096,
+      "line": 35191,
       "tag": "button",
       "selector": ".fx-ovf-item",
       "id": null,
@@ -14239,10 +14239,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:35097:button",
+      "key": "chromasmith-22.html:35192:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35097,
+      "line": 35192,
       "tag": "button",
       "selector": ".fx-ovf-item",
       "id": null,
@@ -14253,10 +14253,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:35098:button",
+      "key": "chromasmith-22.html:35193:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35098,
+      "line": 35193,
       "tag": "button",
       "selector": ".fx-ovf-item",
       "id": null,
@@ -14267,10 +14267,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:35099:button",
+      "key": "chromasmith-22.html:35194:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35099,
+      "line": 35194,
       "tag": "button",
       "selector": ".fx-ovf-item",
       "id": null,
@@ -14281,10 +14281,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:35243:button",
+      "key": "chromasmith-22.html:35338:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35243,
+      "line": 35338,
       "tag": "button",
       "selector": "#cs-workspace-reset",
       "id": "cs-workspace-reset",
@@ -14296,10 +14296,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:35243:button",
+      "key": "chromasmith-22.html:35338:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35243,
+      "line": 35338,
       "tag": "button",
       "selector": "#cs-workspace-reset-all",
       "id": "cs-workspace-reset-all",
@@ -14311,10 +14311,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:35243:button",
+      "key": "chromasmith-22.html:35338:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35243,
+      "line": 35338,
       "tag": "button",
       "selector": "#cs-workspace-close",
       "id": "cs-workspace-close",
@@ -14326,10 +14326,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:35253:button",
+      "key": "chromasmith-22.html:35348:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35253,
+      "line": 35348,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -14341,10 +14341,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:35253:button",
+      "key": "chromasmith-22.html:35348:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35253,
+      "line": 35348,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -14356,10 +14356,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:35255:button",
+      "key": "chromasmith-22.html:35350:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35255,
+      "line": 35350,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -14371,10 +14371,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:35255:button",
+      "key": "chromasmith-22.html:35350:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35255,
+      "line": 35350,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -14386,10 +14386,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:35288:button",
+      "key": "chromasmith-22.html:35383:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35288,
+      "line": 35383,
       "tag": "button",
       "selector": ".fx-ovf-item",
       "id": null,
@@ -14400,30 +14400,30 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:35288:icon:moon",
+      "key": "chromasmith-22.html:35383:icon:moon",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 35288,
+      "line": 35383,
       "selector": null,
       "icon": "moon",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:35288:icon:sun",
+      "key": "chromasmith-22.html:35383:icon:sun",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 35288,
+      "line": 35383,
       "selector": null,
       "icon": "sun",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:35291:button",
+      "key": "chromasmith-22.html:35386:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35291,
+      "line": 35386,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -14434,10 +14434,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:35292:button",
+      "key": "chromasmith-22.html:35387:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35292,
+      "line": 35387,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -14448,10 +14448,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:35298:button",
+      "key": "chromasmith-22.html:35393:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35298,
+      "line": 35393,
       "tag": "button",
       "selector": ".fx-ovf-item",
       "id": null,
@@ -14462,10 +14462,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:35355:button",
+      "key": "chromasmith-22.html:35450:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35355,
+      "line": 35450,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -14476,10 +14476,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:35356:button",
+      "key": "chromasmith-22.html:35451:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35356,
+      "line": 35451,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -14490,10 +14490,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:35357:button",
+      "key": "chromasmith-22.html:35452:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35357,
+      "line": 35452,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -14504,10 +14504,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:35411:button",
+      "key": "chromasmith-22.html:35506:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35411,
+      "line": 35506,
       "tag": "button",
       "selector": ".fx-settings-cat",
       "id": null,
@@ -14518,10 +14518,10 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:35913:button",
+      "key": "chromasmith-22.html:36008:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 35913,
+      "line": 36008,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -14534,20 +14534,20 @@
       "dynamic": true
     },
     {
-      "key": "chromasmith-22.html:36131:icon:railshow",
+      "key": "chromasmith-22.html:36226:icon:railshow",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 36131,
+      "line": 36226,
       "selector": null,
       "icon": "railshow",
       "size": "16",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:36820:select",
+      "key": "chromasmith-22.html:36915:select",
       "family": "select",
       "source": "chromasmith-22.html",
-      "line": 36820,
+      "line": 36915,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -14556,10 +14556,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:36838:select",
+      "key": "chromasmith-22.html:36933:select",
       "family": "select",
       "source": "chromasmith-22.html",
-      "line": 36838,
+      "line": 36933,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -14568,110 +14568,110 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:37003:icon:reset",
+      "key": "chromasmith-22.html:37098:icon:reset",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 37003,
+      "line": 37098,
       "selector": null,
       "icon": "reset",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:37051:icon:chevron",
+      "key": "chromasmith-22.html:37146:icon:chevron",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 37051,
+      "line": 37146,
       "selector": null,
       "icon": "chevron",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:37090:icon:chevron",
+      "key": "chromasmith-22.html:37185:icon:chevron",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 37090,
+      "line": 37185,
       "selector": null,
       "icon": "chevron",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:37128:icon:plus",
+      "key": "chromasmith-22.html:37223:icon:plus",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 37128,
+      "line": 37223,
       "selector": null,
       "icon": "plus",
       "size": "34",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:37683:icon:close",
+      "key": "chromasmith-22.html:37778:icon:close",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 37683,
+      "line": 37778,
       "selector": null,
       "icon": "close",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:37780:icon:plus",
+      "key": "chromasmith-22.html:37875:icon:plus",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 37780,
+      "line": 37875,
       "selector": null,
       "icon": "plus",
       "size": "22",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:38127:icon:chevron",
+      "key": "chromasmith-22.html:38222:icon:chevron",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 38127,
+      "line": 38222,
       "selector": null,
       "icon": "chevron",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:38128:icon:chevron",
+      "key": "chromasmith-22.html:38223:icon:chevron",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 38128,
+      "line": 38223,
       "selector": null,
       "icon": "chevron",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:38152:icon:chevron",
+      "key": "chromasmith-22.html:38247:icon:chevron",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 38152,
+      "line": 38247,
       "selector": null,
       "icon": "chevron",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:38153:icon:chevron",
+      "key": "chromasmith-22.html:38248:icon:chevron",
       "family": "icon",
       "source": "chromasmith-22.html",
-      "line": 38153,
+      "line": 38248,
       "selector": null,
       "icon": "chevron",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:38174:button",
+      "key": "chromasmith-22.html:38269:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 38174,
+      "line": 38269,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -14680,10 +14680,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:38538:select",
+      "key": "chromasmith-22.html:38633:select",
       "family": "select",
       "source": "chromasmith-22.html",
-      "line": 38538,
+      "line": 38633,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -14692,10 +14692,10 @@
       "dynamic": false
     },
     {
-      "key": "chromasmith-22.html:38541:button",
+      "key": "chromasmith-22.html:38636:button",
       "family": "button",
       "source": "chromasmith-22.html",
-      "line": 38541,
+      "line": 38636,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16868,20 +16868,20 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11329:icon:pin",
+      "key": "desktop/library-ui.js:11331:icon:pin",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 11329,
+      "line": 11331,
       "selector": null,
       "icon": "pin",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11334:button",
+      "key": "desktop/library-ui.js:11336:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11334,
+      "line": 11336,
       "tag": "button",
       "selector": "#lib-info-analyze",
       "id": "lib-info-analyze",
@@ -16892,10 +16892,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11335:button",
+      "key": "desktop/library-ui.js:11337:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11335,
+      "line": 11337,
       "tag": "button",
       "selector": "#lib-info-ai-all",
       "id": "lib-info-ai-all",
@@ -16906,10 +16906,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11374:button",
+      "key": "desktop/library-ui.js:11376:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11374,
+      "line": 11376,
       "tag": "button",
       "selector": "#lib-info-close",
       "id": "lib-info-close",
@@ -16920,10 +16920,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11483:button",
+      "key": "desktop/library-ui.js:11485:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11483,
+      "line": 11485,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -16934,10 +16934,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11487:button",
+      "key": "desktop/library-ui.js:11489:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11487,
+      "line": 11489,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -16949,10 +16949,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11492:select",
+      "key": "desktop/library-ui.js:11494:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 11492,
+      "line": 11494,
       "tag": "select",
       "selector": "[data-act=\"color-label\"]",
       "id": null,
@@ -16961,10 +16961,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11544:button",
+      "key": "desktop/library-ui.js:11546:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11544,
+      "line": 11546,
       "tag": "button",
       "selector": ".lib-status-chip",
       "id": null,
@@ -16975,10 +16975,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11579:button",
+      "key": "desktop/library-ui.js:11581:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11579,
+      "line": 11581,
       "tag": "button",
       "selector": "#lib-empty-import",
       "id": "lib-empty-import",
@@ -16989,10 +16989,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11580:button",
+      "key": "desktop/library-ui.js:11582:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11580,
+      "line": 11582,
       "tag": "button",
       "selector": "#lib-empty-open",
       "id": "lib-empty-open",
@@ -17003,10 +17003,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11794:button",
+      "key": "desktop/library-ui.js:11796:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11794,
+      "line": 11796,
       "tag": "button",
       "selector": "#lib-cull-time-all",
       "id": "lib-cull-time-all",
@@ -17017,10 +17017,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11794:button",
+      "key": "desktop/library-ui.js:11796:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11794,
+      "line": 11796,
       "tag": "button",
       "selector": "#lib-cull-time-none",
       "id": "lib-cull-time-none",
@@ -17031,10 +17031,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11794:button",
+      "key": "desktop/library-ui.js:11796:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11794,
+      "line": 11796,
       "tag": "button",
       "selector": "#lib-cull-dupes",
       "id": "lib-cull-dupes",
@@ -17045,10 +17045,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11794:button",
+      "key": "desktop/library-ui.js:11796:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11794,
+      "line": 11796,
       "tag": "button",
       "selector": "#lib-cull-time-start",
       "id": "lib-cull-time-start",
@@ -17059,10 +17059,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11794:select",
+      "key": "desktop/library-ui.js:11796:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 11794,
+      "line": 11796,
       "tag": "select",
       "selector": "#lib-cull-time-gap",
       "id": "lib-cull-time-gap",
@@ -17071,10 +17071,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11796:button",
+      "key": "desktop/library-ui.js:11798:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11796,
+      "line": 11798,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17085,10 +17085,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11796:button",
+      "key": "desktop/library-ui.js:11798:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11796,
+      "line": 11798,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17099,10 +17099,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11797:button",
+      "key": "desktop/library-ui.js:11799:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11797,
+      "line": 11799,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17113,10 +17113,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11797:button",
+      "key": "desktop/library-ui.js:11799:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11797,
+      "line": 11799,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17127,10 +17127,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11857:button",
+      "key": "desktop/library-ui.js:11859:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11857,
+      "line": 11859,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17139,40 +17139,40 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11861:icon:flagGreen",
+      "key": "desktop/library-ui.js:11863:icon:flagGreen",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 11861,
+      "line": 11863,
       "selector": null,
       "icon": "flagGreen",
       "size": "15",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11862:icon:close",
+      "key": "desktop/library-ui.js:11864:icon:close",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 11862,
+      "line": 11864,
       "selector": null,
       "icon": "close",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11863:icon:heart",
+      "key": "desktop/library-ui.js:11865:icon:heart",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 11863,
+      "line": 11865,
       "selector": null,
       "icon": "heart",
       "size": "15",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11864:select",
+      "key": "desktop/library-ui.js:11866:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 11864,
+      "line": 11866,
       "tag": "select",
       "selector": ".lib-cull-color-select",
       "id": null,
@@ -17183,10 +17183,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11933:button",
+      "key": "desktop/library-ui.js:11935:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11933,
+      "line": 11935,
       "tag": "button",
       "selector": "#lib-cull-fullscreen",
       "id": "lib-cull-fullscreen",
@@ -17197,10 +17197,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11933:button",
+      "key": "desktop/library-ui.js:11935:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11933,
+      "line": 11935,
       "tag": "button",
       "selector": "#lib-cull-del",
       "id": "lib-cull-del",
@@ -17211,10 +17211,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12048:select",
+      "key": "desktop/library-ui.js:12050:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 12048,
+      "line": 12050,
       "tag": "select",
       "selector": ".lib-cmp-photo-sel",
       "id": null,
@@ -17225,10 +17225,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:12049:select",
+      "key": "desktop/library-ui.js:12051:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 12049,
+      "line": 12051,
       "tag": "select",
       "selector": ".lib-cmp-src-sel",
       "id": null,
@@ -17239,40 +17239,40 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:12053:icon:flagGreen",
+      "key": "desktop/library-ui.js:12055:icon:flagGreen",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 12053,
+      "line": 12055,
       "selector": null,
       "icon": "flagGreen",
       "size": "15",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12054:icon:close",
+      "key": "desktop/library-ui.js:12056:icon:close",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 12054,
+      "line": 12056,
       "selector": null,
       "icon": "close",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12055:icon:heart",
+      "key": "desktop/library-ui.js:12057:icon:heart",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 12055,
+      "line": 12057,
       "selector": null,
       "icon": "heart",
       "size": "15",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12356:button",
+      "key": "desktop/library-ui.js:12358:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 12356,
+      "line": 12358,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17283,10 +17283,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12356:button",
+      "key": "desktop/library-ui.js:12358:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 12356,
+      "line": 12358,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17297,10 +17297,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12356:button",
+      "key": "desktop/library-ui.js:12358:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 12356,
+      "line": 12358,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17311,10 +17311,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12356:button",
+      "key": "desktop/library-ui.js:12358:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 12356,
+      "line": 12358,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17325,10 +17325,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12559:select",
+      "key": "desktop/library-ui.js:12561:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 12559,
+      "line": 12561,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -17337,10 +17337,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:13117:button",
+      "key": "desktop/library-ui.js:13119:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 13117,
+      "line": 13119,
       "tag": "button",
       "selector": ".lib-ql-b",
       "id": null,
@@ -17357,10 +17357,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:13207:button",
+      "key": "desktop/library-ui.js:13209:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 13207,
+      "line": 13209,
       "tag": "button",
       "selector": "#lib-ql-peak",
       "id": "lib-ql-peak",
@@ -17369,10 +17369,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:13707:select",
+      "key": "desktop/library-ui.js:13709:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 13707,
+      "line": 13709,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -17381,10 +17381,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:13713:select",
+      "key": "desktop/library-ui.js:13715:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 13713,
+      "line": 13715,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -17393,25 +17393,15 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:13751:select",
+      "key": "desktop/library-ui.js:13753:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 13751,
+      "line": 13753,
       "tag": "select",
       "selector": null,
       "id": null,
       "classes": [],
       "label": null,
-      "dynamic": false
-    },
-    {
-      "key": "desktop/library-ui.js:14071:icon:close",
-      "family": "icon",
-      "source": "desktop/library-ui.js",
-      "line": 14071,
-      "selector": null,
-      "icon": "close",
-      "size": "10",
       "dynamic": false
     },
     {
@@ -17425,70 +17415,80 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15118:icon:chevron",
+      "key": "desktop/library-ui.js:14075:icon:close",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15118,
+      "line": 14075,
+      "selector": null,
+      "icon": "close",
+      "size": "10",
+      "dynamic": false
+    },
+    {
+      "key": "desktop/library-ui.js:15120:icon:chevron",
+      "family": "icon",
+      "source": "desktop/library-ui.js",
+      "line": 15120,
       "selector": null,
       "icon": "chevron",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15262:icon:pin",
+      "key": "desktop/library-ui.js:15264:icon:pin",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15262,
+      "line": 15264,
       "selector": null,
       "icon": "pin",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15262:icon:tag",
+      "key": "desktop/library-ui.js:15264:icon:tag",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15262,
+      "line": 15264,
       "selector": null,
       "icon": "tag",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15262:icon:image",
+      "key": "desktop/library-ui.js:15264:icon:image",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15262,
+      "line": 15264,
       "selector": null,
       "icon": "image",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15262:icon:search",
+      "key": "desktop/library-ui.js:15264:icon:search",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15262,
+      "line": 15264,
       "selector": null,
       "icon": "search",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15398:icon:drive",
+      "key": "desktop/library-ui.js:15400:icon:drive",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15398,
+      "line": 15400,
       "selector": null,
       "icon": "drive",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15464:button",
+      "key": "desktop/library-ui.js:15466:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 15464,
+      "line": 15466,
       "tag": "button",
       "selector": "#lib-verify-close",
       "id": "lib-verify-close",
@@ -17499,70 +17499,70 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15503:icon:drive",
+      "key": "desktop/library-ui.js:15505:icon:drive",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15503,
+      "line": 15505,
       "selector": null,
       "icon": "drive",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15535:icon:chevron",
+      "key": "desktop/library-ui.js:15537:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15535,
+      "line": 15537,
       "selector": null,
       "icon": "chevron",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15542:icon:chevron",
+      "key": "desktop/library-ui.js:15544:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15542,
+      "line": 15544,
       "selector": null,
       "icon": "chevron",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15610:icon:chevron",
+      "key": "desktop/library-ui.js:15612:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15610,
+      "line": 15612,
       "selector": null,
       "icon": "chevron",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15617:icon:chevron",
+      "key": "desktop/library-ui.js:15619:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15617,
+      "line": 15619,
       "selector": null,
       "icon": "chevron",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15683:icon:search",
+      "key": "desktop/library-ui.js:15685:icon:search",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15683,
+      "line": 15685,
       "selector": null,
       "icon": "search",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15900:button",
+      "key": "desktop/library-ui.js:15902:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 15900,
+      "line": 15902,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17573,10 +17573,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15912:button",
+      "key": "desktop/library-ui.js:15914:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 15912,
+      "line": 15914,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17587,10 +17587,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:15914:button",
+      "key": "desktop/library-ui.js:15916:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 15914,
+      "line": 15916,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17601,10 +17601,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:15914:button",
+      "key": "desktop/library-ui.js:15916:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 15914,
+      "line": 15916,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17615,70 +17615,70 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:16520:icon:focus",
+      "key": "desktop/library-ui.js:16522:icon:focus",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 16520,
+      "line": 16522,
       "selector": null,
       "icon": "focus",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16531:icon:focus",
+      "key": "desktop/library-ui.js:16533:icon:focus",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 16531,
+      "line": 16533,
       "selector": null,
       "icon": "focus",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16538:icon:image",
+      "key": "desktop/library-ui.js:16540:icon:image",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 16538,
+      "line": 16540,
       "selector": null,
       "icon": "image",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16560:icon:image",
+      "key": "desktop/library-ui.js:16562:icon:image",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 16560,
+      "line": 16562,
       "selector": null,
       "icon": "image",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16565:icon:video",
+      "key": "desktop/library-ui.js:16567:icon:video",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 16565,
+      "line": 16567,
       "selector": null,
       "icon": "video",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16581:icon:chevron",
+      "key": "desktop/library-ui.js:16583:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 16581,
+      "line": 16583,
       "selector": null,
       "icon": "chevron",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16993:button",
+      "key": "desktop/library-ui.js:16995:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 16993,
+      "line": 16995,
       "tag": "button",
       "selector": "#hq-offline-quit-wait",
       "id": "hq-offline-quit-wait",
@@ -17687,10 +17687,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16994:button",
+      "key": "desktop/library-ui.js:16996:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 16994,
+      "line": 16996,
       "tag": "button",
       "selector": "#hq-offline-quit-anyway",
       "id": "hq-offline-quit-anyway",
@@ -17699,10 +17699,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:17270:button",
+      "key": "desktop/library-ui.js:17272:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17270,
+      "line": 17272,
       "tag": "button",
       "selector": "#lib-act-batch-results",
       "id": "lib-act-batch-results",
@@ -17714,10 +17714,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:17303:button",
+      "key": "desktop/library-ui.js:17305:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17303,
+      "line": 17305,
       "tag": "button",
       "selector": "#lib-act-pause",
       "id": "lib-act-pause",
@@ -17729,10 +17729,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:17425:button",
+      "key": "desktop/library-ui.js:17427:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17425,
+      "line": 17427,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17744,10 +17744,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:17425:button",
+      "key": "desktop/library-ui.js:17427:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17425,
+      "line": 17427,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17759,10 +17759,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:17425:button",
+      "key": "desktop/library-ui.js:17427:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17425,
+      "line": 17427,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17774,10 +17774,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:17425:button",
+      "key": "desktop/library-ui.js:17427:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17425,
+      "line": 17427,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17789,10 +17789,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:17425:button",
+      "key": "desktop/library-ui.js:17427:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17425,
+      "line": 17427,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17804,20 +17804,20 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:18390:icon:chevron",
+      "key": "desktop/library-ui.js:18392:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 18390,
+      "line": 18392,
       "selector": null,
       "icon": "chevron",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18425:select",
+      "key": "desktop/library-ui.js:18427:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18425,
+      "line": 18427,
       "tag": "select",
       "selector": "#imp-recipe",
       "id": "imp-recipe",
@@ -17826,10 +17826,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:18426:button",
+      "key": "desktop/library-ui.js:18428:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18426,
+      "line": 18428,
       "tag": "button",
       "selector": "#imp-recipe-save",
       "id": "imp-recipe-save",
@@ -17838,10 +17838,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18427:button",
+      "key": "desktop/library-ui.js:18429:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18427,
+      "line": 18429,
       "tag": "button",
       "selector": "#imp-recipe-delete",
       "id": "imp-recipe-delete",
@@ -17850,20 +17850,20 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18427:icon:close",
+      "key": "desktop/library-ui.js:18429:icon:close",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 18427,
+      "line": 18429,
       "selector": null,
       "icon": "close",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18430:button",
+      "key": "desktop/library-ui.js:18432:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18430,
+      "line": 18432,
       "tag": "button",
       "selector": "#imp-select-all",
       "id": "imp-select-all",
@@ -17872,10 +17872,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18431:button",
+      "key": "desktop/library-ui.js:18433:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18431,
+      "line": 18433,
       "tag": "button",
       "selector": "#imp-select-none",
       "id": "imp-select-none",
@@ -17884,10 +17884,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18436:button",
+      "key": "desktop/library-ui.js:18438:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18436,
+      "line": 18438,
       "tag": "button",
       "selector": "#imp-dest-pick",
       "id": "imp-dest-pick",
@@ -17896,10 +17896,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18437:select",
+      "key": "desktop/library-ui.js:18439:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18437,
+      "line": 18439,
       "tag": "select",
       "selector": "#imp-folder",
       "id": "imp-folder",
@@ -17908,10 +17908,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:18453:select",
+      "key": "desktop/library-ui.js:18455:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18453,
+      "line": 18455,
       "tag": "select",
       "selector": "#imp-starting-edit",
       "id": "imp-starting-edit",
@@ -17920,10 +17920,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:18460:button",
+      "key": "desktop/library-ui.js:18462:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18460,
+      "line": 18462,
       "tag": "button",
       "selector": "#imp-backup-pick",
       "id": "imp-backup-pick",
@@ -17932,10 +17932,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18461:button",
+      "key": "desktop/library-ui.js:18463:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18461,
+      "line": 18463,
       "tag": "button",
       "selector": "#imp-backup-clear",
       "id": "imp-backup-clear",
@@ -17944,20 +17944,20 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18461:icon:close",
+      "key": "desktop/library-ui.js:18463:icon:close",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 18461,
+      "line": 18463,
       "selector": null,
       "icon": "close",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18472:button",
+      "key": "desktop/library-ui.js:18474:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18472,
+      "line": 18474,
       "tag": "button",
       "selector": "#imp-go",
       "id": "imp-go",
@@ -17966,10 +17966,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18695:button",
+      "key": "desktop/library-ui.js:18697:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18695,
+      "line": 18697,
       "tag": "button",
       "selector": "#lib-lr-connect",
       "id": "lib-lr-connect",
@@ -17980,10 +17980,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18928:button",
+      "key": "desktop/library-ui.js:18930:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18928,
+      "line": 18930,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17992,10 +17992,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:18936:select",
+      "key": "desktop/library-ui.js:18938:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18936,
+      "line": 18938,
       "tag": "select",
       "selector": "[aria-label=\"Rule field\"]",
       "id": null,
@@ -18004,10 +18004,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18937:button",
+      "key": "desktop/library-ui.js:18939:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18937,
+      "line": 18939,
       "tag": "button",
       "selector": "[aria-label=\"Remove condition\"]",
       "id": null,
@@ -18016,10 +18016,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18937:select",
+      "key": "desktop/library-ui.js:18939:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18937,
+      "line": 18939,
       "tag": "select",
       "selector": "[aria-label=\"Rule comparison\"]",
       "id": null,
@@ -18028,10 +18028,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18952:select",
+      "key": "desktop/library-ui.js:18954:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18952,
+      "line": 18954,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -18040,10 +18040,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18953:button",
+      "key": "desktop/library-ui.js:18955:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18953,
+      "line": 18955,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -18052,10 +18052,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18955:button",
+      "key": "desktop/library-ui.js:18957:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18955,
+      "line": 18957,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -18064,10 +18064,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18955:button",
+      "key": "desktop/library-ui.js:18957:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18955,
+      "line": 18957,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -18076,10 +18076,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18966:select",
+      "key": "desktop/library-ui.js:18968:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18966,
+      "line": 18968,
       "tag": "select",
       "selector": "[aria-label=\"Rule value\"]",
       "id": null,
@@ -18088,20 +18088,20 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:19163:icon:image",
+      "key": "desktop/library-ui.js:19165:icon:image",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 19163,
+      "line": 19165,
       "selector": null,
       "icon": "image",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:19768:button",
+      "key": "desktop/library-ui.js:19770:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 19768,
+      "line": 19770,
       "tag": "button",
       "selector": "#lib-offq-ignore",
       "id": "lib-offq-ignore",
@@ -18113,10 +18113,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:19769:button",
+      "key": "desktop/library-ui.js:19771:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 19769,
+      "line": 19771,
       "tag": "button",
       "selector": "#lib-offq-apply",
       "id": "lib-offq-apply",

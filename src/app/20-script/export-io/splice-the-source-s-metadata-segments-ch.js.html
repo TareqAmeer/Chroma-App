@@ -47,9 +47,20 @@ function neutralizeExifOrientation(seg){
   }catch(e){}
   return seg;
 }
+// Exported pixels are always sRGB, so the source's own colour description must not travel with them: a copied
+// Adobe RGB / Display P3 profile (or DCF "R03" marker) makes viewers stretch sRGB values into the wider gamut.
+function exifSegToSrgb(seg){
+  try{
+    const x=jpegExifView(seg);if(!x||!x.space)return seg;
+    const c=seg.slice();
+    c[x.space]=x.le?1:0;c[x.space+1]=x.le?0:1;
+    if(x.index&&c[x.index]===0x52&&c[x.index+1]===0x30&&c[x.index+2]===0x33){c[x.index+1]=0x39;c[x.index+2]=0x38;} // R03 → R98
+    return c;
+  }catch(e){return seg;}
+}
 function injectMetadataJPEG(out,src){
   try{
-    const metas=jpegMetaSegs(src).map(neutralizeExifOrientation);
+    const metas=jpegMetaSegs(src).filter(s=>!isIccSeg(s)).map(s=>exifSegToSrgb(neutralizeExifOrientation(s)));
     if(!metas.length)return out;
     // drop whatever leading APPn segments the re-encoder wrote (e.g. a bare JFIF), keep the rest
     let cut=2,i=2;
@@ -67,8 +78,8 @@ function injectMetadataJPEG(out,src){
     return res;
   }catch(e){return out}
 }
-function pngMetaChunks(b){ // ancillary chunks worth preserving: iCCP, eXIf, tEXt/zTXt/iTXt
-  const KEEP=new Set(['iCCP','eXIf','tEXt','zTXt','iTXt','pHYs']);
+function pngMetaChunks(b){ // ancillary chunks worth preserving: eXIf, tEXt/zTXt/iTXt (never iCCP: exported pixels are sRGB)
+  const KEEP=new Set(['eXIf','tEXt','zTXt','iTXt','pHYs']);
   const chunks=[];let i=8;
   while(i<b.length-12){
     const len=((b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3])>>>0;

@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1226S';
+const BUILD='1.1226T';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -7715,7 +7715,8 @@ const APP_VERSION='1.2.12';
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
   {date:'2026-12-26',items:[
-    'Auto-enhance and Smart Auto now brighten dark areas on their own, keep the contrast in clouds and faces, and leave white balance alone.'
+    'Auto-enhance and Smart Auto now brighten dark areas on their own, keep the contrast in clouds and faces, and leave white balance alone.',
+    'Photos shot in Adobe RGB open with their full colours instead of looking muted, and exports no longer carry the wrong colour profile.'
   ]},
   {date:'2026-12-25',items:[
     'The installed apps can tell you when a new version is out. The check is off until you say yes.',
@@ -8039,8 +8040,49 @@ function parseXMP(txt){
 // <img> both reject a real iPhone HEIC (test/probe_heic.mjs), and macOS ImageIO decodes the same
 // files fine. So the message has to name the FORMAT and the surface, not just say "failed".
 const HEIC_RE=/\.(heic|heif)$/i;
-function loadImg(file){return new Promise((res,rej)=>{
-  const url=URL.createObjectURL(file);const i=new Image();
+// Cameras set to Adobe RGB write no ICC profile, only the DCF marker: EXIF ColorSpace 0xFFFF plus
+// Interop index "R03" (some software writes ColorSpace 2 instead). Browsers and macOS ImageIO read
+// only ICC profiles, so those photos opened as sRGB with muted colours (measured in Chromium,
+// WKWebView and ImageIO). Decoding goes through a copy that carries an Adobe RGB compatible profile;
+// the original file and the bytes kept for export metadata are never changed.
+const ADOBE_RGB_ICC='AAAB1G5vbmUCEAAAbW50clJHQiBYWVogB+oAAQABAAAAAAAAYWNzcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPbWAAEAAAAA0y1ub25lAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJZGVzYwAAAPAAAABrY3BydAAAAVwAAAAWd3RwdAAAAXQAAAAUclhZWgAAAYgAAAAUZ1hZWgAAAZwAAAAUYlhZWgAAAbAAAAAUclRSQwAAAcQAAAAOZ1RSQwAAAcQAAAAOYlRSQwAAAcQAAAAOZGVzYwAAAAAAAAARQWRvYmUgUkdCIGNvbXBhdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdGV4dAAAAABQdWJsaWMgZG9tYWluAAAAWFlaIAAAAAAAAPNRAAEAAAABFsxYWVogAAAAAAAAnBgAAE+lAAAE/FhZWiAAAAAAAAA0jQAAoCwAAA+VWFlaIAAAAAAAACYxAAAQLwAAvpxjdXJ2AAAAAAAAAAECMwAA'; // 468 bytes, own build from the published primaries/gamma 563/256, no Adobe data
+function jpegExifView(seg){ // little helper for one APP1/Exif segment: {u16,u32,find(ifd,tag)} or null
+  if(seg[1]!==0xE1||seg[4]!==0x45||seg[5]!==0x78||seg[6]!==0x69||seg[7]!==0x66)return null;
+  const t=10,le=seg[t]===0x49;
+  const u16=o=>le?seg[o]|(seg[o+1]<<8):(seg[o]<<8)|seg[o+1];
+  const u32=o=>le?(seg[o]|(seg[o+1]<<8)|(seg[o+2]<<16)|(seg[o+3]<<24))>>>0:((seg[o]<<24)|(seg[o+1]<<16)|(seg[o+2]<<8)|seg[o+3])>>>0;
+  // offset of a tag's 4-byte value field inside the IFD at TIFF offset `ifd`, 0 when absent or out of range
+  const find=(ifd,tag)=>{const at=t+ifd;if(!ifd||at+2>seg.length)return 0;
+    for(let e=0,n=u16(at);e<n;e++){const o=at+2+e*12;if(o+12>seg.length)return 0;if(u16(o)===tag)return o+8;}return 0;};
+  const root=u32(t+4),ptr=(ifd,tag)=>{const o=find(ifd,tag);return o?u32(o):0;};
+  const exif=ptr(root,0x8769),interop=ptr(exif,0xA005);
+  return{le,u16,space:find(exif,0xA001),index:find(interop,0x0001)};
+}
+function isIccSeg(s){return s[1]===0xE2&&String.fromCharCode(...s.subarray(4,15))==='ICC_PROFILE';}
+function jpegIsUnprofiledAdobeRgb(b){
+  if(!b||b[0]!==0xFF||b[1]!==0xD8)return false;
+  const segs=jpegMetaSegs(b);
+  if(segs.some(isIccSeg))return false;
+  for(const s of segs){
+    const x=jpegExifView(s);if(!x||!x.space)continue;
+    const cs=x.u16(x.space);
+    return cs===2||(cs===0xFFFF&&!!x.index&&String.fromCharCode(s[x.index],s[x.index+1],s[x.index+2])==='R03');
+  }
+  return false;
+}
+async function colorTaggedFile(file){
+  try{
+    const b=new Uint8Array(await file.slice(0,1<<20).arrayBuffer()); // every APPn segment sits before the image data
+    if(!jpegIsUnprofiledAdobeRgb(b))return file;
+    const icc=Uint8Array.from(atob(ADOBE_RGB_ICC),c=>c.charCodeAt(0)),seg=new Uint8Array(18+icc.length),len=seg.length-2;
+    seg.set([0xFF,0xE2,len>>8,len&255]);seg.set(new TextEncoder().encode('ICC_PROFILE\0'),4);seg[16]=1;seg[17]=1;seg.set(icc,18);
+    const metas=jpegMetaSegs(b),last=metas[metas.length-1],at=last.byteOffset-b.byteOffset+last.length;
+    return new Blob([file.slice(0,at),seg,file.slice(at)],{type:file.type||'image/jpeg'});
+  }catch(e){return file;}
+}
+window.chromasmithColorTaggedFile=colorTaggedFile; // library-ui decodes some originals itself (collage)
+async function loadImg(file){const src=await colorTaggedFile(file);return new Promise((res,rej)=>{
+  const url=URL.createObjectURL(src);const i=new Image();
   i.onload=()=>{URL.revokeObjectURL(url);res(i)};
   i.onerror=()=>{
     URL.revokeObjectURL(url);
@@ -12526,9 +12568,20 @@ function neutralizeExifOrientation(seg){
   }catch(e){}
   return seg;
 }
+// Exported pixels are always sRGB, so the source's own colour description must not travel with them: a copied
+// Adobe RGB / Display P3 profile (or DCF "R03" marker) makes viewers stretch sRGB values into the wider gamut.
+function exifSegToSrgb(seg){
+  try{
+    const x=jpegExifView(seg);if(!x||!x.space)return seg;
+    const c=seg.slice();
+    c[x.space]=x.le?1:0;c[x.space+1]=x.le?0:1;
+    if(x.index&&c[x.index]===0x52&&c[x.index+1]===0x30&&c[x.index+2]===0x33){c[x.index+1]=0x39;c[x.index+2]=0x38;} // R03 → R98
+    return c;
+  }catch(e){return seg;}
+}
 function injectMetadataJPEG(out,src){
   try{
-    const metas=jpegMetaSegs(src).map(neutralizeExifOrientation);
+    const metas=jpegMetaSegs(src).filter(s=>!isIccSeg(s)).map(s=>exifSegToSrgb(neutralizeExifOrientation(s)));
     if(!metas.length)return out;
     // drop whatever leading APPn segments the re-encoder wrote (e.g. a bare JFIF), keep the rest
     let cut=2,i=2;
@@ -12546,8 +12599,8 @@ function injectMetadataJPEG(out,src){
     return res;
   }catch(e){return out}
 }
-function pngMetaChunks(b){ // ancillary chunks worth preserving: iCCP, eXIf, tEXt/zTXt/iTXt
-  const KEEP=new Set(['iCCP','eXIf','tEXt','zTXt','iTXt','pHYs']);
+function pngMetaChunks(b){ // ancillary chunks worth preserving: eXIf, tEXt/zTXt/iTXt (never iCCP: exported pixels are sRGB)
+  const KEEP=new Set(['eXIf','tEXt','zTXt','iTXt','pHYs']);
   const chunks=[];let i=8;
   while(i<b.length-12){
     const len=((b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3])>>>0;
@@ -15472,7 +15525,7 @@ async function fxWorkCopyFor(file){
     const d=await fxProbeDims(file);
     if(!d||Math.max(d.w,d.h)<=3000)return null;
     const k=2560/Math.max(d.w,d.h),w=Math.max(1,Math.round(d.w*k)),h=Math.max(1,Math.round(d.h*k));
-    const bm=await createImageBitmap(file,{resizeWidth:w,resizeHeight:h,resizeQuality:'high',imageOrientation:'from-image'});
+    const bm=await createImageBitmap(await colorTaggedFile(file),{resizeWidth:w,resizeHeight:h,resizeQuality:'high',imageOrientation:'from-image'});
     if(bm.width!==w||bm.height!==h){bm.close();return null;} // orientation/size disagreement between the probe and the bitmap: use the exact path
     const c=document.createElement('canvas');c.width=w;c.height=h;
     c.getContext('2d').drawImage(bm,0,0);bm.close();
@@ -32569,7 +32622,7 @@ async function _exportFXRun(opts){
           }
           tm.blob=performance.now();
           if(!isWebp){ // metadata splicing below is JPEG/PNG-specific; WebP ships with no embedded metadata for now
-            if(it.bytes)out=injectMetadata(out,it.bytes,outExt); // restore Exif/ICC/IPTC/XMP (Orientation neutralised) the re-encode dropped
+            if(it.bytes)out=injectMetadata(out,it.bytes,outExt); // restore Exif/IPTC/XMP (Orientation neutralised, source ICC dropped) the re-encode dropped
             out=embedSRGBTag(out,outExt); // NEVER re-embed it.icc (the SOURCE file's own profile) — see embedSRGBTag's comment
             out=injectDPI(out,outExt,it.dpi);
             // Item 1: record which look/print profile produced this export, since nothing else

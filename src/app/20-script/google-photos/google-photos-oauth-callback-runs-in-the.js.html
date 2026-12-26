@@ -212,8 +212,49 @@ function parseXMP(txt){
 // <img> both reject a real iPhone HEIC (test/probe_heic.mjs), and macOS ImageIO decodes the same
 // files fine. So the message has to name the FORMAT and the surface, not just say "failed".
 const HEIC_RE=/\.(heic|heif)$/i;
-function loadImg(file){return new Promise((res,rej)=>{
-  const url=URL.createObjectURL(file);const i=new Image();
+// Cameras set to Adobe RGB write no ICC profile, only the DCF marker: EXIF ColorSpace 0xFFFF plus
+// Interop index "R03" (some software writes ColorSpace 2 instead). Browsers and macOS ImageIO read
+// only ICC profiles, so those photos opened as sRGB with muted colours (measured in Chromium,
+// WKWebView and ImageIO). Decoding goes through a copy that carries an Adobe RGB compatible profile;
+// the original file and the bytes kept for export metadata are never changed.
+const ADOBE_RGB_ICC='AAAB1G5vbmUCEAAAbW50clJHQiBYWVogB+oAAQABAAAAAAAAYWNzcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPbWAAEAAAAA0y1ub25lAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJZGVzYwAAAPAAAABrY3BydAAAAVwAAAAWd3RwdAAAAXQAAAAUclhZWgAAAYgAAAAUZ1hZWgAAAZwAAAAUYlhZWgAAAbAAAAAUclRSQwAAAcQAAAAOZ1RSQwAAAcQAAAAOYlRSQwAAAcQAAAAOZGVzYwAAAAAAAAARQWRvYmUgUkdCIGNvbXBhdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdGV4dAAAAABQdWJsaWMgZG9tYWluAAAAWFlaIAAAAAAAAPNRAAEAAAABFsxYWVogAAAAAAAAnBgAAE+lAAAE/FhZWiAAAAAAAAA0jQAAoCwAAA+VWFlaIAAAAAAAACYxAAAQLwAAvpxjdXJ2AAAAAAAAAAECMwAA'; // 468 bytes, own build from the published primaries/gamma 563/256, no Adobe data
+function jpegExifView(seg){ // little helper for one APP1/Exif segment: {u16,u32,find(ifd,tag)} or null
+  if(seg[1]!==0xE1||seg[4]!==0x45||seg[5]!==0x78||seg[6]!==0x69||seg[7]!==0x66)return null;
+  const t=10,le=seg[t]===0x49;
+  const u16=o=>le?seg[o]|(seg[o+1]<<8):(seg[o]<<8)|seg[o+1];
+  const u32=o=>le?(seg[o]|(seg[o+1]<<8)|(seg[o+2]<<16)|(seg[o+3]<<24))>>>0:((seg[o]<<24)|(seg[o+1]<<16)|(seg[o+2]<<8)|seg[o+3])>>>0;
+  // offset of a tag's 4-byte value field inside the IFD at TIFF offset `ifd`, 0 when absent or out of range
+  const find=(ifd,tag)=>{const at=t+ifd;if(!ifd||at+2>seg.length)return 0;
+    for(let e=0,n=u16(at);e<n;e++){const o=at+2+e*12;if(o+12>seg.length)return 0;if(u16(o)===tag)return o+8;}return 0;};
+  const root=u32(t+4),ptr=(ifd,tag)=>{const o=find(ifd,tag);return o?u32(o):0;};
+  const exif=ptr(root,0x8769),interop=ptr(exif,0xA005);
+  return{le,u16,space:find(exif,0xA001),index:find(interop,0x0001)};
+}
+function isIccSeg(s){return s[1]===0xE2&&String.fromCharCode(...s.subarray(4,15))==='ICC_PROFILE';}
+function jpegIsUnprofiledAdobeRgb(b){
+  if(!b||b[0]!==0xFF||b[1]!==0xD8)return false;
+  const segs=jpegMetaSegs(b);
+  if(segs.some(isIccSeg))return false;
+  for(const s of segs){
+    const x=jpegExifView(s);if(!x||!x.space)continue;
+    const cs=x.u16(x.space);
+    return cs===2||(cs===0xFFFF&&!!x.index&&String.fromCharCode(s[x.index],s[x.index+1],s[x.index+2])==='R03');
+  }
+  return false;
+}
+async function colorTaggedFile(file){
+  try{
+    const b=new Uint8Array(await file.slice(0,1<<20).arrayBuffer()); // every APPn segment sits before the image data
+    if(!jpegIsUnprofiledAdobeRgb(b))return file;
+    const icc=Uint8Array.from(atob(ADOBE_RGB_ICC),c=>c.charCodeAt(0)),seg=new Uint8Array(18+icc.length),len=seg.length-2;
+    seg.set([0xFF,0xE2,len>>8,len&255]);seg.set(new TextEncoder().encode('ICC_PROFILE\0'),4);seg[16]=1;seg[17]=1;seg.set(icc,18);
+    const metas=jpegMetaSegs(b),last=metas[metas.length-1],at=last.byteOffset-b.byteOffset+last.length;
+    return new Blob([file.slice(0,at),seg,file.slice(at)],{type:file.type||'image/jpeg'});
+  }catch(e){return file;}
+}
+window.chromasmithColorTaggedFile=colorTaggedFile; // library-ui decodes some originals itself (collage)
+async function loadImg(file){const src=await colorTaggedFile(file);return new Promise((res,rej)=>{
+  const url=URL.createObjectURL(src);const i=new Image();
   i.onload=()=>{URL.revokeObjectURL(url);res(i)};
   i.onerror=()=>{
     URL.revokeObjectURL(url);

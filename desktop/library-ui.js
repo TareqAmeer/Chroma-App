@@ -8584,7 +8584,7 @@
             bm = await window.chromasmithRenderCurrentGraded(Math.round(3200 * 0.75));
           }
         } catch (e) { console.error('collage: graded render failed, using original', okPaths[i], e); }
-        bitmaps.push(bm || await createImageBitmap(files[i]));
+        bitmaps.push(bm || await createImageBitmap(await window.chromasmithColorTaggedFile(files[i])));
       }
       const CW = 3200;
       const CH = Math.round(CW / tpl.aspect);
@@ -8699,7 +8699,7 @@
   // non-RAW photos are decoded directly (their pixels are already final).
   async function libRenderGradedPhoto(file, path, sc, maxEdge) {
     const needsRenderer = !!(sc && sc.recipe) || RAW_EXT_RE.test(path);
-    if (!needsRenderer) return createImageBitmap(file);
+    if (!needsRenderer) return createImageBitmap(await window.chromasmithColorTaggedFile(file));
     if (typeof window.chromasmithRenderCurrentGraded !== 'function') throw new Error(`Cannot render ${baseName(path)} at full photo quality`);
     await libLoadFX([file]);
     if (sc && sc.recipe) await applyUISnapshot(snapshotFromB64(sc.recipe));
