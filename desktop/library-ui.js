@@ -5201,6 +5201,9 @@
   }
   function showLibraryError(message, actionLabel, action) {
     const grid = document.getElementById('lib-grid'); if (!grid) return;
+    // The previous photo grid's resize/scroll listeners would redraw its cards over this message.
+    if (_virtRO) { _virtRO.disconnect(); _virtRO = null; }
+    if (_virtScrollBound) { _virtScrollBound.el.removeEventListener('scroll', _virtScrollBound.fn); _virtScrollBound = null; }
     grid.innerHTML = `<div id="lib-empty" role="alert"><div>${message}</div><button class="lib-btn" id="lib-empty-retry">${actionLabel}</button></div>`;
     const button = grid.querySelector('#lib-empty-retry'); if (button) button.onclick = action;
   }
