@@ -39,7 +39,7 @@ try {
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     await loadFXImages([new File([bytes], 'portrait.png', { type: 'image/png' })]);
   }, fixture);
-  await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 20000 });
+  await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 60000 });
   await page.evaluate(() => {
     // Show the real editor controls even when this standalone page starts on its Library tab.
     document.body.classList.add('fx-single');

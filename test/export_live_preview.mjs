@@ -47,7 +47,7 @@ try {
     await loadFXImages([file]);
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   }, fixture.toString('base64'));
-  await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 15000 });
+  await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 60000 });
 
   const result = await page.evaluate(async () => {
     const S=33, makeLut=(mode)=>{

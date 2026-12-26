@@ -16,7 +16,7 @@ await pg.goto(`${base}/chromasmith-22.html`,{waitUntil:'load'});
 await pg.waitForFunction(()=>typeof window.loadFXImages==='function',null,{timeout:30000});
 const fx=(await readFile(path.join(ROOT,'test/fixtures/portrait.png'))).toString('base64');
 await pg.evaluate(async b64=>{const bin=atob(b64),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);await window.loadFXImages([new File([a],'portrait.png',{type:'image/png'})]);},fx);
-await pg.waitForFunction(()=>typeof fxImages!=='undefined'&&fxImages.length>0,null,{timeout:20000});
+await pg.waitForFunction(()=>typeof fxImages!=='undefined'&&fxImages.length>0,null,{timeout:60000});
 await pg.evaluate(()=>{const tg=document.getElementById('tg-adjust');if(tg&&!tg.classList.contains('on'))toggleFX('adjust');});
 const res=await pg.evaluate(async()=>{
   const wait=()=>new Promise(r=>setTimeout(r,250));

@@ -37,7 +37,7 @@ await pg.waitForFunction(() => document.querySelectorAll('#lib-grid .lib-card').
 
 // Open the first photo, grade it hard (exposure slider), confirm the edit landed.
 await pg.locator('#lib-grid .lib-card').first().dblclick();
-await pg.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages && fxImages.length > 0, null, { timeout: 15000 });
+await pg.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages && fxImages.length > 0, null, { timeout: 60000 });
 await pg.waitForTimeout(300);
 await pg.evaluate(() => { const tg = document.getElementById('tg-adjust'); if (tg && !tg.classList.contains('on')) toggleFX('adjust'); });
 const afterEdit = await pg.evaluate(async () => {

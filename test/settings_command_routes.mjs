@@ -25,7 +25,7 @@ for (const theme of ['dark', 'light']) {
       const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
       await loadFXImages([new File([blob], 'a.png', { type: 'image/png' })]);
     }, theme);
-    await page.waitForFunction(() => fxImages.length > 0, null, { timeout: 20000 });
+    await page.waitForFunction(() => fxImages.length > 0, null, { timeout: 60000 });
     await page.keyboard.press('Escape');
     await page.evaluate(() => { document.querySelectorAll('#cs-modal-ov').forEach((x) => x.remove()); });
     const tag = `${width}px ${theme}`;

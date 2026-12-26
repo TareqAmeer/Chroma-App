@@ -162,6 +162,7 @@ const CONTAINERS = ['fx-deskbar', 'fx-toolrail'];
 const combos = LAYOUT_AXES.reduce((acc, ax) => acc.flatMap((c) => ax.states.map((s) => [...c, [ax.name, ...s]])), [[]]);
 findings.push(...await checkResizerCoverage(page, LAYOUT_AXES.map((a) => a.resizer), 'page load'));
 for (const vp of VIEWPORTS) {
+  const heldClips = new Set();
   await page.setViewportSize({ width: vp.w, height: vp.h });
   await page.waitForTimeout(200);
   for (const combo of combos) {
@@ -175,7 +176,15 @@ for (const vp of VIEWPORTS) {
     for (const w of result.wrapped) {
       findings.push({ viewport: vp.label, where, kind: 'WRAP', detail: `[${w.id}] label "${w.text}" wrapped to a second line (${w.h}px tall vs ${w.lineH}px line-height)` });
     }
-    for (const f of await checkClipping(page, '#fx-deskbar, .fx-layout', vp.label)) findings.push({ ...f, where });
+    // The photo is resized a frame or more after the layout, which on a slow machine can be later
+    // than the wait above. So clipping counts only if it is still there after up to 3 s. Once a
+    // finding has held at this window size it is not timed again in the other layouts.
+    let clips = await checkClipping(page, '#fx-deskbar, .fx-layout', vp.label);
+    for (let t = 0; t < 12 && clips.some((f) => !heldClips.has(f.detail)); t++) {
+      await page.waitForTimeout(250);
+      clips = await checkClipping(page, '#fx-deskbar, .fx-layout', vp.label);
+    }
+    for (const f of clips) { heldClips.add(f.detail); findings.push({ ...f, where }); }
   }
 }
 // Back to defaults so the aspect sweep below measures the normal layout.

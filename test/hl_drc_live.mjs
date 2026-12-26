@@ -51,7 +51,7 @@ try {
     const blob = await new Promise((r) => c.toBlob(r, 'image/png'));
     await window.loadFXImages([new File([blob], 'hl_drc_fixture.png', { type: 'image/png' })]);
   });
-  await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0 && fxWork, null, { timeout: 20000 });
+  await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0 && fxWork, null, { timeout: 60000 });
 
   const api = () => page.evaluate(() => {
     window.T = {

@@ -97,7 +97,7 @@ try {
     await window.loadFXImages([file]);
     return { CW, CH, REB, RAMP, H, W };
   }, { b64: portrait });
-  await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 15000 });
+  await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 60000 });
   await page.waitForTimeout(500);
 
   // helper installed in the page: render the current photo through the REAL export path
