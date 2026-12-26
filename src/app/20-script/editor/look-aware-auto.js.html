@@ -25,7 +25,12 @@ function expToneTable(ev,model){
   }
   return out;
 }
-function expToneUniforms(A){const t=A.expModel?expToneTable(A.exposure,A.expModel):null;return t?{adjExpMode:1,'adjExpTb[0]':t}:{adjExpMode:0};}
+// have = stops already in the pixels (fxDevHave). The edit wants A.expDev of them there: the difference goes in front of the look (pre), so
+// a picture that was not re-developed, or whose edits are off, still comes out right. The rest of Exposure acts after the look, as always.
+function expToneUniforms(A,have){
+  const dev=A.enabled?A.expDev||0:0,ev=(A.exposure||0)-dev,p=expToneTable(+(dev-(have||0)).toFixed(3),2),t=expToneTable(ev,dev?2:A.expModel);
+  return{adjExp:ev,...(t?{adjExpMode:1,'adjExpTb[0]':t}:{adjExpMode:0}),...(p?{preExpMode:1,'preExpTb[0]':p}:{preExpMode:0})};
+}
 // 8-bit pixels through that curve (mirrors expTone in the lut shader). Returns d itself when there is nothing to do.
 function expToneApply(d,ev,model){
   const t=expToneTable(ev,model);if(!t)return d;
@@ -39,6 +44,43 @@ function expToneApply(d,ev,model){
   }
   return o;
 }
+// ── Exposure taken when a RAW is developed (slider sl-adj-exp-dev, hidden; set by Auto) ──
+// Lightroom applies Exposure to the sensor data, in front of the camera profile. Doing the same keeps colours right and brings back what
+// the sensor recorded above white, which the ordinary develop has to clip. The photo is developed again in the background with that much
+// baked in; until it lands, and wherever it can't be done, the shader makes up the difference.
+const fxDevHave=it=>it&&it.img&&it.img._devEv||0;
+const fxDevWant=()=>(+(document.getElementById('sl-adj-exp-dev')||{}).value||0)/20;
+const _fxDevCan=it=>!!it&&it.kind!=='video'&&expModelFor(it)===2&&!it._devNo&&!it._nrHighApplied&&!window.chromasmithHdrPreview&&!(typeof fnNativeRecipe==='function'&&fnNativeRecipe(it));
+let _fxDevT=0;
+function fxDevQueue(){
+  const it=curItem();if(!_fxDevCan(it)||it._devBusy||it._rawFullP||fxDevWant()===fxDevHave(it))return;
+  clearTimeout(_fxDevT);_fxDevT=setTimeout(()=>{const c=curItem();if(_fxDevCan(c))fxDevelop(c,fxDevWant()).catch(()=>{});},150);
+}
+// Develops it with ev stops baked in and swaps the picture. opts: full = the full frame, path = its file on disk when there is no File.
+async function fxDevelop(it,ev,opts={}){
+  if(it._devBusy)await it._devBusy.catch(()=>{});
+  if(it._rawFullP)await it._rawFullP.catch(()=>{}); // the full-size decode takes the exposure along
+  if(!_fxDevCan(it)||(ev===fxDevHave(it)&&!(opts.full&&it._rawHalf)))return false;
+  let file=it.rawFile;const path=opts.path||(it===curItem()&&window.__TAURI__?window.chromasmithSourcePath:'');
+  if(!file&&path&&window.__TAURI__){file=new File([],it.name);file.__csSourcePath=path;}
+  if(!file){it._devNo=true;return false;}
+  const run=(async()=>{
+    const src=it.img,half=!!it._rawHalf&&!opts.full,{canvas:c}=await loadRw2(file,{half,devEv:ev||undefined,privateEntry:true,fullCleanup:!!opts.full});
+    if((c._devEv||0)!==ev){it._devNo=true;return false;}
+    if(it.img!==src&&fxDevHave(it)===ev)return true; // something else brought the same picture meanwhile
+    const small=!opts.full&&(half||it.fullImg&&it.img!==it.fullImg)?fxDisplayTierCanvas(c):null;
+    if(small)small._devEv=c._devEv;
+    if(half)(small||c)._csFullW=c.width*2;else if(it.fullImg)it.fullImg=c;
+    if(opts.full)delete it._rawHalf;
+    it.img=small||c;
+    if(it===curItem()){fxImg=it.img;updateWork();renderPreview();}
+    return true;
+  })();
+  it._devBusy=run;
+  try{return await run;}
+  catch(e){it._devNo=true;log(`${it.name}: could not develop the RAW again for Exposure, using the picture as opened (${errStr(e)})`,'warn');return false;}
+  finally{delete it._devBusy;if(it===curItem())fxDevQueue();}
+}
 const expModelFor=it=>it&&typeof RAW_FILE_EXT_RE!=='undefined'&&RAW_FILE_EXT_RE.test('.'+(it.ext||''))?2:1;
 // The user moved Exposure. Coming from 0 there is nothing saved to preserve, so it becomes a new-model edit; an older edit keeps its own.
 // The value before the move is read at the start of each gesture, whatever loaded it (saved edit, paste, undo, reset).
@@ -49,9 +91,11 @@ const _expEls=()=>['sl-adj-exp','sl-adj-exp-model'].map(id=>document.getElementB
 function expModelTouch(){
   const[e,m]=_expEls();
   if(e&&m)m.value=!+e.value?0:_expBefore[0]?_expBefore[1]:expModelFor(curItem());
+  const d=document.getElementById('sl-adj-exp-dev');if(e&&d&&!+e.value)d.value=0;
 }
+// d has the exposure of P['exp-dev'] in it already (autoDevPx).
 function autoToneRender(d,P){
-  const E=(P.exp||0)/20,X=expToneApply(d,E,P['exp-model']),G=X===d?Math.pow(2,E):1;d=X;
+  const E=((P.exp||0)-(P['exp-dev']||0))/20,X=expToneApply(d,E,P['exp-model']),G=X===d?Math.pow(2,E):1;d=X;
   const cl=v=>v<0?0:v>1?1:v,l2s=c=>c<=0.0031308?c*12.92:1.055*Math.pow(c,1/2.4)-0.055;
   const S=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;S[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
   const T=(P.temp||0)/100,I=(P.tint||0)/100,K=1+(P.con||0)/200;
@@ -135,14 +179,20 @@ function autoLikeLightroom(px,model=1){
   if(dim){Q.exp=cl(Q.exp+24*dim,-12,Math.min(40,1.15*E));Q.wh=cl(Q.wh+20*dim,-20,24);Q.bl=cl(Q.bl+24*dim,-24,0);Q['drc-sh']=cl(Q['drc-sh']+20*dim,0,60);}
   return Q;
 }
+// Pixels of the ordinary develop as they will be with P's develop exposure (close: what was clipped stays clipped here).
+const autoDevPx=(px,P)=>expToneApply(px,(P['exp-dev']||0)/20,2);
+// The photo at a small size, always as the ordinary develop, whatever is on screen.
+const autoOwnPx=(src,w,h)=>expToneApply(resizePx(src,w,h),-fxDevHave(curItem()),2);
 // local=false (video, which has no per-frame area map): the older model's result with small Shadows/Highlights on the tone curve.
 function autoKeepContrast(px,w,h,P,local=true,model=1){
   const cl=(v,hi)=>Math.round(Math.max(0,Math.min(hi,v))),own=autoToneStats(px);
   if(local){
-    const Q=autoLikeLightroom(px,model),base=autoLocalTone(px,w,h,Q);
+    // On a RAW, all of Auto's exposure is taken when the photo is developed (exp-dev), in front of the profile's curve and with the
+    // highlights the sensor recorded.
+    const Q=autoLikeLightroom(px,model),raw=model===2,draw=()=>{if(raw)Q['exp-dev']=Q.exp;return autoToneRender(raw?autoLocalTone(autoDevPx(px,Q),w,h,Q):base,Q);},base=raw?null:autoLocalTone(px,w,h,Q);
     // A lit subject in a dark scene must not burn out: near-white areas may grow by 2% of the photo at most.
     const white=d=>{let c=0;for(let i=0;i<d.length;i+=4)if(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]>=235)c++;return c/(d.length>>2);};
-    const max=white(px)+0.02;while(Q.exp>0&&white(autoToneRender(base,Q))>max)Q.exp--;
+    const max=white(px)+0.02;while(white(draw())>max&&Q.exp>0)Q.exp--;
     return Q;
   }
   const want=own.key+0.6*(autoToneStats(autoToneRender(px,P)).key-own.key);
@@ -206,8 +256,8 @@ function autoLookFns(){
 async function autoEnhanceFor(src,opt={}){
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
   const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
-  const own=resizePx(src,w,h),it=curItem();let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it));
-  const px=autoLocalTone(own,w,h,P); // everything below sees the photo as the look will
+  const own=autoOwnPx(src,w,h),it=curItem();let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it));
+  const px=autoLocalTone(autoDevPx(own,P),w,h,P); // everything below sees the photo as the look will
   const{look,print}=autoLookFns(),graded=look?look(px):px;
   if(look||print)P=autoFitLook(px,graded,P,print);
   if(opt.faces!==false)P=autoLiftFaces(graded,w,h,P,await autoFaceBoxes(src),print);

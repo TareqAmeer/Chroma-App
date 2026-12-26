@@ -174,12 +174,19 @@
   // unless the tags turn out to sit past it) or { bytes }.
   const _dngLutByFile = new Map(); // path|size -> lutKey ('' = no usable embedded profile)
   const _hashNums = (h, arr) => { for (let i = 0; i < arr.length; i++) { h = Math.imul(h ^ Math.round(arr[i] * 1e6), 16777619) >>> 0; } return h; };
-  async function resolveRawLut(ident, profile, src) {
+  // `dev`: stops of Exposure to bake in (see bakeDcpLUT). Such a LUT expects a `wide` decode, is only made for a camera profile,
+  // is registered again on every use (Rust keeps a few) and is never tied to the camera maker.
+  async function resolveRawLut(ident, profile, src, dev) {
     ident = ident || {};
     if (typeof rawProfileFor === 'function') profile = rawProfileFor(ident, profile); // "As Shot" → this photo's own Photo Style
     const dcpSource = (typeof resolveDcpSource === 'function') ? await resolveDcpSource(ident.make || '', ident.model || '') : null;
     const camPrefix = dcpSource ? dcpSource.prefix : null;
     if (camPrefix) {
+      if (dev) {
+        const lut = await getDcpLUT(camPrefix, profile, 200, dcpSource.source, dev), lutKey = 'dcp:' + camPrefix + ':' + profile + '#dev' + dev;
+        await framedInvoke('store_dcp_lut', { key: lutKey }, new Uint8Array(lut.data.buffer, lut.data.byteOffset, lut.data.byteLength));
+        return { mode: 'lut', lutKey, kind: 'dcp', dev };
+      }
       const lutKey = 'dcp:' + camPrefix + ':' + profile;
       if (!_rustLuts[lutKey]) {
         const lut = await getDcpLUT(camPrefix, profile, 200, dcpSource.source); // iso arg vestigial (constants ISO-independent)
@@ -255,7 +262,7 @@
       // that later call has fresh data to read.
       const privateEntry = !!(settings && settings.privateEntry);
       if (!privateEntry) window.chromasmithLensApplied = undefined;
-      this._cachedPixels = null; this._cacheLensStatusUnknown = false;
+      this._cachedPixels = null; this._cacheLensStatusUnknown = false; this._devEv = 0;
       // DCP path: the whole develop (decode + PPG demosaic + baked-LUT apply) runs in Rust
       // and returns display-ready RGBA8 — the old flow shipped 145MB of u16 RGB over IPC and
       // ran a 24M-pixel trilinear loop on the JS main thread. The 65^3 LUT is baked once per
@@ -293,7 +300,8 @@
         // real profile for this camera already installed on disk. `dcpSource.source` threads
         // through to getDcpLUT so it knows whether to fetch() the bundled file or invoke() the
         // disk one.
-        const res = profile ? await resolveRawLut(this._ident, profile, sourcePath ? { path: sourcePath } : { bytes }) : { mode: 'linear16', lutKey: '' };
+        const res = profile ? await resolveRawLut(this._ident, profile, sourcePath ? { path: sourcePath } : { bytes }, settings.devEv) : { mode: 'linear16', lutKey: '' };
+        this._devEv = res.dev || 0;
         _lap('RAW colour profile resolved (' + (res.kind || 'none') + ') at');
         if (res.mode === 'lut') {
           mode = 'lut'; lutKey = res.lutKey;
@@ -333,6 +341,7 @@
       const lensOverrideFocal = settings && Object.prototype.hasOwnProperty.call(settings, 'lensOverrideFocal')
         ? (settings.lensOverrideFocal || 0) : (window.chromasmithLensOverrideFocal || 0);
       const extra = { autoLens, rawNr, demosaicAlgo, lensOverride, lensOverrideFocal, filmSource: !!settings.filmSource };
+      if (this._devEv) extra.wide = true;
       // Two-phase decode ("RAW load takes 15s"): the FIRST decode always requests `fast:true`
       // — Rust skips the false-color-suppression / hue-defringe / native-NR passes (the serial
       // full-frame CPU work that dominates decode time), so this returns in roughly the time a
@@ -344,7 +353,7 @@
       // FINAL image ~1.4s sooner than fast pass + refine (measured, CHR-121: 6.0s vs 7.4s) and skips the second 96MB IPC,
       // LUT conversion and canvas swap. The heavier 'fast' (Full cleanup) tier keeps the two-phase flow so a photo
       // still appears quickly. window.chromasmithTwoPhase = true restores two-phase for the chroma tier too.
-      const single = rawNr === 'chroma' && !window.chromasmithTwoPhase;
+      const single = !!this._devEv || (rawNr === 'chroma' && !window.chromasmithTwoPhase);
       this._single = single;
       this._needsRefine = rawNr !== 'off' && !single; // full quality still gets applied — just not before first paint
       // wantExt (docs/ROADMAP.md R1): only meaningful when mode is 'lut' — asks Rust for the
@@ -364,7 +373,7 @@
       const targetMatches = hasFileTarget ? !!(pt && sourcePath && pt.path === sourcePath)
         : !!(pt && (sourcePath ? pt.path === sourcePath : pt.size === bytes.byteLength));
       this._persist = (!privateEntry && targetMatches && typeof pt.recipeKey === 'string' && pt.recipeKey
-        && !(settings && (settings.filmSource || settings.filmNegative)))
+        && !this._devEv && !(settings && (settings.filmSource || settings.filmNegative)))
         ? { cachePath: pt.path, recipeKey: pt.recipeKey } : null;
       const src = sourcePath ? { sourcePath } : {};
       // Half-resolution first picture (cold Library open only — library-ui.js arms it on the
@@ -381,7 +390,7 @@
       if (halfFirst) { this._single = false; this._needsRefine = true; }
       this._wantWork = wantWork;
       const persistNow = (this._persist && !this._needsRefine) ? this._persist : {};
-      const cached = await readCachedRawFrame(sourcePath, settings);
+      const cached = !this._devEv && await readCachedRawFrame(sourcePath, settings);
       if (cached) {
         this._w = cached.width; this._h = cached.height;
         this._cacheLensStatusUnknown = true;
@@ -445,7 +454,7 @@
       const bodyLen = this._w * this._h * 4;
       const sceneLinear = this._hasExt ? new Float32Array(this._buf, 24 + bodyLen, this._w * this._h * 3) : undefined;
       const work = parseWorkTrailer(this._buf, 24 + bodyLen + (this._hasExt ? this._w * this._h * 12 : 0));
-      return { width: this._w, height: this._h, colors: 4, bits: 8, rgba: true, data: new Uint8ClampedArray(this._buf, 24, bodyLen), sceneLinear, work };
+      return { width: this._w, height: this._h, colors: 4, bits: 8, rgba: true, data: new Uint8ClampedArray(this._buf, 24, bodyLen), sceneLinear, work, devEv: this._mode === 'lut' ? this._devEv : 0 };
     }
     // Compare/Scrub entries keep the developed canvas, not a second full native response
     // buffer. filmBase/filmDevelop need only sourcePath + decode recipe after initial decode.
@@ -621,6 +630,7 @@
     }
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     c.getContext('2d').putImageData(new ImageData(rgba2, w, h), 0, 0);
+    delete c._devEv; // the ordinary develop: the shader takes over Auto's exposure
     if (sceneLinear2) {
       let any = false; for (let i = 0; i < sceneLinear2.length; i++) { if (sceneLinear2[i] > 1.05) { any = true; break; } }
       c._sceneLinear = { data: sceneLinear2, w, h };
@@ -655,10 +665,11 @@
     let c = it.img;
     const profile = (typeof rawProfile === 'function') ? rawProfile() : '';
     const ident = it.exif || {};
-    let mode = 'srgb', lutKey = '';
+    const film = typeof fnNativeRecipe === 'function' ? fnNativeRecipe(it) : null;
+    let mode = 'srgb', lutKey = '', dev = film ? 0 : c._devEv || 0; // dev: Exposure this picture was developed with
     if (profile) {
-      ({ mode, lutKey } = await resolveRawLut(ident, profile, byPath ? { path: byPath } : { bytes })); // CHR-162: same resolver as open()
-    }
+      const res = await resolveRawLut(ident, profile, byPath ? { path: byPath } : { bytes }, dev); mode = res.mode; lutKey = res.lutKey; dev = res.dev || 0; // CHR-162: same resolver as open()
+    } else dev = 0;
     const req = {
       // opts.rawNr / opts.demosaicAlgo: a batch export passes each photo's OWN saved values. 'high'
       // decodes at Fast here; the export runs the High pass on top.
@@ -666,7 +677,8 @@
       demosaicAlgo: (opts && typeof opts.demosaicAlgo === 'string') ? opts.demosaicAlgo : (window.chromasmithDemosaicAlgo || ''),
       lensOverride: window.chromasmithLensOverride || '', lensOverrideFocal: window.chromasmithLensOverrideFocal || 0,
     };
-    req.filmNegative = typeof fnNativeRecipe === 'function' ? fnNativeRecipe(it) : null;
+    if (dev) req.wide = true;
+    req.filmNegative = film;
     req.filmSource = !!req.filmNegative;
     if (mode === 'lut') { req.lutKey = lutKey; req.wantExt = !!window.chromasmithHdrPreview; }
     if (byPath) req.sourcePath = byPath;
@@ -699,6 +711,7 @@
     }
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     c.getContext('2d').putImageData(new ImageData(rgba2, w, h), 0, 0);
+    if (dev && usedLut) c._devEv = dev; else delete c._devEv;
     if (sceneLinear2) {
       let any = false; for (let i = 0; i < sceneLinear2.length; i++) { if (sceneLinear2[i] > 1.05) { any = true; break; } }
       c._sceneLinear = { data: sceneLinear2, w, h };

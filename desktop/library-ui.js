@@ -10098,6 +10098,7 @@
         // decode exportFX's cleanup pass ran on top of the editor's earlier one.
         item._exportLoad = async (opts) => {
           const it = { ...item, img: document.createElement('canvas') }; delete it._exportLoad;
+          it.img._devEv = (+(item.adjustOverride && item.adjustOverride['exp-dev']) || 0) / 20; // Auto's exposure, taken in this decode
           const r = await window.chromasmithApplyFullCleanup(it, p, { ...(opts || {}), uploadSrc: true, rawNr: item._rawNr, demosaicAlgo: item._demosaicAlgo });
           if (!r || !r.applied) { it.img.width = it.img.height = 0; return loadPrivate(); }
           it._fullCleanupApplied = true;
@@ -12446,6 +12447,7 @@
           else if(privateBaseline){applyUISnapshot(withoutLook(_fxPristineDefault),{skipRender:true});applyRawDefaults();}
           const sourceOwnsVlog=it.exif?.photoStyle===17&&!(snap&&typeof snap==='object'&&snap.selects&&Object.prototype.hasOwnProperty.call(snap.selects,'sel-input'));
           const P=snap==='orig'?{...FX_ORIG_PARAMS,...(sourceOwnsVlog?{input:'vlog'}:{})}:getFXParams((restoreUI?null:it.adjustOverride)||undefined,sourceOwnsVlog?{input:'vlog'}:undefined);
+          P.devHave=typeof fxDevHave==='function'?fxDevHave(it):0;
           if(!detailState.renderer){detailState.renderer=new FXR(document.createElement('canvas'));if(!detailState.renderer.ok)throw new Error('Compare renderer unavailable');}
           const renderer=detailState.renderer;renderer.resetTextureSnapshotFrom(FX);
           if(lookLut!==undefined){P.lut=lookLut;if(lookLut)renderer.setLUT(lookLut);}

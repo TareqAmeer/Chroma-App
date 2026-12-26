@@ -39,7 +39,7 @@ function autoSmartPlan(o,subj,sky,blownAt){
 }
 // Clipped in the photo itself, or pushed over the top by Auto's own exposure (masks run after that clip).
 function autoBlownFn(px,graded,P){
-  const ev=(P.exp||0)/20,E=expToneApply(graded,ev,P['exp-model']),g=E===graded?Math.pow(2,ev):1,lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},lo=(d,p)=>Math.min(d[p*4],d[p*4+1],d[p*4+2]);
+  const ev=((P.exp||0)-(P['exp-dev']||0))/20,E=expToneApply(graded,ev,P['exp-model']),g=E===graded?Math.pow(2,ev):1,lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},lo=(d,p)=>Math.min(d[p*4],d[p*4+1],d[p*4+2]);
   return p=>lo(px,p)>=244||lin(lo(E,p))*g>=0.9;
 }
 // Coverage raster -> 0..255 at another size, box-averaged so thin subjects survive.
@@ -94,7 +94,7 @@ async function autoSmart(){
     if(curItem()!==item)return;
     const P=await autoEnhanceFor(src,{faces:!R.subj}); // a subject mask does the lifting better than a global change
     if(curItem()!==item)return;
-    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),own=resizePx(src,w,h),px=autoLocalTone(own,w,h,P);
+    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),own=autoOwnPx(src,w,h),px=autoLocalTone(autoDevPx(own,P),w,h,P);
     const{look,print}=autoLookFns(),graded=look?look(px):px,drawn=autoToneRender(graded,P),o=print?print(drawn):drawn;
     const at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,plan=autoSmartPlan(o,at(R.subj),at(R.sky),autoBlownFn(own,graded,P));
     // Keep the user's own masks; replace only what an earlier Smart Auto left behind.
@@ -152,7 +152,7 @@ function autoAmount(v){
 function _autoApply(P,masks){
   const full=_AE_KEYS.map(k=>P[k]||0);
   _AE_IDS.forEach((id,i)=>{const el=document.getElementById(id);if(el){el.value=full[i];if(typeof fxPaintSlider==='function')fxPaintSlider(el);}});
-  {const m=document.getElementById('sl-adj-exp-model');if(m)m.value=P.exp&&P['exp-model']||0;}
+  {const m=document.getElementById('sl-adj-exp-model');if(m)m.value=P.exp&&P['exp-model']||0;const d=document.getElementById('sl-adj-exp-dev');if(d)d.value=P.exp&&P['exp-dev']||0;}
   if(!document.getElementById('tg-adjust').classList.contains('on'))toggleFX('adjust');
   _autoEnh={item:curItem(),amt:100,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
   fxUpdate();

@@ -57,17 +57,31 @@ function _cpuRun(fnName,args,transfer){
 function bakeDcpLUT(dcp,fit,N){
   N=N||65;
   const nh=dcp.dims[0],ns=dcp.dims[1],nv=dcp.dims[2],tbl=dcp.look;
-  const expo=Math.pow(2,fit.ev+dcp.baseOff);
+  // fit.dev (stops): Exposure taken at develop time, where Lightroom takes it: brightening before the profile's tables, darkening in
+  // front of the tone curve through the DNG SDK's exposure curve, with white moved to RAW_DEV_WHITE so recorded highlights come back.
+  // Its input is the wide form (rawWideInput): sqrt-encoded, 0..RAW_DEV_RANGE, so the shadows get enough LUT steps.
+  const dev=fit.dev==null?null:fit.dev,RANGE=2,WHITE=1.5;
+  const expo=Math.pow(2,fit.ev+dcp.baseOff+(dev>0?dev:0));
   const TN=4096,toneL=new Float32Array(TN); // dense tone curve (sampled via RGBTone below)
   {const p=dcp.tone,np2=p.length/2;
    for(let i=0;i<TN;i++){const x=i/(TN-1);let j=1;while(j<np2-1&&p[2*j]<x)j++;
      const x0=p[2*(j-1)],y0=p[2*(j-1)+1],x1=p[2*j],y1=p[2*j+1];
      toneL[i]=x1>x0?y0+(y1-y0)*(x-x0)/(x1-x0):y0;}}
-  const tone=v=>toneL[Math.round(Math.min(Math.max(v,0),1)*(TN-1))];
+  const at=v=>toneL[Math.round(Math.min(Math.max(v,0),1)*(TN-1))];
+  let tone=at;
+  if(dev!=null){
+    const fine=v=>{const p=Math.min(Math.max(v,0),1)*(TN-1),i=Math.min(TN-2,p|0);return toneL[i]+(toneL[i+1]-toneL[i])*(p-i);};
+    const k=Math.pow(2,dev),x0=0.25*WHITE,y0=x0*k,m=k*(WHITE-x0);
+    tone=dev<0?v=>{if(v<=x0)return fine(v*k);const t=Math.min(1,(v-x0)/(WHITE-x0));return fine(y0+m*t+(1-y0-m)*t*t);}:fine;
+  }
+  // White moved: the look table must see it there too, or bright sky turns turquoise. Eased in over the first stop. And neutral must stay
+  // exactly neutral (no gr/gb nudge): the steeper top of the curve would show it as green.
+  const lookW=dev<0?1+(WHITE-1)*Math.min(1,-dev):1,gr=dev==null?fit.gr:1,gb=dev==null?fit.gb:1;
+  const node=dev==null?i=>i/(N-1):i=>{const u=i/(N-1);return u*u*RANGE;};
   const out=new Float32Array(N*N*N*3);
   let o=0;
   for(let bi=0;bi<N;bi++)for(let gi=0;gi<N;gi++)for(let ri=0;ri<N;ri++){
-    const cr=ri/(N-1)*fit.gr,cg=gi/(N-1),cb=bi/(N-1)*fit.gb;
+    const cr=node(ri)*gr,cg=node(gi),cb=node(bi)*gb;
     // ForwardMatrix → XYZ(D50) → ProPhoto, then exposure (floor 0, no ceiling)
     const X=dcp.fm[0]*cr+dcp.fm[1]*cg+dcp.fm[2]*cb,
           Y=dcp.fm[3]*cr+dcp.fm[4]*cg+dcp.fm[5]*cb,
@@ -81,7 +95,7 @@ function bakeDcpLUT(dcp,fit,N){
     let s=mx>1e-12?c/mx:0,v=mx;
     // LookTable trilinear (hue wraps; V axis sRGB-encoded when enc===1). venc/vi clamps are
     // TABLE-INDEX bounds only — v itself stays extended-range for the v*dv product below.
-    const venc=Math.min(dcp.enc===1?srgbG(v):v,1);
+    const vl=v/lookW,venc=Math.min(dcp.enc===1?srgbG(vl):vl,1);
     const hi=h/360*nh,si=s*(ns-1),vi=venc*(nv-1);
     const h0=Math.floor(hi)%nh,h1=(h0+1)%nh,hf=hi-Math.floor(hi);
     const s0=Math.min(Math.floor(si),ns-2),sf=si-s0,s1=s0+1;
@@ -180,11 +194,28 @@ const _dcpCache={},_dcpLutCache={};
 // Adobe Camera Raw / DNG Converter profile already installed on this machine, read in place via
 // Tauri IPC instead of fetch(). Bundled always wins when it matches (resolveDcpSource never
 // returns a disk source unless the bundled 2-camera table already missed), so this is additive.
-async function getDcpLUT(cameraPrefix,name,iso,source){
+// Undoes LibRaw's default output curve (BT.709).
+const rec709Linear=x=>x<0.081?x/4.5:Math.pow((x+0.099)/1.099,1/0.45);
+// Linear camera RGB with everything the sensor recorded above white kept (wb = white balance, smallest = 1) -> the input of a LUT baked
+// with fit.dev. Where a channel hit the sensor's limit it is raised to at least the cube-root mean of the other two ("opposed", as in
+// darktable), so clipped cloud or paint is neutral instead of pink; with all three at the limit the pixel is neutral.
+// Changes rgb in place. raw_decode.rs does the same per Bayer cell.
+function rawWideInput(rgb,scale,wb){
+  const n=rgb.length,c0=0.97*wb[0],c1=0.97*wb[1],c2=0.97*wb[2],k=scale/65535,cb=Math.cbrt,mean=(a,b)=>{const m=(cb(a)+cb(b))/2;return m*m*m;},enc=v=>v>=2?65535:Math.sqrt(v/2)*65535;
+  for(let i=0;i<n;i+=3){
+    const r=rgb[i]*k,g=rgb[i+1]*k,b=rgb[i+2]*k,R=r>=c0,G=g>=c1,B=b>=c2;let x=r,y=g,z=b;
+    if(R&&G&&B)x=y=z=Math.max(r,g,b);
+    else if(R||G||B){if(R)x=Math.max(r,mean(g,b));if(G)y=Math.max(g,mean(r,b));if(B)z=Math.max(b,mean(r,g));}
+    rgb[i]=enc(x);rgb[i+1]=enc(y);rgb[i+2]=enc(z);
+  }
+  return rgb;
+}
+// dev: stops of Exposure to bake in (see bakeDcpLUT), or null for the ordinary develop. Only the last few of those are kept.
+async function getDcpLUT(cameraPrefix,name,iso,source,dev){
   if(!cameraPrefix)throw new Error('no bundled DCP profile for this camera');
   source=source||'bundled';
   const cacheKey=source+':'+cameraPrefix+'|'+name;
-  const key=cacheKey+'@'+(iso||200);
+  const key=cacheKey+'@'+(iso||200)+(dev==null?'':'#dev'+dev);
   if(_dcpLutCache[key])return _dcpLutCache[key];
   if(!_dcpCache[cacheKey]){
     let buf;
@@ -221,7 +252,8 @@ async function getDcpLUT(cameraPrefix,name,iso,source){
   // the whole bake on every RAW load / profile change. parseDCP's output is plain arrays and
   // numbers, so it structured-clones into the worker as-is; nothing is transferred, because
   // _dcpCache keeps the parsed profile for the next profile switch.
-  const lut=await _cpuRun('bakeDcpLUT',[_dcpCache[cacheKey],dcpFit(iso,cameraPrefix)]);
+  const lut=await _cpuRun('bakeDcpLUT',[_dcpCache[cacheKey],dev==null?dcpFit(iso,cameraPrefix):{...dcpFit(iso,cameraPrefix),dev}]);
+  if(dev!=null){const old=Object.keys(_dcpLutCache).filter(k=>k.includes('#dev'));if(old.length>5)delete _dcpLutCache[old[0]];}
   _dcpLutCache[key]=lut;return lut;
 }
 // HDR from RAW (ROADMAP 13/14's replacement — see gainmap.rs's own header): CIRAWFilter was

@@ -30,12 +30,14 @@ Deep-dive on RAW decoding and the DCP colour pipeline. Load this when touching `
   saturation separates them (0.30 vs 0.13). Don't refit it as a tone/exposure tweak.
   ⚠️ The old ISO-dependent fudges (`ev=-0.819-0.17x`, `black=0.04`, native
   `WHITE_LEVEL_MATCH=2.334`) existed only to bend a **mis-linearized libraw-wasm decode**
-  (measured: wasm ≈ 1.22·native^0.634 per channel) toward LR at midtones — they crushed
+  (it carries LibRaw's BT.709 curve) toward LR at midtones — they crushed
   shadows by design. Never reintroduce a "black" term: fix linearity instead.
 - The desktop shell decodes natively (`desktop/src-tauri/src/raw_decode.rs`): rawler
   `apply_scaling` (per-CFA black/white) + `PPGDemosaic` + libraw WB convention (min mult = 1).
-  The browser/wasm path linearizes libraw-wasm's output with the measured inverse power law
-  before the DCP LUT (see `loadRw2`).
+  The browser/wasm path undoes libraw-wasm's BT.709 output curve exactly (`rec709Linear`) before
+  the DCP LUT; until 2026-12-26 a fitted power law stood there and was wrong at both ends.
+- Auto's exposure on a RAW is baked into the LUT over a `wide` decode: see "RAW: Auto's exposure at
+  develop time" in `auto-enhance-model-decision.md`.
 - ⚠️ DNG/DCP gotchas: LookTable layout is `[val][hue][sat]`; V axis is sRGB-encoded when
   `LookTableEncoding=1`; rawpy 0.21 mis-decodes the DC-S9 (wrong white level) — the Python
   harness reads dumps from `desktop/src-tauri/examples/dump_rw2.rs` (native pipeline,

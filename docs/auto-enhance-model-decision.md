@@ -98,8 +98,27 @@ in linear ProPhoto (hue-preserving, like the DCP bake). The shader (`expTone`) a
 Same error measure: 13 JPEG 4.4 -> 2.3, 18 JPEG 4.0 -> 2.3, all 20 JPEGs 5.4 -> 5.2; RAW 13 16.4 -> 13.5, 02 12.8 -> 6.4, all six 11.8 -> 10.2.
 12 and 04 RAW did not improve (9.2 -> 9.3, 6.6 -> 7.3). Exposure strength was tuned on these photos, so these are not independent tests; the
 rule for bright scenes was also checked on 247 RAW exposure values from Lightroom (mean error 0.21 -> 0.20 stops).
-Still missing: values the decoder clips at white after white balance (the horizon in 13). Keeping them and rebuilding clipped channels
-brought 13 RAW to 12.0 in a test, but needs a second decode mode in the browser and in `raw_decode.rs`.
+The RAW numbers in this section were measured with the web version's RAW develop, which was wrong then (see below).
+
+### RAW: Auto's exposure at develop time (2026-12-26)
+Tareq on the above: "too much pink in 13 raw", the building in the distance too, and Lightroom "manages the blown out sky much better". Two causes:
+- Web: libraw-wasm ignores a two-number `gamm`, so its output carries the BT.709 curve. We undid it with a fitted power law that halved the
+  shadows and put white at 0.74 with a pink cast. `rec709Linear` is the exact inverse. This changes every RAW in the web version, saved edits too. Tareq chose
+  that (2026-12-26): "Yes, correct it for all RAWs".
+- Mac: `prepare_raw` whitens every Bayer cell with a channel at the limit after white balance. In 13 that is most of the sky, although the
+  sensor recorded its blue (up to 1.6 times white).
+So Auto's exposure on a RAW is now taken when the photo is developed, in front of the camera profile, from a "wide" decode that keeps values
+up to 2x white and rebuilds clipped channels from the others (the "opposed" method, as in darktable; all clipped = neutral). Pieces:
+- `sl-adj-exp-dev` (hidden, saved per edit, absent = 0) holds that part of Exposure. Only Auto sets it, so older edits are not touched.
+  Exposure moved by hand afterwards acts on top, after the look. Exposure back at 0 clears it.
+- `bakeDcpLUT` with `fit.dev` bakes it into the profile LUT: square-root index, input 0..2, white at 1.5 when darkening (the look table
+  sees white there too, else the sky turns turquoise), neutral exactly neutral.
+- `rawWideInput` (web) and `RawInput.wide` (Rust) make the input. `canvas._devEv` says how many stops a picture has in it.
+- `fxDevelop` develops again in the background and swaps the picture; `expToneUniforms` makes up any difference in the shader in front of
+  the look, so the preview is right (without the recovered highlights) at once, in thumbnails, and wherever it can't be done.
+- Not done for: high noise reduction (its own decode), HDR preview, film negatives, photos without a camera profile, the profile inside a DNG.
+Error against Lightroom in the real web page: 02 5.4, 04 5.7, 12 6.8, 13 11.3, 16 16.2, 19 8.0, mean 8.9 (with only the decode corrected: 11.8,
+13 at 24.6). The Rust decode gives the same sensor values as the web one. 16 stays darker than Lightroom. No offsets were fitted on these six.
 
 ## Smart Auto (2026-12-25)
 `autoSmart()` = overall Auto plus up to three ordinary, editable masks (`smartAuto:true`): the detected person or
