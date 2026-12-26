@@ -62,6 +62,21 @@ function groupedLutKeys(){
   });
   return LUT_CATEGORY_ORDER.map(cat=>[cat,byCat[cat]||[]]).filter(([,ks])=>ks.length);
 }
+// Looks the user saved (IndexedDB "luts"), refreshed by refreshLUTSelect. The gallery shows them
+// under User Looks beside the built-ins. A look KEY is a bare preset key or "l:<name>" for a saved
+// one; the <select> VALUE adds "p:" to preset keys only.
+let _lutLibNames=[];
+const lookVal=k=>k.startsWith('l:')?k:'p:'+k;
+const lookLabel=k=>k.startsWith('l:')?k.slice(2):prettyLUT(k);
+function galleryLookGroups(){
+  const own=_lutLibNames.map(n=>'l:'+n);
+  return groupedLutKeys().map(([cat,ks])=>[cat,cat==='User Looks'?own.concat(ks):ks]);
+}
+async function lookLutFor(val){
+  if(val.startsWith('p:'))return presetLut(val.slice(2));
+  const rec=await lutLibGet(val.slice(2));if(!rec)throw new Error('Look not found');
+  return lutFromBytes(rec.data);
+}
 async function refreshLUTSelect(keep){
   const sel=document.getElementById('sel-lut');if(!sel)return;
   let lib=[];try{lib=await lutLibList()}catch(e){}
@@ -71,6 +86,11 @@ async function refreshLUTSelect(keep){
     ).join('')
     +(lib.length?'<optgroup label="My library">'+lib.map(k=>`<option value="l:${k}">${k}</option>`).join('')+'</optgroup>':'');
   sel.value=keep||'';
+  // Saved, renamed, deleted or overwritten under the same name: redraw the gallery, never from an old thumbnail.
+  if(lib.length||_lutLibNames.length){
+    _lutLibNames=lib;
+    if(typeof lookThumbsForgetSaved==='function'){lookThumbsForgetSaved();buildLookGallery();}
+  }
 }
 // A look/print pick changes the recipe but (unlike a slider) never went through fxUpdate(), so no history
 // push -> chromasmithOnEdit -> sidecar write ever happened and the look was lost on Editor close.

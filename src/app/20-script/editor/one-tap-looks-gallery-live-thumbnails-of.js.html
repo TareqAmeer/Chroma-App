@@ -35,9 +35,10 @@ function _lookThumbs(px,w,h){
   if(_lookThumbCache.sig!==sig)_lookThumbCache={sig,map:new Map()};
   return _lookThumbCache.map;
 }
+function lookThumbsForgetSaved(){for(const k of[..._lookThumbCache.map.keys()])if(k.startsWith('l:'))_lookThumbCache.map.delete(k);}
 function _lookMatches(key){
   if(!fxLookSearch)return true;
-  const hay=prettyLUT(key).toLowerCase();
+  const hay=lookLabel(key).toLowerCase();
   let i=0;for(const ch of fxLookSearch){i=hay.indexOf(ch,i);if(i<0)return false;i++;}
   return true;
 }
@@ -82,7 +83,7 @@ function _buildLookGalleryNow(){
   // entries: mix of ['val','label'] cells and ['__hdr__','Category Name'] section dividers.
   // 'All' interleaves a header before each category; a specific filter shows just that group
   // (no headers needed, there's only one).
-  const groups=groupedLutKeys();
+  const groups=galleryLookGroups();
   let entries=[['','Original']];
   // A search always spans every category: a match filed under another chip used to look missing.
   if(fxLookCatFilter==='All'||fxLookSearch){
@@ -90,12 +91,12 @@ function _buildLookGalleryNow(){
       const ks=keys.filter(_lookMatches);
       if(!ks.length)return;                     // a search can empty a whole category — drop its header too
       entries.push(['__hdr__',cat]);
-      ks.forEach(k=>entries.push(['p:'+k,prettyLUT(k)]));
+      ks.forEach(k=>entries.push([lookVal(k),lookLabel(k)]));
     });
   }else{
     const sp=window.csLookSpecialKeys?csLookSpecialKeys(fxLookCatFilter):null;
     const grp=sp?[fxLookCatFilter,sp]:groups.find(([cat])=>cat===fxLookCatFilter);
-    (grp?grp[1]:[]).filter(_lookMatches).forEach(k=>entries.push(['p:'+k,prettyLUT(k)]));
+    (grp?grp[1]:[]).filter(k=>!k.startsWith('l:')||_lutLibNames.includes(k.slice(2))).filter(_lookMatches).forEach(k=>entries.push([lookVal(k),lookLabel(k)]));
   }
   // Cells are created immediately (so layout/click targets exist), but a cell only RENDERS once
   // it scrolls into view. This used to queue one requestAnimationFrame per entry unconditionally
@@ -157,7 +158,7 @@ function _buildLookGalleryNow(){
       for(let n=0;n<RENDER_PER_FRAME&&queue.length;n++){
         const job=queue.shift();if(!job)continue;
         try{
-          const out=job.val?applyLUTtoPx(px,await presetLut(job.val.slice(2))):px;
+          const out=job.val?applyLUTtoPx(px,await lookLutFor(job.val)):px;
           if(gen!==buildLookGallery._gen){pumping=false;return;}
           const od=new Uint8ClampedArray(out);
           job.cv.getContext('2d').putImageData(new ImageData(od,w,h),0,0);
