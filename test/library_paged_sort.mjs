@@ -33,9 +33,13 @@ async function run([by, dir]) {
     let mine = false, appWrites = 0;
     Object.defineProperty(m, 'scrollTop', { configurable: true, get() { return D.get.call(m); }, set(v) { const a = D.get.call(m); D.set.call(m, v); if (!mine && Math.abs(D.get.call(m) - a) > 0.5) appWrites++; } });
     let expected = m.scrollTop; const t0 = performance.now();
-    while (performance.now() - t0 < 6000) {
+    // At least 4.5s of scrolling, and on a slow machine (few frames, so little distance) until the next page loads.
+    let scrolledUntil = 0;
+    while (!scrolledUntil || performance.now() - scrolledUntil < 1500) {
       if (Math.abs(m.scrollTop - expected) > 1) own.push([Math.round(expected), Math.round(m.scrollTop), window.__libState().n]);
-      if (performance.now() - t0 < 4500) { mine = true; m.scrollTop += 150; mine = false; }
+      const t = performance.now() - t0;
+      if (!scrolledUntil && (t < 4500 || (t < 25000 && window.__libState().n === startN))) { mine = true; m.scrollTop += 150; mine = false; }
+      else if (!scrolledUntil) scrolledUntil = performance.now();
       expected = m.scrollTop; await raf();
     }
     // A background refresh must not write to the scroll position either.
