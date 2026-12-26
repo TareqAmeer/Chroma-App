@@ -43,6 +43,26 @@ try {
     window.askTextModal = async () => 'Sports Desk';
     await window.__libOpenImportPanel('/Volumes/LUMIX');
   });
+  await page.evaluate(() => document.getElementById('cs-modal-ov')?.remove()); // the app's own start-up notice
+  // Import is on screen without scrolling at every window size, with More closed and open.
+  await page.locator('#imp-go').waitFor({ state: 'visible' });
+  assert.equal(await page.locator('#imp-recipe').isVisible(), false, 'optional settings start hidden under More');
+  assert.equal(await page.locator('#imp-more-active').innerText(), '', 'nothing optional is in use yet');
+  const importOnScreen = () => page.locator('#imp-go').evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return document.elementFromPoint(r.left + r.width / 2, r.top + 2) === el
+      && document.elementFromPoint(r.left + r.width / 2, r.bottom - 2) === el;
+  });
+  const bodyScroll = () => page.locator('#imp-body').evaluate((el) => el.scrollHeight - el.clientHeight);
+  for (const [width, height] of [[1440, 900], [1024, 700], [700, 700], [800, 500], [390, 700]]) {
+    await page.setViewportSize({ width, height });
+    for (const open of [false, true]) {
+      await page.locator('#imp-more').evaluate((el, value) => { el.open = value; }, open);
+      assert.ok(await importOnScreen(), `Import is visible at ${width}x${height}, More ${open ? 'open' : 'closed'}`);
+      if (!open && height >= 700) assert.ok(await bodyScroll() <= 0, `nothing to scroll at ${width}x${height} with More closed`);
+    }
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator('#imp-recipe').waitFor({ state: 'visible' });
   await page.locator('#imp-dest').evaluate((el) => { el.value = '/tmp/Imports'; });
   await page.locator('#imp-folder').selectOption('{YYYY-MM-DD}');
@@ -77,6 +97,8 @@ try {
   assert.match(preview, /Creator: A\. Photographer/);
   assert.match(preview, /Keywords: football, 2026/);
   assert.match(preview, /Starting edit: Copied edit/);
+
+  assert.match(await page.locator('#imp-more-active').innerText(), /recipe, rename, photo details, starting edit/, 'More names the hidden settings in use');
 
   await page.locator('#imp-creator').fill('temporary change');
   await page.locator('#imp-caption').fill('');

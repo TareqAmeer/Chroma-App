@@ -44,6 +44,7 @@ try {
     document.querySelector('[data-card-pick]').click();
   },{card});
   await page.waitForSelector('#imp-go',{state:'attached'});
+  await page.locator('#imp-more > summary').click();
   for(const [id,value] of Object.entries({'imp-dest':primary,'imp-backup':backup,'imp-name':'job_{seq}','imp-creator':'CHR208 Creator','imp-copyright':'CHR208 Copyright','imp-caption':'CHR208 Caption','imp-job-project':'CHR208 Job','imp-keywords':'CHR208 Keyword'}))await page.locator('#'+id).evaluate((el,value)=>{el.value=value;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))},value);
   await page.locator('#imp-folder').selectOption('{YYYY-MM-DD}');
   await page.locator('#imp-starting-edit').selectOption('copied');
