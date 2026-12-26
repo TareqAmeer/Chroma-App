@@ -13,7 +13,7 @@ import { cpSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { best, parseSpeed, verdict } from './speed_verdict.mjs';
+import { compare, parseSpeed } from './speed_verdict.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const script = process.argv[2];
@@ -42,9 +42,11 @@ try {
   if (built.status !== 0) throw new Error(built.stdout + built.stderr);
 
   // Previous, this, previous: alternating spreads other load on the machine over both.
-  const runs = [run(dir), run(ROOT), run(dir)];
-  if (runs.some((r) => ![0, 2].includes(r.status))) throw new Error('a run failed for a reason other than speed');
-  const rows = verdict(best([first.speed, runs[1].speed]), best([runs[0].speed, runs[2].speed]));
+  const timed = (cwd) => { const r = run(cwd); if (![0, 2].includes(r.status)) throw new Error('a run failed for a reason other than speed'); return r.speed; };
+  const before = [timed(dir)], now = [first.speed, timed(ROOT)];
+  before.push(timed(dir));
+  const { rows, runs } = compare(now, before, () => ({ now: timed(ROOT), before: timed(dir) }), 4);
+  console.log(`${runs} runs of each version, best of each compared:`);
   for (const r of rows) console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.name}: now ${r.now}, previous version ${r.before ?? 'not measured'}, limit ${r.limit} — ${r.why}`);
   ok = rows.every((r) => r.ok);
 } catch (e) {
