@@ -114,7 +114,7 @@ try {
   const topNew = px(img, g.zoom.x + g.zoom.w / 2, g.zoom.y + g.zoom.h * 0.3), botNew = px(img, g.zoom.x + g.zoom.w / 2, g.zoom.y + g.zoom.h * 0.8);
   if (near(topNew, BLUE, 60)) ok('fill 50%: top half shows the new photo'); else fail(`fill 50%: top half should be blue, got ${topNew}`);
   if (near(botNew, bg)) ok('fill 50%: bottom half still empty'); else fail(`fill 50%: bottom half should be background ${bg}, got ${botNew}`);
-  await finishPaused(); await page.waitForTimeout(50);
+  await finishPaused(); await waitPhase('settling', 5000).catch(() => {}); // step mode holds the phase, a slow machine only reaches it later
   if ((await phase()) === 'settling') ok('settle: border fades after the fill'); else fail(`expected settling after fill, got ${await phase()}`);
   await finishPaused();
   await page.evaluate(() => { window.__revealStep = false; });
