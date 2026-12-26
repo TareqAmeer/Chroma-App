@@ -1,11 +1,21 @@
 // Update notices in the installed apps: silent until the user agrees, one request a day after that, never the older release.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const url = pathToFileURL(path.join(ROOT, 'chromasmith-22.html')).href;
+// Served over http: with file:// Chromium sometimes hands a relaunched page an older copy of localStorage.
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const server = createServer(async (req, res) => {
+  const file = path.join(ROOT, path.normalize(decodeURIComponent(req.url.split('?')[0])));
+  try { const body = await readFile(file); res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream' }); res.end(body); }
+  catch { res.writeHead(404); res.end(); }
+});
+await new Promise(r => server.listen(0, '127.0.0.1', r));
+const url = `http://127.0.0.1:${server.address().port}/chromasmith-22.html`;
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 
 async function app({ shell = 'android', tag = 'v99.0.0', store = {}, storeInstall = false, offline = false } = {}) {
@@ -19,7 +29,7 @@ async function app({ shell = 'android', tag = 'v99.0.0', store = {}, storeInstal
     if (storeInstall) window.CS_PLATFORM = { storeInstall: true };
   }, { shell, store, storeInstall });
   const calls = [];
-  await context.route(/^https?:/, r => {
+  await context.route(u => u.hostname !== '127.0.0.1' && /^https?:$/.test(u.protocol), r => {
     calls.push(r.request().url());
     return offline ? r.abort() : r.fulfill({ json: { tag_name: tag, assets: [] }, headers: { 'access-control-allow-origin': '*' } });
   });
@@ -74,4 +84,4 @@ try {
       const before = [...a.calls]; await a.launch(); assert.deepEqual(a.calls, before); await a.done();
     }),
   ]);
-} finally { await browser.close(); }
+} finally { await browser.close(); server.close(); }
