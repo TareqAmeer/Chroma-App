@@ -1,0 +1,107 @@
+name: iOS build + Apple Photos save test
+
+# Compiles the iOS app, then runs the app's real PhotosEditSaver.swift against the simulator's photo library:
+# still, RAW, RAW+JPEG and Live Photo edits must save, read back and revert (test/ios-photokit).
+on:
+  workflow_dispatch: {}
+  pull_request:
+    paths:
+      - 'ios/**'
+      - 'test/ios-photokit/**'
+      - 'mobile/**'
+      - '.github/workflows/ios-photokit.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-photokit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  photokit:
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ios: [oldest, newest] # of the simulators this runner has
+    steps:
+      - uses: actions/checkout@v4
+
+      # Real camera files (CC0, raw.pixls.us; also listed in test/fixtures/raw-samples.json). Photos refuses synthetic RAWs.
+      - name: Fetch RAW samples
+        run: |
+          mkdir -p test/ios-photokit/generated/samples && cd test/ios-photokit/generated/samples
+          curl -fsSL --retry 3 -o canon.dng "https://raw.pixls.us/data-unique/Adobe%20DNG%20Converter/Canon%20EOS%205D%20Mark%20III/5G4A9394-compressed-lossless.DNG"
+          curl -fsSL --retry 3 -o panasonic.rw2 "https://raw.pixls.us/data-unique/Panasonic/DC-GH5S/P1022085.RW2"
+          echo "3118116735d4f6dd01fd9d6a80ee9aac52a2c2debdc6dcd112bd5e3059044a55  canon.dng" | shasum -a 256 -c
+          echo "c1d55f5f47b97ee2d8064924f3ac3f6e00dbbe47680ca1e85f3550974b24336e  panasonic.rw2" | shasum -a 256 -c
+
+      - name: Run the Photos test in a simulator
+        timeout-minutes: 20
+        run: |
+          python3 -m http.server 8123 --bind 127.0.0.1 >/dev/null 2>&1 &
+          cd test/ios-photokit
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen generate
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=sorted(([int(n) for n in k.split('iOS-')[1].split('-')],x['udid']) for k,v in d.items() if 'iOS-' in k for x in v if x['name'].startswith('iPhone'))
+          print(c[0 if '${{ matrix.ios }}'=='oldest' else -1][1])")
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" >/dev/null
+          run() { xcodebuild "$1" -project PhotoKitTest.xcodeproj -scheme PhotoKitTest -destination "id=$UDID" -derivedDataPath /tmp/pk "${@:2}" >> /tmp/pk.log 2>&1; }
+          echo "simulator ready $(date +%T)"
+          run build-for-testing || { grep -E "error:" /tmp/pk.log; exit 1; }
+          echo "built $(date +%T)"
+          rm -f /tmp/photokit-*
+          run test-without-building -parallel-testing-enabled NO & PID=$!
+          # The UI test asks for the launch instead of doing it: on iOS 18.5 XCUIApplication.launch() hung for good.
+          ( until [ -e /tmp/photokit-go ]; do sleep 1; done
+            xcrun simctl install "$UDID" "$(ls -d /tmp/pk/Build/Products/*-iphonesimulator/*.app | grep -v Runner)"
+            xcrun simctl launch "$UDID" com.tareq.chromasmith.photokittest; echo "host app launched $(date +%T)" ) & LAUNCH=$!
+          ( sleep 600; echo "stopped after 10 minutes"; pkill xcodebuild ) & WATCH=$!
+          ok=0; wait $PID || ok=1; kill $WATCH $LAUNCH || true
+          cat /tmp/photokit-results.log || true
+          [ $ok = 0 ] || { echo "--- end of the log"; tail -40 /tmp/pk.log; xcrun simctl io "$UDID" screenshot /tmp/pk-screen.png || true; }
+          [ $ok = 0 ] || [ -s /tmp/photokit-results.log ] || {
+            echo "--- the host app never reported"
+            xcrun simctl spawn "$UDID" launchctl list | grep chromasmith || echo "host app is not running"
+            find ~/Library/Logs/DiagnosticReports -name '*.ips' -newer /tmp/photokit-go | head -3 | while read -r f; do echo "$f"; head -c 6000 "$f"; done
+            HOST=$(pgrep -f 'Host.app/' | head -1); [ -z "$HOST" ] || sample "$HOST" 1 2>/dev/null | head -60
+            xcrun simctl spawn "$UDID" log show --last 12m --style compact --predicate 'process == "Host" OR eventMessage CONTAINS "photokittest"' | cut -c1-260 | head -60
+            sips -Z 500 -s format jpeg /tmp/pk-screen.png --out /tmp/pk-small.jpg >/dev/null; echo "screen: $(base64 -i /tmp/pk-small.jpg)"
+          } || true
+          exit $ok
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: photokit-log-${{ matrix.ios }}
+          path: |
+            /tmp/pk.log
+            /tmp/pk-screen.png
+
+  compile:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Compile the iOS app (no signing)
+        run: |
+          npm ci
+          npm run sync
+          cd ios/App
+          set -o pipefail
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build 2>&1 | grep -E "error:|warning: .*(PhotosEditSaver|PhotoPairPlugin)|\*\* BUILD"
+          # The same missing library would stop the real app from opening on iOS 18.
+          echo "needs libswiftWebKit: $(find build/Build/Products/Release-iphoneos/App.app -type f -perm +111 -exec sh -c 'otool -L "$1" 2>/dev/null | grep -q swiftWebKit && echo "$1"' _ {} \; | tr '\n' ' ')"
