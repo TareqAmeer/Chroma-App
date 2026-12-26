@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { load } from './extract.mjs';
 
 const ae = load(['autoEnhanceRules', 'autoEnhanceFeatures', 'AUTO_FEATURE_NAMES', 'AUTO_MODEL', 'autoEnhanceParams',
-  'autoToneRender', 'autoToneStats', 'autoFitLook', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array });
+  'autoToneRender', 'autoToneStats', 'autoKeepContrast', 'autoFitLook', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array });
 const W = 100, H = 80, N = W * H;
 const img = f => { const d = new Uint8ClampedArray(N * 4); for (let i = 0; i < N; i++) d.set([...f(i % W, (i / W) | 0), 255], i * 4); return d; };
 const map = (d, f) => { const o = Uint8ClampedArray.from(d); for (let i = 0; i < d.length; i += 4) [o[i], o[i + 1], o[i + 2]] = f(d[i], d[i + 1], d[i + 2]); return o; };
@@ -15,6 +15,21 @@ const key = (d, P) => ae.autoToneStats(ae.autoToneRender(d, P)).key;
 test('all sliders at zero leave the pixels unchanged', () => {
   const o = ae.autoToneRender(photo, zero);
   for (let i = 0; i < photo.length; i++) assert.ok(Math.abs(o[i] - photo[i]) <= 1, `byte ${i}: ${photo[i]} -> ${o[i]}`);
+});
+
+// The old Auto turned clouds grey and skin shiny: Highlights -40 with Shadows +36 squash everything between them.
+test('Auto never flattens a photo: neighbouring tones stay as far apart as they were', () => {
+  const scenes = {
+    clouds: img((x, y) => { const v = y < 60 ? 155 + 40 * Math.sin(x / 5) : 60 + 50 * Math.sin(x / 7); return [v, v, v]; }),
+    dim: img((x, y) => { const v = 60 + 45 * Math.sin(x / 6 + y / 9); return [v, v * 0.95, v * 0.9]; }),
+  };
+  const detail = d => { let t = 0; for (let i = 0; i < d.length - 4; i += 4) if ((i / 4) % W < W - 1) t += Math.abs(d[i + 1] - d[i + 5]); return t; };
+  for (const [name, d] of Object.entries(scenes)) {
+    const model = ae.autoEnhanceParams(d), Q = ae.autoKeepContrast(d, model), own = detail(d);
+    assert.ok(detail(ae.autoToneRender(d, Q)) >= own * 0.98, `${name}: ${JSON.stringify(Q)}`);
+    if (name === 'clouds') assert.ok(detail(ae.autoToneRender(d, { ...model, hi: -40, sh: 36, wh: 17, bl: -8 })) < own * 0.9, 'the check sees the flattening it is for');
+    assert.equal(Q.temp, 0); assert.equal(Q.tint, 0);
+  }
 });
 
 test('a neutral look keeps the plain Auto exposure, highlights and vibrance', () => {

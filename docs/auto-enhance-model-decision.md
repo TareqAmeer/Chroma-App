@@ -40,6 +40,17 @@ Sky-heavy photos needed no special case: exposure was already within 0.2 stops o
 
 `autoToneRender()` mirrors `basicAdjust()` in the shader; `npm run auto:test` fails if the two drift apart.
 
+## Auto must not flatten (2026-12-26)
+Tareq's verdict on the first version was "terrible": grey clouds, shiny faces. The model reproduces Lightroom's slider
+numbers (Highlights about -50 and Shadows about +35 on nearly every photo), but Lightroom's result keeps local contrast while
+our Highlights and Shadows are one global tone curve. On 105 of the training photos the old Auto left a median 0.90x of the
+fine contrast (0.78x at the 10th percentile); it is now 1.11x (1.01x). White balance shifts (up to +-40) also came from
+a grey-world rule, not from Lightroom, whose Auto leaves white balance alone. `autoKeepContrast()` now takes only the
+model's brightness and reaches it with exposure and black/white points. Smart Auto's masks use exposure, not Highlights.
+Mean brightness against Lightroom hid all of this: judge Auto by looking at photos, and by contrast kept.
+A real fix for strong Shadows/Highlights would be a detail-preserving mask, as in darktable's tone equalizer.
+The brightness errors quoted above were measured before this change.
+
 ## Smart Auto (2026-12-25)
 `autoSmart()` = overall Auto plus up to three ordinary, editable masks (`smartAuto:true`): the detected person or
 animal, the sky, and the background. `autoSmartPlan()` decides from the photo as rendered; an area that looks right

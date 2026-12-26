@@ -22,18 +22,18 @@ function autoSmartPlan(o,subj,sky,blownAt){
     let warm=0,blue=0,cr=0,blown=0;
     for(let p=0;p<N;p++)if(inK(p)){const r=o[p*4],b=o[p*4+2];if(blownAt&&blownAt(p))blown++;if(r>b+10)warm++;if(b>r+12){blue++;cr+=Math.max(r,o[p*4+1],b)-Math.min(r,o[p*4+1],b);}}
     const real=Math.max(0,1-blown/K.n/0.08);          // 1 = no blown sky, 0 = 8% or more of it is blown
-    if(warm/K.n<0.25){                               // sunset or sunrise: hands off
+    if(warm/K.n<0.25){                               // sunset or sunrise: hands off. Exposure only: Highlights would flatten the clouds
       if(blue/K.n>0.4){
-        const c=cr/blue,m={exp:0,hi:0,sat:0},over=Math.max(0,K.med-150)/105*real;
-        if(over>0.05){m.exp=-r2(Math.min(0.35,over*0.8));m.hi=-r2(Math.min(0.4,over*0.8));}
-        if(c<70)m.sat=r2(Math.min(0.25,(70-c)/70*0.4));else if(c>135)m.sat=-r2(Math.min(0.25,(c-135)/120*0.6)); // too vivid already: calm it
+        const c=cr/blue,m={exp:0,sat:0},over=Math.max(0,K.med-150)/105*real;
+        if(over>0.05){m.exp=-r2(Math.min(0.25,over*0.5));}
+        if(c<70)m.sat=r2(Math.min(0.12,(70-c)/70*0.25));else if(c>135)m.sat=-r2(Math.min(0.2,(c-135)/120*0.6)); // too vivid already: calm it
         if(m.exp||Math.abs(m.sat)>=0.04)out.sky=m;
-      }else if(K.med>200&&real>0.3)out.sky={exp:-r2(0.25*real),hi:-r2(0.35*real),sat:0}; // bright cloud with detail left in it
+      }else if(K.med>200&&real>0.3)out.sky={exp:-r2(0.2*real),sat:0}; // bright cloud with detail left in it
     }
   }
   if(S.n>N*0.003&&B.n>N*0.15){
     const d=B.p75-subjTone;                         // the surroundings still outshine the subject
-    if(d>25)out.background={exp:-r2(Math.min(0.35,d/255)),sat:-0.06};
+    if(d>40)out.background={exp:-r2(Math.min(0.2,(d-20)/255)),sat:0};
   }
   return out;
 }
