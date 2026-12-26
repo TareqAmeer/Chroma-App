@@ -41,6 +41,9 @@
 // the cross-platform Node staging script first and fails loudly (before any gate) if the build itself is broken,
 // rather than letting every gate below quietly grade stale HTML.
 import { spawnSync, spawn } from 'node:child_process';
+import { mkdtempSync, openSync, closeSync, readFileSync, rmSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
+import path from 'node:path';
 
 // Do not route this through build-desktop.sh: the wrapper is for interactive Unix shells, while
 // the underlying Node script is the canonical cross-platform staging path and works on Windows
@@ -113,11 +116,15 @@ const ADVISORY_GATES = new Set(['editor:inventory', 'editor:coverage', 'editor:t
 // (real surface or `covers` listing), verified 0 missing. Now blocking: a new uninventoried
 // region should fail the gate immediately, not join a backlog.
 
+// Gates wrapped in known_findings.mjs fail only on differences that are not already recorded in
+// test/baselines/known-findings/ (Tareq, 2026-12-25: the app has deliberately moved past the
+// wireframes; existing differences are known, new ones must fail). Re-record from the macOS CI
+// artifact, which is where the lists come from: fonts resolve differently on Linux.
 const GATES = [
-  { name: 'editor:inventory', cmd: ['node', 'test/editor_wireframe_inventory.mjs'] },
-  { name: 'editor:responsive', cmd: ['node', 'test/editor_responsive_qa.mjs'] },
+  { name: 'editor:inventory', cmd: ['node', 'test/known_findings.mjs', 'editor-inventory', '--', 'node', 'test/editor_wireframe_inventory.mjs'] },
+  { name: 'editor:responsive', cmd: ['node', 'test/known_findings.mjs', 'editor-responsive', '--', 'node', 'test/editor_responsive_qa.mjs'] },
   { name: 'editor:coverage', cmd: ['node', 'test/editor_coverage.mjs'] },
-  { name: 'editor:wireframe-diff', cmd: ['node', 'test/editor_wireframe_diff.mjs'], retries: FLAKE_RETRIES },
+  { name: 'editor:wireframe-diff', cmd: ['node', 'test/known_findings.mjs', 'editor-wireframe-diff', '--', 'node', 'test/editor_wireframe_diff.mjs'], retries: FLAKE_RETRIES },
   // T2/T4 (editor_ux_spec.json, 2026-09-10): neither existed before this session. T2 catches a
   // slider/colour/toggle that's live in the DOM but missing from _FX_SNAP_SLIDERS/_FX_SNAP_COLORS/
   // _FX_SNAP_TOGGLES (silently breaking undo/session-persistence/reset-visibility — how
@@ -139,7 +146,7 @@ const GATES = [
   // role+tabindex+keydown pattern — catches a future `<div onclick>` control that would otherwise
   // sail through every other check while being unusable by keyboard. Passes clean today.
   { name: 'editor:keyboard-check', cmd: ['node', 'test/editor_keyboard_check.mjs'] },
-  { name: 'editor:token-check', cmd: ['node', 'test/editor_token_check.mjs', '--strict'] },
+  { name: 'editor:token-check', cmd: ['node', 'test/known_findings.mjs', 'editor-token-check', '--', 'node', 'test/editor_token_check.mjs', '--strict'] },
   // T34 (editor_ux_spec.json): every gate above drives Chromium; this is the one gate that drives
   // WebKit (the real engine family behind the shipping desktop/iOS app). Skips (exit 0) rather
   // than fails when WebKit isn't installed locally (`npx playwright install webkit`) — an
@@ -174,11 +181,11 @@ const GATES = [
   // T53 (editor_ux_spec.json): icon() call sites resolve to a real ICONS entry at an approved
   // size, and every ICONS entry itself has a non-empty drawable body. --strict here also checks
   // stroke-width drift, which is advisory (see ADVISORY_GATES).
-  { name: 'editor:icon-check', cmd: ['node', 'test/editor_icon_check.mjs', '--strict'] },
+  { name: 'editor:icon-check', cmd: ['node', 'test/known_findings.mjs', 'editor-icon-check', '--', 'node', 'test/editor_icon_check.mjs', '--strict'] },
   // T52 (editor_ux_spec.json) cheap first step: transition/animation duration+easing drift
   // against --dur-1/--dur-2/--ease. Does not measure actual jank/frame-timing (larger lift, not
   // attempted here).
-  { name: 'editor:motion-token-check', cmd: ['node', 'test/editor_motion_token_check.mjs', '--strict'] },
+  { name: 'editor:motion-token-check', cmd: ['node', 'test/known_findings.mjs', 'editor-motion-token-check', '--', 'node', 'test/editor_motion_token_check.mjs', '--strict'] },
   // T45 (editor_ux_spec.json): forced-colors (Windows High Contrast) mode — a control with no
   // border/outline/content that relies purely on background-colour can vanish entirely once the
   // browser strips custom backgrounds. Found and fixed one real instance (.fx-toggle) building
@@ -187,7 +194,7 @@ const GATES = [
   { name: 'editor:forced-colors-check', cmd: ['node', 'test/editor_forced_colors_check.mjs'] },
   // T43 (editor_ux_spec.json): resting/hover/focus computed-style snapshot diff across component
   // classes. Found .fx-select shows no visible hover or focus change.
-  { name: 'editor:hover-focus-matrix', cmd: ['node', 'test/editor_hover_focus_matrix.mjs', '--strict'] },
+  { name: 'editor:hover-focus-matrix', cmd: ['node', 'test/known_findings.mjs', 'editor-hover-focus-matrix', '--', 'node', 'test/editor_hover_focus_matrix.mjs', '--strict'] },
   // T44 (editor_ux_spec.json): empty/loading/error state legibility (visibility + WCAG contrast).
   { name: 'editor:empty-error-states', cmd: ['node', 'test/editor_empty_error_states.mjs', '--strict'] },
   // Backlog 6: photo-local loading status lifecycle for Editor decode and analysis.
@@ -206,7 +213,7 @@ const GATES = [
   // design/surfaces.json — the S5 inventory omitted all app chrome, so the review page and the
   // capture pipeline never saw the clipped tool rail. Advisory only until S6b adds those
   // entries; then remove it from ADVISORY_GATES so a new region can never go uninventoried.
-  { name: 'editor:surface-coverage', cmd: ['node', 'test/surface_coverage_check.mjs'] },
+  { name: 'editor:surface-coverage', cmd: ['node', 'test/known_findings.mjs', 'editor-surface-coverage', '--', 'node', 'test/surface_coverage_check.mjs'] },
   { name: 'editor:disclosure', cmd: ['node', 'test/disclosure_scan.mjs'] },
   { name: 'editor:cvd-check', cmd: ['node', 'test/editor_cvd_check.mjs', '--strict'] },
   // Token generator drift gate (S3/S4/"Token generator gates" session): design/tokens.json is
@@ -323,9 +330,10 @@ const verbose = process.argv.includes('--verbose');
 // which gates passed/failed run to run — only wall-clock varied, never correctness. jobs=12
 // averaged faster still (182-259s) but with much wider run-to-run variance and left no CPU
 // headroom for the OS on an interactive box, so it's a `--jobs=12` override, not the default.
+// Never more than the machine has cores: 8 browsers on a 3-core CI Mac just time each other out.
 // Override with `--jobs=N` if a given machine wants a different number.
 const jobsArg = process.argv.find((a) => a.startsWith('--jobs='));
-const CONCURRENCY = jobsArg ? Math.max(1, parseInt(jobsArg.slice('--jobs='.length), 10) || 8) : 8;
+const CONCURRENCY = jobsArg ? Math.max(1, parseInt(jobsArg.slice('--jobs='.length), 10) || 8) : Math.min(8, availableParallelism());
 
 // ⚠️ Was spawnSync — inside an `await runGate(...)` in each of the 4 `worker()` loops below, that
 // blocks Node's ONE event loop for the child's entire lifetime. Since JS is single-threaded, only
@@ -353,12 +361,14 @@ function runGate(gate) {
       // fix; every `gate.cmd` entry here is a fixed, hardcoded array literal, never built from
       // external/user input, so the shell-argument-escaping risk Node's deprecation warning is
       // about does not apply at this call site.
-      const child = spawn(gate.cmd[0], gate.cmd.slice(1), { stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' });
+      // Output goes to a file, not a pipe: on macOS a gate that ends with process.exit() loses whatever
+      // is still queued in a pipe, which cut failing gates' reports short in CI.
+      const dir = mkdtempSync(path.join(tmpdir(), 'editor-gate-')), log = path.join(dir, 'out.log'), fd = openSync(log, 'w');
       let out = '';
-      child.stdout.on('data', (d) => { out += d; });
-      child.stderr.on('data', (d) => { out += d; });
+      const finish = () => { if (!finish.done) { finish.done = true; closeSync(fd); out = readFileSync(log, 'utf8') + out; rmSync(dir, { recursive: true, force: true }); } };
+      const child = spawn(gate.cmd[0], gate.cmd.slice(1), { stdio: ['ignore', fd, fd], shell: process.platform === 'win32' });
       child.on('error', (err) => {
-        out += `\n[spawn error] ${err.message}\n`;
+        finish(); out += `\n[spawn error] ${err.message}\n`;
         if (used < attempts) {
           console.log(`  ${gate.name}: attempt ${used} failed to spawn — retrying (see E7 in editor_ux_spec.json)`);
           tryOnce();
@@ -367,6 +377,8 @@ function runGate(gate) {
         resolve({ name: gate.name, ok: false, attempts: used, out });
       });
       child.on('close', (code) => {
+        if (finish.done) return; // spawn failed; already reported by 'error'
+        finish();
         if (code !== 0 && used < attempts) {
           console.log(`  ${gate.name}: attempt ${used} failed — retrying (see E7 in editor_ux_spec.json)`);
           tryOnce();
@@ -414,11 +426,11 @@ console.log('─'.repeat(52));
 const blocking = results.filter((r) => !r.ok && !(ADVISORY_MODE && ADVISORY_GATES.has(r.name)));
 if (blocking.length) {
   console.log(`RESULT: FAIL — ${blocking.map((r) => r.name).join(', ')}\n`);
-  process.exit(1);
+  process.exitCode = 1; // not process.exit(): stdout may be a pipe that has not drained yet
 }
 const warned = results.filter((r) => !r.ok);
 const skipNote = skippedByFilter.length ? ` (${skippedByFilter.length} gate(s) not selected this run — not the same as passing)` : '';
-if (warned.length) {
+if (blocking.length) { /* reported above */ } else if (warned.length) {
   console.log(`RESULT: PASS (with ${warned.length} advisory warning(s): ${warned.map((r) => r.name).join(', ')})${skipNote}\n`);
 } else {
   console.log(`RESULT: PASS${skipNote}\n`);

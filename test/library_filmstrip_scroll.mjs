@@ -41,9 +41,10 @@ async function run(count) {
     out.writes = writes;
     mine = true; m.scrollTop = m.scrollHeight * 0.6; mine = false; await rest(900); // drag the scroll bar far away
     await roll(-60, 15); await rest(500);
-    for (let i = 0; i < 6; i++) { mine = true; m.scrollTop = m.scrollHeight; mine = false; await rest(120); } // rows still take their shape as thumbnails arrive
-    const cards = [...g.querySelectorAll('.lib-card')], last = cards.at(-1).getBoundingClientRect();
-    out.endGap = Math.round(m.getBoundingClientRect().bottom - last.bottom);
+    // Rows still take their shape as thumbnails arrive, so go to the end until it holds still (10 s at most).
+    const endGap = () => Math.round(m.getBoundingClientRect().bottom - [...g.querySelectorAll('.lib-card')].at(-1).getBoundingClientRect().bottom);
+    for (let i = 0, still = 0; i < 80 && (i < 6 || still < 3); i++) { mine = true; m.scrollTop = m.scrollHeight; mine = false; const was = endGap(); await rest(120); still = endGap() === was && Math.abs(was) < 40 ? still + 1 : 0; }
+    out.endGap = endGap();
     mine = true; m.scrollTop = 0; mine = false; await raf(); await raf(); await raf();
     out.firstTop = Math.round(g.querySelector('.lib-card').getBoundingClientRect().top - top()); out.padAtTop = g.firstElementChild.classList.contains('lib-virt-pad');
     out.mounted = g.querySelectorAll('.lib-card').length;

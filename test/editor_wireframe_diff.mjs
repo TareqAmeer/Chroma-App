@@ -12,7 +12,7 @@ import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { DETERMINISTIC_LAUNCH_ARGS, DETERMINISTIC_CONTEXT_OPTIONS, settleForCapture,
-  toRecords, writeReport, recheck, printRecheck } from './wireframe_diff_lib.mjs';
+  toRecords, writeReport, recheck, printRecheck, skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 import { loadAllowlist, isAccepted, hardGate } from './wireframe_checks_lib.mjs';
 import { SECTION_PAIRS, CONTROL_PAIRS } from './generated_pairs.mjs';
 
@@ -246,10 +246,10 @@ if (PANEL_ID) {
   await wf.close();
 
   const app = await b1.newPage({ viewport: VIEWPORT, ...DETERMINISTIC_CONTEXT_OPTIONS });
+  await skipFirstRunWelcome(app);
   await app.goto(`http://127.0.0.1:${port}/desktop/dist/index.html?libtest=1&deskx=1`, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await app.waitForTimeout(1500);
   await app.evaluate(() => {
-    document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
     if (typeof applyFxLayout === 'function') applyFxLayout();
   });
   await app.keyboard.press('Escape');
@@ -360,6 +360,7 @@ for (const theme of ['dark', 'light']) {
 
   for (const photoState of ['no-photo', 'photo']) {
     const app = await b.newPage({ viewport: VIEWPORT, ...DETERMINISTIC_CONTEXT_OPTIONS });
+    await skipFirstRunWelcome(app);
     app.on('pageerror', (e) => console.log('[pageerror]', e.message));
     // ⚠️ 2026-09-08: was chromasmith-22.html?deskx=1 (repo root) — that document never loads
     // desktop/library-ui.js, so #lib-overlay does not exist in it (the "filmstrip … not found"
@@ -373,7 +374,6 @@ for (const theme of ['dark', 'light']) {
     await app.waitForTimeout(1500);
     await app.evaluate(() => {
       // Dismiss the first-run "Welcome to Chromasmith" modal, unrelated to layout fidelity.
-      document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
       // The rail is first built by applyFxLayout() at the main script's top-level execution
       // (chromasmith-22.html:20427) — BEFORE library-ui.js's <script src> tag (which stubs
       // window.__TAURI__ under ?libtest=1) has even loaded. So the FIRST rail build always sees

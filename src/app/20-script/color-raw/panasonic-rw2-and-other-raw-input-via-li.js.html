@@ -50,12 +50,19 @@ async function withRawDecodeTimeout(raw, decode, ms=180000){ // generous: a real
   }finally{clearTimeout(timer)}
 }
 let _Mediabunny=null;
-async function getMediabunny(){if(!_Mediabunny)_Mediabunny=await import('./vendor/mediabunny/mediabunny.min.mjs');return _Mediabunny;}
+async function getMediabunny(){
+  if(_Mediabunny)return _Mediabunny;
+  let url='./vendor/mediabunny/mediabunny.min.mjs';
+  // The phone shell's file handler has no type for .mjs on older systems, and a module without a script type is refused.
+  if(capNative())url=URL.createObjectURL(new Blob([await(await fetch(url)).arrayBuffer()],{type:'text/javascript'}));
+  try{return(_Mediabunny=await import(url));}finally{if(url.startsWith('blob:'))URL.revokeObjectURL(url);}
+}
 // videoSupported() gates every video affordance (accept attribute, drop handling, transport bar,
 // export format) — never show one you can't honour. Excludes Capacitor/iOS specifically (per
 // CLAUDE.md §12/the video plan: WKWebView memory limits + no streaming write there), NOT Tauri
 // desktop, which is feature-detected the same way the RAW/COI paths already are.
-function videoSupported(){return !!(window.VideoDecoder&&window.VideoEncoder&&window.VideoFrame)&&!capNative();}
+function hasWebCodecs(){return !!(window.VideoDecoder&&window.VideoEncoder&&window.VideoFrame);}
+function videoSupported(){return hasWebCodecs()&&!capNative();} // the few-second clip of a Live Photo is the one exception (fxRenderLivePhotoClip)
 const VID_EXT_RE=/\.(mp4|mov|m4v)$/i;
 // Loads ONE video file via mediabunny and returns a fxImages-shaped entry whose `img` is a
 // rotation-corrected 2D canvas of the first frame — deliberately reusing the EXACT entry shape
@@ -247,87 +254,3 @@ function fxNeedsHlgTransform(trackColorSpace,videoFrame){
   // Engine relabelled to SDR without converting -> we convert.
   return framePrim==='bt709'||frameTrc==='iec61966-2-1'||frameTrc==='bt709';
 }
-async function loadFXVideoFile(file,opts){
-  const MB=await getMediabunny();
-  const input=new MB.Input({formats:MB.ALL_FORMATS,source:new MB.BlobSource(file)});
-  const track=await input.getPrimaryVideoTrack();
-  if(!track)throw new Error('No video track found (or an unsupported container — fragmented MP4/HLS/AVI/MKV are not supported)');
-  const canDecode=await track.canDecode();
-  if(!canDecode)throw new Error('This codec isn\'t supported by this browser\'s decoder');
-  const rotation=await track.getRotation();
-  const displayW=await track.getDisplayWidth(),displayH=await track.getDisplayHeight();
-  const colorSpace=await track.getColorSpace();
-  const codec=await track.getCodec().catch(()=>null);
-  const duration=await input.computeDuration();
-  const sink=new MB.VideoSampleSink(track);
-  // getSample(0) returns null on some real-world encodes (verified against a synthetic
-  // variable-frame-rate fixture: an irregular GOP/PTS pattern from an unusual frame-drop
-  // sequence made its exact-timestamp lookup fail even though the same file decodes fine
-  // through the async iterator). samples() is the robust way to grab "just the first frame".
-  let sample=null;
-  for await(const s of sink.samples()){sample=s;break;}
-  if(!sample)throw new Error('Could not decode the first frame');
-  const canvas=document.createElement('canvas');
-  canvas.width=displayW;canvas.height=displayH;
-  const ctx=canvas.getContext('2d');
-  sample.draw(ctx,0,0,displayW,displayH);
-  // Probe BEFORE closing the sample — fxHdrProbe needs a live VideoFrame. Once per session,
-  // HDR clips only, and it swallows its own errors so it can never block a load.
-  let needsHlg=false;
-  if(isHdrColorSpace(colorSpace)){
-    try{window.__probeTrackCS=colorSpace;await fxHdrProbe(sample,file&&file.name);}catch(e){}
-    try{needsHlg=fxNeedsHlgTransform(colorSpace,sample.toVideoFrame?sample.toVideoFrame():null);}catch(e){}
-  }
-  sample.close();
-  const packetStats=await track.computePacketStats(100).catch(()=>null); // sampled estimate, not exact — good enough for a fps readout
-  const isVfr=await probeVfr(track);
-  const isHdr=isHdrColorSpace(colorSpace);
-  const ext=(file.name.split('.').pop()||'mp4').toLowerCase();
-  const fps=packetStats?packetStats.averagePacketRate:30;
-  // Audio passthrough (V4): keep a reference to the track itself, not its packets — export reads
-  // them fresh via a NEW EncodedPacketSink so it isn't tied to whatever this load-time sink was
-  // doing. null when the clip has no audio track; codec compatibility is checked at export time.
-  const audioTrack=await input.getPrimaryAudioTrack().catch(()=>null);
-  // In-playback audio (V6): decode the WHOLE track up front into an AudioBuffer via the Web
-  // Audio API — separate from _mbAudioTrack (kept for the export remux, which needs the
-  // original ENCODED packets, not a decoded buffer). Fine for the short clips this app targets
-  // (browser export itself caps at 30s); a multi-minute clip would want streaming decode
-  // instead, but that's real scope beyond what playback needs today. Never let a decode failure
-  // block loading the clip — video-only playback with a "no audio" note is still useful.
-  let audioBuffer=null;
-  if(audioTrack&&!(opts&&opts.forExport)){ // export remuxes the encoded packets; the decoded buffer is for playback only
-    try{
-      const buf=await file.arrayBuffer();
-      audioBuffer=await fxAudioCtx().decodeAudioData(buf.slice(0));
-    }catch(e){audioBuffer=null;log('Audio playback unavailable for this clip (decode failed) — export audio is unaffected.','warn');}
-  }
-  return{
-    kind:'video',img:canvas,name:file.name.replace(/\.[^.]+$/,''),ext,dpi:72,bytes:null,
-    fileSize:file.size,videoFile:file,rotation,colorSpace,codec,isVfr,isHdr,needsHlg,
-    durationUs:Math.round(duration*1e6),fps:packetStats?packetStats.averagePacketRate:null,
-    _mbAudioTrack:audioTrack,_audioBuffer:audioBuffer,
-    // Cached decode context, reused by every later scrub seek (fxVideoSeekTo) so scrubbing
-    // doesn't re-parse the container on every frame. frameCount is an ESTIMATE from the
-    // sampled average fps — good enough for a scrub range's max, not for frame-exact export.
-    _mbSampleSink:sink,frameCount:Math.max(1,Math.round(duration*fps)),
-    trimInFrame:0,trimOutFrame:Math.max(0,Math.round(duration*fps)-1),
-    curFrame:0,clipSeed:fxClipSeed(file.name,file.size,Math.round(duration*1e6)),grainMotion:75,
-  };
-}
-// Seeks the CURRENT video entry to frameIndex and redraws it in place onto its own poster
-// canvas — reuses the exact same canvas object (it.img), so updateWork()/geomCanvas() upload
-// the new pixels through the ordinary photo path with no other change (see CLAUDE.md §12: a
-// video entry's img being "just a canvas" is what keeps every downstream function unmodified).
-// `_seekGen` is a per-item generation counter: scrubbing fires many overlapping async seeks, and
-// without it a slow EARLIER seek resolving after a later one would flash the wrong frame back.
-// ⚠️ VFR: this is ALREADY the industry-standard fix, not a gap — deliberately, not by accident.
-// Real editors (Shotcut/MLT, Kdenlive) don't edit VFR natively; they detect it and CONFORM to a
-// constant frame rate before editing, because their timelines are frame-indexed. This function
-// does the same conform, just lazily: frameIndex maps to a NOMINAL time on an assumed-CFR grid
-// (frameIndex/fps), and whichever REAL frame actually covers that moment is what samples(t)
-// returns — irregular real spacing is absorbed by seeking on TIME, never by assuming frame N
-// sits at a fixed byte/index offset. `it.frameCount` (duration*fps) is the conformed grid's
-// slot count for the scrub bar, exactly like a conformed timeline's frame count in those tools
-// — not the clip's real, possibly-irregular frame count. Verified against a real 29.97fps HEVC
-// iPhone clip and a genuinely irregular synthetic one; see probeVfr's own comment for the
-// separate bug (now fixed) in DETECTING variable spacing, which is orthogonal to this.

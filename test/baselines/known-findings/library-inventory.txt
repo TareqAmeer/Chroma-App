@@ -1,0 +1,35 @@
+[colors] sidebar collection row (selected): wireframe background rgba(97, 160, 175, 0.22) (blue-family selected state) vs app rgba(0, 0, 0, 0) — app's selected row is not blue
+[colors] sidebar collection row (selected): wireframe draws an inset selection marker (box-shadow rgb(255, 59, 31) 2px 0px 0px 0px inset) — app has none
+[colors] sidebar tree row (selected): wireframe background rgba(97, 160, 175, 0.22) (blue-family selected state) vs app rgba(0, 0, 0, 0) — app's selected row is not blue
+[colors] sidebar tree row (selected): wireframe draws an inset selection marker (box-shadow rgb(255, 59, 31) 2px 0px 0px 0px inset) — app has none
+[colors] sidebar collection row (hover): app background lifts by only 0.0/255 on hover (rgba(0, 0, 0, 0) -> rgba(0, 0, 0, 0) over rgb(237, 238, 238)) — below the 8/255 visibility floor; wireframe lifts by 18.2/255
+[colors] sidebar tree row (hover): app background lifts by only 0.0/255 on hover (rgba(0, 0, 0, 0) -> rgba(0, 0, 0, 0) over rgb(237, 238, 238)) — below the 8/255 visibility floor; wireframe lifts by 18.2/255
+[selfconsist] sidebar row "Recently added" renders an EMPTY count element — it reserves the layout slot but shows no number
+[topbar] flag row buttons: wireframe's .flagbtn has no border (hover background only); app's flag buttons render a 1px border (inherited from the shared .lib-btn base rule)
+[selfconsist] icon colour: "filter-row flag chips" — the wireframe uses 4 distinct icon colours across its 4 icons (a deliberate per-role signal) but the app's 4 corresponding icons are ALL the same colour — the role distinction is invisible
+[selfconsist] (light theme) icon colour: "filter-row flag chips" — the wireframe uses 4 distinct icon colours across its 4 icons (a deliberate per-role signal) but the app's 4 corresponding icons are ALL the same colour — the role distinction is invisible
+[topbar] MISSING 3x  icon   (wireframe has 14, app has 11)
+[topbar] EXTRA   1x  input:"Search places, keywords, anything"   (app has 1, wireframe has 0)
+[topbar] atom count: wireframe 30 vs app 27
+[sidebar] MISSING 12x  icon   (wireframe has 32, app has 20)
+[sidebar] EXTRA   1x  text:"Recently added"   (app has 1, wireframe has 0)
+[sidebar] EXTRA   2x  text:"+"   (app has 2, wireframe has 0)
+[sidebar] EXTRA   1x  text:"Smart albums"   (app has 1, wireframe has 0)
+[sidebar] EXTRA   1x  button:"Manage"   (app has 1, wireframe has 0)
+[sidebar] font-size 11px: wireframe uses it on 0 text atom(s), app on 12
+[sidebar] font-size 14px: wireframe uses it on 0 text atom(s), app on 14
+[sidebar] font-family "Gramatika": wireframe uses it on 22 text atom(s), app on 27
+[sidebar] order@0: wireframe button:"Library" vs app icon
+[statusbar] font-family "Gramatika": wireframe uses it on 1 text atom(s), app on 0
+[sortmenu] x-offset of icon: wireframe 191px vs app 213px (Δ22)
+[gearmenu] MISSING 5x  icon   (wireframe has 5, app has 0)
+[gearmenu] font-family "Gramatika": wireframe uses it on 14 text atom(s), app on 0
+[icons] sidebar#8: shape — baseline "circle:11,11,7|path:M20 20l-3.6-3.6" vs now "path:M6 9l6 6 6-6"
+[icons] sidebar#9: shape — baseline "path:M6 9l6 6 6-6" vs now "circle:11,11,7|path:M20 20l-3.6-3.6"
+[icons] sidebar#15: shape — baseline "path:M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1" vs now "path:M6 9l6 6 6-6"
+[icons] sidebar#16: shape — baseline "path:M6 9l6 6 6-6" vs now "path:M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1"
+[icons] sidebar#17: shape — baseline "path:M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1" vs now "path:M6 9l6 6 6-6"
+[icons] sidebar#18: shape — baseline "path:M6 9l6 6 6-6" vs now "path:M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1"
+[icons] sidebar#19: added — no baseline entry for this position
+[icons] sortmenu#0: added — no baseline entry for this position
+[icons] sortmenu#1: added — no baseline entry for this position

@@ -17,6 +17,7 @@
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		A084ECDBA7D38E1E42DFC39D /* Pods_App.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */; };
 		A1C0FFEE00000000000000B1 /* PhotoPairPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000A1 /* PhotoPairPlugin.swift */; };
+		A1C0FFEE00000000000000B3 /* PhotosEditSaver.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000A3 /* PhotosEditSaver.swift */; };
 		A1C0FFEE00000000000000B2 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1C0FFEE00000000000000A2 /* MainViewController.swift */; };
 		DCADB7C05DEA102CFEC4466A /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0E2563B8A24CFAC8010B5F0A /* Foundation.framework */; };
 		F866967D9635D901B49841F4 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8196946BCE7C3485A95AFE55 /* ShareViewController.swift */; };
@@ -62,6 +63,7 @@
 		8FBD5BB0D5036A3CE9ED5386 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		9DDFD867F28E29028B08FBE7 /* ShareExt.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = ShareExt.entitlements; sourceTree = "<group>"; };
 		A1C0FFEE00000000000000A1 /* PhotoPairPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoPairPlugin.swift; sourceTree = "<group>"; };
+		A1C0FFEE00000000000000A3 /* PhotosEditSaver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotosEditSaver.swift; sourceTree = "<group>"; };
 		A1C0FFEE00000000000000A2 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		AF277DCFFFF123FFC6DF26C7 /* Pods_App.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_App.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		AF51FD2D460BCFE21FA515B2 /* Pods-App.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-App.release.xcconfig"; path = "Pods/Target Support Files/Pods-App/Pods-App.release.xcconfig"; sourceTree = "<group>"; };
@@ -125,6 +127,7 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				A1C0FFEE00000000000000A2 /* MainViewController.swift */,
 				A1C0FFEE00000000000000A1 /* PhotoPairPlugin.swift */,
+				A1C0FFEE00000000000000A3 /* PhotosEditSaver.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -315,6 +318,7 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				A1C0FFEE00000000000000B2 /* MainViewController.swift in Sources */,
 				A1C0FFEE00000000000000B1 /* PhotoPairPlugin.swift in Sources */,
+				A1C0FFEE00000000000000B3 /* PhotosEditSaver.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

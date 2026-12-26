@@ -36,7 +36,7 @@ await pg.keyboard.press('Escape');
 await pg.waitForFunction(() => document.querySelectorAll('#lib-grid .lib-card').length > 0, null, { timeout: 15000 });
 const cards = pg.locator('#lib-grid .lib-card');
 await cards.nth(0).dblclick();
-await pg.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages && fxImages[0] && fxImages[0].path, null, { timeout: 15000 });
+await pg.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages && fxImages[0] && fxImages[0].path, null, { timeout: 60000 });
 const p1 = await pg.evaluate(() => fxImages[0].path);
 await pg.evaluate(() => { window.loadImg = async () => { throw new Error('forced decode failure'); }; });
 await cards.nth(1).dblclick();

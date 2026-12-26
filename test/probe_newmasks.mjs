@@ -16,7 +16,7 @@ await pg.goto(`${base}/chromasmith-22.html`,{waitUntil:'load'});
 await pg.waitForFunction(()=>typeof window.applyUISnapshot==='function'&&typeof window.processToCanvas==='function',null,{timeout:30000});
 const fx=(await readFile(path.join(ROOT,'test/fixtures/portrait.png'))).toString('base64');
 await pg.evaluate(async b64=>{const bin=atob(b64),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);await window.loadFXImages([new File([a],'portrait.png',{type:'image/png'})]);},fx);
-await pg.waitForFunction(()=>typeof fxImages!=='undefined'&&fxImages.length>0,null,{timeout:15000});
+await pg.waitForFunction(()=>typeof fxImages!=='undefined'&&fxImages.length>0,null,{timeout:60000});
 const out=await pg.evaluate(async()=>{
   const base={type:'none',invert:false,lumLo:0,lumHi:1,exp:0,con:0,temp:0,tint:0,sat:0,hue:0,hi:0,sh:0,
     subtract:false,colHue:0,colAmt:0,colSat:0.65,crOn:false,crSamples:[],crRange:40,

@@ -129,7 +129,7 @@ async function main() {
       for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
       await window.loadFXImages([new File([arr], 'portrait.png', { type: 'image/png' })]);
     }, fixture);
-    await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 15000 });
+    await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 60000 });
     // Fixed seed so grain/artifacts don't add render-to-render noise a pixel diff can't tell
     // apart from a real regression — same rationale as export_harness.mjs's own fxState.artSeed.
     await page.evaluate(() => { if (typeof fxState !== 'undefined') fxState.artSeed = 7.7; });

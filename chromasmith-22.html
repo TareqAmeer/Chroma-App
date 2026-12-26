@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1226B';
+const BUILD='1.1226C';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -7719,6 +7719,7 @@ const WHATSNEW=[
     'The Mac app starts faster and scrolls large libraries more smoothly.',
     'Phones: every tool in the toolbar opens at the Simple level.',
     'Browsers keep your opened photos and edits through a refresh.',
+    'iPhone: an edited RAW photo or Live Photo can be saved back onto the original in Apple Photos. Live Photos keep their motion, with the edit applied to it, and Revert in Photos brings the original back.',
     'Auto-enhance now takes your look into account, and an Auto amount slider lets you ease it up or down.',
     'New Smart Auto adds editable masks for a shaded subject, the sky and a distracting background when they need it.'
   ]},
@@ -13227,12 +13228,19 @@ async function withRawDecodeTimeout(raw, decode, ms=180000){ // generous: a real
   }finally{clearTimeout(timer)}
 }
 let _Mediabunny=null;
-async function getMediabunny(){if(!_Mediabunny)_Mediabunny=await import('./vendor/mediabunny/mediabunny.min.mjs');return _Mediabunny;}
+async function getMediabunny(){
+  if(_Mediabunny)return _Mediabunny;
+  let url='./vendor/mediabunny/mediabunny.min.mjs';
+  // The phone shell's file handler has no type for .mjs on older systems, and a module without a script type is refused.
+  if(capNative())url=URL.createObjectURL(new Blob([await(await fetch(url)).arrayBuffer()],{type:'text/javascript'}));
+  try{return(_Mediabunny=await import(url));}finally{if(url.startsWith('blob:'))URL.revokeObjectURL(url);}
+}
 // videoSupported() gates every video affordance (accept attribute, drop handling, transport bar,
 // export format) — never show one you can't honour. Excludes Capacitor/iOS specifically (per
 // CLAUDE.md §12/the video plan: WKWebView memory limits + no streaming write there), NOT Tauri
 // desktop, which is feature-detected the same way the RAW/COI paths already are.
-function videoSupported(){return !!(window.VideoDecoder&&window.VideoEncoder&&window.VideoFrame)&&!capNative();}
+function hasWebCodecs(){return !!(window.VideoDecoder&&window.VideoEncoder&&window.VideoFrame);}
+function videoSupported(){return hasWebCodecs()&&!capNative();} // the few-second clip of a Live Photo is the one exception (fxRenderLivePhotoClip)
 const VID_EXT_RE=/\.(mp4|mov|m4v)$/i;
 // Loads ONE video file via mediabunny and returns a fxImages-shaped entry whose `img` is a
 // rotation-corrected 2D canvas of the first frame — deliberately reusing the EXACT entry shape
@@ -15345,7 +15353,9 @@ function installFXImages(entries,loadKey,opts){
   fxImages=entries;
   setTimeout(()=>{if(typeof csInstallHint==='function')csInstallHint();},4000);
   // Phones open on the looks: Chromasmith is a film-look app first, tools second.
-  setTimeout(()=>{if(typeof fxMobileCaption==='function')fxMobileCaption();if(document.body.classList.contains('mobile-fx')&&!document.body.classList.contains('sheet-open')&&!document.body.classList.contains('tools-open'))fxSection('looks');},300);
+  // Cancelled by fxSheetClose/fxToolsClose/gallery open: a sheet the user has just closed must not reopen itself.
+  setTimeout(()=>{if(typeof fxMobileCaption==='function')fxMobileCaption();},300);
+  fxAutoLooksCancel();_fxAutoLooksT=setTimeout(()=>{if(document.body.classList.contains('mobile-fx')&&!document.body.classList.contains('sheet-open')&&!document.body.classList.contains('tools-open'))fxSection('looks');},300);
   if(cropMode)cropExit();
   fxImages.forEach(it=>{it.geom=defGeom();if(it.adjustOverride===undefined)it.adjustOverride=null;});
   fxState.sharedAdjust=null; // fresh batch/photo → Adjust panel starts from whatever's on the sliders (RAW defaults etc.)
@@ -16317,17 +16327,17 @@ function bakeHsl(){
   // midpoint-expand to the 33^3 texture; a settle timer re-bakes the exact full cube once the drag ends.
   const coarse=!!_fxPreviewInteracting&&!memo.has(key);
   let hit=memo.get(key);
-  const tok=bakeHsl._tok=(bakeHsl._tok||0)+1; // any newer bake invalidates an in-flight worker settle
+  const tok=bakeHsl._inflightTok=(bakeHsl._inflightTok||0)+1; // any newer bake invalidates an in-flight worker settle
   if(!hit&&coarse){
     hit=bakeHslCube(hA,sA,lA,pts,S,2);clearTimeout(bakeHsl._settleT);
     // Settle: the exact 33^3 cube is baked in the pixel worker (pure fns via _cpuFns), uploaded when it lands.
     const settle=()=>{
       if(_fxPreviewInteracting){bakeHsl._settleT=setTimeout(settle,150);return;}
       _cpuRun('bakeHslCube',[hA,sA,lA,pts,S,1]).then(d=>{
-        if(bakeHsl._tok!==tok)return;
+        if(bakeHsl._inflightTok!==tok)return;
         memo.set(key,d);if(memo.size>4)memo.delete(memo.keys().next().value);
         if(FX.ok)FX.setHslLUT(d);fxUpdate();
-      }).catch(()=>{if(bakeHsl._tok===tok){bakeHsl();fxUpdate();}});
+      }).catch(()=>{if(bakeHsl._inflightTok===tok){bakeHsl();fxUpdate();}});
     };
     bakeHsl._settleT=setTimeout(settle,150);
   }else if(!hit){
@@ -24477,7 +24487,7 @@ function mskHandleUp(e){
   _mskDrag=null;_fxHistLocked=false;mskOverlaySync();mskRebuild();fxUpdate();fxHistoryPush();
 }
 function _mskDrawMoved(d,e){const[px,py,W,H]=mskHandlePos(e);return Math.hypot((px-d.px)*W,(py-d.py)*H)>4;}
-window.addEventListener('resize',()=>{if(typeof mskOverlaySync==='function')mskOverlaySync();});
+window.addEventListener('resize',()=>{if(typeof mskOverlaySync==='function')mskOverlaySync();if(typeof redeyeOverlaySync==='function')redeyeOverlaySync();});
 
 // ══ UNDO / REDO ═══════════════════════════════════════════════════════════════
 const _FX_SNAP_SLIDERS=['adj-exp','adj-con','adj-hi','adj-sh','adj-wh','adj-bl',
@@ -25007,7 +25017,11 @@ function fxHistFlash(verb,label){
   el.classList.add('on');clearTimeout(_fxHistFlashT);
   _fxHistFlashT=setTimeout(()=>el.classList.remove('on'),900);
 }
+// Edits are recorded 400 ms after the last change. Record a waiting one now, so that Undo/Redo or the next one-click
+// edit straight after it never skips or swallows a step.
+function fxHistoryFlush(){if(_fxHistPushTimer){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=null;fxHistoryPush();}}
 async function fxUndo(){
+  fxHistoryFlush();
   if(fxHistIdx<=0){log('Nothing to undo','info');return;}
   const from=fxHistIdx;fxHistIdx--;await _fxHistoryTransition(from,fxHistIdx);
   if(typeof hapt==='function')hapt();
@@ -25015,6 +25029,7 @@ async function fxUndo(){
   fxSyncTopbarDisabled();
 }
 async function fxRedo(){
+  fxHistoryFlush();
   if(fxHistIdx>=fxHistory.length-1){log('Nothing to redo','info');return;}
   const from=fxHistIdx;fxHistIdx++;await _fxHistoryTransition(from,fxHistIdx);
   if(typeof hapt==='function')hapt();
@@ -26728,6 +26743,7 @@ function _autoMask(item,name,r,vals,extra){
 }
 async function autoSmart(){
   const src=fxWork||fxImg,item=curItem();if(!src||!item){log('Load an image first','warn');return;}
+  fxHistoryFlush(); // each click is its own undo step
   if(autoEnhance._busy)return;
   if(_autoSmartIsOn()){ // second click: take back exactly what Smart Auto added
     const ids=new Set(_autoEnh.masks.map(x=>x.id));_autoEnh=null;
@@ -26805,6 +26821,7 @@ function _autoApply(P,masks){
 }
 async function autoEnhance(){
   const src=fxWork||fxImg;if(!src){log('Load an image first','warn');return;}
+  fxHistoryFlush(); // each click is its own undo step
   if(_autoIsOn()){_autoEnh=null;fxResetSection('adjust');return;}
   if(autoEnhance._busy)return;
   const item=curItem();autoEnhance._busy=true;
@@ -31820,7 +31837,9 @@ function drawRedEyePreview(P){
     if(g!==drawRedEyePreview._g||fxCompare||_fxPreviewInteracting)return;
     if(cv.width!==FX.cv.width||cv.height!==FX.cv.height){cv.width=FX.cv.width;cv.height=FX.cv.height;}
     const x=cv.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,cv.width,cv.height);x.drawImage(FX.cv,0,0);applyRedEyeCorrections(cv,P.redEyeOps);
-    ['width','height','left','top'].forEach(key=>cv.style[key]=FX.cv.style[key]);cv.dataset.active='1';cv.style.display='block';
+    ['width','height'].forEach(key=>cv.style[key]=FX.cv.style[key]);
+    // The photo canvas has no left/top of its own unless zoomed; an empty value here would drop this layer below the photo.
+    ['left','top'].forEach(key=>cv.style[key]=FX.cv.style[key]||'0');cv.dataset.active='1';cv.style.display='block';
   };
   if(typeof fxGpuIdle==='function')fxGpuIdle(()=>setTimeout(run,60));else run();
 }
@@ -32788,6 +32807,30 @@ function _videoComposeBorderMatte(gradeCanvas,P,dims,borderedCanvas,finalCanvas,
   fctx.drawImage(bordered,(finalW-bw*zoom)/2,(finalH-bh*zoom)/2,bw*zoom,bh*zoom);
   return finalCanvas;
 }
+// Some WebKit versions (seen on iOS 26.2 and macOS 27) report H.264 High as supported, take a few frames, then never
+// output anything, so an export waits forever: https://github.com/Vanilagy/mediabunny/issues/587. No version number
+// identifies them, so encode eight frames once and look. Baseline works there; its files are ~14% larger.
+let _h264Stalls=null;
+function h264HighStalls(w,h,hardwareAcceleration){
+  return _h264Stalls||(_h264Stalls=(async()=>{
+    const k=Math.min(1,1280/Math.max(w,h)),even=n=>Math.max(16,Math.round(n*k/2)*2);
+    const cv=document.createElement('canvas');cv.width=even(w);cv.height=even(h);const c=cv.getContext('2d');
+    let enc=null,timer=0;
+    try{
+      return await new Promise((done,fail)=>{
+        enc=new VideoEncoder({output:()=>done(false),error:fail});
+        enc.configure({codec:'avc1.64002a',width:cv.width,height:cv.height,bitrate:4e6,framerate:30,...(hardwareAcceleration?{hardwareAcceleration}:{})});
+        for(let i=0;i<8;i++){
+          c.fillStyle='hsl('+i*45+' 50% 50%)';c.fillRect(0,0,cv.width,cv.height);
+          const f=new VideoFrame(cv,{timestamp:i*33333,duration:33333});
+          try{enc.encode(f,{keyFrame:!i});}finally{f.close();}
+        }
+        timer=setTimeout(()=>done(true),2000);
+      });
+    }catch(e){return true;}
+    finally{clearTimeout(timer);try{enc?.close();}catch(e){}}
+  })());
+}
 // V2 ("export it, small") — VideoEncoder + mediabunny mux, in-memory (BufferTarget) unless
 // streaming (V3, desktop) is available. Reuses the stills export progress UI.
 // ⚠️ Never getPixels() here — FX.render() draws into FX.cv (a WebGL canvas), and every frame is
@@ -32809,7 +32852,7 @@ async function fxVideoExportSmall(it,job){
   const S=job?job.settings:_fxVideoReadExportSettings(),R=job?job.R:FX;
   const isCancelled=()=>job?job.cancelled:fxExportCancel;
   const P=job?job.P:getFXParams(it.adjustOverride||undefined);
-  if(!videoSupported()){toast('Video export needs a browser with WebCodecs support',false);return;}
+  if(!(job&&job.wantBytes?hasWebCodecs():videoSupported())){toast('Video export needs a browser with WebCodecs support',false);return;}
   const MB=await getMediabunny();
   // Streaming (V3): desktop only, via the native stream_open/write/close commands (see
   // desktop-native.js's chromasmithMakeVideoStreamTarget) — writes land on disk as they're
@@ -32819,7 +32862,7 @@ async function fxVideoExportSmall(it,job){
   const canStream=typeof window.chromasmithMakeVideoStreamTarget==='function';
   const resSel=S.res;
   const resCap=resSel==='source'?Infinity:parseInt(resSel,10);
-  const CAP_LONG_EDGE=Math.min(canStream?Infinity:1080,resCap),CAP_DURATION_S=canStream?Infinity:30;
+  const CAP_LONG_EDGE=Math.min(canStream?Infinity:(job&&job.maxLongEdge)||1080,resCap),CAP_DURATION_S=canStream?Infinity:30;
   const srcW=it.img.width,srcH=it.img.height; // RAW sample dimensions — geometry (below) may change what's actually graded
   // Geometry (A7): crop/rotate/flip/straighten, via the SAME applyGeomTo pipeline stills use
   // (see geomCanvas) — the export loop used to bypass it entirely, silently ignoring the Crop
@@ -32878,7 +32921,8 @@ async function fxVideoExportSmall(it,job){
     progBar=job?null:document.getElementById('fx-export-prog-bar'),progTxt=job?null:document.getElementById('fx-export-prog-txt');
   if(cancelBtn)cancelBtn.style.display='';
   if(progBox)progBox.style.display='block';
-  const setProg=(frac,label)=>{if(progBar)progBar.style.width=Math.round(frac*100)+'%';if(progTxt)progTxt.textContent=label;
+  const setProg=(frac,label)=>{if(job&&job.onProgress){job.onProgress(frac,label);return;}
+    if(progBar)progBar.style.width=Math.round(frac*100)+'%';if(progTxt)progTxt.textContent=label;
     if(job){if(typeof window.libActivityJob==='function')window.libActivityJob('export',{jobId:job.id,label:'Export: '+job.name,done:Math.round(frac*100),total:100,current:label,cancelFn:()=>{job.cancelled=true;}});return;}
     // N3.2: same shared-activity mirror exportFX's setProg does — see that comment.
     if(typeof window.libActivityJob==='function')window.libActivityJob('export',{label:'Exporting video',done:Math.round(frac*100),total:100,current:label,cancelFn:()=>{fxExportCancel=true;}});};
@@ -32937,7 +32981,12 @@ async function fxVideoExportSmall(it,job){
     const wmOn=S.wmOn;
     const lastStage=finalCanvas||framedCanvas||borderedCanvas||R.cv;
     const encSrc=(fadeInS>0||fadeOutS>0||wmOn||lastStage.width!==finalW||lastStage.height!==finalH)?compCanvas:lastStage;
-    const videoSource=new MB.CanvasSource(encSrc,hwOK?{codec,bitrate:BITRATE,hardwareAcceleration:'prefer-hardware'}:{codec,bitrate:BITRATE});
+    const encCfg=hwOK?{codec,bitrate:BITRATE,hardwareAcceleration:'prefer-hardware'}:{codec,bitrate:BITRATE};
+    if(codec==='avc'&&await h264HighStalls(finalW,finalH,encCfg.hardwareAcceleration)){
+      log('This system\'s H.264 High encoder does not respond — using the Baseline profile.','info');
+      encCfg.onEncoderConfig=c=>{c.codec=c.codec.replace(/^avc1\.[0-9a-f]{4}/i,'avc1.42c0');};
+    }
+    const videoSource=new MB.CanvasSource(encSrc,encCfg);
     output.addVideoTrack(videoSource,{frameRate:fps});
     // Audio passthrough (V4): re-mux the ORIGINAL encoded packets unchanged — no decode, no
     // re-encode, so there's no quality loss and no AudioEncoder dependency (which also sidesteps
@@ -33115,6 +33164,7 @@ async function fxVideoExportSmall(it,job){
       log('Video export cancelled','warn');
     }else{
       await output.finalize();
+      if(job&&job.wantBytes){job.bytes=new Uint8Array(output.target.buffer);return;} // the caller owns the result: no file save, no toast
       if(streamTarget){
         const res=await window.chromasmithCloseVideoStream(streamTarget,true);
         log(`Saved to ${res.path}`,'ok');
@@ -33126,7 +33176,7 @@ async function fxVideoExportSmall(it,job){
   }catch(e){
     videoExportFailed=true;
     log('Video export error: '+(e&&e.message||e),'err');console.error(e);
-    toast('Video export failed — see log',false);
+    if(job&&job.wantBytes)job.error=e;else toast('Video export failed — see log',false);
     if(output)try{await output.cancel();}catch(e2){}
     if(streamTarget)try{await window.chromasmithCloseVideoStream(streamTarget,false);}catch(e2){}
   }finally{
@@ -33136,6 +33186,7 @@ async function fxVideoExportSmall(it,job){
     const wasCancelled=cancelled||isCancelled();
     if(job){
       job.result={cancelled:wasCancelled,failed:videoExportFailed};
+      if(job.wantBytes)return;
       if(typeof window.libActivityJobDone==='function')window.libActivityJobDone('export',{jobId:job.id,label:'Export: '+job.name,outcome:wasCancelled?'cancelled':videoExportFailed?'failed':'completed',failedCount:videoExportFailed?1:0});
       return; // the editor was never driven by this job — nothing to restore
     }
@@ -33180,6 +33231,28 @@ function fxVideoExportEnqueue(it){
   toast(ahead?`${name} added to the export queue (${ahead} ahead)`:`Exporting ${name} in the background`,true);
   _fxVqPump();
   return job;
+}
+// The motion half of a Live Photo with the OPEN photo's edit on it (look, crop, grain, borders, masks): same per-frame
+// pipeline as a video export, returned as MP4 bytes instead of saved. Uses its own renderer, never the live FX.
+// Not carried over: heal/erase and red-eye repairs, which belong to the pixels of the still. Sound is left out
+// because Photos keeps the Live Photo's own.
+async function fxRenderLivePhotoClip(blob,opts){
+  const o=opts||{},photo=curItem();
+  if(!photo||photo.kind==='video')throw new Error('Open the Live Photo first.');
+  if(!hasWebCodecs())throw new Error('This iOS version cannot render the motion of a Live Photo. Update iOS and try again.');
+  const clip=await loadFXVideoFile(new File([blob],o.name||'live.mov',{type:'video/quicktime'}),{forExport:true});
+  clip.geom=_fxVqClone(photo.geom);clip.adjustOverride=photo.adjustOverride?_fxVqClone(photo.adjustOverride):photo.adjustOverride;
+  const P=_fxVqClone(getFXParams(clip.adjustOverride||undefined));
+  P.hlg=clip.needsHlg?{enabled:true,lw:400}:{enabled:false};
+  const S={..._fxVideoReadExportSettings(),res:'source',fps:'source',quality:'high',codec:'avc',fadeIn:0,fadeOut:0,muted:true};
+  const R=new FXR(document.createElement('canvas'));
+  if(!R.ok)throw new Error('Could not create the export WebGL renderer');
+  const job={name:clip.name,P,settings:S,R,wantBytes:true,maxLongEdge:1920,onProgress:o.onProgress||(()=>{}),get cancelled(){return !!(o.isCancelled&&o.isCancelled());}};
+  try{R.resetTextureSnapshotFrom(FX);await fxVideoExportSmall(clip,job);}
+  finally{try{R.gl.getExtension('WEBGL_lose_context')?.loseContext();}catch(e){}clip.img.width=clip.img.height=0;}
+  if(job.result&&job.result.cancelled)throw new Error('Save cancelled');
+  if(!job.bytes)throw job.error||new Error('The motion of this Live Photo could not be rendered.');
+  return job.bytes;
 }
 function fxVideoExportCancelJob(id){
   const j=_fxVq.running&&_fxVq.running.id===id?_fxVq.running:null;
@@ -35690,6 +35763,7 @@ function fxToolsOpen(){
   requestAnimationFrame(()=>renderPreview());
 }
 function fxToolsClose(){
+  fxAutoLooksCancel();
   document.body.classList.remove('tools-open');
   document.getElementById('fx-nav-tools')?.classList.add('on');
   fxLiveFit(360);
@@ -36133,7 +36207,10 @@ function fxSection(name,noSheet){
   if(dx&&typeof sk2SubTabs==='function')sk2SubTabs(name,jumpTo);
   syncBatchScopeStatus();
 }
+let _fxAutoLooksT=0; // pending "open on Looks" timer set by installFXImages
+function fxAutoLooksCancel(){clearTimeout(_fxAutoLooksT);}
 function fxSheetClose(){
+  fxAutoLooksCancel();
   document.body.classList.remove('sheet-open','sheet-full','sheet-peek','lk-strength');
   document.querySelectorAll('#fx-secnav .fx-sec-btn').forEach(b=>b.classList.remove('on'));
   document.getElementById('fx-nav-looks')?.classList.remove('on');

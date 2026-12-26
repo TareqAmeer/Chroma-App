@@ -56,6 +56,11 @@ try {
   await page.evaluate(() => fxUndoBtnClick(new MouseEvent("click"))); await page.waitForTimeout(300); s = await state();
   check(s.v.every(v => v === 0) && !s.row, 'Undo removes Auto and hides Amount', JSON.stringify(s));
 
+  // No waiting: an edit is recorded a moment after the last change, and Undo inside that moment must still take back that edit only.
+  s = await page.evaluate(async () => { await autoEnhance(); const on = __v(); await autoEnhance(); await autoEnhance(); await fxUndo(); const undone = __v(); await fxUndo(); return { on, undone, before: __v() }; });
+  check(s.undone.every(v => v === 0) && JSON.stringify(s.before) === JSON.stringify(s.on), 'Undo straight after quick clicks goes back one click at a time', JSON.stringify(s));
+  s = await page.evaluate(async () => { await fxRedo(); return __v(); }); check(s.every(v => v === 0), 'Redo steps forward again', JSON.stringify(s));
+
   await page.evaluate(() => autoEnhance());
   await page.evaluate(() => fxSelectImage(1)); await page.waitForTimeout(500); s = await state(); check(!s.row && !s.btn, 'Amount hides on another photo');
   await page.evaluate(() => fxSelectImage(0)); await page.waitForTimeout(500); s = await state(); check(s.row && s.btn, 'and returns with the photo');

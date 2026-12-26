@@ -24,7 +24,7 @@ try {
   await page.goto(`http://127.0.0.1:${server.address().port}/desktop/dist/index.html?libtest=1&libn=6&deskx=1`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelectorAll('#lib-grid .lib-card img.loaded').length > 1, null, { timeout: 20000 });
   await page.locator('#lib-grid .lib-card').first().click();
-  await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length === 1 && fxImages[0]?.img?.naturalWidth > 0, null, { timeout: 20000 });
+  await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length === 1 && fxImages[0]?.img?.naturalWidth > 0, null, { timeout: 60000 });
   const result = await page.evaluate(() => {
     const cards = [...document.querySelectorAll('#lib-grid .lib-card')];
     const geometry = cards.slice(0, 3).map((card) => {

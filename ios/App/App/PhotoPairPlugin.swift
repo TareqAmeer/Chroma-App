@@ -20,8 +20,6 @@ public class PhotoPairPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
         CAPPluginMethod(name: "saveAdjustment", returnType: CAPPluginReturnPromise)
     ]
     private var pending: CAPPluginCall?
-    private static let adjustmentFormatIdentifier = "com.tareq.chromasmith.photos-recipe"
-    private static let adjustmentFormatVersion = "1"
 
     // Apple ProRAW / DNG at full size (48MP) can't be decoded by the web view's WASM RAW decoder: it holds the
     // whole frame several times over and iOS kills the page ("Opening…" then the gallery refreshes). Develop it
@@ -91,21 +89,11 @@ public class PhotoPairPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
             call.reject("A Photos asset identifier is required."); return
         }
         withReadablePhotoAccess(call) {
-            let fetched = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil)
-            guard let asset = fetched.firstObject, asset.mediaType == .image,
-                  !asset.mediaSubtypes.contains(.photoLive) else {
-                call.reject("This Photos asset is missing or is not a supported still image."); return
+            guard let asset = PhotosEditSaver.imageAsset(identifier) else {
+                call.reject(PhotosEditError.assetMissing.localizedDescription); return
             }
-            let options = PHContentEditingInputRequestOptions()
-            options.isNetworkAccessAllowed = true
-            options.canHandleAdjustmentData = { adjustment in
-                adjustment.formatIdentifier == Self.adjustmentFormatIdentifier &&
-                adjustment.formatVersion == Self.adjustmentFormatVersion
-            }
-            asset.requestContentEditingInput(with: options) { input, _ in
-                guard let data = input?.adjustmentData,
-                      data.formatIdentifier == Self.adjustmentFormatIdentifier,
-                      data.formatVersion == Self.adjustmentFormatVersion,
+            PhotosEditSaver.requestInput(for: asset) { input in
+                guard let data = input?.adjustmentData, PhotosEditSaver.canRead(data),
                       let recipe = String(data: data.data, encoding: .utf8) else {
                     call.resolve(["assetIdentifier": identifier, "recipeJSON": NSNull()]); return
                 }
@@ -114,8 +102,8 @@ public class PhotoPairPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
         }
     }
 
-    // Save one already-rendered still-image export as a non-destructive Photos adjustment.
-    // The original Photos resource is never replaced; adjustmentData keeps the editable recipe.
+    // Save one already-rendered edit as a non-destructive Photos adjustment (still, RAW, RAW+JPEG or Live Photo).
+    // The original Photos resources are never replaced; adjustmentData keeps the editable recipe.
     @objc func saveAdjustment(_ call: CAPPluginCall) {
         guard let identifier = call.getString("assetIdentifier"), !identifier.isEmpty,
               let renderedPath = call.getString("renderedPath"),
@@ -124,76 +112,24 @@ public class PhotoPairPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
               (try? JSONSerialization.jsonObject(with: recipeData)) is [String: Any] else {
             call.reject("A Photos asset, rendered image, and valid recipe are required."); return
         }
-        let renderedURL: URL
-        if let url = URL(string: renderedPath), url.isFileURL {
-            renderedURL = url
-        } else {
-            renderedURL = URL(fileURLWithPath: renderedPath)
-        }
-        guard FileManager.default.fileExists(atPath: renderedURL.path),
-              let fileType = UTType(filenameExtension: renderedURL.pathExtension.lowercased()) else {
-            call.reject("The rendered still image is unavailable or has an unsupported file type."); return
+        let still = Self.fileURL(renderedPath)
+        let clip = call.getString("renderedClipPath").map(Self.fileURL)
+        guard ([still] + (clip.map { [$0] } ?? [])).allSatisfy({ FileManager.default.fileExists(atPath: $0.path) }) else {
+            call.reject("The rendered edit is unavailable. Try saving again."); return
         }
         withReadablePhotoAccess(call) {
-            let fetched = PHAsset.fetchAssets(withLocalIdentifiers: [identifier], options: nil)
-            guard let asset = fetched.firstObject, asset.mediaType == .image,
-                  !asset.mediaSubtypes.contains(.photoLive), asset.canPerform(.content) else {
-                call.reject("This Photos asset cannot accept a still-image edit."); return
-            }
-            let resources = PHAssetResource.assetResources(for: asset)
-            let hasRawResource = resources.contains { resource in
-                resource.type == .alternatePhoto || resource.uniformTypeIdentifier == "com.adobe.raw-image" ||
-                resource.uniformTypeIdentifier == "public.camera-raw"
-            }
-            guard !hasRawResource else {
-                call.reject("Saving a rendered edit to RAW or RAW+JPEG Photos assets is not supported yet."); return
-            }
-            let options = PHContentEditingInputRequestOptions()
-            options.isNetworkAccessAllowed = true
-            options.canHandleAdjustmentData = { adjustment in
-                adjustment.formatIdentifier == Self.adjustmentFormatIdentifier &&
-                adjustment.formatVersion == Self.adjustmentFormatVersion
-            }
-            asset.requestContentEditingInput(with: options) { input, _ in
-                guard let input = input else {
-                    call.reject("Photos could not provide editing input for this asset."); return
+            PhotosEditSaver.save(assetIdentifier: identifier, still: still, clip: clip, recipe: recipeData) { error in
+                if let error = error {
+                    call.reject("The edit was not saved to Photos: \(error.localizedDescription)"); return
                 }
-                let output = PHContentEditingOutput(contentEditingInput: input)
-                do {
-                    let destination: URL
-                    if #available(iOS 17.0, *) {
-                        guard output.supportedRenderedContentTypes.contains(fileType) else {
-                            call.reject("Photos does not support the rendered export format for this asset."); return
-                        }
-                        destination = try output.renderedContentURL(for: fileType)
-                    } else {
-                        // Before iOS 17, Photos requires a JPEG at the legacy output URL.
-                        // Reject other formats before committing any change to the asset.
-                        guard fileType == .jpeg else {
-                            call.reject("Updating a Photos edit on iOS 15 or 16 requires a JPEG export."); return
-                        }
-                        destination = output.renderedContentURL
-                    }
-                    try FileManager.default.copyItem(at: renderedURL, to: destination)
-                    output.adjustmentData = PHAdjustmentData(
-                        formatIdentifier: Self.adjustmentFormatIdentifier,
-                        formatVersion: Self.adjustmentFormatVersion,
-                        data: recipeData
-                    )
-                } catch {
-                    call.reject("Could not prepare the non-destructive Photos edit: \(error.localizedDescription)"); return
-                }
-                PHPhotoLibrary.shared().performChanges({
-                    PHAssetChangeRequest(for: asset).contentEditingOutput = output
-                }) { saved, error in
-                    if let error = error {
-                        call.reject("Photos could not save the edit: \(error.localizedDescription)"); return
-                    }
-                    guard saved else { call.reject("Photos did not save the edit."); return }
-                    call.resolve(["assetIdentifier": identifier, "status": "updated-source"])
-                }
+                call.resolve(["assetIdentifier": identifier, "status": "updated-source"])
             }
         }
+    }
+
+    private static func fileURL(_ path: String) -> URL {
+        if let url = URL(string: path), url.isFileURL { return url }
+        return URL(fileURLWithPath: path)
     }
 
     private func withReadablePhotoAccess(_ call: CAPPluginCall, action: @escaping () -> Void) {
@@ -261,7 +197,7 @@ public class PhotoPairPlugin: CAPPlugin, CAPBridgedPlugin, PHPickerViewControlle
                     } else {
                         var entry: [String: Any] = ["path": url.path, "name": r.originalFilename, "uti": r.uniformTypeIdentifier,
                                     "photosAssetIdentifier": asset.localIdentifier,
-                                    "raw": r.type == .alternatePhoto || r.uniformTypeIdentifier == "com.adobe.raw-image", "order": i * 10 + j]
+                                    "raw": r.type == .alternatePhoto || UTType(r.uniformTypeIdentifier)?.conforms(to: .rawImage) == true, "order": i * 10 + j]
                         if pairedVideo != nil {
                             entry["livePhoto"] = true
                             entry["livePhotoIdentifier"] = asset.localIdentifier

@@ -49,6 +49,8 @@ async function name(title,initial=''){
 async function back(){
   if(activeDialog){activeDialog.close();return true;}
   for(const id of ['fx-more-menu','cs-modal-ov']){const e=document.getElementById(id);if(e){e.remove();return true;}}
+  // The Studio background menu (right-click / long-press) closes like any other menu, instead of Back leaving for the Gallery behind it.
+  const bgMenu=document.querySelector('.fx-bgmenu');if(bgMenu){bgMenu.remove();return true;}
   if(window.MobileLibrary?.isOpen()){
     if(window.MobileLibrary.cancelSelection())return true;
     return false;

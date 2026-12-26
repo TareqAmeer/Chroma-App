@@ -42,6 +42,16 @@ const b = await bootEditor({ withPhoto: true });
 const { page } = b;
 
 // Baseline at 1x.
+// The harness's fixture is 512px wide: smaller than the preview itself, so its canvas can never hold 2x
+// the pixels and the check failed on the photo, not the app. Use one with resolution to spare.
+await page.evaluate(async () => {
+  const c = document.createElement('canvas'); c.width = 3600; c.height = 2700;
+  const g = c.getContext('2d').createLinearGradient(0, 0, 3600, 2700); g.addColorStop(0, '#246'); g.addColorStop(1, '#eb8');
+  const x = c.getContext('2d'); x.fillStyle = g; x.fillRect(0, 0, 3600, 2700);
+  const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
+  await window.loadFXImages([new File([blob], 'large.jpg', { type: 'image/jpeg' })]);
+});
+await page.waitForFunction(() => fxImages[0] && fxImages[0].name === 'large', { timeout: 15000 });
 await page.evaluate(() => { if (typeof renderPreview === 'function') renderPreview(); if (typeof drawHistogram === 'function') drawHistogram(); });
 await page.waitForTimeout(300);
 const base = await readAll(page);

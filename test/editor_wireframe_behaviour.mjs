@@ -16,9 +16,13 @@ import { test as base, expect } from '@playwright/test';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { settleForCapture, waitForFxMod } from './wireframe_diff_lib.mjs';
+import { settleForCapture, waitForFxMod, skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const ROOT = process.cwd();
+// The first photo compiles the whole software-GL shader (~10s alone, ~25s on a busy CI Mac). That is
+// setup, so it gets its own budget and every test keeps its full 30s for what it actually checks:
+// https://playwright.dev/docs/test-timeouts#fixture-timeout
+const FIXTURE_TIMEOUT = 90000;
 
 // T19 (editor_ux_spec.json, 2026-09-10): individual tests used to declare their OWN local
 // `errors`/`page.on('pageerror', ...)` instead of using the `editor`/`editorWeb` fixture's own
@@ -50,19 +54,16 @@ const test = base.extend({
   // editor_wireframe_diff.mjs's own comment on why ?libtest=1 forces full-window Library as a
   // boot-watchdog fallback (a genuine timing race) and why Escape reliably exits it regardless
   // of which side of that race fired.
-  editor: async ({ page, server }, use) => {
+  editor: [async ({ page, server }, use) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     // The rail now groups tools into 5 stages by default; these tests address individual tools,
     // so use the user setting "Every tool in the bar" (cs_rail_flat), one rail button per tool.
     await page.addInitScript(() => { try { localStorage.setItem('cs_rail_flat', '1'); } catch {} });
+    await skipFirstRunWelcome(page, { dismissed: true });
     await page.goto(`${server}/desktop/dist/index.html?libtest=1&deskx=1`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1500);
-    // First-run welcome modal (#cs-modal-ov) covers the window; dismiss it like a user would.
-    const welcome = page.locator('#cs-modal-ov [data-tour-action="close"]');
-    if (await welcome.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) await welcome.click();
     await page.evaluate(() => {
-      document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
       if (typeof applyFxLayout === 'function') applyFxLayout();
     });
     await page.keyboard.press('Escape');
@@ -91,7 +92,7 @@ const test = base.extend({
     await settleForCapture(page);
     await use({ page, errors });
     expect(errors, 'uncaught page errors during interaction').toEqual([]);
-  },
+  }, { timeout: FIXTURE_TIMEOUT }],
 
   // Same boot sequence as `editor`, at a MOBILE viewport and WITHOUT ?libtest=1. Needed because
   // #btn-split-menu/#btn-history open FLOATING popovers (#fx-split-popover/#fx-timeline-popover)
@@ -104,20 +105,15 @@ const test = base.extend({
   // fixture doesn't need the Library mock (no Library interaction in these tests), it skips
   // ?libtest=1 and boots the plain browser page instead — the one path where deskx is driven
   // purely by the width media query, as the wireframe intends.
-  editorWeb: async ({ page, server }, use) => {
+  editorWeb: [async ({ page, server }, use) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width: 390, height: 844 });
+    await skipFirstRunWelcome(page, { dismissed: true });
     await page.goto(`${server}/desktop/dist/index.html`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(1500);
-    // First-run welcome modal (#cs-modal-ov) covers the window; dismiss it like a user would.
-    const welcome = page.locator('#cs-modal-ov [data-tour-action="close"]');
-    if (await welcome.waitFor({ state: 'visible', timeout: 4000 }).then(() => true, () => false)) await welcome.click();
-    await page.evaluate(() => {
-      document.querySelectorAll('button').forEach((b) => { if (b.textContent.trim() === 'Got it') b.click(); });
-    });
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(150);
+    // No Escape here (unlike `editor`): on a phone Escape is Back, and with nothing open Back goes
+    // to the Gallery, which then covers the photo for the rest of the test.
     const fixtureB64 = (await readFile(path.join(ROOT, 'test/fixtures/portrait.png'))).toString('base64');
     await page.evaluate(async (b64) => {
       const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -129,7 +125,7 @@ const test = base.extend({
     await settleForCapture(page);
     await use({ page, errors });
     expect(errors, 'uncaught page errors during interaction').toEqual([]);
-  },
+  }, { timeout: FIXTURE_TIMEOUT }],
 });
 
 // ════════════════════════════════════════════════════════════════════════════════════════════
@@ -1033,6 +1029,7 @@ test.describe('quality (accessibility)', () => {
     await expect(page.locator('.fx-bgmenu')).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(page.locator('.fx-bgmenu')).toHaveCount(0);
+    await expect(page.locator('#mlib.open'), 'Escape closes only the menu, it does not also leave for the Gallery').toHaveCount(0);
   });
 
   test('deskbar/rail controls are keyboard reachable', async ({ editor: { page } }) => {

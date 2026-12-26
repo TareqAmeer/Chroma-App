@@ -120,7 +120,9 @@ function drawRedEyePreview(P){
     if(g!==drawRedEyePreview._g||fxCompare||_fxPreviewInteracting)return;
     if(cv.width!==FX.cv.width||cv.height!==FX.cv.height){cv.width=FX.cv.width;cv.height=FX.cv.height;}
     const x=cv.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,cv.width,cv.height);x.drawImage(FX.cv,0,0);applyRedEyeCorrections(cv,P.redEyeOps);
-    ['width','height','left','top'].forEach(key=>cv.style[key]=FX.cv.style[key]);cv.dataset.active='1';cv.style.display='block';
+    ['width','height'].forEach(key=>cv.style[key]=FX.cv.style[key]);
+    // The photo canvas has no left/top of its own unless zoomed; an empty value here would drop this layer below the photo.
+    ['left','top'].forEach(key=>cv.style[key]=FX.cv.style[key]||'0');cv.dataset.active='1';cv.style.display='block';
   };
   if(typeof fxGpuIdle==='function')fxGpuIdle(()=>setTimeout(run,60));else run();
 }

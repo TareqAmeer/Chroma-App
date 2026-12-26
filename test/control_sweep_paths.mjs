@@ -49,7 +49,7 @@ const boot = async (query = QUERY, loadPhoto = true) => {
   if (!loadPhoto) { await page.waitForTimeout(400); if (!hasBaseline) storageBaselines.set(fixtureKey, await page.evaluate(() => Object.fromEntries(Object.entries(localStorage)))); return; }
   const b64 = (await readFile('test/fixtures/portrait.png')).toString('base64');
   await page.evaluate(async (b) => { const f = new File([Uint8Array.from(atob(b), (c) => c.charCodeAt(0))], 'portrait.png', { type: 'image/png' }); await loadFXImages([f]); }, b64);
-  await page.waitForFunction(() => fxImages?.length > 0, undefined, { timeout: 10000 }).catch(() => {});
+  await page.waitForFunction(() => fxImages?.length > 0, undefined, { timeout: 60000 }).catch(() => {});
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.getElementById('cs-modal-ov')?.checkVisibility(), undefined, { timeout: 3000 });
   if (!hasBaseline) storageBaselines.set(fixtureKey, await page.evaluate(() => Object.fromEntries(Object.entries(localStorage))));

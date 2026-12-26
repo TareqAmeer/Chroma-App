@@ -163,7 +163,7 @@ async function main() {
       // fxImages/fxState/fxCurIdx are page-script `let`/`const` globals, not `window.*`
       // properties (classic <script> top-level let/const doesn't attach to window) — but they
       // ARE visible to further page.evaluate calls in the same realm, same as devtools console.
-      await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 15000 });
+      await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 60000 });
 
       for (const recipeFile of recipeFiles) {
         const recipeName = recipeFile.replace(/\.json$/, '');

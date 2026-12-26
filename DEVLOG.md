@@ -1,3 +1,9 @@
+### 2026-12-25 — iOS: save RAW and Live Photo edits back to Apple Photos (PR 20)
+- "Save edit to original in Photos" in the mobile Export sheet writes a revertible edit onto the asset: RAW and RAW+JPEG as a full-size JPEG, Live Photos with the look, crop and grain rendered into the clip too (Tareq's choice). Files: `ios/App/App/PhotosEditSaver.swift`, `PhotoPairPlugin.swift`, `mobile/mobile-export.js`, `mobile/mobile-library.js`, `fxRenderLivePhotoClip`.
+- Tests: `npm run photos:test` (Chromium, native side replaced) and `test/ios-photokit` (CI, a simulator's real photo library, real DNG and RW2 files). Not run on a real iPhone.
+- The simulator exposed a WebKit bug that also hits normal video export on macOS 27: H.264 High never outputs. `h264HighStalls()` probes once and falls back to Baseline. See docs/ios-shell.md.
+
+
 
 
 ### 2026-10-10 — CHR-247 inference provenance slice
