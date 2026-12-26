@@ -4516,10 +4516,16 @@
     return Math.max(0, lo);
   }
   /// The row to hold in place, and where it sits in the content: the first one that starts inside the view, so a frame
-  /// cut off at the top grows upwards, out of sight; else the one covering the top.
-  function stripAnchor(s, top, offs) {
+  /// cut off at the top grows upwards, out of sight; else the one covering the top. A frame still waiting for its
+  /// thumbnail has a guessed height, so with `viewH` the first one in view that already has its own shape goes before
+  /// it: scrolling up onto blank frames must not push the photos below them down as each one fills in.
+  function stripAnchor(s, top, offs, viewH) {
     if (s.last >= s.first && top >= s.base) {
       let y = s.base;
+      if (viewH) {
+        for (let i = s.first; i <= s.last && y < top + viewH; i++) { if (y >= top && _stripRatios.has(s.list[i].path) && Math.abs(s.h[i] - stripRowHeight(s, i)) < 1.5) return { idx: i, y }; y += s.h[i]; }
+        y = s.base;
+      }
       for (let i = s.first; i <= s.last; i++) { if (y + s.h[i] > top) return y < top && i < s.last && s.h[i] < 600 ? { idx: i + 1, y: y + s.h[i] } : { idx: i, y }; y += s.h[i]; }
     }
     let end = s.base; for (let i = s.first; i <= s.last; i++) end += s.h[i];
@@ -4557,7 +4563,7 @@
       let end = s.base; for (let i = s.first; i <= s.last; i++) end += s.h[i];
       if ((s.first === 0 || s.base <= top - STRIP_KEEP) && (s.last === n - 1 || end >= bottom + STRIP_KEEP) && end > top) return;
     }
-    const a = hold || stripAnchor(s, top, stripOffsets(s));
+    const a = hold || stripAnchor(s, top, stripOffsets(s), scroller.clientHeight);
     let first = a.idx, y = a.y, last = a.idx, end = a.y + s.h[a.idx];
     while (first > 0 && y > top - STRIP_OVER) y -= s.h[--first];
     while (last < n - 1 && end < bottom + STRIP_OVER) end += s.h[++last];
@@ -4607,7 +4613,7 @@
     const s = _strip, gridEl = document.getElementById('lib-grid');
     if (!s || !gridEl || !gridEl.clientWidth || s.last < s.first || !stripShown()) return;
     const scroller = gridEl.parentElement, top = Math.max(0, scroller.scrollTop - gridEl.offsetTop);
-    stripApply(gridEl, scroller, s.first, s.last, stripAnchor(s, top, stripOffsets(s)), true);
+    stripApply(gridEl, scroller, s.first, s.last, stripAnchor(s, top, stripOffsets(s), scroller.clientHeight), true);
     stripUpdate(false);
   }
   /// The strip got wider or narrower: every row scales, the photo at the top of the view stays there.
