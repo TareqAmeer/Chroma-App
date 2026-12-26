@@ -116,8 +116,8 @@
       "instances": [
         "desktop/library-ui.js:3026:icon:heart",
         "desktop/library-ui.js:3121:icon:heart",
-        "desktop/library-ui.js:11855:icon:heart",
-        "desktop/library-ui.js:12047:icon:heart"
+        "desktop/library-ui.js:11863:icon:heart",
+        "desktop/library-ui.js:12055:icon:heart"
       ]
     }
   },
@@ -164,35 +164,35 @@
       "chromasmith-22.html:35411:button",
       "chromasmith-22.html:35913:button",
       "desktop/library-ui.js:3030:button",
-      "desktop/library-ui.js:5819:slider",
-      "desktop/library-ui.js:5820:select",
-      "desktop/library-ui.js:8526:button",
-      "desktop/library-ui.js:9521:button",
-      "desktop/library-ui.js:9675:button",
-      "desktop/library-ui.js:11475:button",
-      "desktop/library-ui.js:11536:button",
-      "desktop/library-ui.js:11786:button",
-      "desktop/library-ui.js:11786:button",
-      "desktop/library-ui.js:11788:button",
-      "desktop/library-ui.js:11788:button",
-      "desktop/library-ui.js:11789:button",
-      "desktop/library-ui.js:11789:button",
-      "desktop/library-ui.js:11849:button",
-      "desktop/library-ui.js:11856:select",
-      "desktop/library-ui.js:12040:select",
-      "desktop/library-ui.js:12041:select",
-      "desktop/library-ui.js:13109:button",
-      "desktop/library-ui.js:15904:button",
-      "desktop/library-ui.js:15906:button",
-      "desktop/library-ui.js:15906:button",
-      "desktop/library-ui.js:17417:button",
-      "desktop/library-ui.js:17417:button",
-      "desktop/library-ui.js:17417:button",
-      "desktop/library-ui.js:17417:button",
-      "desktop/library-ui.js:18417:select",
-      "desktop/library-ui.js:18429:select",
-      "desktop/library-ui.js:18445:select",
-      "desktop/library-ui.js:18920:button"
+      "desktop/library-ui.js:5827:slider",
+      "desktop/library-ui.js:5828:select",
+      "desktop/library-ui.js:8534:button",
+      "desktop/library-ui.js:9529:button",
+      "desktop/library-ui.js:9683:button",
+      "desktop/library-ui.js:11483:button",
+      "desktop/library-ui.js:11544:button",
+      "desktop/library-ui.js:11794:button",
+      "desktop/library-ui.js:11794:button",
+      "desktop/library-ui.js:11796:button",
+      "desktop/library-ui.js:11796:button",
+      "desktop/library-ui.js:11797:button",
+      "desktop/library-ui.js:11797:button",
+      "desktop/library-ui.js:11857:button",
+      "desktop/library-ui.js:11864:select",
+      "desktop/library-ui.js:12048:select",
+      "desktop/library-ui.js:12049:select",
+      "desktop/library-ui.js:13117:button",
+      "desktop/library-ui.js:15912:button",
+      "desktop/library-ui.js:15914:button",
+      "desktop/library-ui.js:15914:button",
+      "desktop/library-ui.js:17425:button",
+      "desktop/library-ui.js:17425:button",
+      "desktop/library-ui.js:17425:button",
+      "desktop/library-ui.js:17425:button",
+      "desktop/library-ui.js:18425:select",
+      "desktop/library-ui.js:18437:select",
+      "desktop/library-ui.js:18453:select",
+      "desktop/library-ui.js:18928:button"
     ],
     "withoutStableSelector": [
       "chromasmith-22.html:451:select",
@@ -405,59 +405,59 @@
       "desktop/library-ui.js:1699:button",
       "desktop/library-ui.js:2981:button",
       "desktop/library-ui.js:2982:button",
-      "desktop/library-ui.js:5819:slider",
-      "desktop/library-ui.js:5820:select",
-      "desktop/library-ui.js:5824:button",
-      "desktop/library-ui.js:5839:button",
-      "desktop/library-ui.js:5839:button",
-      "desktop/library-ui.js:5839:button",
-      "desktop/library-ui.js:8526:button",
-      "desktop/library-ui.js:8623:select",
-      "desktop/library-ui.js:8624:button",
-      "desktop/library-ui.js:8624:button",
-      "desktop/library-ui.js:8626:button",
-      "desktop/library-ui.js:8626:button",
-      "desktop/library-ui.js:8659:select",
-      "desktop/library-ui.js:8660:select",
-      "desktop/library-ui.js:8661:select",
-      "desktop/library-ui.js:8663:select",
-      "desktop/library-ui.js:8883:select",
-      "desktop/library-ui.js:8884:select",
-      "desktop/library-ui.js:8994:button",
-      "desktop/library-ui.js:8994:button",
-      "desktop/library-ui.js:8994:button",
-      "desktop/library-ui.js:9031:button",
-      "desktop/library-ui.js:9031:button",
-      "desktop/library-ui.js:9031:button",
-      "desktop/library-ui.js:9521:button",
-      "desktop/library-ui.js:9521:button",
-      "desktop/library-ui.js:9598:button",
-      "desktop/library-ui.js:9598:button",
-      "desktop/library-ui.js:9598:button",
-      "desktop/library-ui.js:9598:button",
-      "desktop/library-ui.js:9640:button",
-      "desktop/library-ui.js:9640:button",
-      "desktop/library-ui.js:9640:button",
-      "desktop/library-ui.js:9640:button",
-      "desktop/library-ui.js:9675:button",
-      "desktop/library-ui.js:9675:button",
-      "desktop/library-ui.js:10208:button",
-      "desktop/library-ui.js:10208:button",
-      "desktop/library-ui.js:11849:button",
-      "desktop/library-ui.js:12551:select",
-      "desktop/library-ui.js:13699:select",
-      "desktop/library-ui.js:13705:select",
-      "desktop/library-ui.js:13743:select",
-      "desktop/library-ui.js:17417:button",
-      "desktop/library-ui.js:17417:button",
-      "desktop/library-ui.js:17417:button",
-      "desktop/library-ui.js:17417:button",
-      "desktop/library-ui.js:17417:button",
-      "desktop/library-ui.js:18920:button",
-      "desktop/library-ui.js:18944:select",
-      "desktop/library-ui.js:18945:button",
-      "desktop/library-ui.js:18947:button",
-      "desktop/library-ui.js:18947:button"
+      "desktop/library-ui.js:5827:slider",
+      "desktop/library-ui.js:5828:select",
+      "desktop/library-ui.js:5832:button",
+      "desktop/library-ui.js:5847:button",
+      "desktop/library-ui.js:5847:button",
+      "desktop/library-ui.js:5847:button",
+      "desktop/library-ui.js:8534:button",
+      "desktop/library-ui.js:8631:select",
+      "desktop/library-ui.js:8632:button",
+      "desktop/library-ui.js:8632:button",
+      "desktop/library-ui.js:8634:button",
+      "desktop/library-ui.js:8634:button",
+      "desktop/library-ui.js:8667:select",
+      "desktop/library-ui.js:8668:select",
+      "desktop/library-ui.js:8669:select",
+      "desktop/library-ui.js:8671:select",
+      "desktop/library-ui.js:8891:select",
+      "desktop/library-ui.js:8892:select",
+      "desktop/library-ui.js:9002:button",
+      "desktop/library-ui.js:9002:button",
+      "desktop/library-ui.js:9002:button",
+      "desktop/library-ui.js:9039:button",
+      "desktop/library-ui.js:9039:button",
+      "desktop/library-ui.js:9039:button",
+      "desktop/library-ui.js:9529:button",
+      "desktop/library-ui.js:9529:button",
+      "desktop/library-ui.js:9606:button",
+      "desktop/library-ui.js:9606:button",
+      "desktop/library-ui.js:9606:button",
+      "desktop/library-ui.js:9606:button",
+      "desktop/library-ui.js:9648:button",
+      "desktop/library-ui.js:9648:button",
+      "desktop/library-ui.js:9648:button",
+      "desktop/library-ui.js:9648:button",
+      "desktop/library-ui.js:9683:button",
+      "desktop/library-ui.js:9683:button",
+      "desktop/library-ui.js:10216:button",
+      "desktop/library-ui.js:10216:button",
+      "desktop/library-ui.js:11857:button",
+      "desktop/library-ui.js:12559:select",
+      "desktop/library-ui.js:13707:select",
+      "desktop/library-ui.js:13713:select",
+      "desktop/library-ui.js:13751:select",
+      "desktop/library-ui.js:17425:button",
+      "desktop/library-ui.js:17425:button",
+      "desktop/library-ui.js:17425:button",
+      "desktop/library-ui.js:17425:button",
+      "desktop/library-ui.js:17425:button",
+      "desktop/library-ui.js:18928:button",
+      "desktop/library-ui.js:18952:select",
+      "desktop/library-ui.js:18953:button",
+      "desktop/library-ui.js:18955:button",
+      "desktop/library-ui.js:18955:button"
     ],
     "note": "Source line is authoritative. A missing selector or dynamic declaration is visible debt, not silently treated as covered."
   },
@@ -16220,10 +16220,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:5213:button",
+      "key": "desktop/library-ui.js:5221:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 5213,
+      "line": 5221,
       "tag": "button",
       "selector": "#lib-empty-retry",
       "id": "lib-empty-retry",
@@ -16234,10 +16234,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:5232:button",
+      "key": "desktop/library-ui.js:5240:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 5232,
+      "line": 5240,
       "tag": "button",
       "selector": "#lib-empty-addfolder",
       "id": "lib-empty-addfolder",
@@ -16248,10 +16248,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:5819:slider",
+      "key": "desktop/library-ui.js:5827:slider",
       "family": "slider",
       "source": "desktop/library-ui.js",
-      "line": 5819,
+      "line": 5827,
       "tag": "input",
       "selector": null,
       "id": null,
@@ -16260,10 +16260,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:5820:select",
+      "key": "desktop/library-ui.js:5828:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 5820,
+      "line": 5828,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -16272,10 +16272,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:5824:button",
+      "key": "desktop/library-ui.js:5832:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 5824,
+      "line": 5832,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16286,10 +16286,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:5839:button",
+      "key": "desktop/library-ui.js:5847:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 5839,
+      "line": 5847,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16300,10 +16300,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:5839:button",
+      "key": "desktop/library-ui.js:5847:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 5839,
+      "line": 5847,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16314,10 +16314,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:5839:button",
+      "key": "desktop/library-ui.js:5847:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 5839,
+      "line": 5847,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16328,30 +16328,30 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:6955:icon:chevron",
+      "key": "desktop/library-ui.js:6963:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 6955,
+      "line": 6963,
       "selector": null,
       "icon": "chevron",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:6956:icon:folder",
+      "key": "desktop/library-ui.js:6964:icon:folder",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 6956,
+      "line": 6964,
       "selector": null,
       "icon": "folder",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8356:button",
+      "key": "desktop/library-ui.js:8364:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 8356,
+      "line": 8364,
       "tag": "button",
       "selector": "#lib-astro-cancel",
       "id": "lib-astro-cancel",
@@ -16363,10 +16363,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8357:button",
+      "key": "desktop/library-ui.js:8365:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 8357,
+      "line": 8365,
       "tag": "button",
       "selector": "#lib-astro-median",
       "id": "lib-astro-median",
@@ -16378,10 +16378,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8358:button",
+      "key": "desktop/library-ui.js:8366:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 8358,
+      "line": 8366,
       "tag": "button",
       "selector": "#lib-astro-mean",
       "id": "lib-astro-mean",
@@ -16393,10 +16393,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8526:button",
+      "key": "desktop/library-ui.js:8534:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 8526,
+      "line": 8534,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16408,10 +16408,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:8529:button",
+      "key": "desktop/library-ui.js:8537:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 8529,
+      "line": 8537,
       "tag": "button",
       "selector": "#lib-collage-cancel",
       "id": "lib-collage-cancel",
@@ -16423,10 +16423,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8623:select",
+      "key": "desktop/library-ui.js:8631:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 8623,
+      "line": 8631,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -16435,10 +16435,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8624:button",
+      "key": "desktop/library-ui.js:8632:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 8624,
+      "line": 8632,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16450,10 +16450,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8624:button",
+      "key": "desktop/library-ui.js:8632:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 8624,
+      "line": 8632,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16465,10 +16465,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8626:button",
+      "key": "desktop/library-ui.js:8634:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 8626,
+      "line": 8634,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16480,10 +16480,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8626:button",
+      "key": "desktop/library-ui.js:8634:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 8626,
+      "line": 8634,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16494,10 +16494,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8659:select",
+      "key": "desktop/library-ui.js:8667:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 8659,
+      "line": 8667,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -16506,10 +16506,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8660:select",
+      "key": "desktop/library-ui.js:8668:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 8660,
+      "line": 8668,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -16518,10 +16518,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8661:select",
+      "key": "desktop/library-ui.js:8669:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 8661,
+      "line": 8669,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -16530,10 +16530,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8663:select",
+      "key": "desktop/library-ui.js:8671:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 8663,
+      "line": 8671,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -16542,10 +16542,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8883:select",
+      "key": "desktop/library-ui.js:8891:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 8883,
+      "line": 8891,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -16554,10 +16554,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8884:select",
+      "key": "desktop/library-ui.js:8892:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 8884,
+      "line": 8892,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -16566,10 +16566,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8994:button",
+      "key": "desktop/library-ui.js:9002:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 8994,
+      "line": 9002,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16581,10 +16581,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8994:button",
+      "key": "desktop/library-ui.js:9002:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 8994,
+      "line": 9002,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16596,10 +16596,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:8994:button",
+      "key": "desktop/library-ui.js:9002:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 8994,
+      "line": 9002,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16611,10 +16611,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:9031:button",
+      "key": "desktop/library-ui.js:9039:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9031,
+      "line": 9039,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16626,10 +16626,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:9031:button",
+      "key": "desktop/library-ui.js:9039:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9031,
+      "line": 9039,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16641,10 +16641,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:9031:button",
+      "key": "desktop/library-ui.js:9039:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9031,
+      "line": 9039,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16655,10 +16655,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:9521:button",
+      "key": "desktop/library-ui.js:9529:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9521,
+      "line": 9529,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16667,10 +16667,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:9521:button",
+      "key": "desktop/library-ui.js:9529:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9521,
+      "line": 9529,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16679,10 +16679,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:9598:button",
+      "key": "desktop/library-ui.js:9606:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9598,
+      "line": 9606,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16694,10 +16694,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:9598:button",
+      "key": "desktop/library-ui.js:9606:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9598,
+      "line": 9606,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16709,10 +16709,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:9598:button",
+      "key": "desktop/library-ui.js:9606:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9598,
+      "line": 9606,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16724,10 +16724,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:9598:button",
+      "key": "desktop/library-ui.js:9606:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9598,
+      "line": 9606,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16739,10 +16739,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:9640:button",
+      "key": "desktop/library-ui.js:9648:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9640,
+      "line": 9648,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16754,10 +16754,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:9640:button",
+      "key": "desktop/library-ui.js:9648:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9640,
+      "line": 9648,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16769,10 +16769,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:9640:button",
+      "key": "desktop/library-ui.js:9648:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9640,
+      "line": 9648,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16784,10 +16784,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:9640:button",
+      "key": "desktop/library-ui.js:9648:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9640,
+      "line": 9648,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16799,10 +16799,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:9675:button",
+      "key": "desktop/library-ui.js:9683:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9675,
+      "line": 9683,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16814,10 +16814,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:9675:button",
+      "key": "desktop/library-ui.js:9683:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 9675,
+      "line": 9683,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16829,10 +16829,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:10208:button",
+      "key": "desktop/library-ui.js:10216:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 10208,
+      "line": 10216,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16844,10 +16844,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:10208:button",
+      "key": "desktop/library-ui.js:10216:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 10208,
+      "line": 10216,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -16858,30 +16858,30 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11027:icon:video",
+      "key": "desktop/library-ui.js:11035:icon:video",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 11027,
+      "line": 11035,
       "selector": null,
       "icon": "video",
       "size": "10",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11321:icon:pin",
+      "key": "desktop/library-ui.js:11329:icon:pin",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 11321,
+      "line": 11329,
       "selector": null,
       "icon": "pin",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11326:button",
+      "key": "desktop/library-ui.js:11334:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11326,
+      "line": 11334,
       "tag": "button",
       "selector": "#lib-info-analyze",
       "id": "lib-info-analyze",
@@ -16892,10 +16892,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11327:button",
+      "key": "desktop/library-ui.js:11335:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11327,
+      "line": 11335,
       "tag": "button",
       "selector": "#lib-info-ai-all",
       "id": "lib-info-ai-all",
@@ -16906,10 +16906,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11366:button",
+      "key": "desktop/library-ui.js:11374:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11366,
+      "line": 11374,
       "tag": "button",
       "selector": "#lib-info-close",
       "id": "lib-info-close",
@@ -16920,10 +16920,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11475:button",
+      "key": "desktop/library-ui.js:11483:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11475,
+      "line": 11483,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -16934,10 +16934,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11479:button",
+      "key": "desktop/library-ui.js:11487:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11479,
+      "line": 11487,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -16949,10 +16949,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11484:select",
+      "key": "desktop/library-ui.js:11492:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 11484,
+      "line": 11492,
       "tag": "select",
       "selector": "[data-act=\"color-label\"]",
       "id": null,
@@ -16961,10 +16961,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11536:button",
+      "key": "desktop/library-ui.js:11544:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11536,
+      "line": 11544,
       "tag": "button",
       "selector": ".lib-status-chip",
       "id": null,
@@ -16975,10 +16975,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11571:button",
+      "key": "desktop/library-ui.js:11579:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11571,
+      "line": 11579,
       "tag": "button",
       "selector": "#lib-empty-import",
       "id": "lib-empty-import",
@@ -16989,10 +16989,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11572:button",
+      "key": "desktop/library-ui.js:11580:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11572,
+      "line": 11580,
       "tag": "button",
       "selector": "#lib-empty-open",
       "id": "lib-empty-open",
@@ -17003,10 +17003,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11786:button",
+      "key": "desktop/library-ui.js:11794:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11786,
+      "line": 11794,
       "tag": "button",
       "selector": "#lib-cull-time-all",
       "id": "lib-cull-time-all",
@@ -17017,10 +17017,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11786:button",
+      "key": "desktop/library-ui.js:11794:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11786,
+      "line": 11794,
       "tag": "button",
       "selector": "#lib-cull-time-none",
       "id": "lib-cull-time-none",
@@ -17031,10 +17031,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11786:button",
+      "key": "desktop/library-ui.js:11794:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11786,
+      "line": 11794,
       "tag": "button",
       "selector": "#lib-cull-dupes",
       "id": "lib-cull-dupes",
@@ -17045,10 +17045,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11786:button",
+      "key": "desktop/library-ui.js:11794:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11786,
+      "line": 11794,
       "tag": "button",
       "selector": "#lib-cull-time-start",
       "id": "lib-cull-time-start",
@@ -17059,10 +17059,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11786:select",
+      "key": "desktop/library-ui.js:11794:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 11786,
+      "line": 11794,
       "tag": "select",
       "selector": "#lib-cull-time-gap",
       "id": "lib-cull-time-gap",
@@ -17071,10 +17071,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11788:button",
+      "key": "desktop/library-ui.js:11796:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11788,
+      "line": 11796,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17085,10 +17085,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11788:button",
+      "key": "desktop/library-ui.js:11796:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11788,
+      "line": 11796,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17099,10 +17099,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11789:button",
+      "key": "desktop/library-ui.js:11797:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11789,
+      "line": 11797,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17113,10 +17113,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11789:button",
+      "key": "desktop/library-ui.js:11797:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11789,
+      "line": 11797,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17127,10 +17127,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11849:button",
+      "key": "desktop/library-ui.js:11857:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11849,
+      "line": 11857,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17139,40 +17139,40 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11853:icon:flagGreen",
+      "key": "desktop/library-ui.js:11861:icon:flagGreen",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 11853,
+      "line": 11861,
       "selector": null,
       "icon": "flagGreen",
       "size": "15",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11854:icon:close",
+      "key": "desktop/library-ui.js:11862:icon:close",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 11854,
+      "line": 11862,
       "selector": null,
       "icon": "close",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11855:icon:heart",
+      "key": "desktop/library-ui.js:11863:icon:heart",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 11855,
+      "line": 11863,
       "selector": null,
       "icon": "heart",
       "size": "15",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11856:select",
+      "key": "desktop/library-ui.js:11864:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 11856,
+      "line": 11864,
       "tag": "select",
       "selector": ".lib-cull-color-select",
       "id": null,
@@ -17183,10 +17183,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:11925:button",
+      "key": "desktop/library-ui.js:11933:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11925,
+      "line": 11933,
       "tag": "button",
       "selector": "#lib-cull-fullscreen",
       "id": "lib-cull-fullscreen",
@@ -17197,10 +17197,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:11925:button",
+      "key": "desktop/library-ui.js:11933:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 11925,
+      "line": 11933,
       "tag": "button",
       "selector": "#lib-cull-del",
       "id": "lib-cull-del",
@@ -17211,10 +17211,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12040:select",
+      "key": "desktop/library-ui.js:12048:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 12040,
+      "line": 12048,
       "tag": "select",
       "selector": ".lib-cmp-photo-sel",
       "id": null,
@@ -17225,10 +17225,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:12041:select",
+      "key": "desktop/library-ui.js:12049:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 12041,
+      "line": 12049,
       "tag": "select",
       "selector": ".lib-cmp-src-sel",
       "id": null,
@@ -17239,40 +17239,40 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:12045:icon:flagGreen",
+      "key": "desktop/library-ui.js:12053:icon:flagGreen",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 12045,
+      "line": 12053,
       "selector": null,
       "icon": "flagGreen",
       "size": "15",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12046:icon:close",
+      "key": "desktop/library-ui.js:12054:icon:close",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 12046,
+      "line": 12054,
       "selector": null,
       "icon": "close",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12047:icon:heart",
+      "key": "desktop/library-ui.js:12055:icon:heart",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 12047,
+      "line": 12055,
       "selector": null,
       "icon": "heart",
       "size": "15",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12348:button",
+      "key": "desktop/library-ui.js:12356:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 12348,
+      "line": 12356,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17283,10 +17283,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12348:button",
+      "key": "desktop/library-ui.js:12356:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 12348,
+      "line": 12356,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17297,10 +17297,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12348:button",
+      "key": "desktop/library-ui.js:12356:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 12348,
+      "line": 12356,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17311,10 +17311,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12348:button",
+      "key": "desktop/library-ui.js:12356:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 12348,
+      "line": 12356,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17325,10 +17325,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:12551:select",
+      "key": "desktop/library-ui.js:12559:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 12551,
+      "line": 12559,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -17337,10 +17337,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:13109:button",
+      "key": "desktop/library-ui.js:13117:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 13109,
+      "line": 13117,
       "tag": "button",
       "selector": ".lib-ql-b",
       "id": null,
@@ -17357,10 +17357,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:13199:button",
+      "key": "desktop/library-ui.js:13207:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 13199,
+      "line": 13207,
       "tag": "button",
       "selector": "#lib-ql-peak",
       "id": "lib-ql-peak",
@@ -17369,10 +17369,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:13699:select",
+      "key": "desktop/library-ui.js:13707:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 13699,
+      "line": 13707,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -17381,10 +17381,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:13705:select",
+      "key": "desktop/library-ui.js:13713:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 13705,
+      "line": 13713,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -17393,10 +17393,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:13743:select",
+      "key": "desktop/library-ui.js:13751:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 13743,
+      "line": 13751,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -17405,90 +17405,90 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:14063:icon:close",
+      "key": "desktop/library-ui.js:14071:icon:close",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 14063,
+      "line": 14071,
       "selector": null,
       "icon": "close",
       "size": "10",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:14065:icon:close",
+      "key": "desktop/library-ui.js:14073:icon:close",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 14065,
+      "line": 14073,
       "selector": null,
       "icon": "close",
       "size": "10",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15110:icon:chevron",
+      "key": "desktop/library-ui.js:15118:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15110,
+      "line": 15118,
       "selector": null,
       "icon": "chevron",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15254:icon:pin",
+      "key": "desktop/library-ui.js:15262:icon:pin",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15254,
+      "line": 15262,
       "selector": null,
       "icon": "pin",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15254:icon:tag",
+      "key": "desktop/library-ui.js:15262:icon:tag",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15254,
+      "line": 15262,
       "selector": null,
       "icon": "tag",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15254:icon:image",
+      "key": "desktop/library-ui.js:15262:icon:image",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15254,
+      "line": 15262,
       "selector": null,
       "icon": "image",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15254:icon:search",
+      "key": "desktop/library-ui.js:15262:icon:search",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15254,
+      "line": 15262,
       "selector": null,
       "icon": "search",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15390:icon:drive",
+      "key": "desktop/library-ui.js:15398:icon:drive",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15390,
+      "line": 15398,
       "selector": null,
       "icon": "drive",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15456:button",
+      "key": "desktop/library-ui.js:15464:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 15456,
+      "line": 15464,
       "tag": "button",
       "selector": "#lib-verify-close",
       "id": "lib-verify-close",
@@ -17499,70 +17499,70 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15495:icon:drive",
+      "key": "desktop/library-ui.js:15503:icon:drive",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15495,
+      "line": 15503,
       "selector": null,
       "icon": "drive",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15527:icon:chevron",
+      "key": "desktop/library-ui.js:15535:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15527,
+      "line": 15535,
       "selector": null,
       "icon": "chevron",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15534:icon:chevron",
+      "key": "desktop/library-ui.js:15542:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15534,
+      "line": 15542,
       "selector": null,
       "icon": "chevron",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15602:icon:chevron",
+      "key": "desktop/library-ui.js:15610:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15602,
+      "line": 15610,
       "selector": null,
       "icon": "chevron",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15609:icon:chevron",
+      "key": "desktop/library-ui.js:15617:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15609,
+      "line": 15617,
       "selector": null,
       "icon": "chevron",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15675:icon:search",
+      "key": "desktop/library-ui.js:15683:icon:search",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 15675,
+      "line": 15683,
       "selector": null,
       "icon": "search",
       "size": "13",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15892:button",
+      "key": "desktop/library-ui.js:15900:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 15892,
+      "line": 15900,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17573,10 +17573,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:15904:button",
+      "key": "desktop/library-ui.js:15912:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 15904,
+      "line": 15912,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17587,10 +17587,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:15906:button",
+      "key": "desktop/library-ui.js:15914:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 15906,
+      "line": 15914,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17601,10 +17601,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:15906:button",
+      "key": "desktop/library-ui.js:15914:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 15906,
+      "line": 15914,
       "tag": "button",
       "selector": ".lib-btn",
       "id": null,
@@ -17615,70 +17615,70 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:16512:icon:focus",
+      "key": "desktop/library-ui.js:16520:icon:focus",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 16512,
+      "line": 16520,
       "selector": null,
       "icon": "focus",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16523:icon:focus",
+      "key": "desktop/library-ui.js:16531:icon:focus",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 16523,
+      "line": 16531,
       "selector": null,
       "icon": "focus",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16530:icon:image",
+      "key": "desktop/library-ui.js:16538:icon:image",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 16530,
+      "line": 16538,
       "selector": null,
       "icon": "image",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16552:icon:image",
+      "key": "desktop/library-ui.js:16560:icon:image",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 16552,
+      "line": 16560,
       "selector": null,
       "icon": "image",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16557:icon:video",
+      "key": "desktop/library-ui.js:16565:icon:video",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 16557,
+      "line": 16565,
       "selector": null,
       "icon": "video",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16573:icon:chevron",
+      "key": "desktop/library-ui.js:16581:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 16573,
+      "line": 16581,
       "selector": null,
       "icon": "chevron",
       "size": "11",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16985:button",
+      "key": "desktop/library-ui.js:16993:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 16985,
+      "line": 16993,
       "tag": "button",
       "selector": "#hq-offline-quit-wait",
       "id": "hq-offline-quit-wait",
@@ -17687,10 +17687,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:16986:button",
+      "key": "desktop/library-ui.js:16994:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 16986,
+      "line": 16994,
       "tag": "button",
       "selector": "#hq-offline-quit-anyway",
       "id": "hq-offline-quit-anyway",
@@ -17699,10 +17699,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:17262:button",
+      "key": "desktop/library-ui.js:17270:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17262,
+      "line": 17270,
       "tag": "button",
       "selector": "#lib-act-batch-results",
       "id": "lib-act-batch-results",
@@ -17714,10 +17714,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:17295:button",
+      "key": "desktop/library-ui.js:17303:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17295,
+      "line": 17303,
       "tag": "button",
       "selector": "#lib-act-pause",
       "id": "lib-act-pause",
@@ -17729,10 +17729,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:17417:button",
+      "key": "desktop/library-ui.js:17425:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17417,
+      "line": 17425,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17744,10 +17744,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:17417:button",
+      "key": "desktop/library-ui.js:17425:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17417,
+      "line": 17425,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17759,10 +17759,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:17417:button",
+      "key": "desktop/library-ui.js:17425:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17417,
+      "line": 17425,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17774,10 +17774,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:17417:button",
+      "key": "desktop/library-ui.js:17425:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17417,
+      "line": 17425,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17789,10 +17789,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:17417:button",
+      "key": "desktop/library-ui.js:17425:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 17417,
+      "line": 17425,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17804,20 +17804,20 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:18382:icon:chevron",
+      "key": "desktop/library-ui.js:18390:icon:chevron",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 18382,
+      "line": 18390,
       "selector": null,
       "icon": "chevron",
       "size": "12",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18417:select",
+      "key": "desktop/library-ui.js:18425:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18417,
+      "line": 18425,
       "tag": "select",
       "selector": "#imp-recipe",
       "id": "imp-recipe",
@@ -17826,10 +17826,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:18418:button",
+      "key": "desktop/library-ui.js:18426:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18418,
+      "line": 18426,
       "tag": "button",
       "selector": "#imp-recipe-save",
       "id": "imp-recipe-save",
@@ -17838,10 +17838,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18419:button",
+      "key": "desktop/library-ui.js:18427:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18419,
+      "line": 18427,
       "tag": "button",
       "selector": "#imp-recipe-delete",
       "id": "imp-recipe-delete",
@@ -17850,20 +17850,20 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18419:icon:close",
+      "key": "desktop/library-ui.js:18427:icon:close",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 18419,
+      "line": 18427,
       "selector": null,
       "icon": "close",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18422:button",
+      "key": "desktop/library-ui.js:18430:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18422,
+      "line": 18430,
       "tag": "button",
       "selector": "#imp-select-all",
       "id": "imp-select-all",
@@ -17872,10 +17872,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18423:button",
+      "key": "desktop/library-ui.js:18431:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18423,
+      "line": 18431,
       "tag": "button",
       "selector": "#imp-select-none",
       "id": "imp-select-none",
@@ -17884,10 +17884,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18428:button",
+      "key": "desktop/library-ui.js:18436:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18428,
+      "line": 18436,
       "tag": "button",
       "selector": "#imp-dest-pick",
       "id": "imp-dest-pick",
@@ -17896,10 +17896,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18429:select",
+      "key": "desktop/library-ui.js:18437:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18429,
+      "line": 18437,
       "tag": "select",
       "selector": "#imp-folder",
       "id": "imp-folder",
@@ -17908,10 +17908,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:18445:select",
+      "key": "desktop/library-ui.js:18453:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18445,
+      "line": 18453,
       "tag": "select",
       "selector": "#imp-starting-edit",
       "id": "imp-starting-edit",
@@ -17920,10 +17920,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:18452:button",
+      "key": "desktop/library-ui.js:18460:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18452,
+      "line": 18460,
       "tag": "button",
       "selector": "#imp-backup-pick",
       "id": "imp-backup-pick",
@@ -17932,10 +17932,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18453:button",
+      "key": "desktop/library-ui.js:18461:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18453,
+      "line": 18461,
       "tag": "button",
       "selector": "#imp-backup-clear",
       "id": "imp-backup-clear",
@@ -17944,20 +17944,20 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18453:icon:close",
+      "key": "desktop/library-ui.js:18461:icon:close",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 18453,
+      "line": 18461,
       "selector": null,
       "icon": "close",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18464:button",
+      "key": "desktop/library-ui.js:18472:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18464,
+      "line": 18472,
       "tag": "button",
       "selector": "#imp-go",
       "id": "imp-go",
@@ -17966,10 +17966,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18687:button",
+      "key": "desktop/library-ui.js:18695:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18687,
+      "line": 18695,
       "tag": "button",
       "selector": "#lib-lr-connect",
       "id": "lib-lr-connect",
@@ -17980,10 +17980,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18920:button",
+      "key": "desktop/library-ui.js:18928:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18920,
+      "line": 18928,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -17992,10 +17992,10 @@
       "dynamic": true
     },
     {
-      "key": "desktop/library-ui.js:18928:select",
+      "key": "desktop/library-ui.js:18936:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18928,
+      "line": 18936,
       "tag": "select",
       "selector": "[aria-label=\"Rule field\"]",
       "id": null,
@@ -18004,10 +18004,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18929:button",
+      "key": "desktop/library-ui.js:18937:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18929,
+      "line": 18937,
       "tag": "button",
       "selector": "[aria-label=\"Remove condition\"]",
       "id": null,
@@ -18016,10 +18016,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18929:select",
+      "key": "desktop/library-ui.js:18937:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18929,
+      "line": 18937,
       "tag": "select",
       "selector": "[aria-label=\"Rule comparison\"]",
       "id": null,
@@ -18028,10 +18028,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18944:select",
+      "key": "desktop/library-ui.js:18952:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18944,
+      "line": 18952,
       "tag": "select",
       "selector": null,
       "id": null,
@@ -18040,10 +18040,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18945:button",
+      "key": "desktop/library-ui.js:18953:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18945,
+      "line": 18953,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -18052,10 +18052,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18947:button",
+      "key": "desktop/library-ui.js:18955:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18947,
+      "line": 18955,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -18064,10 +18064,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18947:button",
+      "key": "desktop/library-ui.js:18955:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 18947,
+      "line": 18955,
       "tag": "button",
       "selector": null,
       "id": null,
@@ -18076,10 +18076,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:18958:select",
+      "key": "desktop/library-ui.js:18966:select",
       "family": "select",
       "source": "desktop/library-ui.js",
-      "line": 18958,
+      "line": 18966,
       "tag": "select",
       "selector": "[aria-label=\"Rule value\"]",
       "id": null,
@@ -18088,20 +18088,20 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:19155:icon:image",
+      "key": "desktop/library-ui.js:19163:icon:image",
       "family": "icon",
       "source": "desktop/library-ui.js",
-      "line": 19155,
+      "line": 19163,
       "selector": null,
       "icon": "image",
       "size": "14",
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:19760:button",
+      "key": "desktop/library-ui.js:19768:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 19760,
+      "line": 19768,
       "tag": "button",
       "selector": "#lib-offq-ignore",
       "id": "lib-offq-ignore",
@@ -18113,10 +18113,10 @@
       "dynamic": false
     },
     {
-      "key": "desktop/library-ui.js:19761:button",
+      "key": "desktop/library-ui.js:19769:button",
       "family": "button",
       "source": "desktop/library-ui.js",
-      "line": 19761,
+      "line": 19769,
       "tag": "button",
       "selector": "#lib-offq-apply",
       "id": "lib-offq-apply",

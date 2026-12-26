@@ -4517,13 +4517,21 @@
   }
   /// The row to hold in place, and where it sits in the content: the first one that starts inside the view, so a frame
   /// cut off at the top grows upwards, out of sight; else the one covering the top. A frame still waiting for its
-  /// thumbnail has a guessed height, so with `viewH` the first one in view that already has its own shape goes before
-  /// it: scrolling up onto blank frames must not push the photos below them down as each one fills in.
+  /// thumbnail has a guessed height, so with `viewH` the longest run of photos in view that already have their own
+  /// shape goes before it: when a blank frame fills in, the most photos the user can see stay where they are.
   function stripAnchor(s, top, offs, viewH) {
     if (s.last >= s.first && top >= s.base) {
       let y = s.base;
       if (viewH) {
-        for (let i = s.first; i <= s.last && y < top + viewH; i++) { if (y >= top && _stripRatios.has(s.list[i].path) && Math.abs(s.h[i] - stripRowHeight(s, i)) < 1.5) return { idx: i, y }; y += s.h[i]; }
+        let run = null, best = null;
+        for (let i = s.first; i <= s.last && y < top + viewH; i++) {
+          if (y >= top && _stripRatios.has(s.list[i].path) && Math.abs(s.h[i] - stripRowHeight(s, i)) < 1.5) {
+            run = run || { idx: i, y, n: 0 };
+            if (++run.n > (best ? best.n : 0)) best = { ...run };
+          } else run = null;
+          y += s.h[i];
+        }
+        if (best) return best;
         y = s.base;
       }
       for (let i = s.first; i <= s.last; i++) { if (y + s.h[i] > top) return y < top && i < s.last && s.h[i] < 600 ? { idx: i + 1, y: y + s.h[i] } : { idx: i, y }; y += s.h[i]; }
