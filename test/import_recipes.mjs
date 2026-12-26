@@ -3,6 +3,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright')
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { skipFirstRunWelcome } from './wireframe_diff_lib.mjs';
 
 const root = process.cwd();
 const server = createServer(async (req, res) => {
@@ -28,6 +29,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await skipFirstRunWelcome(page);
   await page.goto(`http://127.0.0.1:${server.address().port}/desktop/dist/index.html?libtest=1`, {
     waitUntil: 'domcontentloaded', timeout: 120000,
   });
@@ -43,7 +45,6 @@ try {
     window.askTextModal = async () => 'Sports Desk';
     await window.__libOpenImportPanel('/Volumes/LUMIX');
   });
-  await page.evaluate(() => document.getElementById('cs-modal-ov')?.remove()); // the app's own start-up notice
   // Import is on screen without scrolling at every window size, with More closed and open.
   await page.locator('#imp-go').waitFor({ state: 'visible' });
   assert.equal(await page.locator('#imp-recipe').isVisible(), false, 'optional settings start hidden under More');
