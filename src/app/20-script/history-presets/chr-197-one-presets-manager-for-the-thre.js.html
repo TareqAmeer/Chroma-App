@@ -50,7 +50,7 @@ function _pmFolders(items,nameOf,rowOf){
 function presetsManagerRender(){
   const host=document.getElementById('pm-body');if(!host)return;
   const looks=[...((document.getElementById('sel-lut')||{}).options||[])].filter(o=>o.value);
-  const favs=(()=>{try{return JSON.parse(localStorage.getItem('csFavLooks')||'[]')}catch(e){return[]}})();
+  const favs=(()=>{try{return JSON.parse(localStorage.getItem('csFavLooks')||'[]')}catch(e){return[]}})().filter(k=>!k.startsWith('l:')||_lutLibNames.includes(k.slice(2)));
   const own=looks.filter(o=>o.value.startsWith('l:'));
   const styles=stylesList(),exps=exportPresetsList();
   const tab=(k,t)=>`<button class="${_pmTab===k?'on':''}" style="flex:1" onclick="_pmTab='${k}';presetsManagerRender()">${t}</button>`;
@@ -60,7 +60,7 @@ function presetsManagerRender(){
   let h=`<div class="seg" style="display:flex;margin-bottom:10px">${tab('looks',`Looks (${looks.length})`)}${tab('styles',`Edit Styles (${styles.length})`)}${tab('export',`Export Recipes (${exps.length})`)}</div>`;
   if(_pmTab==='looks'){
     h+=`<div style="font-size:12px;color:var(--k-color-muted);margin-bottom:8px">A <b>Look</b> changes only the colour and film treatment. Star looks in the Looks grid to pin them here.</div>`;
-    h+=`<div style="font-size:11px;color:var(--k-color-muted);margin:6px 0 2px">FAVOURITES</div>`+(favs.length?favs.map(k=>row(prettyLUT(k),'Look',b('Apply',`selectLUT('p:'+${q(k)});document.getElementById('cs-modal-ov').remove()`))).join(''):'<div style="font-size:12px;color:var(--k-color-muted);padding:6px 0">None yet.</div>');
+    h+=`<div style="font-size:11px;color:var(--k-color-muted);margin:6px 0 2px">FAVOURITES</div>`+(favs.length?favs.map(k=>row(lookLabel(k),'Look',b('Apply',`selectLUT(${q(lookVal(k))});document.getElementById('cs-modal-ov').remove()`))).join(''):'<div style="font-size:12px;color:var(--k-color-muted);padding:6px 0">None yet.</div>');
     h+=`<div style="font-size:11px;color:var(--k-color-muted);margin:12px 0 2px">YOUR SAVED LOOKS</div>`+(own.length?_pmFolders(own,o=>o.textContent,o=>row(o.textContent,'Your .cube look',b('Apply',`const s=document.getElementById('sel-lut');s.value=${q(o.value)};selectLUT(${q(o.value)});document.getElementById('cs-modal-ov').remove()`)+b('Rename',`lookRename(${q(o.value.slice(2))}).then(()=>presetsManagerOpen('looks'))`)+b('Export',`lookExport(${q(o.value.slice(2))})`)+b('Delete',`lookDelete(${q(o.value.slice(2))}).then(()=>presetsManagerOpen('looks'))`))):'<div style="font-size:12px;color:var(--k-color-muted);padding:6px 0">None yet — Colour Copy → Use in editor, or Look → Apply LUT → Save, adds one.</div>');
   }else if(_pmTab==='styles'){
     h+=`<div style="font-size:12px;color:var(--k-color-muted);margin-bottom:8px">An <b>Edit Style</b> reapplies its selected settings to any photo. Crop and retouch are opt-in when saving.</div>`;

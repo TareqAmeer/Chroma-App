@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1226T';
+const BUILD='1.1226U';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -12977,6 +12977,21 @@ function groupedLutKeys(){
   });
   return LUT_CATEGORY_ORDER.map(cat=>[cat,byCat[cat]||[]]).filter(([,ks])=>ks.length);
 }
+// Looks the user saved (IndexedDB "luts"), refreshed by refreshLUTSelect. The gallery shows them
+// under User Looks beside the built-ins. A look KEY is a bare preset key or "l:<name>" for a saved
+// one; the <select> VALUE adds "p:" to preset keys only.
+let _lutLibNames=[];
+const lookVal=k=>k.startsWith('l:')?k:'p:'+k;
+const lookLabel=k=>k.startsWith('l:')?k.slice(2):prettyLUT(k);
+function galleryLookGroups(){
+  const own=_lutLibNames.map(n=>'l:'+n);
+  return groupedLutKeys().map(([cat,ks])=>[cat,cat==='User Looks'?own.concat(ks):ks]);
+}
+async function lookLutFor(val){
+  if(val.startsWith('p:'))return presetLut(val.slice(2));
+  const rec=await lutLibGet(val.slice(2));if(!rec)throw new Error('Look not found');
+  return lutFromBytes(rec.data);
+}
 async function refreshLUTSelect(keep){
   const sel=document.getElementById('sel-lut');if(!sel)return;
   let lib=[];try{lib=await lutLibList()}catch(e){}
@@ -12986,6 +13001,11 @@ async function refreshLUTSelect(keep){
     ).join('')
     +(lib.length?'<optgroup label="My library">'+lib.map(k=>`<option value="l:${k}">${k}</option>`).join('')+'</optgroup>':'');
   sel.value=keep||'';
+  // Saved, renamed, deleted or overwritten under the same name: redraw the gallery, never from an old thumbnail.
+  if(lib.length||_lutLibNames.length){
+    _lutLibNames=lib;
+    if(typeof lookThumbsForgetSaved==='function'){lookThumbsForgetSaved();buildLookGallery();}
+  }
 }
 // A look/print pick changes the recipe but (unlike a slider) never went through fxUpdate(), so no history
 // push -> chromasmithOnEdit -> sidecar write ever happened and the look was lost on Editor close.
@@ -27415,7 +27435,7 @@ function _pmFolders(items,nameOf,rowOf){
 function presetsManagerRender(){
   const host=document.getElementById('pm-body');if(!host)return;
   const looks=[...((document.getElementById('sel-lut')||{}).options||[])].filter(o=>o.value);
-  const favs=(()=>{try{return JSON.parse(localStorage.getItem('csFavLooks')||'[]')}catch(e){return[]}})();
+  const favs=(()=>{try{return JSON.parse(localStorage.getItem('csFavLooks')||'[]')}catch(e){return[]}})().filter(k=>!k.startsWith('l:')||_lutLibNames.includes(k.slice(2)));
   const own=looks.filter(o=>o.value.startsWith('l:'));
   const styles=stylesList(),exps=exportPresetsList();
   const tab=(k,t)=>`<button class="${_pmTab===k?'on':''}" style="flex:1" onclick="_pmTab='${k}';presetsManagerRender()">${t}</button>`;
@@ -27425,7 +27445,7 @@ function presetsManagerRender(){
   let h=`<div class="seg" style="display:flex;margin-bottom:10px">${tab('looks',`Looks (${looks.length})`)}${tab('styles',`Edit Styles (${styles.length})`)}${tab('export',`Export Recipes (${exps.length})`)}</div>`;
   if(_pmTab==='looks'){
     h+=`<div style="font-size:12px;color:var(--k-color-muted);margin-bottom:8px">A <b>Look</b> changes only the colour and film treatment. Star looks in the Looks grid to pin them here.</div>`;
-    h+=`<div style="font-size:11px;color:var(--k-color-muted);margin:6px 0 2px">FAVOURITES</div>`+(favs.length?favs.map(k=>row(prettyLUT(k),'Look',b('Apply',`selectLUT('p:'+${q(k)});document.getElementById('cs-modal-ov').remove()`))).join(''):'<div style="font-size:12px;color:var(--k-color-muted);padding:6px 0">None yet.</div>');
+    h+=`<div style="font-size:11px;color:var(--k-color-muted);margin:6px 0 2px">FAVOURITES</div>`+(favs.length?favs.map(k=>row(lookLabel(k),'Look',b('Apply',`selectLUT(${q(lookVal(k))});document.getElementById('cs-modal-ov').remove()`))).join(''):'<div style="font-size:12px;color:var(--k-color-muted);padding:6px 0">None yet.</div>');
     h+=`<div style="font-size:11px;color:var(--k-color-muted);margin:12px 0 2px">YOUR SAVED LOOKS</div>`+(own.length?_pmFolders(own,o=>o.textContent,o=>row(o.textContent,'Your .cube look',b('Apply',`const s=document.getElementById('sel-lut');s.value=${q(o.value)};selectLUT(${q(o.value)});document.getElementById('cs-modal-ov').remove()`)+b('Rename',`lookRename(${q(o.value.slice(2))}).then(()=>presetsManagerOpen('looks'))`)+b('Export',`lookExport(${q(o.value.slice(2))})`)+b('Delete',`lookDelete(${q(o.value.slice(2))}).then(()=>presetsManagerOpen('looks'))`))):'<div style="font-size:12px;color:var(--k-color-muted);padding:6px 0">None yet — Colour Copy → Use in editor, or Look → Apply LUT → Save, adds one.</div>');
   }else if(_pmTab==='styles'){
     h+=`<div style="font-size:12px;color:var(--k-color-muted);margin-bottom:8px">An <b>Edit Style</b> reapplies its selected settings to any photo. Crop and retouch are opt-in when saving.</div>`;
@@ -31551,9 +31571,10 @@ function _lookThumbs(px,w,h){
   if(_lookThumbCache.sig!==sig)_lookThumbCache={sig,map:new Map()};
   return _lookThumbCache.map;
 }
+function lookThumbsForgetSaved(){for(const k of[..._lookThumbCache.map.keys()])if(k.startsWith('l:'))_lookThumbCache.map.delete(k);}
 function _lookMatches(key){
   if(!fxLookSearch)return true;
-  const hay=prettyLUT(key).toLowerCase();
+  const hay=lookLabel(key).toLowerCase();
   let i=0;for(const ch of fxLookSearch){i=hay.indexOf(ch,i);if(i<0)return false;i++;}
   return true;
 }
@@ -31598,7 +31619,7 @@ function _buildLookGalleryNow(){
   // entries: mix of ['val','label'] cells and ['__hdr__','Category Name'] section dividers.
   // 'All' interleaves a header before each category; a specific filter shows just that group
   // (no headers needed, there's only one).
-  const groups=groupedLutKeys();
+  const groups=galleryLookGroups();
   let entries=[['','Original']];
   // A search always spans every category: a match filed under another chip used to look missing.
   if(fxLookCatFilter==='All'||fxLookSearch){
@@ -31606,12 +31627,12 @@ function _buildLookGalleryNow(){
       const ks=keys.filter(_lookMatches);
       if(!ks.length)return;                     // a search can empty a whole category — drop its header too
       entries.push(['__hdr__',cat]);
-      ks.forEach(k=>entries.push(['p:'+k,prettyLUT(k)]));
+      ks.forEach(k=>entries.push([lookVal(k),lookLabel(k)]));
     });
   }else{
     const sp=window.csLookSpecialKeys?csLookSpecialKeys(fxLookCatFilter):null;
     const grp=sp?[fxLookCatFilter,sp]:groups.find(([cat])=>cat===fxLookCatFilter);
-    (grp?grp[1]:[]).filter(_lookMatches).forEach(k=>entries.push(['p:'+k,prettyLUT(k)]));
+    (grp?grp[1]:[]).filter(k=>!k.startsWith('l:')||_lutLibNames.includes(k.slice(2))).filter(_lookMatches).forEach(k=>entries.push([lookVal(k),lookLabel(k)]));
   }
   // Cells are created immediately (so layout/click targets exist), but a cell only RENDERS once
   // it scrolls into view. This used to queue one requestAnimationFrame per entry unconditionally
@@ -31673,7 +31694,7 @@ function _buildLookGalleryNow(){
       for(let n=0;n<RENDER_PER_FRAME&&queue.length;n++){
         const job=queue.shift();if(!job)continue;
         try{
-          const out=job.val?applyLUTtoPx(px,await presetLut(job.val.slice(2))):px;
+          const out=job.val?applyLUTtoPx(px,await lookLutFor(job.val)):px;
           if(gen!==buildLookGallery._gen){pumping=false;return;}
           const od=new Uint8ClampedArray(out);
           job.cv.getContext('2d').putImageData(new ImageData(od,w,h),0,0);
