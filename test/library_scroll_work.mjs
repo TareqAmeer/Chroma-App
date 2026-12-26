@@ -30,10 +30,19 @@ await p.waitForTimeout(1200);
 const r = await p.evaluate(async () => {
   const c = document.getElementById('lib-main'), w = window.__w; let frames = 0, on = true;
   const f = () => { frames++; if (on) requestAnimationFrame(f); }; requestAnimationFrame(f);
-  window.__rawPerfLog = []; w.flips = 0;
   const warmed = () => window.__rawPerfLog.filter((e) => e.event === 'display-cache-miss').length;
-  for (let i = 0; i < 12; i++) { c.scrollTop += 1500; await new Promise((r) => setTimeout(r, 40)); }
-  const out = { flips: w.flips, frames, warmedMoving: warmed() }; on = false;
+  // The app takes 260 ms without scrolling as "at rest". A busy machine can stall this loop for longer than that, which
+  // is then no continuous scroll: rest and scroll back the other way (at most 8 times).
+  let out;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    window.__rawPerfLog = []; w.flips = 0; frames = 0;
+    let gap = 0, last = performance.now();
+    for (let i = 0; i < 12; i++) { c.scrollTop += attempt % 2 ? -1500 : 1500; await new Promise((r) => setTimeout(r, 40)); gap = Math.max(gap, performance.now() - last); last = performance.now(); }
+    out = { flips: w.flips, frames, warmedMoving: warmed(), longestGap: Math.round(gap), attempt };
+    if (gap < 200) break;
+    await new Promise((r) => setTimeout(r, 1500));
+  }
+  on = false;
   await new Promise((r) => setTimeout(r, 1500));
   const box = c.getBoundingClientRect(), large = new Set(window.__libtestLargeThumbCalls || []);
   const seen = [...document.querySelectorAll('.lib-card[data-path]')].filter((k) => { const q = k.getBoundingClientRect(); return q.bottom > box.top && q.top < box.bottom && !k.querySelector('.lib-thumb-video') && k.querySelector('img').clientWidth * devicePixelRatio > 380; });

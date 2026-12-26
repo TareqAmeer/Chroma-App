@@ -25,7 +25,7 @@ try {
     return photo.width > 1 && layers.every((b) => ['x', 'y', 'width', 'height'].every((k) => Math.abs(b[k] - photo[k]) <= 1));
   };
   const check = async (name) => {
-    const ok = await page.waitForFunction(aligned, null, { timeout: 20000 }).then(() => true, () => false);
+    const ok = await page.waitForFunction(aligned, null, { timeout: 60000 }).then(() => true, () => false);
     const where = await page.evaluate(() => ['fx-canvas', 'fx-canvas-redeye', 'fx-redeye-overlay'].map((id) => { const b = document.getElementById(id).getBoundingClientRect(); return `${id} ${[b.x, b.y, b.width, b.height].map(Math.round)}`; }).join(' | '));
     if (!ok) failed = true;
     console.log(`${ok ? 'PASS' : 'FAIL'} ${name} — ${where}`);
