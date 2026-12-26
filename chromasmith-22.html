@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1226B';
+const BUILD='1.1226C';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
 // User-facing changelog for the "What's New" panel (Help menu / window.chromasmithShowWhatsNew).
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
@@ -24472,7 +24472,7 @@ function mskHandleUp(e){
   _mskDrag=null;_fxHistLocked=false;mskOverlaySync();mskRebuild();fxUpdate();fxHistoryPush();
 }
 function _mskDrawMoved(d,e){const[px,py,W,H]=mskHandlePos(e);return Math.hypot((px-d.px)*W,(py-d.py)*H)>4;}
-window.addEventListener('resize',()=>{if(typeof mskOverlaySync==='function')mskOverlaySync();});
+window.addEventListener('resize',()=>{if(typeof mskOverlaySync==='function')mskOverlaySync();if(typeof redeyeOverlaySync==='function')redeyeOverlaySync();});
 
 // ══ UNDO / REDO ═══════════════════════════════════════════════════════════════
 const _FX_SNAP_SLIDERS=['adj-exp','adj-con','adj-hi','adj-sh','adj-wh','adj-bl',
@@ -25002,7 +25002,11 @@ function fxHistFlash(verb,label){
   el.classList.add('on');clearTimeout(_fxHistFlashT);
   _fxHistFlashT=setTimeout(()=>el.classList.remove('on'),900);
 }
+// Edits are recorded 400 ms after the last change. Record a waiting one now, so that Undo/Redo or the next one-click
+// edit straight after it never skips or swallows a step.
+function fxHistoryFlush(){if(_fxHistPushTimer){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=null;fxHistoryPush();}}
 async function fxUndo(){
+  fxHistoryFlush();
   if(fxHistIdx<=0){log('Nothing to undo','info');return;}
   const from=fxHistIdx;fxHistIdx--;await _fxHistoryTransition(from,fxHistIdx);
   if(typeof hapt==='function')hapt();
@@ -25010,6 +25014,7 @@ async function fxUndo(){
   fxSyncTopbarDisabled();
 }
 async function fxRedo(){
+  fxHistoryFlush();
   if(fxHistIdx>=fxHistory.length-1){log('Nothing to redo','info');return;}
   const from=fxHistIdx;fxHistIdx++;await _fxHistoryTransition(from,fxHistIdx);
   if(typeof hapt==='function')hapt();
@@ -26723,6 +26728,7 @@ function _autoMask(item,name,r,vals,extra){
 }
 async function autoSmart(){
   const src=fxWork||fxImg,item=curItem();if(!src||!item){log('Load an image first','warn');return;}
+  fxHistoryFlush(); // each click is its own undo step
   if(autoEnhance._busy)return;
   if(_autoSmartIsOn()){ // second click: take back exactly what Smart Auto added
     const ids=new Set(_autoEnh.masks.map(x=>x.id));_autoEnh=null;
@@ -26800,6 +26806,7 @@ function _autoApply(P,masks){
 }
 async function autoEnhance(){
   const src=fxWork||fxImg;if(!src){log('Load an image first','warn');return;}
+  fxHistoryFlush(); // each click is its own undo step
   if(_autoIsOn()){_autoEnh=null;fxResetSection('adjust');return;}
   if(autoEnhance._busy)return;
   const item=curItem();autoEnhance._busy=true;
@@ -31815,7 +31822,9 @@ function drawRedEyePreview(P){
     if(g!==drawRedEyePreview._g||fxCompare||_fxPreviewInteracting)return;
     if(cv.width!==FX.cv.width||cv.height!==FX.cv.height){cv.width=FX.cv.width;cv.height=FX.cv.height;}
     const x=cv.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,cv.width,cv.height);x.drawImage(FX.cv,0,0);applyRedEyeCorrections(cv,P.redEyeOps);
-    ['width','height','left','top'].forEach(key=>cv.style[key]=FX.cv.style[key]);cv.dataset.active='1';cv.style.display='block';
+    ['width','height'].forEach(key=>cv.style[key]=FX.cv.style[key]);
+    // The photo canvas has no left/top of its own unless zoomed; an empty value here would drop this layer below the photo.
+    ['left','top'].forEach(key=>cv.style[key]=FX.cv.style[key]||'0');cv.dataset.active='1';cv.style.display='block';
   };
   if(typeof fxGpuIdle==='function')fxGpuIdle(()=>setTimeout(run,60));else run();
 }

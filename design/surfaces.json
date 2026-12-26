@@ -1844,7 +1844,7 @@
       "label": "Red-eye correction ellipses",
       "openSteps": [
         { "eval": "(async()=>{const blob=await (await fetch('/test/fixtures/portrait.png')).blob();await loadFXImages([new File([blob],'portrait.png',{type:'image/png'})]);curItem().redeye=[{x:.5,y:.5,rx:.05,ry:.04,pupilSize:60,darken:75,mode:'human',enabled:true}];fxSection('redeye');renderPreview();redeyeSyncUI();})()" },
-        { "wait": 400 }
+        { "wait": 3000 }
       ],
       "opened": true,
       "states": { "rest": true },

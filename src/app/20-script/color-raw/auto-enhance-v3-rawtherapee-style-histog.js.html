@@ -226,6 +226,7 @@ function _autoMask(item,name,r,vals,extra){
 }
 async function autoSmart(){
   const src=fxWork||fxImg,item=curItem();if(!src||!item){log('Load an image first','warn');return;}
+  fxHistoryFlush(); // each click is its own undo step
   if(autoEnhance._busy)return;
   if(_autoSmartIsOn()){ // second click: take back exactly what Smart Auto added
     const ids=new Set(_autoEnh.masks.map(x=>x.id));_autoEnh=null;
@@ -303,6 +304,7 @@ function _autoApply(P,masks){
 }
 async function autoEnhance(){
   const src=fxWork||fxImg;if(!src){log('Load an image first','warn');return;}
+  fxHistoryFlush(); // each click is its own undo step
   if(_autoIsOn()){_autoEnh=null;fxResetSection('adjust');return;}
   if(autoEnhance._busy)return;
   const item=curItem();autoEnhance._busy=true;

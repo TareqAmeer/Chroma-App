@@ -231,7 +231,7 @@ function mskHandleUp(e){
   _mskDrag=null;_fxHistLocked=false;mskOverlaySync();mskRebuild();fxUpdate();fxHistoryPush();
 }
 function _mskDrawMoved(d,e){const[px,py,W,H]=mskHandlePos(e);return Math.hypot((px-d.px)*W,(py-d.py)*H)>4;}
-window.addEventListener('resize',()=>{if(typeof mskOverlaySync==='function')mskOverlaySync();});
+window.addEventListener('resize',()=>{if(typeof mskOverlaySync==='function')mskOverlaySync();if(typeof redeyeOverlaySync==='function')redeyeOverlaySync();});
 
 // ══ UNDO / REDO ═══════════════════════════════════════════════════════════════
 const _FX_SNAP_SLIDERS=['adj-exp','adj-con','adj-hi','adj-sh','adj-wh','adj-bl',

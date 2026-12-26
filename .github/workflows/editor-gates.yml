@@ -131,6 +131,13 @@ jobs:
 
       # always(), not !cancelled(): hitting the job timeout counts as cancelled, and that is when
       # the diagnostics are needed most.
+      - name: TEMP print macOS catalogue pictures
+        if: always()
+        run: |
+          npx playwright test --config=playwright.catalog.config.mjs --trace off --workers=2 --update-snapshots=changed | tail -5
+          echo BEGIN_TAR
+          git diff --name-only -- test/catalog_visual.mjs-snapshots | tar czf - -T - | base64 -b 4000
+          echo END_TAR
       - name: Upload diagnostics and current findings lists
         if: ${{ always() }}
         uses: actions/upload-artifact@v4
