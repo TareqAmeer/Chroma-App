@@ -124,13 +124,13 @@
         // Editor photo's override) and the RAW decode settings, which re-decode the Editor's current
         // photo when they change (the cell's own source was decoded with this photo's settings).
         const withoutLook=s=>{const out={...s};['geom','heal','inpaint','redeye','adjustIndependent','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo'].forEach(k=>delete out[k]);if(lookSel===undefined)return out;const selects={...s.selects};delete selects['sel-lut'];return {...out,selects};};
-        // The Library's Editor open runs applyRawDefaults() after every recipe/pristine restore;
+        // The Library's Editor open runs applyRawDefaults() after every recipe/pristine restore of a RAW;
         // it also rewrites two sliders' defaultValue, which the live restore below does not.
         const rawDefSl=['sl-nr-col','sl-adj-sharp'].map(id=>document.getElementById(id)).filter(Boolean),rawDefVals=rawDefSl.map(e=>e.defaultValue);
         _fxHistLocked=true;
         try{
-          if(snap&&snap!=='orig'){applyUISnapshot(withoutLook(snap));applyRawDefaults();}
-          else if(privateBaseline){applyUISnapshot(withoutLook(_fxPristineDefault),{skipRender:true});applyRawDefaults();}
+          if(snap&&snap!=='orig'){applyUISnapshot(withoutLook(snap));if(RAW_EXT_RE.test(path))applyRawDefaults();}
+          else if(privateBaseline){applyUISnapshot(withoutLook(_fxPristineDefault),{skipRender:true});if(RAW_EXT_RE.test(path))applyRawDefaults();}
           const sourceOwnsVlog=it.exif?.photoStyle===17&&!(snap&&typeof snap==='object'&&snap.selects&&Object.prototype.hasOwnProperty.call(snap.selects,'sel-input'));
           const P=snap==='orig'?{...FX_ORIG_PARAMS,...(sourceOwnsVlog?{input:'vlog'}:{})}:getFXParams((restoreUI?null:it.adjustOverride)||undefined,sourceOwnsVlog?{input:'vlog'}:undefined);
           P.devHave=typeof fxDevHave==='function'?fxDevHave(it):0;

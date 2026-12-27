@@ -120,7 +120,7 @@
       const files = await readPathsAsFiles([path]); if (!files.length) return camera(path);
       touchedEditor = true;
       await libLoadFX([files[0]]); await applyUISnapshot(snapshotFromB64(sc.recipe));
-      if (typeof applyRawDefaults === 'function') applyRawDefaults();
+      if (RAW_EXT_RE.test(path) && typeof applyRawDefaults === 'function') applyRawDefaults();
       const bm = await window.chromasmithRenderCurrentGraded(2400);
       const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); bm.close && bm.close();
       const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92)); c.width = c.height = 0;
