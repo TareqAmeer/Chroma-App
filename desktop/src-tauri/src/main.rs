@@ -2270,8 +2270,8 @@ fn denoise_raw_high(app: tauri::AppHandle, request: tauri::ipc::Request) -> Resu
     };
 
     let film_source = json["filmSource"].as_bool().unwrap_or(false) || json["filmNegative"].is_object();
-    // Same as decode_raw_v2: the LUT has Exposure baked in and wants what the sensor recorded above white. The denoiser is
-    // unaffected by the scale of its input (measured: same noise left, same colours at half scale and above white).
+    // Same as decode_raw_v2: the LUT has Exposure baked in and wants what the sensor recorded above white. The denoiser removes
+    // the same noise at that scale; its colour drift is corrected in raw_decode.rs (match_local_colour).
     let wide = mode == "lut" && !film_source && json["wide"].as_bool().unwrap_or(false);
     let hash = raw_decode::raw_bytes_hash(payload);
     let raw_input = raw_decode::RawInput { bytes: payload, shared: None, hash: if wide { raw_decode::wide_hash(hash) } else { hash }, wide };
