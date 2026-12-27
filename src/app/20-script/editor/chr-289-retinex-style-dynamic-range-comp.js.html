@@ -61,7 +61,7 @@ function drcRetinex(Y,w,h,o){
 // Model 2 (set by Auto on RAW; hidden slider sl-adj-drc-model, saved with the edit) uses one wide base that only follows strong edges
 // (5% of the long side, as darktable's tone equalizer defaults to): the finest scale above follows the light on a face, so
 // strong Shadows evened it out and faces went flat. Model 3, for subjects in deep shade, is the same map with two differences: the gain
-// may reach 3 stops, and "dark" is measured from at least mid grey (0.18), so a photo that is mostly dark still counts as dark. Edits without the value keep the map they were made with.
+// (up to 2.2 stops) acts in front of the camera profile's curve (drcSceneTone), and "dark" is measured from at least mid grey (0.18), so a photo that is mostly dark still counts as dark. Edits without the value keep the map they were made with.
 function drcBuildMap(rgba,w,h,model){
   const n=w*h,lin=new Float32Array(256),Y=new Float32Array(n);
   for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}

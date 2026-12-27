@@ -186,6 +186,18 @@ try {
   const oldMap = await page.evaluate(async () => { const m = document.getElementById('sl-adj-drc-model'), sh = document.getElementById('sl-adj-drc-sh'), keep = getUISnapshot(), r = []; m.value = 2; sh.value = 60; const now = getUISnapshot();
     const old = structuredClone(now); delete old.sliders['adj-drc-model']; await applyUISnapshot(old); r.push(sh.value, m.value); await applyUISnapshot(now); r.push(m.value); await applyUISnapshot(keep); return r.join(); });
   check(oldMap === '60,0,2', 'Saved edits keep the area Shadows they were made with', oldMap);
+  // The shader's area Shadows against the copy Auto measures with (autoLocalTone), on a dark photo.
+  const area = await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 240; const x = c.getContext('2d'), d = x.createImageData(320, 240);
+    for (let i = 0; i < 320 * 240; i++) { const X = i % 320, y = (i / 320) | 0, lit = X > 220; d.data.set(lit ? [190, 205, 225] : [18 + X / 6, 14 + X / 9, 10 + y / 12], i * 4); d.data[i * 4 + 3] = 255; } x.putImageData(d, 0, 0);
+    const set = (k, v) => { document.getElementById('sl-adj-' + k).value = v; }, keep = getUISnapshot(), out = {};
+    const shot = async () => { const p = getFXParams(); for (const k of ['grain', 'halation', 'bloom', 'artifacts']) p[k].enabled = false; p.adjust.enabled = true; const o = await processToCanvas(p, c, 320, 240, () => {}); return o.getContext('2d').getImageData(0, 0, 320, 240).data; };
+    const far = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return +(s / a.length * 4 / 3).toFixed(2); };
+    fxResetSection('adjust'); const base = await shot();
+    for (const m of [2, 3]) { set('drc-model', m); set('drc-sh', 60); const got = await shot(), js = autoLocalTone(base, 320, 240, { 'drc-sh': 60, 'drc-hl': 0, 'drc-model': m }); out[m] = [far(got, js), far(got, base)]; }
+    fxResetSection('adjust'); await applyUISnapshot(keep); return out;
+  });
+  check([2, 3].every(m => area[m][0] < 1.5 && area[m][1] > 6), 'Area Shadows on screen match what Auto measures, on both maps', JSON.stringify(area));
   const nr = await page.evaluate(() => { const e = document.getElementById('sl-nr-col'), was = e.value, P = { exp: 5, 'exp-model': 2, 'exp-dev': 0, 'drc-sh': 60, 'drc-model': 2, 'nr-col': 75 }, r = []; _autoEnh = null;
     e.value = 25; _autoApply(P); r.push(e.value, document.getElementById('sl-adj-drc-model').value); _autoNr(); r.push(e.value); e.value = 40; _autoEnh = null; _autoApply(P); r.push(e.value); _autoNr(); r.push(e.value); e.value = was; _autoEnh = null; fxResetSection('adjust'); r.push(document.getElementById('sl-adj-drc-model').value); return r.join(); });
   check(nr === '75,2,25,40,40,0', 'Auto raises Color NR only from its default, and puts it back', nr);

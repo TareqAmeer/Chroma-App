@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1227O';
+const BUILD='1.1227P';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -8989,7 +8989,7 @@ uniform vec4 mskL[8];     // x: local Sharpen amount (-1..1); y: smooth-area pro
 uniform float mskShowSharpMask; // selected mask edge-protection preview index, -1 when inactive
 uniform vec2 uvOffL,uvScaleL;
 // CHR-289 Retinex DRC: drcMap is a per-photo R16F map of d = (log illumination - log anchor), read in GLOBAL uv so preview, loupe and tiled export agree. drcOn gates everything; shadows/highlights are strengths 0..1.
-uniform sampler2D drcMap;uniform float drcOn,drcSh,drcHl,drcLim;
+uniform sampler2D drcMap;uniform float drcOn,drcSh,drcHl,drcLim,drcScene;uniform vec4 drcInv[17],drcFwd[17];
 // ROADMAP R7 — Depth Range gate (colRangeWeight's sibling): x: gate on 0/1, y: depLo, z: depHi
 // (0..1, same range-gate convention as mskD's lumLo/lumHi); w: signed local Vibrance (-1..1).
 // depthTx is the per-photo
@@ -9287,6 +9287,22 @@ vec3 expTone(vec3 l,bool pre){
   float hi=max(v.r,max(v.g,v.b)),lo=min(v.r,min(v.g,v.b)),H=expT(hi,pre);
   if(hi-lo<1e-6)return vec3(H);
   float L=expT(lo,pre);v=L+(v-lo)*((H-L)/(hi-lo));
+  return max(vec3(dot(vec3(2.0340758,-0.7273341,-0.3067418),v),dot(vec3(-0.2288131,1.2317301,-0.0029168),v),dot(vec3(-0.0085698,-0.1532866,1.1618564),v)),0.0);
+}
+// Area Shadows/Highlights of map model 3: the gain k acts in front of the camera profile's curve (undo it, multiply, put it back), on the
+// same two channels as expTone. drcInv/drcFwd hold the curve and its inverse as 68 even steps of sqrt. JS mirror: drcSceneTone.
+float drcT(float x,float k){
+  float p=sqrt(clamp(x,0.0,1.0))*67.0;int i=int(min(p,66.0)),j=i+1;
+  float u=mix(drcInv[i>>2][i&3],drcInv[j>>2][j&3],p-float(i));
+  p=min(1.0,u*sqrt(k))*67.0;i=int(min(p,66.0));j=i+1;
+  float y=mix(drcFwd[i>>2][i&3],drcFwd[j>>2][j&3],p-float(i));
+  return y*y;
+}
+vec3 drcTone(vec3 l,float k){
+  vec3 v=max(vec3(dot(vec3(0.529346,0.330073,0.140581),l),dot(vec3(0.098374,0.873461,0.028165),l),dot(vec3(0.016883,0.117672,0.865444),l)),0.0);
+  float hi=max(v.r,max(v.g,v.b)),lo=min(v.r,min(v.g,v.b)),H=drcT(hi,k);
+  if(hi-lo<1e-6)return vec3(H);
+  float L=drcT(lo,k);v=L+(v-lo)*((H-L)/(hi-lo));
   return max(vec3(dot(vec3(2.0340758,-0.7273341,-0.3067418),v),dot(vec3(-0.2288131,1.2317301,-0.0029168),v),dot(vec3(-0.0085698,-0.1532866,1.1618564),v)),0.0);
 }
 vec3 basicAdjust(vec3 c){
@@ -9614,7 +9630,9 @@ if(preExpMode>.5){vec3 e=expTone(vec3(s2lp(c.r),s2lp(c.g),s2lp(c.b)),true);c.rgb
 if(drcOn>.5){
   float drcD=texture(drcMap,uvOffL+uv*uvScaleL).r;
   float drcG=exp(clamp(-(drcD<0.0?drcSh:drcHl)*drcD,-drcLim,drcLim));
-  c.rgb=vec3(l2sp(s2lp(c.r)*drcG),l2sp(s2lp(c.g)*drcG),l2sp(s2lp(c.b)*drcG));
+  vec3 drcL=vec3(s2lp(c.r),s2lp(c.g),s2lp(c.b));
+  drcL=drcScene>.5?drcTone(drcL,drcG):drcL*drcG;
+  c.rgb=vec3(l2sp(drcL.r),l2sp(drcL.g),l2sp(drcL.b));
 }
 if(useLut>.5){float sc=32./33.,of=.5/33.;vec3 lb=c.rgb;vec3 graded=texture(lut3,c.rgb*sc+of).rgb;
   if(useStockShoulder>.5){
@@ -11309,7 +11327,7 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
       // grade-after-print order) — zero them here so they aren't applied twice.
       adjTint:A.tint||0,adjVib:0,adjSat:0,
       adjSharp:A.sharpness||0,adjSharpDetail:(A.sharpDetail==null?0.5:A.sharpDetail),adjSharpRadius:(A.sharpRadius==null?1:A.sharpRadius),adjSharpMask:A.sharpMask||0,adjSharpMaskPreview:_adjSharpMaskPreview?1:0,adjClarity:A.clarity||0,adjSkin:A.skin||0,adjDehaze:A.dehaze||0,adjTexture:A.texture||0,
-      drcMap:12,drcOn:(A.enabled&&A.drc&&(A.drc.shadows||A.drc.highlights)&&this.drcTx)?1:0,drcSh:(A.drc&&A.drc.shadows)||0,drcHl:(A.drc&&A.drc.highlights)||0,drcLim:A.drc&&A.drc.model===3?2.0794415:1.3862944,
+      drcMap:12,drcOn:(A.enabled&&A.drc&&(A.drc.shadows||A.drc.highlights)&&this.drcTx)?1:0,drcSh:(A.drc&&A.drc.shadows)||0,drcHl:(A.drc&&A.drc.highlights)||0,...(A.drc&&A.drc.model===3?{drcLim:1.5,drcScene:1,...drcSceneUniforms()}:{drcLim:1.3862944,drcScene:0}),
       adjWavelet1:(A.wavelet&&A.wavelet.fine)||0,adjWavelet2:(A.wavelet&&A.wavelet.small)||0,
       adjWavelet3:(A.wavelet&&A.wavelet.medium)||0,adjWaveletResidual:(A.wavelet&&A.wavelet.residual)||0,
       ...rtColourUniforms(A.rtColour,A.enabled),
@@ -12478,7 +12496,7 @@ function drcRetinex(Y,w,h,o){
 // Model 2 (set by Auto on RAW; hidden slider sl-adj-drc-model, saved with the edit) uses one wide base that only follows strong edges
 // (5% of the long side, as darktable's tone equalizer defaults to): the finest scale above follows the light on a face, so
 // strong Shadows evened it out and faces went flat. Model 3, for subjects in deep shade, is the same map with two differences: the gain
-// may reach 3 stops, and "dark" is measured from at least mid grey (0.18), so a photo that is mostly dark still counts as dark. Edits without the value keep the map they were made with.
+// (up to 2.2 stops) acts in front of the camera profile's curve (drcSceneTone), and "dark" is measured from at least mid grey (0.18), so a photo that is mostly dark still counts as dark. Edits without the value keep the map they were made with.
 function drcBuildMap(rgba,w,h,model){
   const n=w*h,lin=new Float32Array(256),Y=new Float32Array(n);
   for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
@@ -26902,6 +26920,23 @@ function expToneUniforms(A,have){
   const dev=A.enabled?A.expDev||0:0,ev=(A.exposure||0)-dev,p=expToneTable(+(dev-(have||0)).toFixed(3),2),t=expToneTable(ev,dev?2:A.expModel);
   return{adjExp:ev,...(t?{adjExpMode:1,'adjExpTb[0]':t}:{adjExpMode:0}),...(p?{preExpMode:1,'preExpTb[0]':p}:{preExpMode:0})};
 }
+// The camera profile's curve and its inverse, as sqrt values at 68 even steps (area Shadows of map model 3 multiply the light between them).
+let _drcScene=null;
+function drcSceneTables(){
+  if(_drcScene)return _drcScene;
+  const C=EXP_RAW_CURVE,N=C.length-1,inv=new Float32Array(68),fwd=new Float32Array(68);
+  for(let i=0;i<68;i++){const y=i/67,p=y*N,a=Math.min(N-1,p|0);fwd[i]=C[a]+(C[a+1]-C[a])*(p-a);let j=0;while(j<N-1&&C[j+1]<y)j++;inv[i]=(j+(y-C[j])/(C[j+1]-C[j]))/N;}
+  return _drcScene={inv,fwd};
+}
+function drcSceneUniforms(){const t=drcSceneTables();return{'drcInv[0]':t.inv,'drcFwd[0]':t.fwd};}
+// One linear sRGB pixel with k times the light in front of that curve (mirrors drcTone in the lut shader).
+function drcSceneTone(r,g,b,k){
+  const t=drcSceneTables(),at=(a,v)=>{const p=Math.min(1,v)*67,i=Math.min(66,p|0);return a[i]+(a[i+1]-a[i])*(p-i);},q=Math.sqrt(k),T=x=>{const y=at(t.fwd,at(t.inv,Math.sqrt(Math.max(0,x)))*q);return y*y;};
+  const x=0.529346*r+0.330073*g+0.140581*b,y=0.098374*r+0.873461*g+0.028165*b,z=0.016883*r+0.117672*g+0.865444*b;
+  const hi=Math.max(x,y,z),lo=Math.min(x,y,z),H=T(hi);if(hi-lo<1e-6)return[H,H,H];
+  const L=T(lo),s=(H-L)/(hi-lo),X=L+(x-lo)*s,Y=L+(y-lo)*s,Z=L+(z-lo)*s;
+  return[2.0340758*X-0.7273341*Y-0.3067418*Z,-0.2288131*X+1.2317301*Y-0.0029168*Z,-0.0085698*X-0.1532866*Y+1.1618564*Z];
+}
 // 8-bit pixels through that curve (mirrors expTone in the lut shader). Returns d itself when there is nothing to do.
 function expToneApply(d,ev,model){
   const t=expToneTable(ev,model);if(!t)return d;
@@ -26999,12 +27034,13 @@ function autoToneStats(d,inside){
 // whole areas and keeps the texture inside them. Runs on the photo before the look. Returns px itself when both are 0.
 function autoLocalTone(px,w,h,P,map){
   const s=(P['drc-sh']||0)/100,k=(P['drc-hl']||0)/100;if(!s&&!k)return px;
-  const M=map||drcBuildMap(px,w,h,P['drc-model']).data,lim=P['drc-model']===3?2.0794415:1.3862944,L=new Float32Array(256),o=new Uint8ClampedArray(px.length);
+  const M=map||drcBuildMap(px,w,h,P['drc-model']).data,lim=P['drc-model']===3?1.5:1.3862944,L=new Float32Array(256),o=new Uint8ClampedArray(px.length);
   for(let i=0;i<256;i++){const c=i/255;L[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
   const enc=c=>c<=0.0031308?c*12.92:1.055*Math.pow(Math.min(1,c),1/2.4)-0.055;
   for(let i=0,p=0;i<px.length;i+=4,p++){
     const d=M[p],g=Math.exp(Math.max(-lim,Math.min(lim,-(d<0?s:k)*d)));
-    for(let c=0;c<3;c++)o[i+c]=enc(L[px[i+c]]*g)*255;o[i+3]=255;
+    const v=P['drc-model']===3?drcSceneTone(L[px[i]],L[px[i+1]],L[px[i+2]],g):[L[px[i]]*g,L[px[i+1]]*g,L[px[i+2]]*g];
+    for(let c=0;c<3;c++)o[i+c]=enc(Math.max(0,v[c]))*255;o[i+3]=255;
   }
   return o;
 }
@@ -27087,7 +27123,7 @@ function autoKeepContrast(px,w,h,P,local=true,model=1,iso=0,boxes=[]){
       const d=draw(),n=d.length>>2,H=new Uint32Array(256),part=v=>Math.max(0,Math.min(1,v));for(let i=0;i<d.length;i+=4)H[Math.round(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])]++;
       const from=f=>{let c=0,v=255;while(v>0&&(c+=H[v])<n*f)v--;return v;},top=from(0.05),wide=part((from(0.15)-110)/30);
       const deep=H.subarray(0,33).reduce((a,b)=>a+b,0)/n,ok=part((top/255-0.76)/0.1)*wide*(1-hiIso)*(1-faceLit),up=part((deep-0.2)/0.15)*ok,most=part((deep-0.4)/0.15)*ok;
-      Q['drc-sh']=Math.min(80,Math.round(Q['drc-sh']+35*up));if(most>0.3)Object.assign(Q,{'drc-model':3,'drc-sh':Math.round(50+20*most),'drc-hl':20,bl:Math.round(Q.bl-40*most),exp:Math.max(0,Math.round(Q.exp-12*most))});
+      Q['drc-sh']=Math.min(80,Math.round(Q['drc-sh']+35*up));if(most>0.3)Object.assign(Q,{'drc-model':3,'drc-sh':Math.round(30+10*most),'drc-hl':20,bl:Math.round(Q.bl-40*most),exp:Math.max(0,Math.round(Q.exp-12*most))});
     }
     // A lit subject in a dark scene must not burn out: near-white areas may grow by 2% of the photo at most.
     const white=d=>{let c=0;for(let i=0;i<d.length;i+=4)if(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]>=235)c++;return c/(d.length>>2);};
@@ -27148,7 +27184,7 @@ function autoLiftFaces(graded,w,h,P,boxes,print,regrade){
   // for the darkest faces, where that brings out coloured noise. The background stays.
   if(regrade&&P['drc-model']>=2&&face(Q).p75<Math.min(goal,95)){
     const strong=P['drc-model']===3||f0.p75>=32,to=Math.min(goal+12,105),max=strong?95:80;
-    if(strong)Q={...Q,'drc-model':3,sh:P.sh,bl:Math.min(P.bl,-32),con:P.con+10};
+    if(strong)Q={...Q,'drc-model':3,sh:P.sh,bl:Math.min(P.bl,-34),con:P.con+20};
     for(let t=1;t<=(strong?12:8)&&face(Q).p75<to&&Q['drc-sh']+5<=max;t++)Q={...Q,'drc-sh':Q['drc-sh']+5};
   }
   return Q;
@@ -27179,7 +27215,7 @@ async function autoEnhanceFor(src,opt={}){
   if(look||print)P=autoFitLook(autoLocalTone(autoDevPx(own,P),w,h,P),graded,P,print);
   if(opt.faces!==false)P=autoLiftFaces(graded,w,h,P,boxes,print,P['exp-model']===2?grade:null);
   // Lifted shadows show their colour noise: more Color noise reduction there. 25 is what every RAW opens with.
-  if(P['drc-model']>=2)P['nr-col']=Math.round(25+50*Math.max(0,Math.min(1,(P['drc-sh']-35)/25)));
+  if(P['drc-model']>=2)P['nr-col']=P['drc-model']===3?90:Math.round(25+50*Math.max(0,Math.min(1,(P['drc-sh']-35)/25)));
   return P;
 }
 // ── Smart Auto: overall Auto plus editable Subject / Sky / Background masks ──────

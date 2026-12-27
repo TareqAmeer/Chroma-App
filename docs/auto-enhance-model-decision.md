@@ -162,14 +162,17 @@ default of darktable's tone equalizer mask), which lifts a face as a unit. Saved
 - a face still in deep shade after the exposure step gets more area Shadows, up to 80, or 95 on model 3;
 - 20-35% of the photo near black beside a large bright area lifts area Shadows by up to 35. Not at night (34 went flat), at high ISO or
   around a lit face;
-- Model 3 is for the strongest lifts: up to 3 stops instead of 2, and "dark" measured from at least mid grey, so a photo that is mostly dark
-  still counts as dark. Used when over 45% is near black (41) and for shaded faces, except the darkest (75th percentile under 32 of 255
-  before the lift, as in 21), where it brought out coloured noise. Blacks go down with it, and Contrast up for faces. Tareq found the
-  version before this, which raised the additive Shadows instead, too flat on 22 and too dark on 41: that lays a grey veil over hair and
-  fur, while a multiplied lift keeps their contrast;
-- Color NR goes from 25 up to 75 with the lift (coloured noise in 21's face: 2.3 -> 1.2, Lightroom 1.7). Only when it is at its default, and
+- Model 3 is for the strongest lifts. "Dark" is measured from at least mid grey, so a photo that is mostly dark still counts as dark, and the
+  gain (up to 2.2 stops) acts in front of the camera profile's contrast curve: undo the curve, multiply, put it back (`drcSceneTone`, same in
+  the lut shader). Multiplying after the curve, as model 2 does, left eyes and hair crushed and colour blotches on skin; Tareq saw it on
+  22 ("eyes ... still too in shadow"). Used when over 45% is near black (41) and for shaded faces, except the darkest (75th percentile
+  under 32 of 255 before the lift, as in 21), where it brought out coloured noise. Blacks go down with it, and Contrast up by 20 for faces. Raising the additive Shadows
+  instead was tried and dropped: it lays a grey veil over hair and fur;
+- Color NR goes from 25 up to 75 with the lift, 90 on model 3 (100 bleeds colour round beard and teeth) (coloured noise in 21's face: 2.3 -> 1.2, Lightroom 1.7). Only when it is at its default, and
   switching Auto off restores it.
-Face brightness, median / 75th percentile: 21 28/48 -> 35/70 (Lightroom 31/57), 22 39/68 -> 65/96 (66/96). Dogs in 41, median: 16 -> 19 (21) and 55 -> 79 (75).
+Face brightness, median / 75th percentile: 21 28/48 -> 35/70 (Lightroom 31/57). 22 at full size, 10/25/50/75/90th percentile: 10/25/75/94/102
+(Lightroom 15/29/66/96/109). Dogs in 41, median: 21 and 78 (Lightroom 21 and 75). Compare fine detail on full-size renders only: the web
+app's quick RAW preview is half size and looks softer than an export.
 Tuned while looking at these 27 photos.
 
 ## Smart Auto (2026-12-25)
