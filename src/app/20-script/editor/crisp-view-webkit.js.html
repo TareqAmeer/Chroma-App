@@ -6,7 +6,7 @@
 // visible part of the on-screen canvas straight from its full-resolution backing store into a plain viewport-sized device-pixel
 // canvas that sits BELOW the zoom wrapper, and make the wrapper's image canvases transparent (opacity 0, so they keep taking
 // pointer events; every overlay inside the wrapper stays on top and aligned). At 100% that is an exact pixel copy.
-let _fxCrispRaf=0,_fxCrispOn=false;
+let _fxCrispRaf=0,_fxCrispOn=false,_fxCrispWrap='';
 // Redraw after every preview render (bound at load: renderPreview lives in a later script block).
 window.addEventListener('load',()=>{if(typeof renderPreview==='function'&&!renderPreview.__crisp){const rp=renderPreview;renderPreview=function(){const r=rp.apply(this,arguments);try{const w=document.getElementById('fx-wrap');if(w)window.__fxRenderWrapKey=w.clientWidth+'x'+w.clientHeight;}catch(_){}fxCrispStaleCheck();fxCrispSchedule();return r;};renderPreview.__crisp=true;}});
 // The crisp copy hides the live canvases (opacity 0). If a render changed which image layers show or where they sit (All FX adding
@@ -79,7 +79,7 @@ function fxCrispSchedule(){
 function fxCrispDraw(){
   const wrap=document.getElementById('fx-wrap'),zw=document.getElementById('fx-zoom-wrap');
   const cur=typeof curItem==='function'?curItem():null;
-  if(!wrap||!zw||!FX||!FX.ok||_fxPreviewInteracting||fxSplit||fxLoupe||cropMode||fxCompare||(cur&&cur.kind==='video')||
+  if(!wrap||!zw||!FX||!FX.ok||_fxPreviewInteracting||_lfRaf||fxSplit||fxLoupe||cropMode||fxCompare||(cur&&cur.kind==='video')||
      fxComparePreviousSnapshot!==null||zw.style.transition){fxCrispSuspend();return;}
   const bd=document.getElementById('fx-canvas-bd');
   const src=(bd&&bd.style.display!=='none'&&bd.width)?bd:(FX.cv&&FX.cv.style.display!=='none'&&FX.cv.width?FX.cv:null);
@@ -120,7 +120,7 @@ function fxCrispDraw(){
   // Only the active image canvases go transparent; a hidden one is left alone.
   for(const el of [bd,FX.cv,front])if(el)el.style.opacity=layers.includes(el)?'0':'';
   if(base)base.style.opacity='0'; // also when it is not showing yet: it is rebuilt on idle, after this copy
-  _fxCrispOn=true;_fxCrispSig=_fxCrispLayerSig();_fxCrispImg=typeof fxWork!=='undefined'?fxWork:null;
+  _fxCrispOn=true;_fxCrispWrap=wrap.clientWidth+'x'+wrap.clientHeight;_fxCrispSig=_fxCrispLayerSig();_fxCrispImg=typeof fxWork!=='undefined'?fxWork:null;
 }
 // The preview's on-screen size changed (tool sheet opened/resized, panel switched, re-render at a
 // new fit): keep the SAME part of the photo in view. Pan is in canvas-CSS px, so it scales with
@@ -202,11 +202,16 @@ function fxPromoteWebRaw(it){
     throw e;
   }).finally(()=>{if(it._rawGen===gen)delete it._rawFullP;if(it===curItem())fxDevQueue();});
 }
-function _updateZoomReadout(){
+// While a gesture runs the readout follows once per frame; it was ~97% of the cost of a zoom/pan event. Writes only what changed:
+// rewriting the same text re-ran the page's :has() rules and the top bar's fold check on every frame of a panel animation.
+let _fxReadoutRaf=0;
+function _updateZoomReadout(now){
+  if(_fxPreviewInteracting&&now!==true){if(!_fxReadoutRaf)_fxReadoutRaf=requestAnimationFrame(()=>{_fxReadoutRaf=0;_updateZoomReadout(true);});return;}
   const pct=document.getElementById('fx-zoom-pct');if(!pct)return;
-  try{pct.textContent=fxLoupe?'1:1':Math.abs(fxZoom-FX_FIT)<0.002?'Fit':Math.round(_fxZoomToPct(fxZoom))+'%';
+  try{const t=fxLoupe?'1:1':Math.abs(fxZoom-FX_FIT)<0.002?'Fit':Math.round(_fxZoomToPct(fxZoom))+'%';
+  if(pct.textContent!==t)pct.textContent=t;
   const sl=document.getElementById('fx-zoom-slider');
-  if(sl&&document.activeElement!==sl){sl.value=_fxZoomToSlider(fxZoom);fxPaintSlider(sl);}
+  if(sl&&document.activeElement!==sl){const v=String(_fxZoomToSlider(fxZoom));if(sl.value!==v){sl.value=v;fxPaintSlider(sl);}}
   }catch(e){}   // a readout must never abort the photo open that triggered it
 }
 // Absolute zoom set (from the slider), anchored on the frame centre.
@@ -214,6 +219,12 @@ function zoomSet(z){
   if(fxLoupe)toggleLoupe();
   fxZoom=Math.max(0.25,Math.min(_fxZoomMax(),z*FX_FIT));
   _applyZoom();
+}
+// Zoom factor for one wheel event, proportional to how far the fingers moved (a fixed step per event made slow scrolls jump and
+// fast ones crawl). Capped per event; ctrlKey is Chromium's trackpad pinch, whose deltas are ~10x smaller.
+function fxWheelZoomStep(e){
+  const d=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);
+  return d?Math.exp(-Math.max(-0.06,Math.min(0.06,d*(e.ctrlKey?0.01:0.0015)))):1;
 }
 // Zoom by a multiplicative step, anchored on the frame centre.
 function zoomBy(factor){
@@ -236,6 +247,7 @@ function _zoomAt(nz,cx,cy){
   fxPanX+=(cx-L-w/2)*(1/fxZoom-1/prev);
   fxPanY+=(cy-T-h/2)*(1/fxZoom-1/prev);
 }
+function zoom100(){if(fxLoupe)toggleLoupe();_zoomAt(_fxPctToZoom(100));_applyZoom(true);} // true 1:1; zoomSet(1) is Fit
 function zoomFit(){if(fxLoupe)toggleLoupe();else _resetZoom(true);}
 // Mirrors the wireframe's own zoomctl mousedown/mouseup pair (Editor (Developer) View.dc.html:457-458)
 // — the slider's onmousedown sets .active (see fx-zoom-slider markup), this clears it on ANY
@@ -294,9 +306,18 @@ function initZoomPan(){
   const zw=document.getElementById('fx-zoom-wrap');
   if(!wrap||!zw||wrap._zoomWired)return;wrap._zoomWired=true;
   // Scroll-to-zoom
+  // Trackpad pinch in Safari / the Mac app: WebKit sends gesture events there, not the ctrl+wheel Chromium sends. Touch screens
+  // fire these as well as touch events and are handled by the touch pinch below.
+  let _gesturing=false,_gz=1;
+  if(!navigator.maxTouchPoints){
+    wrap.addEventListener('gesturestart',e=>{if(!fxWork||fxLoupe)return;e.preventDefault();_gesturing=true;_gz=fxZoom;_fxPreviewInteracting=true;clearTimeout(_fxZoomInteractTimer);if(_fxCrispOn)fxCrispSuspend();},{passive:false});
+    wrap.addEventListener('gesturechange',e=>{if(!_gesturing)return;e.preventDefault();_zoomAt(_gz*(e.scale||1),e.clientX,e.clientY);_applyZoom();},{passive:false});
+    wrap.addEventListener('gestureend',e=>{if(!_gesturing)return;e.preventDefault();_gesturing=false;_fxPreviewInteracting=false;_updateZoomReadout();if(fxCrispZoom())fxRenderPreviewViewOnly();else fxCrispSchedule();},{passive:false});
+  }
   wrap.addEventListener('wheel',e=>{
     if(!fxWork||fxLoupe)return;        // loupe is a fixed 1:1 — scroll doesn't change its scale
     e.preventDefault();
+    const step=_gesturing?1:fxWheelZoomStep(e);if(step===1)return; // sideways scroll is not a zoom
     // E1: a trackpad delivers wheel ticks in bursts with brief pauses between them, and each
     // pause was long enough to let _fxZoomRenderDebounced's 90ms settle timer fire a full
     // renderFullResCrop — so a single scroll gesture could trigger several expensive full-res
@@ -305,8 +326,8 @@ function initZoomPan(){
     _fxPreviewInteracting=true;
     clearTimeout(_fxZoomInteractTimer);
     _fxZoomInteractTimer=setTimeout(()=>{_fxPreviewInteracting=false;if(fxCrispZoom())fxRenderPreviewViewOnly();},150);
-    // 2.5% per tick: a trackpad pinch arrives as a rapid burst of wheel events.
-    _zoomAt(fxZoom*(e.deltaY<0?1.025:0.975),e.clientX,e.clientY);
+    if(_fxCrispOn)fxCrispSuspend(); // the still copy hid the moving photo until the GPU went idle: the gesture looked stuck
+    _zoomAt(fxZoom*step,e.clientX,e.clientY);
     _applyZoom();
   },{passive:false});
   // Drag-to-pan (CSS zoom) OR drag-to-move the loupe crop
@@ -344,6 +365,7 @@ function initZoomPan(){
       clearTimeout(_loupeDragT);
       _loupeDragT=setTimeout(()=>{FX.cv.style.transform='';fxRenderPreviewViewOnly();},120);
     } else {
+      if(_fxCrispOn&&pd.moved)fxCrispSuspend(); // see the wheel handler
       fxPanX=pd.px+(e.clientX-pd.x)/fxZoom;
       fxPanY=pd.py+(e.clientY-pd.y)/fxZoom;
       // Phones deliver pointermove faster than they paint (120Hz + coalesced events): apply the latest pan once per frame.
@@ -356,12 +378,14 @@ function initZoomPan(){
     }
   });
   const pup=(ev,cancelled)=>{
+    let clicked=false;
     // A click (no drag, mouse/pen, primary button, no other photo tool armed) toggles Fit <-> 100%.
-    if(pd&&!cancelled&&!pd.moved&&!_pinching&&pd.type!=='touch'&&pd.btn===0&&!fxLoupe&&!cropMode&&!mskAiTapMode&&!fxSplit&&!(typeof healMode!=='undefined'&&healMode)&&performance.now()-pd.t<600)_fxClickZoom(pd.x,pd.y);
+    if(pd&&!cancelled&&!pd.moved&&!_pinching&&pd.type!=='touch'&&pd.btn===0&&!fxLoupe&&!cropMode&&!mskAiTapMode&&!fxSplit&&!(typeof healMode!=='undefined'&&healMode)&&performance.now()-pd.t<600){clicked=true;_fxPreviewInteracting=false;_fxClickZoom(pd.x,pd.y);}
     if(_panRaf){cancelAnimationFrame(_panRaf);_panRaf=0;if(!fxLoupe&&pd){_applyZoom();}} // flush the last coalesced pan
     pd=null;zw.classList.remove('dragging');
     _fxPreviewInteracting=false;
     if(fxLoupe){clearTimeout(_loupeDragT);FX.cv.style.transform='';fxRenderPreviewViewOnly();}
+    else if(clicked){} // the zoom animates the picture already on screen; _applyZoom(true) renders once it has landed
     else if(fxCrispZoom()){clearTimeout(_fxPanTileT);_fxPanTileT=0;clearTimeout(_fxZoomRenderTimer);fxRenderPreviewViewOnly();} // the pan's _applyZoom calls armed the 90ms settle render too: one render, not two
   };
   const pupOwn=e=>{if(pd&&pd.id!==e.pointerId)return;pup(e,false);};

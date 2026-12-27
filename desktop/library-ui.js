@@ -1551,6 +1551,8 @@
     }
   `;
   style.textContent = DS_FONTS + `
+    /* Not inherited: dragging the sidebar edge restyled every element under the Library on each move. Same 230px default as below. */
+    @property --lib-side-w{syntax:'<length>';inherits:false;initial-value:230px}
     /* overflow:hidden — nothing (grid blowout, an oversized top bar) can ever paint past this
        column into the editor preview, whatever mode/width it's in. */
     #lib-overlay{position:fixed;top:0;left:0;bottom:0;width:${DOCK_W}px;z-index:4000;overflow:hidden;
@@ -2572,6 +2574,8 @@
     #fx-reveal{position:absolute;inset:0;pointer-events:none;z-index:51;display:none;overflow:hidden;contain:layout paint}
     #fx-reveal.on{display:block}
     #fx-reveal .fx-reveal-snap{position:absolute;display:none}
+    #fx-reveal .fx-reveal-stand{position:absolute;display:none;object-fit:cover}
+    #fx-reveal .fx-reveal-stand.on{display:block}
     #fx-reveal .fx-reveal-frame{position:absolute;inset:0;opacity:0}
     #fx-reveal .fx-reveal-line{position:absolute;left:0;top:0;width:1px;height:1px;background:var(--txt);
       transform-origin:0 0;will-change:transform}
@@ -3483,6 +3487,7 @@
     fitProvisionalToColumn(el);
     el.classList.add('on');
     document.body.classList.add('lib-provisional-on');
+    reveal.standin(path, src, !!thumb.dataset.editedThumb);
     rawPerf('open-thumb-overlay', path, { width: thumb.naturalWidth, height: thumb.naturalHeight });
   }
   // Default hider for opens that never call showDisplayProvisional: clears the instant thumbnail
@@ -3522,6 +3527,7 @@
       el.style.cssText = '';
       el.classList.add('on');
       document.body.classList.add('lib-provisional-on');
+      reveal.standin(path, img.src);
       rawPerf('open-display-overlay', path, { width: img.naturalWidth, height: img.naturalHeight });
     } catch (e) {
       rawPerf('open-display-overlay-miss', path, { error: String(e) });
@@ -3542,6 +3548,7 @@
             fitProvisionalToColumn(el); // object-fit:contain keeps the aspect
             el.classList.add('on');
             document.body.classList.add('lib-provisional-on');
+            reveal.standin(path, embeddedUrl);
             rawPerf('open-embedded-overlay', path);
             shown = true;
           }
@@ -3582,6 +3589,7 @@
           fitProvisionalToColumn(el);
           el.classList.add('on');
           document.body.classList.add('lib-provisional-on');
+          reveal.standin(path, embeddedUrl);
           rawPerf('open-still-standin', path, { mem });
         }
       }
@@ -5505,7 +5513,7 @@
   // the pending decode's installFXImages() overwrote it with the actually-newly-opened photo —
   // a visible flash of the wrong image. Mirroring openBusy onto this global lets fxSelectImage
   // simply no-op while a library load owns the transition, rather than fighting over it.
-  let openBusy = false, openPendingPath = null;
+  let openBusy = false, openPendingPath = null, openingPath = null;
   const bgFullDecodes = new Map(); // path|recipeKey -> in-flight full-resolution background decode
   const rawPerf = (event, path, extra = {}) => {
     if (!window.__rawPerfLog) window.__rawPerfLog = [];
@@ -5547,6 +5555,7 @@
   const reveal = (() => {
     let host, snap, frame, lines;
     let token = null, phase = 'idle', gen = 0, rect = null, target = null, ready = false, lastAspect = 0;
+    let stand = null, standSrc = '', standEdited = false; // the incoming photo's own preview, shown in the frame until its pixels are ready
     let anims = [], morphAnim = null, morphFrom = null, pulseAnim = null, watchdog = 0, softRaf = 0;
     const perf = (event, path, extra = {}) => rawPerf(`reveal-${event}`, path || '', extra);
     const enabled = () => window.chromasmithPhotoTransitions !== false &&
@@ -5558,7 +5567,7 @@
       if (host && host.isConnected) return host;
       const wrap = wrapEl(); if (!wrap) return null;
       host = document.createElement('div'); host.id = 'fx-reveal';
-      host.innerHTML = '<canvas class="fx-reveal-snap"></canvas><div class="fx-reveal-frame">' +
+      host.innerHTML = '<canvas class="fx-reveal-snap"></canvas><img class="fx-reveal-stand" alt=""><div class="fx-reveal-frame">' +
         '<i class="fx-reveal-line"></i><i class="fx-reveal-line"></i><i class="fx-reveal-line"></i><i class="fx-reveal-line"></i></div>';
       wrap.appendChild(host);
       // The editor's box can still be settling when begin() predicts the frame (library docking,
@@ -5566,9 +5575,10 @@
       if (window.ResizeObserver) new ResizeObserver(() => {
         if (!lastAspect || (phase !== 'morphing' && phase !== 'waiting')) return;
         const nt = fitRect(lastAspect); if (!nt || (target && same(nt, target))) return;
+        if (standOn()) { target = nt; setFrame(nt); placeStand(nt); return; } // already filled: just follow the new size
         const cur = liveRect(); stopAnims(); if (cur) setFrame(cur); target = nt; morph();
       }).observe(wrap);
-      snap = host.querySelector('.fx-reveal-snap'); frame = host.querySelector('.fx-reveal-frame');
+      stand = host.querySelector('.fx-reveal-stand'); snap = host.querySelector('.fx-reveal-snap'); frame = host.querySelector('.fx-reveal-frame');
       lines = [...host.querySelectorAll('.fx-reveal-line')];
       return host;
     };
@@ -5652,8 +5662,29 @@
       a.onfinish = () => { if (g === gen) done(); };
       return a;
     };
+    const standOn = () => !!(stand && stand.classList.contains('on'));
+    const placeStand = (r) => { if (stand && r) stand.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`; };
+    const hideStand = () => { standSrc = ''; standEdited = false; if (stand) { stand.classList.remove('on'); stand.removeAttribute('src'); stand.style.cssText = ''; } };
+    // Fill the waiting frame with the photo's preview. The real pixels used to be the first thing shown, so a preview that was
+    // ready in ~0.1 s stayed hidden behind the empty frame for the whole decode.
+    const showStand = () => {
+      if (!standSrc || !stand || phase !== 'waiting' || ready || !rect) return;
+      const src = standSrc, first = !standOn(), next = new Image();
+      next.src = src;
+      const go = () => {
+        if (src !== standSrc || phase !== 'waiting' || ready) return;
+        stand.src = src; placeStand(rect);
+        if (!first || standOn()) return;
+        const cfg = revealCfg();
+        stand.classList.add('on');
+        if (pulseAnim) { try { pulseAnim.cancel(); } catch (_) {} pulseAnim = null; }
+        perf('standin', token);
+        sweep(stand, 'in', cfg, +cfg.fill, null, () => {});
+      };
+      (next.decode ? next.decode() : Promise.resolve()).then(go, () => {});
+    };
     const reset = () => {
-      stopAnims();
+      stopAnims(); hideStand();
       clearTimeout(watchdog); watchdog = 0;
       document.body.classList.remove('lib-reveal-hold');
       clearZoomStyles();
@@ -5672,6 +5703,12 @@
       const cfg = revealCfg(), z = zoomEl();
       if (!z) { reset(); return; }
       perf('fill', token, { edge: cfg.edge });
+      if (standOn()) { // the picture is already in the frame: dissolve to the real pixels underneath instead of sweeping again
+        document.body.classList.remove('lib-reveal-hold');
+        const g = gen, a = track(stand.animate([{ opacity: 1 }, { opacity: 0 }], { duration: +cfg.fill, easing: 'linear', fill: 'forwards' }));
+        a.onfinish = () => { if (g === gen) { hideStand(); settle(); } };
+        return;
+      }
       // Set the first frame of the sweep BEFORE lifting the hold, in the same task, so the
       // canvas can never flash fully visible for a frame.
       if (cfg.edge === 'soft') { const m = 'linear-gradient(to bottom,#000 -18%,transparent 0%)'; z.style.webkitMaskImage = m; z.style.maskImage = m; }
@@ -5691,7 +5728,7 @@
       const real = relRect(zoomEl());
       if (!real) { doFill(); return; }
       if (!rect) { setFrame(real); doFill(); return; }
-      if (same(rect, real)) { setFrame(real); doFill(); return; }
+      if (same(rect, real) || standOn()) { setFrame(real); placeStand(real); doFill(); return; }
       // Framing/borders or a small image made the real canvas differ from the predicted shape:
       // glide the frame onto it before filling, never fill outside the frame.
       const from = lineTf(rect), to = lineTf(real);
@@ -5705,6 +5742,7 @@
       phase = 'waiting';
       const cfg = revealCfg();
       perf('waiting', token, { mode: cfg.waiting });
+      showStand();
       if (cfg.waiting === 'pulse') {
         const s = +cfg.strength;
         pulseAnim = frame.animate([{ opacity: s }, { opacity: s * 0.3 }], { duration: +cfg.pulse, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
@@ -5749,7 +5787,7 @@
         // "old photo": the canvas when idle / mid-fill, nothing when the frame was still empty.
         const canvasVisible = phase === 'idle' || phase === 'filling' || phase === 'settling';
         const startRect = liveRect();
-        stopAnims();
+        stopAnims(); hideStand();
         clearZoomStyles();
         clearTimeout(watchdog);
         token = path; ready = false; phase = 'exiting';
@@ -5783,16 +5821,24 @@
         const g = gen;
         sweep(snap, 'out', cfg, +cfg.exit, [{ opacity: 1 }, { opacity: 0 }], () => { if (g === gen) morph(); });
       },
+      // A preview of the incoming photo is available (grid thumbnail, Quick Look copy, camera JPEG, display proxy). The first one
+      // that shows the saved look stays: a sharper copy without the edit would flash the unedited photo.
+      standin(path, src, edited) {
+        if (path !== token || phase === 'idle' || ready || !src || standEdited) return;
+        standSrc = src; standEdited = !!edited;
+        showStand();
+      },
       // The new photo's pixels are rendered in the canvas (called after the open's final render).
       pixels(path) {
         if (path !== token || phase === 'idle' || ready) return;
-        const g = gen;
+        // Matched by path, not by animation generation: a panel resize restarts the frame animation, and the reveal then
+        // waited for pixels that had already arrived until the 15 s watchdog.
         // Two frames: let any render the recipe restore scheduled land before revealing. Then wait
         // (without blocking) for the GPU to finish that render, so the fill never sweeps in a canvas
         // still showing the previous frame.
         const gpuIdle = (cb) => (typeof window.fxGpuIdle === 'function' ? window.fxGpuIdle(cb) : cb());
         requestAnimationFrame(() => requestAnimationFrame(() => gpuIdle(() => {
-          if (g !== gen || path !== token || ready) return;
+          if (path !== token || ready || phase === 'idle') return;
           ready = true;
           const cfg = revealCfg(), r = rate(cfg);
           perf('pixels', path, { phase });
@@ -5894,18 +5940,20 @@
     // Lightroom-style instant picture: the grid thumbnail (for a RAW it IS the camera's embedded
     // preview, so no new colour jump) goes up at the click, before any save flush, probe or
     // cache lookup. Sharper stand-ins and the real render replace it as they land.
-    if (path !== state.openedPath && !imgCache.has(path)) showInstantThumb(path);
+    // (Not again for the photo already opening, e.g. the second half of a double-click: it would cover the sharper stand-in.)
+    if (path !== state.openedPath && path !== openingPath && !imgCache.has(path)) showInstantThumb(path);
     if (openBusy) { openPendingPath = path; return; }
-    openBusy = true;
+    openBusy = true; openingPath = path;
     window.chromasmithLibraryBusy = true;
     try {
       await openInEditorInner(path);
     } finally {
-      openBusy = false;
+      openBusy = false; openingPath = null;
       window.chromasmithLibraryBusy = false;
       const next = (openPendingPath && openPendingPath !== path) ? openPendingPath : null;
       openPendingPath = null;
       if (next) openInEditor(next);
+      else requestAnimationFrame(() => { if (!openBusy) hideInstantThumb(instantThumbToken)(); }); // A, B, A in quick succession: nobody else would take the last thumbnail down
     }
   }
   // Called by chromasmith-22.html's Auto lens-profile / RAW Noise Reduction toggles: both are
@@ -5970,7 +6018,7 @@
     const probeT0 = performance.now();
     const sourceProbe = invoke('read_file_head', { path, len: 0 }).then(() => true, () => false)
       .then((ok) => { rawPerf('open-source-probe', path, { ms: performance.now() - probeT0, ok }); return ok; });
-    const flushT0 = performance.now(); await flushPendingSave(); rawPerf('open-flush-save', path, { ms: performance.now() - flushT0 }); if (window.chromasmithSaveState) window.chromasmithSaveState('');
+    const flushT0 = performance.now(); if (typeof fxHistoryFlush === 'function') fxHistoryFlush(); await flushPendingSave(); rawPerf('open-flush-save', path, { ms: performance.now() - flushT0 }); if (window.chromasmithSaveState) window.chromasmithSaveState('');
     // Selecting a photo from the full-window home screen transitions into the editor — the
     // library collapses to the docked filmstrip (stays open, just narrow), it doesn't close.
     if (state.expanded_view) toggleExpandedView(false);
@@ -6397,6 +6445,7 @@
         // Full cleanup, High export) read them as non-RAW. Attach a path-backed File (arrayBuffer reads on demand).
         if (isRaw && !diskCached.rawFile) diskCached.rawFile = makePathRawFile(path, new Uint8Array(0), 0, '');
         if (deferEditorRender) holdRenders(true);
+        fxLeavePhoto();
         installFXImages([diskCached], loadKey, { deferRender: deferEditorRender });
         rawPerf('open-display-install', path, { ms: performance.now() - installT0, deferred: deferEditorRender });
         // Keep the in-memory reopen source at the display tier. The active entry is promoted
@@ -6415,6 +6464,7 @@
         // A copy: promotion swaps the ACTIVE entry's img to full resolution, and the cached
         // entry must stay at the display tier so the next reopen is fast too.
         holdRenders(true);
+        fxLeavePhoto();
         installFXImages([{ ...cached.entry, exif: { ...(cached.entry.exif || {}) } }], cached.loadKey, { deferRender: true });
       } else {
         // N1a piece 1: a real decode source for a cached-only (offline) photo. There is no
@@ -6625,40 +6675,29 @@
       window.chromasmithSourcePath = path;
       state.openedPaths = [];
       invoke('touch_recent', { path }).then(() => { if (state.source === 'recents') renderCollectionCounts(); }).catch(() => {});
-      if (sc.recipe) {
-        const applyRecipe = () => {
+      // The controls hold the previous photo's look when this one came from memory or the display cache (loadFXImages, the
+      // only other place that resets them, was skipped to avoid a decode): this photo's defaults first, then its saved edit.
+      // See test/probe_reset_cached_reopen.mjs and test/library_jpg_reopen_defaults.mjs.
+      if (sc.recipe || cached || diskCached) {
+        const applyLook = () => {
           try {
-            applyUISnapshot(snapshotFromB64(sc.recipe));
-            // A recipe saved before the RAW-defaults feature existed carries nr-col:0 (its
-            // honest value at save time), which would otherwise clobber the RAW defaults.
-            if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults();
-            window.__fxRestorePush = true; // the push fxUpdate schedules is a restore, not an edit: no full-quality promotion
+            const rawDefaults = () => { if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults(); };
+            if (cached || diskCached) {
+              if (sc.recipe) applyUISnapshot(_fxPristineDefault, { skipRender: true, noRawReload: true }); else window.chromasmithApplyPristineDefault();
+              rawDefaults();
+            }
+            fxHistoryBaseline(); // what Reset and Undo go back to
+            if (sc.recipe) {
+              applyUISnapshot(snapshotFromB64(sc.recipe));
+              // A recipe saved before the RAW-defaults feature existed carries nr-col:0 (its
+              // honest value at save time), which would otherwise clobber the RAW defaults.
+              rawDefaults();
+            }
             fxUpdate();
+            fxHistoryRestored(); // opening is not an edit: nothing to save, no full-quality promotion
           } catch (e) { console.error('restore recipe', e); }
         };
-        if (deferEditorRender) deferredRecipeApply = applyRecipe; else applyRecipe();
-      } else if ((cached || diskCached) && typeof window.chromasmithApplyPristineDefault === 'function') {
-        // diskCached (display proxy) opens go through installFXImages() too, which never reverts the
-        // sliders: without this the previous photo's edit showed on every recipe-less proxy photo.
-        // No saved recipe (e.g. right after "Reset edit"/⌘⇧R) AND this photo was served from
-        // the in-memory `cached` branch above — that branch calls installFXImages() directly
-        // instead of loadFXImages(), which is the ONLY place that normally reverts the live
-        // editor to `_fxPristineDefault` on a genuinely different load key (see loadFXImages'
-        // own comment). Skipping loadFXImages here is a deliberate perf win — the whole point
-        // of `cached` is no re-decode — but it means fxState/the sliders are simply whatever
-        // was left over from the edit session the user just reset: "Reset edit" correctly
-        // blanks the on-disk sidecar recipe and greys out the menu item, but without this the
-        // ACTUAL RENDER never reverts, since nothing else re-applies defaults when there's no
-        // recipe to restore. See test/probe_reset_cached_reopen.mjs.
-        const applyPristine = () => {
-          try {
-            window.chromasmithApplyPristineDefault();
-            if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults();
-            window.__fxRestorePush = true; // the push fxUpdate schedules is a restore, not an edit: no full-quality promotion
-            fxUpdate();
-          } catch (e) { console.error('reset to defaults', e); }
-        };
-        if (deferEditorRender) deferredRecipeApply = applyPristine; else applyPristine();
+        if (deferEditorRender) deferredRecipeApply = applyLook; else applyLook();
       }
       rawPerf('open-mark-after-recipe', path, { ms: performance.now() - openT0 });
       // Real metadata (camera/lens/shutter/aperture/iso/date) via rawler on the Rust side —
@@ -12941,7 +12980,7 @@
           localStorage.setItem('chromasmith_lib_side_w', w);
         }
       } else {
-        const sideW = parseInt(getComputedStyle(overlay).getPropertyValue('--lib-side-w'), 10);
+        const sideW = parseInt(overlay.style.getPropertyValue('--lib-side-w'), 10); // the user's own width only: the computed value is 230px when none was set
         const ownW = parseInt(getComputedStyle(fxLayoutEl).getPropertyValue('--dock-w-user'), 10);
         if (sideW && !stripHidden && !(ownW < readable)) {
           const w = Math.max(90, Math.min(420, sideW));
@@ -14674,17 +14713,23 @@
   const sideResizer = overlay.querySelector('#lib-side-resizer');
   const savedSideW = parseInt(localStorage.getItem('chromasmith_lib_side_w'), 10);
   if (savedSideW >= 150 && savedSideW <= 420) overlay.style.setProperty('--lib-side-w', savedSideW + 'px');
-  let sideResizing = false;
+  let sideResizing = false, sideX = 0, sideRaf = 0;
+  const applySideW = () => {
+    sideRaf = 0;
+    const w = Math.min(420, Math.max(150, sideX - sideEl.getBoundingClientRect().left));
+    overlay.style.setProperty('--lib-side-w', w + 'px');
+  };
   sideResizer.addEventListener('mousedown', (e) => { sideResizing = true; sideResizer.classList.add('active'); e.preventDefault(); });
   window.addEventListener('mousemove', (e) => {
     if (!sideResizing) return;
-    const w = Math.min(420, Math.max(150, e.clientX - sideEl.getBoundingClientRect().left));
-    overlay.style.setProperty('--lib-side-w', w + 'px');
+    sideX = e.clientX; // applied once per frame: the mouse reports faster than the screen draws
+    if (!sideRaf) sideRaf = requestAnimationFrame(applySideW);
   });
   window.addEventListener('mouseup', () => {
     if (!sideResizing) return;
+    if (sideRaf) { cancelAnimationFrame(sideRaf); applySideW(); }
     sideResizing = false; sideResizer.classList.remove('active');
-    const w = parseInt(getComputedStyle(overlay).getPropertyValue('--lib-side-w'), 10);
+    const w = parseInt(overlay.style.getPropertyValue('--lib-side-w'), 10);
     if (w) localStorage.setItem('chromasmith_lib_side_w', w);
   });
 
@@ -14832,6 +14877,7 @@
     if (dockCollapsed) return; // nothing to drag — resizer/dock are both hidden while collapsed
     dockResizing = true; dockWantsClose = false; dockResizer.classList.add('active'); e.preventDefault();
     document.body.classList.add('lib-dock-dragging');
+    dockCols = fxGrid ? getComputedStyle(fxGrid).gridTemplateColumns.split(' ') : [];
   });
   // CHR-150: smooth drag. Three things made it judder: (1) .fx-layout animates
   // grid-template-columns over 200ms, so every mousemove restarted a transition and the column
@@ -14841,7 +14887,15 @@
   // the grid only re-windows when the COLUMN COUNT changes; (3) the grid's own ResizeObserver
   // restored a scroll anchor captured at drag start 80ms after each pause, fighting the pin —
   // virtRemeasure is skipped while dragging and one clean remeasure runs on release.
-  let dockPendingW = 0, dockRaf = 0;
+  let dockPendingW = 0, dockRaf = 0, dockCols = [];
+  // --dock-w-user is inherited from <body>, so writing it restyled the whole page on every frame of the drag. During the drag only
+  // the grid track and this column's own width move; the variable is written once, on release.
+  const fxGrid = document.querySelector('.fx-layout');
+  const dockDragWidth = (w) => {
+    if (!fxGrid || dockCols.length !== 4) { fxLayout.style.setProperty('--dock-w-user', w + 'px'); return; }
+    fxGrid.style.gridTemplateColumns = `${w}px minmax(0,1fr) ${dockCols[2]} ${dockCols[3]}`;
+    overlay.style.width = w + 'px';
+  };
   function pinOpenedDuringDrag() {
     const g = document.getElementById('lib-grid');
     if (!g || !state.openedPath) return;
@@ -14864,7 +14918,7 @@
     if (dockRaf) return;
     dockRaf = requestAnimationFrame(() => {
       dockRaf = 0;
-      fxLayout.style.setProperty('--dock-w-user', dockPendingW + 'px');
+      dockDragWidth(dockPendingW);
       pinOpenedDuringDrag();
     });
   });
@@ -14872,7 +14926,10 @@
     if (!dockResizing) return;
     dockResizing = false; dockResizer.classList.remove('active');
     document.body.classList.remove('lib-dock-dragging');
-    if (dockRaf) { cancelAnimationFrame(dockRaf); dockRaf = 0; if (fxLayout && dockPendingW) fxLayout.style.setProperty('--dock-w-user', dockPendingW + 'px'); }
+    if (dockRaf) { cancelAnimationFrame(dockRaf); dockRaf = 0; }
+    if (dockPendingW) { fxLayout.style.setProperty('--dock-w-user', dockPendingW + 'px'); dockPendingW = 0; }
+    if (fxGrid) fxGrid.style.gridTemplateColumns = '';
+    overlay.style.width = '';
     if (dockWantsClose) { setDockCollapsed(true); return; }
     // Settle: real metrics (spacers were left at the pre-drag row height), then re-pin.
     const g = document.getElementById('lib-grid');

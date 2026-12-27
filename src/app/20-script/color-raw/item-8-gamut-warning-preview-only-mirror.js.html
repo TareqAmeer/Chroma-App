@@ -236,5 +236,5 @@ function _applyZoom(smooth,noRender){
   if(smooth){fxCrispSuspend();setTimeout(fxCrispSchedule,300);}else fxCrispSchedule();
   if(typeof mskOverlaySync==='function')mskOverlaySync(); // keep the mask shape glued to the zoomed/panned canvas rect
   if(fxSplit&&typeof _applySplitPos==='function')_applySplitPos(); // divider follows the zoomed/panned photo rect
-  if(!noRender&&typeof _fxZoomRenderDebounced==='function')_fxZoomRenderDebounced(); // full-res preview: swap backing-store res once zooming settles
+  if(!noRender&&typeof _fxZoomRenderDebounced==='function')_fxZoomRenderDebounced(smooth); // full-res preview: swap backing-store res once zooming settles
 }

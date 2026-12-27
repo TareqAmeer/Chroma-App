@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1227G';
+const BUILD='1.1227H';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -12232,13 +12232,13 @@ function fxFullResPreviewToggle(){
 // backing-store change), so crossing the fxZoom>1 threshold needs an explicit re-render to
 // actually swap backing-store resolution — but not on every wheel/pinch tick (60+/s mid-gesture).
 let _fxZoomRenderTimer=null, _fxZoomInteractTimer=null, _fxZoomWasCrisp=false;
-function _fxZoomRenderDebounced(){
+function _fxZoomRenderDebounced(smooth){
   // Also re-render once on the way back out (zoomed -> Fit): otherwise the big zoomed backing store stays
   // up at Fit, shrunk and softer, until the next edit.
   const crisp=fxCrispZoom(),leaving=!crisp&&_fxZoomWasCrisp;_fxZoomWasCrisp=crisp;
   if(!crisp&&!leaving)return;
   clearTimeout(_fxZoomRenderTimer);
-  _fxZoomRenderTimer=setTimeout(()=>{if(!_fxPreviewInteracting)fxRenderPreviewViewOnly();},90);
+  _fxZoomRenderTimer=setTimeout(()=>{if(!_fxPreviewInteracting)fxRenderPreviewViewOnly();},smooth?270:90); // an animated zoom (.22s) renders after it lands, not in the middle
 }
 if(typeof window!=='undefined')window.addEventListener('DOMContentLoaded',()=>{
   const b=document.getElementById('btn-fx-fullres');if(b)b.classList.toggle('on',fxFullResPreview);
@@ -15715,7 +15715,7 @@ async function loadFXImages(fileList,opts){
   // tg-canvas — everything outside the small _ALLFX set) kept showing "enabled" (orange) on a
   // never-touched photo simply because the LAST photo had left that toggle's DOM class on.
   const loadKey=[...files,...videoFiles].map(fxFileLoadKey).sort().join('|');
-  if(!privateEntries&&loadKey!==_fxLoadKey&&_fxPristineDefault)applyUISnapshot(_fxPristineDefault,{skipRender:true});
+  if(!privateEntries&&loadKey!==_fxLoadKey&&_fxPristineDefault){fxLeavePhoto();applyUISnapshot(_fxPristineDefault,{skipRender:true});}
   if(!privateEntries)window.__pm&&window.__pm('lfx-snapshot-done');
   const entries=[];
   for(const file of videoFiles){
@@ -15870,7 +15870,10 @@ function fxUpdate(){
   ['grain-a','grain-sz','art-du','art-sc','art-lk','hal-a','hal-r','hal-p','bloom-a','bloom-th','bloom-r','b1-t','b2-t','b1-g','b2-g','b1-glow','b2-glow','b1-pos','b2-pos',
     'adj-exp','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-dehaze','adj-texture','adj-drc-sh','adj-drc-hl','nr-lum','nr-col','nr-det','nr-con','nr-color-detail','nr-smooth','nr-hldesat','fneg-exp','fneg-red','fneg-blue','deconv-amt','deconv-rad','lens-dist','lens-vig','lens-ca','lens-defr','lens-pv','lens-ph','lens-rot','lens-scale','lens-asp','lens-ox','lens-oy','gate-weave','film-breath','vig','lut-mix'].forEach(id=>{
     const sl=document.getElementById('sl-'+id),vl=document.getElementById('vl-'+id);
-    if(sl&&vl){const v=parseFloat(sl.value);let txt=v.toString();if(id.endsWith('-t')&&!id.startsWith('adj'))txt=v+'%';vl.textContent=txt}
+    if(sl&&vl){const v=parseFloat(sl.value);let txt=v.toString();if(id.endsWith('-t')&&!id.startsWith('adj'))txt=v+'%';
+      // Write only what changed, in its final wording: a raw number here made the unit formatter rewrite ~90 readouts per slider event.
+      if(window.__csUnitsReady&&CS_CONTROL_UNIT_SPECS['sl-'+id])txt=csFormatControlUnit('sl-'+id,sl.value,txt);
+      if(vl.textContent!==txt)vl.textContent=txt}
   });
   {const slLM=document.getElementById('sl-lut-mix');if(slLM)fxState.lutMix=parseFloat(slLM.value)/100;}
   if(typeof nrSyncGate==='function')nrSyncGate();
@@ -24931,7 +24934,7 @@ function applyUISnapshot(s,opts){
     if(cropMode)cropExit();
     // opts.skipRender: the caller (loadFXImages) is about to replace fxImages and installFXImages runs its own
     // updateWork()+buildLookGallery() — re-rendering the OUTGOING photo here cost ~1.2s at 24MP (CHR-121).
-    if(!(opts&&opts.skipRender)){updateWork();buildLookGallery();}
+    if(!(opts&&opts.skipRender)){if(!fxWorkUnchanged())updateWork();buildLookGallery();}
   }
   // Restore whether THIS photo's Basic Adjustments were independent — must run AFTER the
   // sliders above are already written to the DOM (domAdjustVals() reads them live), or an
@@ -25052,11 +25055,6 @@ function snapDiffLabel(prevSnap,nextSnap){
 function fxHistoryPush(opts){
   opts=opts||{};
   if(_fxHistLocked)return;
-  // A Library open's recipe/defaults restore calls fxUpdate(), which schedules this push 400ms later. That is not an
-  // edit: promoting here made EVERY open decode and render the full-resolution frame (~1s GPU freeze on Intel). The
-  // restore sets window.__fxRestorePush; zoom, loupe, crop, export and the next real edit still promote.
-  const _restorePush=window.__fxRestorePush===true;window.__fxRestorePush=false;
-  if(!_restorePush)fxEnsureFullQuality('edit'); // first real edit → full-resolution source (see fxEnsureFullQuality)
   const snap=getUISnapshot({skipRaster:true});
   const j=JSON.stringify(snap);
   const rasters=fxState.masks.map(m=>(m.px&&m.px.length)?m.px:null);
@@ -25065,6 +25063,7 @@ function fxHistoryPush(opts){
   // equality is exactly the right test and costs nothing.
   const cur=fxHistory[fxHistIdx];
   if(!opts.force&&cur&&cur.j===j&&cur.rasters.length===rasters.length&&cur.rasters.every((p,i)=>p===rasters[i]))return;
+  if(!opts.restored)fxEnsureFullQuality('edit'); // first real edit → full-resolution source. Not for a restore: that made EVERY open decode the full frame (~1s GPU freeze on Intel)
   const prev=cur?cur.snap:null;   // kept as an object; re-parsing it per push was pure waste
   fxHistory=fxHistory.slice(0,fxHistIdx+1);
   const entry={j,snap,rasters,label:opts.label||snapDiffLabel(prev,snap),ts:Date.now()};
@@ -25076,6 +25075,7 @@ function fxHistoryPush(opts){
   // Freeze every live raster: an entry now references these exact arrays, so the next in-place
   // write must clone first.
   fxState.masks.forEach(m=>{if(m.px&&m.px.length)m._pxFrozen=true;});
+  if(opts.restored)return; // showing a saved look is not an edit: nothing to save
   // The persistence hooks below DO need the raster — a sidecar or saved session without it would
   // silently lose the mask. Only pay the base64 encode when a raster actually exists.
   if(typeof window.chromasmithOnEdit==='function'||typeof sessionAutosave==='function'){
@@ -25220,6 +25220,23 @@ function fxHistFlash(verb,label){
 // Edits are recorded 400 ms after the last change. Record a waiting one now, so that Undo/Redo or the next one-click
 // edit straight after it never skips or swallows a step.
 function fxHistoryFlush(){if(_fxHistPushTimer){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=null;fxHistoryPush();}}
+// A Library open puts the photo's own look on after installFXImages, whose baseline still held the PREVIOUS photo's values
+// (memory and display-cache opens skip loadFXImages' reset). The delayed push then saw a difference and saved an untouched
+// photo as edited, and Reset returned to the other photo's look. fxHistoryBaseline(): the controls now show this photo's
+// defaults, start here. fxHistoryRestored(): its saved look is on, record it for Undo without saving.
+//   node test/library_jpg_reopen_defaults.mjs
+function fxHistoryBaseline(){
+  clearTimeout(_fxHistPushTimer);_fxHistPushTimer=null;
+  const snap=getUISnapshot({skipRaster:true});
+  fxHistory=[{j:JSON.stringify(snap),snap,rasters:fxState.masks.map(m=>(m.px&&m.px.length)?m.px:null),label:'Start',ts:Date.now()}];fxHistIdx=0;
+  fxSyncTopbarDisabled();
+}
+function fxHistoryRestored(){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=null;fxHistoryPush({restored:true});}
+// Before the controls are reset for the next photo: a change made less than 400 ms ago belongs to the photo being left.
+function fxLeavePhoto(){
+  fxHistoryFlush();_fxEditFlush();
+  if(typeof window.chromasmithFlushPendingSave==='function')window.chromasmithFlushPendingSave();
+}
 async function fxUndo(){
   fxHistoryFlush();
   if(fxHistIdx<=0){log('Nothing to undo','info');return;}
@@ -25826,7 +25843,7 @@ function _applyZoom(smooth,noRender){
   if(smooth){fxCrispSuspend();setTimeout(fxCrispSchedule,300);}else fxCrispSchedule();
   if(typeof mskOverlaySync==='function')mskOverlaySync(); // keep the mask shape glued to the zoomed/panned canvas rect
   if(fxSplit&&typeof _applySplitPos==='function')_applySplitPos(); // divider follows the zoomed/panned photo rect
-  if(!noRender&&typeof _fxZoomRenderDebounced==='function')_fxZoomRenderDebounced(); // full-res preview: swap backing-store res once zooming settles
+  if(!noRender&&typeof _fxZoomRenderDebounced==='function')_fxZoomRenderDebounced(smooth); // full-res preview: swap backing-store res once zooming settles
 }
 // ── Crisp view (WebKit) ──────────────────────────────────────────────────────────────────────────────────────────────
 // WKWebView rasterises the zoom wrapper's compositing layer at its UNSCALED size (745 css px = ~1490 device px) and then magnifies
@@ -25836,7 +25853,7 @@ function _applyZoom(smooth,noRender){
 // visible part of the on-screen canvas straight from its full-resolution backing store into a plain viewport-sized device-pixel
 // canvas that sits BELOW the zoom wrapper, and make the wrapper's image canvases transparent (opacity 0, so they keep taking
 // pointer events; every overlay inside the wrapper stays on top and aligned). At 100% that is an exact pixel copy.
-let _fxCrispRaf=0,_fxCrispOn=false;
+let _fxCrispRaf=0,_fxCrispOn=false,_fxCrispWrap='';
 // Redraw after every preview render (bound at load: renderPreview lives in a later script block).
 window.addEventListener('load',()=>{if(typeof renderPreview==='function'&&!renderPreview.__crisp){const rp=renderPreview;renderPreview=function(){const r=rp.apply(this,arguments);try{const w=document.getElementById('fx-wrap');if(w)window.__fxRenderWrapKey=w.clientWidth+'x'+w.clientHeight;}catch(_){}fxCrispStaleCheck();fxCrispSchedule();return r;};renderPreview.__crisp=true;}});
 // The crisp copy hides the live canvases (opacity 0). If a render changed which image layers show or where they sit (All FX adding
@@ -25909,7 +25926,7 @@ function fxCrispSchedule(){
 function fxCrispDraw(){
   const wrap=document.getElementById('fx-wrap'),zw=document.getElementById('fx-zoom-wrap');
   const cur=typeof curItem==='function'?curItem():null;
-  if(!wrap||!zw||!FX||!FX.ok||_fxPreviewInteracting||fxSplit||fxLoupe||cropMode||fxCompare||(cur&&cur.kind==='video')||
+  if(!wrap||!zw||!FX||!FX.ok||_fxPreviewInteracting||_lfRaf||fxSplit||fxLoupe||cropMode||fxCompare||(cur&&cur.kind==='video')||
      fxComparePreviousSnapshot!==null||zw.style.transition){fxCrispSuspend();return;}
   const bd=document.getElementById('fx-canvas-bd');
   const src=(bd&&bd.style.display!=='none'&&bd.width)?bd:(FX.cv&&FX.cv.style.display!=='none'&&FX.cv.width?FX.cv:null);
@@ -25950,7 +25967,7 @@ function fxCrispDraw(){
   // Only the active image canvases go transparent; a hidden one is left alone.
   for(const el of [bd,FX.cv,front])if(el)el.style.opacity=layers.includes(el)?'0':'';
   if(base)base.style.opacity='0'; // also when it is not showing yet: it is rebuilt on idle, after this copy
-  _fxCrispOn=true;_fxCrispSig=_fxCrispLayerSig();_fxCrispImg=typeof fxWork!=='undefined'?fxWork:null;
+  _fxCrispOn=true;_fxCrispWrap=wrap.clientWidth+'x'+wrap.clientHeight;_fxCrispSig=_fxCrispLayerSig();_fxCrispImg=typeof fxWork!=='undefined'?fxWork:null;
 }
 // The preview's on-screen size changed (tool sheet opened/resized, panel switched, re-render at a
 // new fit): keep the SAME part of the photo in view. Pan is in canvas-CSS px, so it scales with
@@ -26032,11 +26049,16 @@ function fxPromoteWebRaw(it){
     throw e;
   }).finally(()=>{if(it._rawGen===gen)delete it._rawFullP;if(it===curItem())fxDevQueue();});
 }
-function _updateZoomReadout(){
+// While a gesture runs the readout follows once per frame; it was ~97% of the cost of a zoom/pan event. Writes only what changed:
+// rewriting the same text re-ran the page's :has() rules and the top bar's fold check on every frame of a panel animation.
+let _fxReadoutRaf=0;
+function _updateZoomReadout(now){
+  if(_fxPreviewInteracting&&now!==true){if(!_fxReadoutRaf)_fxReadoutRaf=requestAnimationFrame(()=>{_fxReadoutRaf=0;_updateZoomReadout(true);});return;}
   const pct=document.getElementById('fx-zoom-pct');if(!pct)return;
-  try{pct.textContent=fxLoupe?'1:1':Math.abs(fxZoom-FX_FIT)<0.002?'Fit':Math.round(_fxZoomToPct(fxZoom))+'%';
+  try{const t=fxLoupe?'1:1':Math.abs(fxZoom-FX_FIT)<0.002?'Fit':Math.round(_fxZoomToPct(fxZoom))+'%';
+  if(pct.textContent!==t)pct.textContent=t;
   const sl=document.getElementById('fx-zoom-slider');
-  if(sl&&document.activeElement!==sl){sl.value=_fxZoomToSlider(fxZoom);fxPaintSlider(sl);}
+  if(sl&&document.activeElement!==sl){const v=String(_fxZoomToSlider(fxZoom));if(sl.value!==v){sl.value=v;fxPaintSlider(sl);}}
   }catch(e){}   // a readout must never abort the photo open that triggered it
 }
 // Absolute zoom set (from the slider), anchored on the frame centre.
@@ -26044,6 +26066,12 @@ function zoomSet(z){
   if(fxLoupe)toggleLoupe();
   fxZoom=Math.max(0.25,Math.min(_fxZoomMax(),z*FX_FIT));
   _applyZoom();
+}
+// Zoom factor for one wheel event, proportional to how far the fingers moved (a fixed step per event made slow scrolls jump and
+// fast ones crawl). Capped per event; ctrlKey is Chromium's trackpad pinch, whose deltas are ~10x smaller.
+function fxWheelZoomStep(e){
+  const d=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?400:1);
+  return d?Math.exp(-Math.max(-0.06,Math.min(0.06,d*(e.ctrlKey?0.01:0.0015)))):1;
 }
 // Zoom by a multiplicative step, anchored on the frame centre.
 function zoomBy(factor){
@@ -26066,6 +26094,7 @@ function _zoomAt(nz,cx,cy){
   fxPanX+=(cx-L-w/2)*(1/fxZoom-1/prev);
   fxPanY+=(cy-T-h/2)*(1/fxZoom-1/prev);
 }
+function zoom100(){if(fxLoupe)toggleLoupe();_zoomAt(_fxPctToZoom(100));_applyZoom(true);} // true 1:1; zoomSet(1) is Fit
 function zoomFit(){if(fxLoupe)toggleLoupe();else _resetZoom(true);}
 // Mirrors the wireframe's own zoomctl mousedown/mouseup pair (Editor (Developer) View.dc.html:457-458)
 // — the slider's onmousedown sets .active (see fx-zoom-slider markup), this clears it on ANY
@@ -26124,9 +26153,18 @@ function initZoomPan(){
   const zw=document.getElementById('fx-zoom-wrap');
   if(!wrap||!zw||wrap._zoomWired)return;wrap._zoomWired=true;
   // Scroll-to-zoom
+  // Trackpad pinch in Safari / the Mac app: WebKit sends gesture events there, not the ctrl+wheel Chromium sends. Touch screens
+  // fire these as well as touch events and are handled by the touch pinch below.
+  let _gesturing=false,_gz=1;
+  if(!navigator.maxTouchPoints){
+    wrap.addEventListener('gesturestart',e=>{if(!fxWork||fxLoupe)return;e.preventDefault();_gesturing=true;_gz=fxZoom;_fxPreviewInteracting=true;clearTimeout(_fxZoomInteractTimer);if(_fxCrispOn)fxCrispSuspend();},{passive:false});
+    wrap.addEventListener('gesturechange',e=>{if(!_gesturing)return;e.preventDefault();_zoomAt(_gz*(e.scale||1),e.clientX,e.clientY);_applyZoom();},{passive:false});
+    wrap.addEventListener('gestureend',e=>{if(!_gesturing)return;e.preventDefault();_gesturing=false;_fxPreviewInteracting=false;_updateZoomReadout();if(fxCrispZoom())fxRenderPreviewViewOnly();else fxCrispSchedule();},{passive:false});
+  }
   wrap.addEventListener('wheel',e=>{
     if(!fxWork||fxLoupe)return;        // loupe is a fixed 1:1 — scroll doesn't change its scale
     e.preventDefault();
+    const step=_gesturing?1:fxWheelZoomStep(e);if(step===1)return; // sideways scroll is not a zoom
     // E1: a trackpad delivers wheel ticks in bursts with brief pauses between them, and each
     // pause was long enough to let _fxZoomRenderDebounced's 90ms settle timer fire a full
     // renderFullResCrop — so a single scroll gesture could trigger several expensive full-res
@@ -26135,8 +26173,8 @@ function initZoomPan(){
     _fxPreviewInteracting=true;
     clearTimeout(_fxZoomInteractTimer);
     _fxZoomInteractTimer=setTimeout(()=>{_fxPreviewInteracting=false;if(fxCrispZoom())fxRenderPreviewViewOnly();},150);
-    // 2.5% per tick: a trackpad pinch arrives as a rapid burst of wheel events.
-    _zoomAt(fxZoom*(e.deltaY<0?1.025:0.975),e.clientX,e.clientY);
+    if(_fxCrispOn)fxCrispSuspend(); // the still copy hid the moving photo until the GPU went idle: the gesture looked stuck
+    _zoomAt(fxZoom*step,e.clientX,e.clientY);
     _applyZoom();
   },{passive:false});
   // Drag-to-pan (CSS zoom) OR drag-to-move the loupe crop
@@ -26174,6 +26212,7 @@ function initZoomPan(){
       clearTimeout(_loupeDragT);
       _loupeDragT=setTimeout(()=>{FX.cv.style.transform='';fxRenderPreviewViewOnly();},120);
     } else {
+      if(_fxCrispOn&&pd.moved)fxCrispSuspend(); // see the wheel handler
       fxPanX=pd.px+(e.clientX-pd.x)/fxZoom;
       fxPanY=pd.py+(e.clientY-pd.y)/fxZoom;
       // Phones deliver pointermove faster than they paint (120Hz + coalesced events): apply the latest pan once per frame.
@@ -26186,12 +26225,14 @@ function initZoomPan(){
     }
   });
   const pup=(ev,cancelled)=>{
+    let clicked=false;
     // A click (no drag, mouse/pen, primary button, no other photo tool armed) toggles Fit <-> 100%.
-    if(pd&&!cancelled&&!pd.moved&&!_pinching&&pd.type!=='touch'&&pd.btn===0&&!fxLoupe&&!cropMode&&!mskAiTapMode&&!fxSplit&&!(typeof healMode!=='undefined'&&healMode)&&performance.now()-pd.t<600)_fxClickZoom(pd.x,pd.y);
+    if(pd&&!cancelled&&!pd.moved&&!_pinching&&pd.type!=='touch'&&pd.btn===0&&!fxLoupe&&!cropMode&&!mskAiTapMode&&!fxSplit&&!(typeof healMode!=='undefined'&&healMode)&&performance.now()-pd.t<600){clicked=true;_fxPreviewInteracting=false;_fxClickZoom(pd.x,pd.y);}
     if(_panRaf){cancelAnimationFrame(_panRaf);_panRaf=0;if(!fxLoupe&&pd){_applyZoom();}} // flush the last coalesced pan
     pd=null;zw.classList.remove('dragging');
     _fxPreviewInteracting=false;
     if(fxLoupe){clearTimeout(_loupeDragT);FX.cv.style.transform='';fxRenderPreviewViewOnly();}
+    else if(clicked){} // the zoom animates the picture already on screen; _applyZoom(true) renders once it has landed
     else if(fxCrispZoom()){clearTimeout(_fxPanTileT);_fxPanTileT=0;clearTimeout(_fxZoomRenderTimer);fxRenderPreviewViewOnly();} // the pan's _applyZoom calls armed the 90ms settle render too: one render, not two
   };
   const pupOwn=e=>{if(pd&&pd.id!==e.pointerId)return;pup(e,false);};
@@ -30658,13 +30699,22 @@ async function fxDrcApplyFor(renderer,P,src){
   setInterval(()=>{if(!document.hidden)upd();},900);upd();
 })();
 // Recompute the working image after any geometry change and upload it to the GL renderer.
+// What the working image is made from. applyUISnapshot compares it to skip rebuilding and re-uploading an unchanged photo (undoing a
+// slider re-uploaded the whole frame: ~175 of 212ms on the Intel Mac). Pixels edited in place always come with their own updateWork().
+let _fxWorkSrc=null;
+function _fxWorkKey(it){return JSON.stringify([it.geom||defGeom(),it.heal&&it.heal.length?it.heal:0,it.inpaint&&it.inpaint.length?it.inpaint:0,fxHlDesiredMode(it)]);}
+function fxWorkUnchanged(){
+  const it=curItem(),p=_fxWorkSrc;
+  return !!(it&&p&&fxWork&&it.kind!=='video'&&!it._inpaintLoading&&!it._inpaintError&&p.it===it&&p.img===it.img&&p.work===fxWork&&p.key===_fxWorkKey(it));
+}
 function updateWork(){
-  const it=curItem();
+  const it=curItem();_fxWorkSrc=null;
   if(typeof mskDepthPreviewSync==='function')mskDepthPreviewSync(it);
   if(window.chromasmithInpaintSync)window.chromasmithInpaintSync();
   if(it&&(it._inpaintLoading||it._inpaintError)){fxWork=null;const message=it._inpaintError||'Loading accepted erase repair assets…';const status=document.getElementById('fx-no-img');if(status){status.textContent=message;status.style.display='block';}return;}
   {const wi=it?fxHlItem(it):null;fxWork=wi?geomCanvas(wi.kind==='video'&&wi._pvImg?{...wi,img:wi._pvImg}:wi):null;}
   if(fxWork)FX.setImage(fxWork);
+  if(it&&fxWork)_fxWorkSrc={it,img:it.img,work:fxWork,key:_fxWorkKey(it)};
   if(typeof fxSyncDepthTexture==='function')fxSyncDepthTexture(FX,it);
   if(typeof fxInvalidateFullBase==='function')fxInvalidateFullBase(); // coarse full-res underlay must re-render for the new image/geometry
   fxSyncDcpProfileUI();
@@ -36475,7 +36525,7 @@ function railMode(m){
 function fxLayoutSettle(){
   if(typeof renderPreview!=='function')return;
   clearTimeout(fxLayoutSettle._t);
-  fxLayoutSettle._t=setTimeout(()=>{try{renderPreview();}catch(e){}},240);
+  fxLayoutSettle._t=setTimeout(()=>{try{_lfSettleRender();}catch(e){}},240);
 }
 function fxPanelWidth(w){
   // ⚠️ Found via docs/ui-workflow/STATE.md S6c's width-assert capture pass (2026-09-11): this used
@@ -36494,8 +36544,26 @@ function fxPanelWidth(w){
   try{localStorage.setItem('cs_panelw',w);}catch(e){}
   return w;
 }
+// Mid-drag width: --panel-w-user is inherited, so writing it on <body> restyled the whole page (~20ms) on every pointermove. Only
+// the grid track and the two things positioned from it move during the drag; fxPanelWidth stores the width on release.
+let _panelDragW=0;
+function fxPanelDragWidth(lay,w){
+  const cols=getComputedStyle(lay).gridTemplateColumns.split(' ');
+  if(!document.body.classList.contains('deskx')||cols.length!==4){fxPanelWidth(w);return;}
+  _panelDragW=w=Math.min(440,Math.max(220,Math.round(w)));
+  lay.style.gridTemplateColumns=`${cols[0]} minmax(0,1fr) ${w}px ${cols[3]}`;
+  const rail=parseFloat(cols[3])||0,h=document.getElementById('fx-panel-resizer'),act=document.querySelector('.cs-act--studio');
+  if(h)h.style.right=(w+rail-3)+'px';if(act)act.style.right=(w+rail+12)+'px';
+}
+function fxPanelDragClear(commit){
+  if(!_panelDragW)return;const w=_panelDragW;_panelDragW=0;
+  if(commit)fxPanelWidth(w);
+  const lay=document.querySelector('.fx-layout'),h=document.getElementById('fx-panel-resizer'),act=document.querySelector('.cs-act--studio');
+  if(lay)lay.style.gridTemplateColumns='';if(h)h.style.right='';if(act)act.style.right='';
+}
 function fxEdgeDrag(handle,onMove){
   if(!handle)return;
+  let raf=0,x=0;const move=()=>{raf=0;onMove(x);fxLiveFit(200);};
   handle.addEventListener('pointerdown',e=>{
     const lay=document.querySelector('.fx-layout');if(!lay)return;
     handle.setPointerCapture(e.pointerId);
@@ -36508,9 +36576,11 @@ function fxEdgeDrag(handle,onMove){
   // shrinking/growing wrap clipped/gapped it, i.e. the reported squeeze/stretch WHILE dragging
   // the sidebar (not just after). fxLiveFit is the same cheap continuous CSS-rescale E4 already
   // wired for window resize; reuse it here so the photo tracks the wrap on every frame of the drag.
-  handle.addEventListener('pointermove',e=>{if(handle._drag){onMove(e.clientX);fxLiveFit(200);}});
+  handle.addEventListener('pointermove',e=>{if(handle._drag){x=e.clientX;if(!raf)raf=requestAnimationFrame(move);}});
   const end=()=>{
     if(!handle._drag)return;handle._drag=false;
+    if(raf){cancelAnimationFrame(raf);move();}
+    fxPanelDragClear(true);
     const lay=document.querySelector('.fx-layout');if(lay)lay.classList.remove('fx-nodrag-anim');
     fxLayoutSettle();
   };
@@ -36536,10 +36606,10 @@ function fxInitEdges(){
     const w=lay.getBoundingClientRect().right-railW-x;
     // Same gesture closes the panel: dragging it below usable width is the user saying "gone",
     // not "38px wide". Any rail click reopens it, so this needs no restore button of its own.
-    if(w<60){document.body.classList.add('panel-closed');mskToolLeaveSync();
+    if(w<60){fxPanelDragClear(false);document.body.classList.add('panel-closed');mskToolLeaveSync();
       document.querySelectorAll('#fx-toolrail .fx-rail-btn').forEach(b=>b.classList.remove('on'));return;}
     document.body.classList.remove('panel-closed');
-    fxPanelWidth(w);
+    fxPanelDragWidth(lay,w);
   });
   fxEdgeDrag(document.getElementById('fx-rail-resizer'),x=>{
     const w=lay.getBoundingClientRect().right-x;
@@ -36626,7 +36696,18 @@ function fxSheetClose(){
 // Targets whichever canvas is actually visible (the borders/canvas-matte overlay
 // #fx-canvas-bd replaces #fx-canvas when active — see applyPreviewBorders).
 let _lfRaf=0,_lfUntil=0;
-function fxLiveFitStop(){_lfUntil=0;if(_lfRaf){cancelAnimationFrame(_lfRaf);_lfRaf=0;}}
+function fxLiveFitStop(){_lfUntil=0;if(_lfRaf){cancelAnimationFrame(_lfRaf);_lfRaf=0;fxCrispSchedule();}}
+// The still copy (fx-canvas-crisp, WebKit) is stretched to the wrap, so while the wrap changes size it squashed the photo by up
+// to 36% (measured on the Mac). Step aside at once: the live canvas is re-fitted every frame, the copy returns after the settle.
+function _lfDropStillCopy(){const w=document.getElementById('fx-wrap');if(_fxCrispOn&&w&&_fxCrispWrap!==w.clientWidth+'x'+w.clientHeight)fxCrispSuspend();}
+// One settle render per resize: the column transition's end, the wrap observer's timer and fxLayoutSettle all land within ~250ms.
+let _lfSettledKey='',_lfSettledAt=0;
+function _lfSettleRender(){
+  fxLiveFitStop();if(cropMode||fxLoupe)return;
+  const w=document.getElementById('fx-wrap'),k=w?w.clientWidth+'x'+w.clientHeight:'';
+  if(k&&k===_lfSettledKey&&performance.now()-_lfSettledAt<500)return;
+  _lfSettledKey=k;_lfSettledAt=performance.now();renderPreview();
+}
 function fxLiveFit(ms){
   if(!document.body.classList.contains('mobile-fx')&&!document.body.classList.contains('deskx'))return;
   _lfUntil=performance.now()+(ms||360);
@@ -36642,6 +36723,7 @@ function fxLiveFit(ms){
   // than #fx-canvas{max-width:100%} allows, so CSS clamped the width on its own while the
   // pinned height lagged until the final renderPreview — the photo resized width-then-height.
   const fit=()=>{
+    _lfDropStillCopy();
     const {w:aw,h:ah}=fxWrapInner();
     const zw=document.getElementById('fx-zoom-wrap');
     if(aw>0&&ah>0&&cv.id==='fx-canvas'&&zw&&zw.style.width){
@@ -36670,7 +36752,7 @@ function fxLiveFit(ms){
       _zoomRefit(oldW); // bordered composite too: it is the footprint now (was fx-canvas only, so a bordered zoomed photo drifted on resize)
     }
   };
-  const step=()=>{fit();_lfRaf=(performance.now()<_lfUntil)?requestAnimationFrame(step):0;};
+  const step=()=>{fit();_lfRaf=(performance.now()<_lfUntil)?requestAnimationFrame(step):0;if(!_lfRaf)fxCrispSchedule();};
   fit(); // same frame as the size change (ResizeObserver runs pre-paint) — no one-frame lag
   if(_lfRaf)return; // already running — the deadline extension above is enough
   _lfRaf=requestAnimationFrame(step);
@@ -36694,7 +36776,7 @@ window.addEventListener('resize',()=>{
   const k=innerWidth+'x'+innerHeight+'@'+devicePixelRatio;if(k===_fxWinSizeKey)return;_fxWinSizeKey=k;
   fxLiveFit(220);
   clearTimeout(_fxWinResizeT);
-  _fxWinResizeT=setTimeout(()=>{fxLiveFitStop();if(!cropMode&&!fxLoupe)renderPreview();},220);
+  _fxWinResizeT=setTimeout(_lfSettleRender,220);
 });
 // HARD RULE (2026-09-10, after the sidebar-drag squeeze turned out to be the same bug as E4
 // under a different trigger): every past "photo gets squeezed/stretched" report has been a NEW
@@ -36717,11 +36799,12 @@ window.addEventListener('resize',()=>{
     // (No "same size as the last render" skip here: on a first open the render can land before the fit, and skipping the
     // fit left the photo black - test/reveal_timing.mjs.)
     if(document.body.classList.contains('lib-full'))return;
+    _lfDropStillCopy();
     // Refit on the next frame: resizing the observed wrap synchronously can trigger
     // WebKit's ResizeObserver delivery loop when a mobile sheet changes height.
     cancelAnimationFrame(_fitFrame);_fitFrame=requestAnimationFrame(()=>fxLiveFit(220));
     clearTimeout(_fxWinResizeT); // ONE settle timer shared with the window 'resize' listener: a window resize hit both and rendered twice
-    _fxWinResizeT=setTimeout(()=>{fxLiveFitStop();if(!cropMode&&!fxLoupe)renderPreview();},220);
+    _fxWinResizeT=setTimeout(_lfSettleRender,220);
   }).observe(wrap);
 })();
 // Re-fit the render when the sheet finishes opening/closing (the photo's flex space changed).
@@ -36742,7 +36825,7 @@ window.addEventListener('resize',()=>{
       // Gallery <-> Studio also animates this grid: nothing to re-render behind the gallery, nor when the wrap is back at the last-rendered size.
       const w=document.getElementById('fx-wrap');
       if(document.body.classList.contains('lib-full')||(w&&window.__fxRenderWrapKey===w.clientWidth+'x'+w.clientHeight))return;
-      renderPreview();
+      _lfSettleRender();
     }
   });
 })();
@@ -37785,7 +37868,7 @@ csShortcutRegister('editor.focus-mode',()=>csFocusToggle());
 csShortcutRegister('editor.zoom-in',()=>zoomBy(1.25));
 csShortcutRegister('editor.zoom-out',()=>zoomBy(0.8));
 csShortcutRegister('editor.zoom-fit',()=>_resetZoom(true));
-csShortcutRegister('editor.zoom-100',()=>zoomSet(1));
+csShortcutRegister('editor.zoom-100',()=>zoom100());
 csShortcutRegister('editor.split',()=>toggleSplit());
 csShortcutRegister('editor.histogram',()=>toggleHist());
 csShortcutRegister('editor.search',()=>cpOpen());
@@ -37854,6 +37937,7 @@ function csSyncControlUnitTree(root){
   if(root&&root.querySelectorAll)root.querySelectorAll('input[type="range"]').forEach(csSyncControlUnit);
 }
 csSyncControlUnitTree(document);
+window.__csUnitsReady=true; // CS_CONTROL_UNIT_SPECS is a const: unreadable before this line
 document.addEventListener('input',e=>csSyncControlUnit(e.target));
 document.addEventListener('change',e=>csSyncControlUnit(e.target));
 new MutationObserver(records=>{

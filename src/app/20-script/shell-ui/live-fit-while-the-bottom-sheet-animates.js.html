@@ -5,7 +5,18 @@
 // Targets whichever canvas is actually visible (the borders/canvas-matte overlay
 // #fx-canvas-bd replaces #fx-canvas when active — see applyPreviewBorders).
 let _lfRaf=0,_lfUntil=0;
-function fxLiveFitStop(){_lfUntil=0;if(_lfRaf){cancelAnimationFrame(_lfRaf);_lfRaf=0;}}
+function fxLiveFitStop(){_lfUntil=0;if(_lfRaf){cancelAnimationFrame(_lfRaf);_lfRaf=0;fxCrispSchedule();}}
+// The still copy (fx-canvas-crisp, WebKit) is stretched to the wrap, so while the wrap changes size it squashed the photo by up
+// to 36% (measured on the Mac). Step aside at once: the live canvas is re-fitted every frame, the copy returns after the settle.
+function _lfDropStillCopy(){const w=document.getElementById('fx-wrap');if(_fxCrispOn&&w&&_fxCrispWrap!==w.clientWidth+'x'+w.clientHeight)fxCrispSuspend();}
+// One settle render per resize: the column transition's end, the wrap observer's timer and fxLayoutSettle all land within ~250ms.
+let _lfSettledKey='',_lfSettledAt=0;
+function _lfSettleRender(){
+  fxLiveFitStop();if(cropMode||fxLoupe)return;
+  const w=document.getElementById('fx-wrap'),k=w?w.clientWidth+'x'+w.clientHeight:'';
+  if(k&&k===_lfSettledKey&&performance.now()-_lfSettledAt<500)return;
+  _lfSettledKey=k;_lfSettledAt=performance.now();renderPreview();
+}
 function fxLiveFit(ms){
   if(!document.body.classList.contains('mobile-fx')&&!document.body.classList.contains('deskx'))return;
   _lfUntil=performance.now()+(ms||360);
@@ -21,6 +32,7 @@ function fxLiveFit(ms){
   // than #fx-canvas{max-width:100%} allows, so CSS clamped the width on its own while the
   // pinned height lagged until the final renderPreview — the photo resized width-then-height.
   const fit=()=>{
+    _lfDropStillCopy();
     const {w:aw,h:ah}=fxWrapInner();
     const zw=document.getElementById('fx-zoom-wrap');
     if(aw>0&&ah>0&&cv.id==='fx-canvas'&&zw&&zw.style.width){
@@ -49,7 +61,7 @@ function fxLiveFit(ms){
       _zoomRefit(oldW); // bordered composite too: it is the footprint now (was fx-canvas only, so a bordered zoomed photo drifted on resize)
     }
   };
-  const step=()=>{fit();_lfRaf=(performance.now()<_lfUntil)?requestAnimationFrame(step):0;};
+  const step=()=>{fit();_lfRaf=(performance.now()<_lfUntil)?requestAnimationFrame(step):0;if(!_lfRaf)fxCrispSchedule();};
   fit(); // same frame as the size change (ResizeObserver runs pre-paint) — no one-frame lag
   if(_lfRaf)return; // already running — the deadline extension above is enough
   _lfRaf=requestAnimationFrame(step);
@@ -73,7 +85,7 @@ window.addEventListener('resize',()=>{
   const k=innerWidth+'x'+innerHeight+'@'+devicePixelRatio;if(k===_fxWinSizeKey)return;_fxWinSizeKey=k;
   fxLiveFit(220);
   clearTimeout(_fxWinResizeT);
-  _fxWinResizeT=setTimeout(()=>{fxLiveFitStop();if(!cropMode&&!fxLoupe)renderPreview();},220);
+  _fxWinResizeT=setTimeout(_lfSettleRender,220);
 });
 // HARD RULE (2026-09-10, after the sidebar-drag squeeze turned out to be the same bug as E4
 // under a different trigger): every past "photo gets squeezed/stretched" report has been a NEW
@@ -96,11 +108,12 @@ window.addEventListener('resize',()=>{
     // (No "same size as the last render" skip here: on a first open the render can land before the fit, and skipping the
     // fit left the photo black - test/reveal_timing.mjs.)
     if(document.body.classList.contains('lib-full'))return;
+    _lfDropStillCopy();
     // Refit on the next frame: resizing the observed wrap synchronously can trigger
     // WebKit's ResizeObserver delivery loop when a mobile sheet changes height.
     cancelAnimationFrame(_fitFrame);_fitFrame=requestAnimationFrame(()=>fxLiveFit(220));
     clearTimeout(_fxWinResizeT); // ONE settle timer shared with the window 'resize' listener: a window resize hit both and rendered twice
-    _fxWinResizeT=setTimeout(()=>{fxLiveFitStop();if(!cropMode&&!fxLoupe)renderPreview();},220);
+    _fxWinResizeT=setTimeout(_lfSettleRender,220);
   }).observe(wrap);
 })();
 // Re-fit the render when the sheet finishes opening/closing (the photo's flex space changed).
@@ -121,7 +134,7 @@ window.addEventListener('resize',()=>{
       // Gallery <-> Studio also animates this grid: nothing to re-render behind the gallery, nor when the wrap is back at the last-rendered size.
       const w=document.getElementById('fx-wrap');
       if(document.body.classList.contains('lib-full')||(w&&window.__fxRenderWrapKey===w.clientWidth+'x'+w.clientHeight))return;
-      renderPreview();
+      _lfSettleRender();
     }
   });
 })();

@@ -119,7 +119,7 @@
           localStorage.setItem('chromasmith_lib_side_w', w);
         }
       } else {
-        const sideW = parseInt(getComputedStyle(overlay).getPropertyValue('--lib-side-w'), 10);
+        const sideW = parseInt(overlay.style.getPropertyValue('--lib-side-w'), 10); // the user's own width only: the computed value is 230px when none was set
         const ownW = parseInt(getComputedStyle(fxLayoutEl).getPropertyValue('--dock-w-user'), 10);
         if (sideW && !stripHidden && !(ownW < readable)) {
           const w = Math.max(90, Math.min(420, sideW));

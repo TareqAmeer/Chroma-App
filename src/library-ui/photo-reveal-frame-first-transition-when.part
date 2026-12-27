@@ -33,6 +33,7 @@
   const reveal = (() => {
     let host, snap, frame, lines;
     let token = null, phase = 'idle', gen = 0, rect = null, target = null, ready = false, lastAspect = 0;
+    let stand = null, standSrc = '', standEdited = false; // the incoming photo's own preview, shown in the frame until its pixels are ready
     let anims = [], morphAnim = null, morphFrom = null, pulseAnim = null, watchdog = 0, softRaf = 0;
     const perf = (event, path, extra = {}) => rawPerf(`reveal-${event}`, path || '', extra);
     const enabled = () => window.chromasmithPhotoTransitions !== false &&
@@ -44,7 +45,7 @@
       if (host && host.isConnected) return host;
       const wrap = wrapEl(); if (!wrap) return null;
       host = document.createElement('div'); host.id = 'fx-reveal';
-      host.innerHTML = '<canvas class="fx-reveal-snap"></canvas><div class="fx-reveal-frame">' +
+      host.innerHTML = '<canvas class="fx-reveal-snap"></canvas><img class="fx-reveal-stand" alt=""><div class="fx-reveal-frame">' +
         '<i class="fx-reveal-line"></i><i class="fx-reveal-line"></i><i class="fx-reveal-line"></i><i class="fx-reveal-line"></i></div>';
       wrap.appendChild(host);
       // The editor's box can still be settling when begin() predicts the frame (library docking,
@@ -52,9 +53,10 @@
       if (window.ResizeObserver) new ResizeObserver(() => {
         if (!lastAspect || (phase !== 'morphing' && phase !== 'waiting')) return;
         const nt = fitRect(lastAspect); if (!nt || (target && same(nt, target))) return;
+        if (standOn()) { target = nt; setFrame(nt); placeStand(nt); return; } // already filled: just follow the new size
         const cur = liveRect(); stopAnims(); if (cur) setFrame(cur); target = nt; morph();
       }).observe(wrap);
-      snap = host.querySelector('.fx-reveal-snap'); frame = host.querySelector('.fx-reveal-frame');
+      stand = host.querySelector('.fx-reveal-stand'); snap = host.querySelector('.fx-reveal-snap'); frame = host.querySelector('.fx-reveal-frame');
       lines = [...host.querySelectorAll('.fx-reveal-line')];
       return host;
     };
@@ -138,8 +140,29 @@
       a.onfinish = () => { if (g === gen) done(); };
       return a;
     };
+    const standOn = () => !!(stand && stand.classList.contains('on'));
+    const placeStand = (r) => { if (stand && r) stand.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`; };
+    const hideStand = () => { standSrc = ''; standEdited = false; if (stand) { stand.classList.remove('on'); stand.removeAttribute('src'); stand.style.cssText = ''; } };
+    // Fill the waiting frame with the photo's preview. The real pixels used to be the first thing shown, so a preview that was
+    // ready in ~0.1 s stayed hidden behind the empty frame for the whole decode.
+    const showStand = () => {
+      if (!standSrc || !stand || phase !== 'waiting' || ready || !rect) return;
+      const src = standSrc, first = !standOn(), next = new Image();
+      next.src = src;
+      const go = () => {
+        if (src !== standSrc || phase !== 'waiting' || ready) return;
+        stand.src = src; placeStand(rect);
+        if (!first || standOn()) return;
+        const cfg = revealCfg();
+        stand.classList.add('on');
+        if (pulseAnim) { try { pulseAnim.cancel(); } catch (_) {} pulseAnim = null; }
+        perf('standin', token);
+        sweep(stand, 'in', cfg, +cfg.fill, null, () => {});
+      };
+      (next.decode ? next.decode() : Promise.resolve()).then(go, () => {});
+    };
     const reset = () => {
-      stopAnims();
+      stopAnims(); hideStand();
       clearTimeout(watchdog); watchdog = 0;
       document.body.classList.remove('lib-reveal-hold');
       clearZoomStyles();
@@ -158,6 +181,12 @@
       const cfg = revealCfg(), z = zoomEl();
       if (!z) { reset(); return; }
       perf('fill', token, { edge: cfg.edge });
+      if (standOn()) { // the picture is already in the frame: dissolve to the real pixels underneath instead of sweeping again
+        document.body.classList.remove('lib-reveal-hold');
+        const g = gen, a = track(stand.animate([{ opacity: 1 }, { opacity: 0 }], { duration: +cfg.fill, easing: 'linear', fill: 'forwards' }));
+        a.onfinish = () => { if (g === gen) { hideStand(); settle(); } };
+        return;
+      }
       // Set the first frame of the sweep BEFORE lifting the hold, in the same task, so the
       // canvas can never flash fully visible for a frame.
       if (cfg.edge === 'soft') { const m = 'linear-gradient(to bottom,#000 -18%,transparent 0%)'; z.style.webkitMaskImage = m; z.style.maskImage = m; }
@@ -177,7 +206,7 @@
       const real = relRect(zoomEl());
       if (!real) { doFill(); return; }
       if (!rect) { setFrame(real); doFill(); return; }
-      if (same(rect, real)) { setFrame(real); doFill(); return; }
+      if (same(rect, real) || standOn()) { setFrame(real); placeStand(real); doFill(); return; }
       // Framing/borders or a small image made the real canvas differ from the predicted shape:
       // glide the frame onto it before filling, never fill outside the frame.
       const from = lineTf(rect), to = lineTf(real);
@@ -191,6 +220,7 @@
       phase = 'waiting';
       const cfg = revealCfg();
       perf('waiting', token, { mode: cfg.waiting });
+      showStand();
       if (cfg.waiting === 'pulse') {
         const s = +cfg.strength;
         pulseAnim = frame.animate([{ opacity: s }, { opacity: s * 0.3 }], { duration: +cfg.pulse, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
@@ -235,7 +265,7 @@
         // "old photo": the canvas when idle / mid-fill, nothing when the frame was still empty.
         const canvasVisible = phase === 'idle' || phase === 'filling' || phase === 'settling';
         const startRect = liveRect();
-        stopAnims();
+        stopAnims(); hideStand();
         clearZoomStyles();
         clearTimeout(watchdog);
         token = path; ready = false; phase = 'exiting';
@@ -269,16 +299,24 @@
         const g = gen;
         sweep(snap, 'out', cfg, +cfg.exit, [{ opacity: 1 }, { opacity: 0 }], () => { if (g === gen) morph(); });
       },
+      // A preview of the incoming photo is available (grid thumbnail, Quick Look copy, camera JPEG, display proxy). The first one
+      // that shows the saved look stays: a sharper copy without the edit would flash the unedited photo.
+      standin(path, src, edited) {
+        if (path !== token || phase === 'idle' || ready || !src || standEdited) return;
+        standSrc = src; standEdited = !!edited;
+        showStand();
+      },
       // The new photo's pixels are rendered in the canvas (called after the open's final render).
       pixels(path) {
         if (path !== token || phase === 'idle' || ready) return;
-        const g = gen;
+        // Matched by path, not by animation generation: a panel resize restarts the frame animation, and the reveal then
+        // waited for pixels that had already arrived until the 15 s watchdog.
         // Two frames: let any render the recipe restore scheduled land before revealing. Then wait
         // (without blocking) for the GPU to finish that render, so the fill never sweeps in a canvas
         // still showing the previous frame.
         const gpuIdle = (cb) => (typeof window.fxGpuIdle === 'function' ? window.fxGpuIdle(cb) : cb());
         requestAnimationFrame(() => requestAnimationFrame(() => gpuIdle(() => {
-          if (g !== gen || path !== token || ready) return;
+          if (path !== token || ready || phase === 'idle') return;
           ready = true;
           const cfg = revealCfg(), r = rate(cfg);
           perf('pixels', path, { phase });

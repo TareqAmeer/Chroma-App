@@ -142,6 +142,7 @@
     if (dockCollapsed) return; // nothing to drag — resizer/dock are both hidden while collapsed
     dockResizing = true; dockWantsClose = false; dockResizer.classList.add('active'); e.preventDefault();
     document.body.classList.add('lib-dock-dragging');
+    dockCols = fxGrid ? getComputedStyle(fxGrid).gridTemplateColumns.split(' ') : [];
   });
   // CHR-150: smooth drag. Three things made it judder: (1) .fx-layout animates
   // grid-template-columns over 200ms, so every mousemove restarted a transition and the column
@@ -151,7 +152,15 @@
   // the grid only re-windows when the COLUMN COUNT changes; (3) the grid's own ResizeObserver
   // restored a scroll anchor captured at drag start 80ms after each pause, fighting the pin —
   // virtRemeasure is skipped while dragging and one clean remeasure runs on release.
-  let dockPendingW = 0, dockRaf = 0;
+  let dockPendingW = 0, dockRaf = 0, dockCols = [];
+  // --dock-w-user is inherited from <body>, so writing it restyled the whole page on every frame of the drag. During the drag only
+  // the grid track and this column's own width move; the variable is written once, on release.
+  const fxGrid = document.querySelector('.fx-layout');
+  const dockDragWidth = (w) => {
+    if (!fxGrid || dockCols.length !== 4) { fxLayout.style.setProperty('--dock-w-user', w + 'px'); return; }
+    fxGrid.style.gridTemplateColumns = `${w}px minmax(0,1fr) ${dockCols[2]} ${dockCols[3]}`;
+    overlay.style.width = w + 'px';
+  };
   function pinOpenedDuringDrag() {
     const g = document.getElementById('lib-grid');
     if (!g || !state.openedPath) return;
@@ -174,7 +183,7 @@
     if (dockRaf) return;
     dockRaf = requestAnimationFrame(() => {
       dockRaf = 0;
-      fxLayout.style.setProperty('--dock-w-user', dockPendingW + 'px');
+      dockDragWidth(dockPendingW);
       pinOpenedDuringDrag();
     });
   });
@@ -182,7 +191,10 @@
     if (!dockResizing) return;
     dockResizing = false; dockResizer.classList.remove('active');
     document.body.classList.remove('lib-dock-dragging');
-    if (dockRaf) { cancelAnimationFrame(dockRaf); dockRaf = 0; if (fxLayout && dockPendingW) fxLayout.style.setProperty('--dock-w-user', dockPendingW + 'px'); }
+    if (dockRaf) { cancelAnimationFrame(dockRaf); dockRaf = 0; }
+    if (dockPendingW) { fxLayout.style.setProperty('--dock-w-user', dockPendingW + 'px'); dockPendingW = 0; }
+    if (fxGrid) fxGrid.style.gridTemplateColumns = '';
+    overlay.style.width = '';
     if (dockWantsClose) { setDockCollapsed(true); return; }
     // Settle: real metrics (spacers were left at the pre-drag row height), then re-pin.
     const g = document.getElementById('lib-grid');

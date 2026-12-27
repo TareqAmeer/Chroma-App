@@ -276,7 +276,7 @@ function railMode(m){
 function fxLayoutSettle(){
   if(typeof renderPreview!=='function')return;
   clearTimeout(fxLayoutSettle._t);
-  fxLayoutSettle._t=setTimeout(()=>{try{renderPreview();}catch(e){}},240);
+  fxLayoutSettle._t=setTimeout(()=>{try{_lfSettleRender();}catch(e){}},240);
 }
 function fxPanelWidth(w){
   // ⚠️ Found via docs/ui-workflow/STATE.md S6c's width-assert capture pass (2026-09-11): this used
@@ -295,8 +295,26 @@ function fxPanelWidth(w){
   try{localStorage.setItem('cs_panelw',w);}catch(e){}
   return w;
 }
+// Mid-drag width: --panel-w-user is inherited, so writing it on <body> restyled the whole page (~20ms) on every pointermove. Only
+// the grid track and the two things positioned from it move during the drag; fxPanelWidth stores the width on release.
+let _panelDragW=0;
+function fxPanelDragWidth(lay,w){
+  const cols=getComputedStyle(lay).gridTemplateColumns.split(' ');
+  if(!document.body.classList.contains('deskx')||cols.length!==4){fxPanelWidth(w);return;}
+  _panelDragW=w=Math.min(440,Math.max(220,Math.round(w)));
+  lay.style.gridTemplateColumns=`${cols[0]} minmax(0,1fr) ${w}px ${cols[3]}`;
+  const rail=parseFloat(cols[3])||0,h=document.getElementById('fx-panel-resizer'),act=document.querySelector('.cs-act--studio');
+  if(h)h.style.right=(w+rail-3)+'px';if(act)act.style.right=(w+rail+12)+'px';
+}
+function fxPanelDragClear(commit){
+  if(!_panelDragW)return;const w=_panelDragW;_panelDragW=0;
+  if(commit)fxPanelWidth(w);
+  const lay=document.querySelector('.fx-layout'),h=document.getElementById('fx-panel-resizer'),act=document.querySelector('.cs-act--studio');
+  if(lay)lay.style.gridTemplateColumns='';if(h)h.style.right='';if(act)act.style.right='';
+}
 function fxEdgeDrag(handle,onMove){
   if(!handle)return;
+  let raf=0,x=0;const move=()=>{raf=0;onMove(x);fxLiveFit(200);};
   handle.addEventListener('pointerdown',e=>{
     const lay=document.querySelector('.fx-layout');if(!lay)return;
     handle.setPointerCapture(e.pointerId);
@@ -309,9 +327,11 @@ function fxEdgeDrag(handle,onMove){
   // shrinking/growing wrap clipped/gapped it, i.e. the reported squeeze/stretch WHILE dragging
   // the sidebar (not just after). fxLiveFit is the same cheap continuous CSS-rescale E4 already
   // wired for window resize; reuse it here so the photo tracks the wrap on every frame of the drag.
-  handle.addEventListener('pointermove',e=>{if(handle._drag){onMove(e.clientX);fxLiveFit(200);}});
+  handle.addEventListener('pointermove',e=>{if(handle._drag){x=e.clientX;if(!raf)raf=requestAnimationFrame(move);}});
   const end=()=>{
     if(!handle._drag)return;handle._drag=false;
+    if(raf){cancelAnimationFrame(raf);move();}
+    fxPanelDragClear(true);
     const lay=document.querySelector('.fx-layout');if(lay)lay.classList.remove('fx-nodrag-anim');
     fxLayoutSettle();
   };
@@ -337,10 +357,10 @@ function fxInitEdges(){
     const w=lay.getBoundingClientRect().right-railW-x;
     // Same gesture closes the panel: dragging it below usable width is the user saying "gone",
     // not "38px wide". Any rail click reopens it, so this needs no restore button of its own.
-    if(w<60){document.body.classList.add('panel-closed');mskToolLeaveSync();
+    if(w<60){fxPanelDragClear(false);document.body.classList.add('panel-closed');mskToolLeaveSync();
       document.querySelectorAll('#fx-toolrail .fx-rail-btn').forEach(b=>b.classList.remove('on'));return;}
     document.body.classList.remove('panel-closed');
-    fxPanelWidth(w);
+    fxPanelDragWidth(lay,w);
   });
   fxEdgeDrag(document.getElementById('fx-rail-resizer'),x=>{
     const w=lay.getBoundingClientRect().right-x;

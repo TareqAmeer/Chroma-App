@@ -105,6 +105,8 @@
     }
   `;
   style.textContent = DS_FONTS + `
+    /* Not inherited: dragging the sidebar edge restyled every element under the Library on each move. Same 230px default as below. */
+    @property --lib-side-w{syntax:'<length>';inherits:false;initial-value:230px}
     /* overflow:hidden — nothing (grid blowout, an oversized top bar) can ever paint past this
        column into the editor preview, whatever mode/width it's in. */
     #lib-overlay{position:fixed;top:0;left:0;bottom:0;width:${DOCK_W}px;z-index:4000;overflow:hidden;
@@ -1126,6 +1128,8 @@
     #fx-reveal{position:absolute;inset:0;pointer-events:none;z-index:51;display:none;overflow:hidden;contain:layout paint}
     #fx-reveal.on{display:block}
     #fx-reveal .fx-reveal-snap{position:absolute;display:none}
+    #fx-reveal .fx-reveal-stand{position:absolute;display:none;object-fit:cover}
+    #fx-reveal .fx-reveal-stand.on{display:block}
     #fx-reveal .fx-reveal-frame{position:absolute;inset:0;opacity:0}
     #fx-reveal .fx-reveal-line{position:absolute;left:0;top:0;width:1px;height:1px;background:var(--txt);
       transform-origin:0 0;will-change:transform}
