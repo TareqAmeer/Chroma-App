@@ -143,10 +143,11 @@
     back.id = 'lib-import-back';
     back.style.cssText = 'position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center';
     const box = document.createElement('div');
-    box.style.cssText = 'background:var(--bg);border:1px solid var(--bdr);border-radius:12px;padding:18px 20px;width:min(680px,92vw);max-height:86vh;overflow:auto;font-family:var(--sans);color:var(--txt);box-shadow:var(--lift-2)';
+    box.style.cssText = 'background:var(--bg);border:1px solid var(--bdr);border-radius:12px;padding:18px 20px;width:min(680px,92vw);max-height:86vh;display:flex;flex-direction:column;overflow:hidden;font-family:var(--sans);color:var(--txt);box-shadow:var(--lift-2)';
     box.innerHTML = `<div style="font-weight:600;font-size:15px;margin-bottom:2px">Import from ${esc(baseName(cardPath))}</div>
       <div id="imp-sub" style="font-size:12px;color:var(--mut);margin-bottom:14px">Scanning card…</div>
-      <div id="imp-body"></div>`;
+      <div id="imp-body" style="flex:1 1 auto;min-height:0;overflow:auto"></div>
+      <div id="imp-foot" style="flex:0 0 auto"></div>`;
     back.appendChild(box);
     document.body.appendChild(back);
     let cancelled = false;
@@ -441,12 +442,10 @@
     const inputCss = 'width:100%;background:var(--sur2);border:1px solid var(--bdr);color:var(--txt);border-radius:7px;padding:7px 9px;font-size:12px;font-family:var(--sans)';
     const savedRecipes = importRecipes();
     const recipeOptions = savedRecipes.map((recipe) => `<option value="${esc(recipe.id)}">${esc(recipe.name)}</option>`).join('');
+    // Only what a normal import needs is shown; everything else sits under More, and the
+    // progress bar and buttons live in a footer outside the scroll area so Import is always visible.
     document.getElementById('imp-body').innerHTML =
-      row('Saved import recipe', `<div style="display:flex;gap:6px"><select id="imp-recipe" style="${inputCss};flex:1"><option value="">Current settings</option>${recipeOptions}</select>
-          <button id="imp-recipe-save" type="button" style="white-space:nowrap;background:var(--sur2);border:1px solid var(--bdr);color:var(--txt);border-radius:7px;padding:7px 10px;font-size:12px;cursor:pointer">Save as…</button>
-          <button id="imp-recipe-delete" type="button" title="Delete selected recipe" style="background:var(--sur2);border:1px solid var(--bdr);color:var(--mut);border-radius:7px;padding:7px 9px;cursor:pointer">${ic('close', 14)}</button></div>`,
-        'Recipes save naming, folder, and IPTC metadata fields. Destination, duplicate handling, and second-copy choices stay independent.')
-      + row('Photos', `<div style="display:flex;gap:6px;margin-bottom:6px">
+      row('Photos', `<div style="display:flex;gap:6px;margin-bottom:6px">
           <button id="imp-select-all" type="button" style="background:var(--sur2);border:1px solid var(--bdr);color:var(--txt);border-radius:6px;padding:4px 9px;font-size:11px;cursor:pointer">Select all</button>
           <button id="imp-select-none" type="button" style="background:var(--sur2);border:1px solid var(--bdr);color:var(--txt);border-radius:6px;padding:4px 9px;font-size:11px;cursor:pointer">Deselect all</button>
         </div>
@@ -460,10 +459,27 @@
           <option value="{YYYY-MM-DD}">2026-08-15</option>
           <option value="">No subfolders</option></select>`,
         'Folders come from each photo\'s capture date, not the file date.')
+      + `<div style="display:flex;flex-wrap:wrap;gap:6px 18px;margin:12px 0">
+        <label style="display:flex;align-items:center;gap:7px;font-size:12px;margin:0;cursor:pointer">
+          <input type="checkbox" id="imp-skip" ${prefs.skip === false ? '' : 'checked'}> Skip files already imported${dupes ? ` (${dupes})` : ''}</label>
+        <label style="display:flex;align-items:center;gap:7px;font-size:12px;cursor:pointer">
+          <input type="checkbox" id="imp-eject" ${prefs.eject ? 'checked' : ''}> Eject card when finished</label></div>`
+      + `<details id="imp-more" style="margin-bottom:12px">
+          <summary style="font-size:12px;font-weight:600;cursor:pointer;padding:4px 0;margin-bottom:6px">More <span id="imp-more-active" style="font-weight:400;color:var(--mut)"></span></summary>`
+      + row('Saved import recipe', `<div style="display:flex;gap:6px"><select id="imp-recipe" style="${inputCss};flex:1"><option value="">Current settings</option>${recipeOptions}</select>
+          <button id="imp-recipe-save" type="button" style="white-space:nowrap;background:var(--sur2);border:1px solid var(--bdr);color:var(--txt);border-radius:7px;padding:7px 10px;font-size:12px;cursor:pointer">Save as…</button>
+          <button id="imp-recipe-delete" type="button" title="Delete selected recipe" style="background:var(--sur2);border:1px solid var(--bdr);color:var(--mut);border-radius:7px;padding:7px 9px;cursor:pointer">${ic('close', 14)}</button></div>`,
+        'Recipes save naming, folder, and IPTC metadata fields. Destination, duplicate handling, and second-copy choices stay independent.')
       + row('Rename', `<input id="imp-name" list="imp-name-presets" style="${inputCss}" value="${esc(prefs.name || '')}" placeholder="{date}_{camera}_{seq}">
           <datalist id="imp-name-presets"><option value="{YYYY-MM-DD}_{name}"></option><option value="{YYYY-MM-DD}_{seq}"></option><option value="{date}_{camera}_{seq}"></option></datalist>
           <div id="imp-name-preview" style="font-size:11px;line-height:1.55;max-height:94px;overflow:auto;margin-top:5px;padding:5px 7px;background:var(--sur2);border-radius:6px"></div>`,
           'Tokens: {name}, {date}, {camera}, {seq}. File extensions are kept.')
+      + row('Sequence starts at', `<input id="imp-seq-start" type="number" min="0" step="1" style="${inputCss}" value="${esc(prefs.sequenceStart ?? '1')}">`,
+          'The sequence follows the card’s filename order and skips files excluded by “Skip files already imported”.')
+      + row('Also copy to', `<div style="display:flex;gap:6px"><input id="imp-backup" style="${inputCss}" value="${esc(prefs.backup || '')}" placeholder="Optional second copy — another drive" readonly>
+          <button id="imp-backup-pick" style="white-space:nowrap;background:var(--sur2);border:1px solid var(--bdr);color:var(--txt);border-radius:7px;padding:7px 11px;font-size:12px;cursor:pointer">Choose…</button>
+          <button id="imp-backup-clear" title="Clear" style="background:var(--sur2);border:1px solid var(--bdr);color:var(--mut);border-radius:7px;padding:7px 9px;cursor:pointer;display:inline-flex;align-items:center">${ic('close', 14)}</button></div>`,
+        'Written in the same pass, before the card is reused — which is when a single copy is most fragile.')
       + row('Creator', `<input id="imp-creator" style="${inputCss}" value="${esc(prefs.creator || '')}" placeholder="Photographer name">`)
       + row('Copyright', `<input id="imp-copyright" style="${inputCss}" value="${esc(prefs.copyright || '')}" placeholder="Copyright notice">`)
       + row('Caption', `<textarea id="imp-caption" rows="2" style="${inputCss};resize:vertical" placeholder="Description applied to imported photos">${esc(prefs.caption || '')}</textarea>`)
@@ -474,20 +490,12 @@
           'Optionally apply a copied Chromasmith edit to each imported photo.')
       + row('Import preview', `<div id="imp-metadata-preview" aria-live="polite" style="font-size:11px;line-height:1.55;max-height:88px;overflow:auto;padding:5px 7px;background:var(--sur2);border-radius:6px"></div>`,
           'Only populated metadata fields are written; existing unrelated XMP properties are preserved.')
-      + row('Sequence starts at', `<input id="imp-seq-start" type="number" min="0" step="1" style="${inputCss}" value="${esc(prefs.sequenceStart ?? '1')}">`,
-          'The sequence follows the card’s filename order and skips files excluded by “Skip files already imported”.')
-      + row('Also copy to', `<div style="display:flex;gap:6px"><input id="imp-backup" style="${inputCss}" value="${esc(prefs.backup || '')}" placeholder="Optional second copy — another drive" readonly>
-          <button id="imp-backup-pick" style="white-space:nowrap;background:var(--sur2);border:1px solid var(--bdr);color:var(--txt);border-radius:7px;padding:7px 11px;font-size:12px;cursor:pointer">Choose…</button>
-          <button id="imp-backup-clear" title="Clear" style="background:var(--sur2);border:1px solid var(--bdr);color:var(--mut);border-radius:7px;padding:7px 9px;cursor:pointer;display:inline-flex;align-items:center">${ic('close', 14)}</button></div>`,
-        'Written in the same pass, before the card is reused — which is when a single copy is most fragile.')
-      + `<label style="display:flex;align-items:center;gap:7px;font-size:12px;margin:12px 0 4px;cursor:pointer">
-          <input type="checkbox" id="imp-skip" ${prefs.skip === false ? '' : 'checked'}> Skip files already imported${dupes ? ` (${dupes})` : ''}</label>
-        <label style="display:flex;align-items:center;gap:7px;font-size:12px;margin-bottom:14px;cursor:pointer">
-          <input type="checkbox" id="imp-eject" ${prefs.eject ? 'checked' : ''}> Eject card when finished</label>
-        <div id="imp-prog" style="display:none;margin-bottom:12px">
+      + '</details>';
+    document.getElementById('imp-foot').innerHTML = `
+        <div id="imp-prog" style="display:none;margin:10px 0 0">
           <div style="height:6px;background:var(--sur2);border-radius:3px;overflow:hidden"><div id="imp-bar" style="height:100%;width:0;background:var(--acc);transition:width var(--k-motion-hover)"></div></div>
           <div id="imp-prog-txt" style="font-size:11px;color:var(--mut);margin-top:5px"></div></div>
-        <div style="display:flex;gap:8px;justify-content:flex-end;align-items:center">
+        <div style="display:flex;gap:8px;justify-content:flex-end;align-items:center;padding-top:12px">
           <div id="imp-cancel" style="font-size:12px;color:var(--mut);cursor:pointer;padding:8px 10px">Cancel</div>
           <button id="imp-go" style="background:var(--acc);border:none;color:#1a1206;font-weight:600;border-radius:8px;padding:9px 18px;font-size:13px;cursor:pointer">Import</button>
         </div>`;
@@ -516,6 +524,7 @@
         : startingEditSelect.value === 'copied' ? copiedStartingEdit : '';
       const stored = storeImportRecipe(currentImportRecipe(name, currentId, startingEditRecipe));
       refreshRecipeOptions(stored.id);
+      updateMoreActive();
     };
     $('imp-recipe-delete').onclick = () => {
       const recipe = importRecipes().find((item) => item.id === recipeSelect.value);
@@ -523,6 +532,7 @@
       if (!window.confirm(`Delete the “${recipe.name}” import recipe?`)) return;
       removeImportRecipe(recipe.id);
       refreshRecipeOptions('');
+      updateMoreActive();
     };
     $('imp-select-all').onclick = () => { for (const f of files) selected.add(f.path); renderTiles(); updateSelSummary(); };
     $('imp-select-none').onclick = () => { selected.clear(); renderTiles(); updateSelSummary(); };
@@ -553,6 +563,20 @@
     ['imp-creator', 'imp-copyright', 'imp-caption', 'imp-job-project', 'imp-keywords'].forEach((id) => $(id).addEventListener('input', updateImportMetadataPreview));
     startingEditSelect.addEventListener('change', updateImportMetadataPreview);
     updateImportMetadataPreview();
+    // These settings persist between imports, so the closed More row names the ones in effect.
+    const updateMoreActive = () => {
+      const on = [
+        [recipeSelect.value, 'recipe'],
+        [$('imp-name').value.trim(), 'rename'],
+        [$('imp-backup').value.trim(), 'second copy'],
+        [['imp-creator', 'imp-copyright', 'imp-caption', 'imp-job-project', 'imp-keywords'].some((id) => $(id).value.trim()), 'photo details'],
+        [startingEditSelect.value, 'starting edit'],
+      ].filter(([v]) => v).map(([, label]) => label);
+      $('imp-more-active').textContent = on.length ? `· In use: ${on.join(', ')}` : '';
+    };
+    $('imp-more').addEventListener('input', updateMoreActive);
+    $('imp-more').addEventListener('change', updateMoreActive);
+    updateMoreActive();
     const pickFolder = async (target) => {
       try {
         const chosen = await invoke('plugin:dialog|open', { options: { directory: true, multiple: false } });
@@ -560,13 +584,13 @@
       } catch (e) { console.error('pick folder', e); }
     };
     $('imp-dest-pick').onclick = async () => { await pickFolder($('imp-dest')); updateImportRenamePreview(); };
-    $('imp-backup-pick').onclick = async () => { await pickFolder($('imp-backup')); updateImportRenamePreview(); };
-    $('imp-backup-clear').onclick = () => { $('imp-backup').value = ''; updateImportRenamePreview(); };
+    $('imp-backup-pick').onclick = async () => { await pickFolder($('imp-backup')); updateImportRenamePreview(); updateMoreActive(); };
+    $('imp-backup-clear').onclick = () => { $('imp-backup').value = ''; updateImportRenamePreview(); updateMoreActive(); };
     $('imp-cancel').onclick = () => { if (!cardState.scanning) { cancelled = true; cleanup(); } };
 
     $('imp-go').onclick = async () => {
       const dest = $('imp-dest').value.trim();
-      if (!dest) { $('imp-dest').style.borderColor = 'var(--acc)'; return; }
+      if (!dest) { $('imp-dest').style.borderColor = 'var(--acc)'; $('imp-dest').scrollIntoView({ block: 'nearest' }); return; }
       if (selected.size === 0) return; // imp-go is disabled in this state too; belt and suspenders
       const opts = {
         destRoot: dest,

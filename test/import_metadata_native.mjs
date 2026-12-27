@@ -39,6 +39,7 @@ try {
       window.askTextModal=async()=> 'CHR208 Native Job';
       await window.__libOpenImportPanelForTest(card);
     },card);
+    await page.locator('#imp-more > summary').click();
     await page.locator('#imp-recipe').waitFor({state:'visible'});
   };
   await openImport();

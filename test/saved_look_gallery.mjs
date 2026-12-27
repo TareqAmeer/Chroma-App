@@ -23,7 +23,7 @@ let browser;
 try {
   browser = await chromium.launch({ headless: true, args: ['--use-gl=swiftshader', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  page.setDefaultTimeout(15000);
+  page.setDefaultTimeout(60000); // the gallery waits for the GPU to go idle: 11-13 s after a reload in software graphics
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => localStorage.setItem('chromasmith-tour-seen-v1', '1'));
