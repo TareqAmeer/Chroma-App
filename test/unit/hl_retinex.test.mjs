@@ -233,3 +233,12 @@ test('drcBuildMap: flat image gives a ~zero map; map is bright-positive / dark-n
   const m = app.drcBuildMap(a, w, h);
   assert.ok(m.data[5 * w + 3] < -0.5 && m.data[5 * w + w - 4] > 0.5);
 });
+
+test('drcBuildMap model 2 leaves the light on a face alone where model 1 follows it; without a model the map is the old one', () => {
+  const w = 128, h = 96, a = new Uint8ClampedArray(w * h * 4);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const face = x >= 48 && x < 80 && y >= 30 && y < 74, v = face ? (x < 64 ? 34 : 22) : 200; a.set([v, v, v, 255], (y * w + x) * 4); }
+  const m1 = app.drcBuildMap(a, w, h), m2 = app.drcBuildMap(a, w, h, 2), at = (m, x, y) => m.data[y * w + x], step = m => at(m, 56, 52) - at(m, 72, 52);
+  assert.deepEqual([...app.drcBuildMap(a, w, h, 0).data], [...m1.data]);
+  assert.ok(step(m2) < step(m1) * 0.92, `${step(m1)} -> ${step(m2)}`);
+  assert.ok(at(m2, 64, 52) < -0.8, 'the face is still seen as dark');
+});

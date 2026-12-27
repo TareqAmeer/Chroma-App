@@ -11,7 +11,7 @@ function fxHlLabelSync(){const sl=document.getElementById('sl-adj-hl-mode'),vl=d
 function fxAdvState(it){
   const ov=it&&it.adjustOverride,g=f=>ov&&ov[f]!=null?(+ov[f]||0):adjVal('sl-adj-'+f);
   const tg=document.getElementById('tg-adjust'),on=!!(tg&&tg.classList.contains('on'));
-  return{on,hl:['clip','blend','propagate','opposed'][Math.max(0,Math.min(3,Math.round(g('hl-mode'))))],sh:g('drc-sh'),hi:g('drc-hl')};
+  return{on,hl:['clip','blend','propagate','opposed'][Math.max(0,Math.min(3,Math.round(g('hl-mode'))))],sh:g('drc-sh'),hi:g('drc-hl'),drcModel:ov&&ov['drc-sh']!=null&&ov['drc-model']==null?0:g('drc-model')};
 }
 function fxHlDesiredMode(it){const a=fxAdvState(it);return a.on&&a.hl!=='clip'?a.hl:null;}
 function fxHlStale(){const it=typeof curItem==='function'?curItem():null;return !!it&&it.kind!=='video'&&fxHlDesiredMode(it)!==_hlShownMode;}
@@ -52,8 +52,9 @@ async function fxHlItemFor(it,P){
 }
 function fxDrcActive(P){const A=P&&P.adjust;return !!(A&&A.enabled&&A.drc&&(A.drc.shadows||A.drc.highlights));}
 // Whole-image illumination map of a finished source frame (one per frame, cached on it).
-async function fxDrcMapFor(src){
-  let ent=_drcCache.get(src);if(!ent){ent={};_drcCache.set(src,ent);}
+async function fxDrcMapFor(src,model){
+  model=model===2?2:1;let both=_drcCache.get(src);if(!both){both={1:{},2:{}};_drcCache.set(src,both);}
+  const ent=both[model];
   if(ent.map)return ent.map;
   if(ent.pending)return ent.pending;
   ent.pending=(async()=>{
@@ -62,7 +63,7 @@ async function fxDrcMapFor(src){
     const c=document.createElement('canvas');c.width=pw;c.height=ph;
     const cx=c.getContext('2d',{willReadFrequently:true});cx.imageSmoothingQuality='high';cx.drawImage(src,0,0,pw,ph);
     const id=cx.getImageData(0,0,pw,ph);c.width=c.height=0;
-    const m=await _cpuRun('drcBuildMap',[id.data,pw,ph],[id.data.buffer]);
+    const m=await _cpuRun('drcBuildMap',[id.data,pw,ph,model],[id.data.buffer]);
     ent.map=m;return m;
   })().finally(()=>{ent.pending=null;});
   return ent.pending;
@@ -72,13 +73,13 @@ function fxDrcPreviewSync(){
   if(!work||!FX.ok)return;
   const a=fxAdvState(it);
   if(!(a.on&&(a.sh||a.hi))){if(FX._drcSnapshot)FX.clearDrcTex();return;}
-  const ent=_drcCache.get(work);
+  const both=_drcCache.get(work),ent=both&&both[a.drcModel===2?2:1];
   if(ent&&ent.map){if(FX._drcIdentity!==ent.map)FX.setDrcTex(ent.map.data,ent.map.w,ent.map.h,ent.map);return;}
   if(FX._drcSnapshot)FX.clearDrcTex(); // never apply another photo's / geometry's map
-  fxDrcMapFor(work).then(()=>{if((fxWork||fxImg)===work)renderPreview();}).catch(e=>log('Dynamic range map failed: '+errStr(e),'warn'));
+  fxDrcMapFor(work,a.drcModel).then(()=>{if((fxWork||fxImg)===work)renderPreview();}).catch(e=>log('Dynamic range map failed: '+errStr(e),'warn'));
 }
 async function fxDrcApplyFor(renderer,P,src){
-  if(fxDrcActive(P)){const m=await fxDrcMapFor(src);if(renderer._drcIdentity!==m)renderer.setDrcTex(m.data,m.w,m.h,m);}
+  if(fxDrcActive(P)){const m=await fxDrcMapFor(src,P.adjust.drc.model);if(renderer._drcIdentity!==m)renderer.setDrcTex(m.data,m.w,m.h,m);}
   else if(renderer._drcSnapshot)renderer.clearDrcTex();
 }
 (function(){ // Advanced folds: open state remembered per card (docs/plans/ux-progressive-disclosure.md P1)

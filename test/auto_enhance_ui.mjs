@@ -175,6 +175,20 @@ try {
   await page.waitForTimeout(600); await page.evaluate(() => autoSmart()); await page.waitForTimeout(900);
   await page.evaluate(() => fxUndoBtnClick(new MouseEvent('click'))); await page.waitForTimeout(400);
   m = await page.evaluate(() => ({ ...__m(), v: __v() })); check(JSON.stringify(m.names) === '["Mine"]' && m.v.every(v => v === 0) && !m.on, 'One undo takes all of it back', JSON.stringify(m.names));
+  // Off and on again reuses the analysis; a new crop, or an analysis with a failed model, runs it again.
+  const reuse = await page.evaluate(async () => { const real = autoSmartRasters; let n = 0; autoSmartRasters = async it => { n++; return real(it); }; _smartMemo.clear();
+    const snap = () => JSON.stringify([__v(), fxState.masks.map(q => [q.name, q.exp, q.px && q.px.reduce((a, b) => a + b, 0)])]), ids = () => fxState.masks.map(q => q.id).join();
+    await autoSmart(); const a = snap(), ia = ids(); fxState.masks[1].px.fill(0); await autoSmart(); await autoSmart(); const b = snap(), ib = ids(), once = n;
+    await autoSmart(); const it = curItem(); it.geom = { ...(it.geom || defGeom()), crop: { x: .2, y: 0, w: .8, h: 1 } }; updateWork(); await autoSmart(); const cropped = n; await autoSmart(); it.geom = defGeom(); updateWork();
+    const sky = _skyBuild; _smartMemo.clear(); _skyBuild = async () => { throw new Error('down'); }; await autoSmart(); await autoSmart(); _skyBuild = sky; const f = n; await autoSmart(); const retried = n - f; await autoSmart(); autoSmartRasters = real;
+    return { same: a === b, fresh: ia !== ib, once, cropped, retried }; });
+  check(reuse.same && reuse.fresh && reuse.once === 1 && reuse.cropped === 2 && reuse.retried === 1, 'Smart Auto off and on again reuses its analysis', JSON.stringify(reuse));
+  const oldMap = await page.evaluate(async () => { const m = document.getElementById('sl-adj-drc-model'), sh = document.getElementById('sl-adj-drc-sh'), keep = getUISnapshot(), r = []; m.value = 2; sh.value = 60; const now = getUISnapshot();
+    const old = structuredClone(now); delete old.sliders['adj-drc-model']; await applyUISnapshot(old); r.push(sh.value, m.value); await applyUISnapshot(now); r.push(m.value); await applyUISnapshot(keep); return r.join(); });
+  check(oldMap === '60,0,2', 'Saved edits keep the area Shadows they were made with', oldMap);
+  const nr = await page.evaluate(() => { const e = document.getElementById('sl-nr-col'), was = e.value, P = { exp: 5, 'exp-model': 2, 'exp-dev': 0, 'drc-sh': 60, 'drc-model': 2, 'nr-col': 75 }, r = []; _autoEnh = null;
+    e.value = 25; _autoApply(P); r.push(e.value, document.getElementById('sl-adj-drc-model').value); _autoNr(); r.push(e.value); e.value = 40; _autoEnh = null; _autoApply(P); r.push(e.value); _autoNr(); r.push(e.value); e.value = was; _autoEnh = null; fxResetSection('adjust'); r.push(document.getElementById('sl-adj-drc-model').value); return r.join(); });
+  check(nr === '75,2,25,40,40,0', 'Auto raises Color NR only from its default, and puts it back', nr);
   // The photo is cropped to its right half: masks must follow the displayed frame.
   const geo = await page.evaluate(async () => { const it = curItem(); it.geom = { ...(it.geom || defGeom()), crop: { x: .5, y: 0, w: .5, h: 1 } }; updateWork(); await autoSmart(); const i = fxState.masks.findIndex(q => q.name === 'Auto Dog'); const r = [__cov(i, [.25, .55, .75, .95]), __cov(i, [0, .55, .15, .95])]; await autoSmart(); it.geom = defGeom(); updateWork(); return r; });
   check(geo[0] > .95 && geo[1] < .05, 'Masks line up on a cropped photo', geo.map(v => v.toFixed(2)).join(' '));

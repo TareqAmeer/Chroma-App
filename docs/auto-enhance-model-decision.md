@@ -155,7 +155,20 @@ all 26 and compared with Lightroom. Two changes helped broadly:
 Tried and dropped: warmer/cooler, tint (no gain); lower Contrast and lighter Blacks (closer on paper, but Tareq asked for blacker blacks);
 Highlights down everywhere (as many worse as better). A dark silhouette against the sun (12) comes out a little brighter than Lightroom's.
 
+Third round (2026-12-27): Tareq preferred Lightroom's brighter faces in 21 and 22 and its brighter dogs in 31 and in a new photo, 41, "without
+getting the photo to be too noisy". The area map behind Shadows used three scales, the finest 0.25% of the photo's width, so it followed the
+light on a face and flattened it above about 35. RAW Auto now sets the hidden `adj-drc-model` to 2: one wide scale (5% of the long side, the
+default of darktable's tone equalizer mask), which lifts a face as a unit. Saved edits have no such value and keep the old map. With it:
+- a face still in deep shade after the exposure step gets up to 40 more area Shadows (80 at most);
+- `up`/`most`: over 20-35% of the photo near black beside a large bright area lifts area Shadows by up to 35. Over 40-55% also needs the ordinary
+  Shadows, because the area map stops at two stops; Blacks go down with it. Not at night (34 went flat), at high ISO or around a lit face;
+- Color NR goes from 25 up to 75 with the lift (coloured noise in 21's face: 2.3 -> 1.2, Lightroom 1.7). Only when it is at its default, and
+  switching Auto off restores it.
+Face brightness, median / 75th percentile: 21 28/48 -> 36/71 (Lightroom 32/58), 22 39/68 -> 55/96 (68/99). Tuned while looking at these 27 photos.
+
 ## Smart Auto (2026-12-25)
+Turning it off and on reuses the first analysis while the photo, crop, retouching and look are unchanged (last four photos, in memory only).
+An analysis in which a model failed is not kept.
 `autoSmart()` = overall Auto plus up to three ordinary, editable masks (`smartAuto:true`): the detected person or
 animal, the sky, and the background. `autoSmartPlan()` decides from the photo as rendered; an area that looks right
 gets no mask. Subject and Background need the desktop models; elsewhere only a clearly blue sky is used.
