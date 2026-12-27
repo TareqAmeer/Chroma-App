@@ -50,7 +50,7 @@ function matchSeriesClear(){
 }
 let _adjSharpMaskPreview=false;
 let _mskSharpMaskPreview=false;
-const ADJ_FIELDS=['exp','con','hi','sh','wh','bl','temp','tint','vib','sat','clarity','sharp','sharp-radius','sharp-detail','sharp-mask','wavelet-1','wavelet-2','wavelet-3','wavelet-res','mix-rr','mix-rg','mix-rb','mix-gr','mix-gg','mix-gb','mix-br','mix-bg','mix-bb','lab-l','lab-con','lab-chroma','tone-sa','tone-sb','tone-ha','tone-hb','skin','dehaze','texture','hl-mode','drc-sh','drc-hl'];
+const ADJ_FIELDS=['exp','exp-model','exp-dev','con','hi','sh','wh','bl','temp','tint','vib','sat','clarity','sharp','sharp-radius','sharp-detail','sharp-mask','wavelet-1','wavelet-2','wavelet-3','wavelet-res','mix-rr','mix-rg','mix-rb','mix-gr','mix-gg','mix-gb','mix-br','mix-bg','mix-bb','lab-l','lab-con','lab-chroma','tone-sa','tone-sb','tone-ha','tone-hb','skin','dehaze','texture','hl-mode','drc-sh','drc-hl'];
 function domAdjustVals(){const o={};ADJ_FIELDS.forEach(f=>o[f]=adjVal('sl-adj-'+f));return o;}
 // Non-zero slider defaults; a missing key (older recipes/snapshots) falls back to these.
 const ADJ_DEFAULTS={'sharp-detail':50,'sharp-radius':1,'mix-rr':100,'mix-gg':100,'mix-bb':100};
@@ -78,6 +78,8 @@ function computeAdjustBlock(v){
   v=v||domAdjustVals();
   return{enabled:(document.getElementById('tg-adjust')||{classList:{contains:()=>false}}).classList.contains('on'),
     exposure:(v.exp||0)/20,   // ±5 stops (slider stays -100..100)
+    expModel:v['exp-model']||0, // 0 = plain gain (edits saved before BUILD 1.1226X), 1/2 = see expToneTable
+    expDev:(v['exp-dev']||0)/20, // stops of it taken when the RAW is developed (fxDevSync); the rest is applied after the look
     contrast:(v.con||0)/200,  // ±0.5
     highlights:(v.hi||0)/100, shadows:(v.sh||0)/100,
     whites:(v.wh||0)/100, blacks:(v.bl||0)/100,

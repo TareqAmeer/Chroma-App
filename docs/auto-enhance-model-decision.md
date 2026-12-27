@@ -40,6 +40,86 @@ Sky-heavy photos needed no special case: exposure was already within 0.2 stops o
 
 `autoToneRender()` mirrors `basicAdjust()` in the shader; `npm run auto:test` fails if the two drift apart.
 
+## Auto must not flatten (2026-12-26)
+Tareq's verdict on the first version was "terrible": grey clouds, shiny faces. The model reproduces Lightroom's slider
+numbers (Highlights about -50 and Shadows about +35 on nearly every photo), but Lightroom's result keeps local contrast while
+our Highlights and Shadows are one global tone curve. On 105 of the training photos the old Auto left a median 0.90x of the
+fine contrast (0.78x at the 10th percentile). White balance shifts (up to +-40) also came from
+a grey-world rule, not from Lightroom, whose Auto leaves white balance alone. `autoKeepContrast()` now sends the
+model's Shadows/Highlights to the area-based pair (CHR-289, `drc-sh`/`drc-hl`), closes half of the remaining brightness gap
+with exposure, and sets black point, white point and contrast from the histogram. Video has no per-frame area map, so it uses
+small tone-curve moves instead. Smart Auto's masks use exposure, not Highlights.
+Mean brightness against Lightroom hid all of this: judge Auto by looking at photos, and by contrast kept.
+
+What Adobe publishes: Lightroom's local tone controls come from local Laplacian filters (Paris, Hasinoff, Kautz 2011;
+https://impact.ref.ac.uk/casestudies/CaseStudy.aspx?Id=29898), and Auto's slider choice is a neural network whose weights are
+not public (https://blog.adobe.com/en/publish/2017/12/12/announcing-december-update-lightroom). Best fit of each method to one
+photo with its Lightroom Auto result (mean RGB error, 4 px boxes, exposure/contrast/saturation also fitted): no local tone
+7.80, one global curve 7.70, edge-aware guided filter 7.54, local Laplacian 7.45, exposure fusion (HDR+/Mertens) 8.30. The
+guided filter was chosen: nearly the same result as local Laplacian and already in the shader. One photo only, and its
+original was rebuilt from an export, so treat small gaps as noise.
+On 85 training photos the new Auto keeps a median 1.00x of the fine contrast (0.94x at p10).
+The brightness errors quoted above were measured before this change.
+
+## Auto tuned on Lightroom exports (2026-12-26)
+Tareq exported 20 varied JPEGs with Lightroom's Auto and nothing else. The files carry Lightroom's slider values, so both the
+numbers and the resulting pixels are known. What that showed:
+- Our sliders can get close to Lightroom's picture (mean error 2.3; untouched photo 9.5; the previous Auto 6.9). The gap was in
+  choosing values, mostly exposure. Error = Lab lightness error + half the colour error, on 160 px renders.
+- `AUTO_MODEL`'s 563 labels are not a good target for JPEGs: 247 RW2/JPEG pairs share one sidecar (same labels for both).
+- Two measurements explain most of Lightroom's exposure: mean log brightness and the 98th percentile. The same rule fitted on
+  the 20 predicts 68 other photos with r 0.89, apart from a constant offset.
+- White balance was never changed by Lightroom's Auto on any of the 20.
+
+`autoLikeLightroom()` estimates Lightroom's choice from those measurements, then converts it to values for our sliders. The
+conversion was fitted on 12 photos (05 left out). On 7 held-out photos: untouched 7.1, previous Auto 6.3, new 3.9, closer on 6
+of 7. On the 12: 6.2 -> 5.6, but closer on only some; photos that hardly need a change (03, 20) are now moved slightly more than
+Lightroom would. The measurements were chosen while looking at all 20, so the held-out figures are a little optimistic.
+Limits: exposure -12..+16, because the plain rule turned a stage scene milky and an overexposed beach grey. Tareq judged
+Lightroom's own result on 05 (one spotlit person, +1.25 EV) overexposed, so near-white areas may grow by at most 2% of the photo.
+Tareq preferred Lightroom's 13 (overexposed beach): darkening alone made clipped white grey, so washed-out photos now also get
+more contrast, deeper mid-tones and vibrance (13: 8.5 -> 4.4, 18: 5.9 -> 4.0; tuned on these two, so not an independent test).
+
+RAW, 6 of the same shots, Lightroom Auto with Camera Standard against our RAW develop plus Auto: untouched 19.0, before this
+RAW check 14.4, now 11.8. The errors are larger than for JPEG because the develop itself differs. A dim RAW with nothing bright
+in it needed +2 EV, so exposure may pass +16 there. 12 (sun in frame) is not improved by Auto (7.5 -> 9.3). Lightroom brings back
+sky colour in 13 from RAW data that our 8-bit develop has already clipped; Auto cannot.
+The photos are private and not in the repository.
+
+### Exposure like Lightroom's (2026-12-26)
+Tareq still preferred Lightroom on 13 (JPEG and RAW) and the 02 RAW. Measured causes: our Exposure is a plain gain on the finished
+picture, so darkening turns white grey, and on a RAW it acts after the camera profile's tone curve while Lightroom's acts before it.
+`expToneTable()` (in `look-aware-auto.js.html`) adds two exposure models, saved per edit in the hidden slider `sl-adj-exp-model`:
+- 0: the plain gain. Tareq chose "New edits only", so an edit saved without a model stays on 0 and renders exactly as before.
+- 1 (JPEG etc.): darkening uses the curve of the Adobe DNG SDK (`dng_function_exposure_tone`, dng_render.cpp), white stays white.
+- 2 (RAW): the same behind the profile's tone curve, by undoing one stand-in curve, applying exposure and redoing it.
+A new edit gets its model when Exposure leaves 0 (`expModelTouch`) or Auto runs. Both curves act on the largest and smallest channel
+in linear ProPhoto (hue-preserving, like the DCP bake). The shader (`expTone`) and `expToneApply` must stay in step; `auto:test` checks it.
+Same error measure: 13 JPEG 4.4 -> 2.3, 18 JPEG 4.0 -> 2.3, all 20 JPEGs 5.4 -> 5.2; RAW 13 16.4 -> 13.5, 02 12.8 -> 6.4, all six 11.8 -> 10.2.
+12 and 04 RAW did not improve (9.2 -> 9.3, 6.6 -> 7.3). Exposure strength was tuned on these photos, so these are not independent tests; the
+rule for bright scenes was also checked on 247 RAW exposure values from Lightroom (mean error 0.21 -> 0.20 stops).
+The RAW numbers in this section were measured with the web version's RAW develop, which was wrong then (see below).
+
+### RAW: Auto's exposure at develop time (2026-12-26)
+Tareq on the above: "too much pink in 13 raw", the building in the distance too, and Lightroom "manages the blown out sky much better". Two causes:
+- Web: libraw-wasm ignores a two-number `gamm`, so its output carries the BT.709 curve. We undid it with a fitted power law that halved the
+  shadows and put white at 0.74 with a pink cast. `rec709Linear` is the exact inverse. This changes every RAW in the web version, saved edits too. Tareq chose
+  that (2026-12-26): "Yes, correct it for all RAWs".
+- Mac: `prepare_raw` whitens every Bayer cell with a channel at the limit after white balance. In 13 that is most of the sky, although the
+  sensor recorded its blue (up to 1.6 times white).
+So Auto's exposure on a RAW is now taken when the photo is developed, in front of the camera profile, from a "wide" decode that keeps values
+up to 2x white and rebuilds clipped channels from the others (the "opposed" method, as in darktable; all clipped = neutral). Pieces:
+- `sl-adj-exp-dev` (hidden, saved per edit, absent = 0) holds that part of Exposure. Only Auto sets it, so older edits are not touched.
+  Exposure moved by hand afterwards acts on top, after the look. Exposure back at 0 clears it.
+- `bakeDcpLUT` with `fit.dev` bakes it into the profile LUT: square-root index, input 0..2, white at 1.5 when darkening (the look table
+  sees white there too, else the sky turns turquoise), neutral exactly neutral.
+- `rawWideInput` (web) and `RawInput.wide` (Rust) make the input. `canvas._devEv` says how many stops a picture has in it.
+- `fxDevelop` develops again in the background and swaps the picture; `expToneUniforms` makes up any difference in the shader in front of
+  the look, so the preview is right (without the recovered highlights) at once, in thumbnails, and wherever it can't be done.
+- Not done for: high noise reduction (its own decode), HDR preview, film negatives, photos without a camera profile, the profile inside a DNG.
+Error against Lightroom in the real web page: 02 5.4, 04 5.7, 12 6.8, 13 11.3, 16 16.2, 19 8.0, mean 8.9 (with only the decode corrected: 11.8,
+13 at 24.6). The Rust decode gives the same sensor values as the web one. 16 stays darker than Lightroom. No offsets were fitted on these six.
+
 ## Smart Auto (2026-12-25)
 `autoSmart()` = overall Auto plus up to three ordinary, editable masks (`smartAuto:true`): the detected person or
 animal, the sky, and the background. `autoSmartPlan()` decides from the photo as rendered; an area that looks right

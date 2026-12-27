@@ -193,14 +193,14 @@ function fxPromoteWebRaw(it){
   const gen=it._rawGen=(it._rawGen||0)+1;
   if(it===curItem()&&typeof toast==='function')toast('Loading full-resolution RAW…');
   log(`${it.name}: decoding full resolution…`,'info');
-  return it._rawFullP=loadRw2(it.rawFile).then(r=>{
+  return it._rawFullP=loadRw2(it.rawFile,{devEv:it===curItem()&&_fxDevCan(it)?fxDevWant():fxDevHave(it)}).then(r=>{
     if(it._rawGen!==gen)return;
     it.img=r.canvas;delete it._rawHalf;
     if(it===curItem()){if(r.rgbaSrc)r.canvas._rgbaSrc=r.rgbaSrc;fxImg=it.img;try{autoDetectBW(it.img)}catch(_){}updateWork();r.canvas._rgbaSrc=null;renderPreview();}
   }).catch(e=>{
     log(`${it.name}: full-resolution decode failed — ${errStr(e)}`,'err');
     throw e;
-  }).finally(()=>{if(it._rawGen===gen)delete it._rawFullP;});
+  }).finally(()=>{if(it._rawGen===gen)delete it._rawFullP;if(it===curItem())fxDevQueue();});
 }
 function _updateZoomReadout(){
   const pct=document.getElementById('fx-zoom-pct');if(!pct)return;

@@ -203,6 +203,7 @@ async function clGradeOne(p){
   const src0=it?geomCanvas(it):p.orig.img;
   const sm=fxState.masks;fxState.masks=(it&&it.masks)||[];let P;
   try{P=getFXParams(it&&!CL.oneLook?(it.adjustOverride||undefined):undefined);}finally{fxState.masks=sm;}
+  P.devHave=fxDevHave(it);
   const iw0=src0.naturalWidth||src0.width,ih0=src0.naturalHeight||src0.height,k=Math.min(1,2600/Math.max(iw0,ih0));
   let src=src0,iw=iw0,ih=ih0;
   if(k<1){iw=Math.max(1,Math.round(iw0*k));ih=Math.max(1,Math.round(ih0*k));src=document.createElement('canvas');src.width=iw;src.height=ih;src.getContext('2d').drawImage(src0,0,0,iw,ih);}

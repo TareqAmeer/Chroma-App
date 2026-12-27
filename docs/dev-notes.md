@@ -33,3 +33,9 @@
   running inline only *before* dispatch, never after a job is in flight.
 - **Local preview gotcha (macOS):** sandboxed preview servers can't read `~/Documents` (TCC).
   Serve a copy from `/tmp/` instead.
+- **Adobe RGB camera JPEGs carry no ICC profile**, only the DCF marker (EXIF ColorSpace 65535 + Interop "R03").
+  Chromium, WKWebView and macOS ImageIO all ignore it and show the photo as sRGB, i.e. muted. `colorTaggedFile()`
+  adds an Adobe RGB compatible profile to the copy that gets decoded; every new path that decodes an original JPEG
+  must go through it (`loadImg`, `fxWorkCopyFor`, collage do). Exports drop the source ICC and set the marker to
+  sRGB, because exported pixels always are. Test: `test/adobe_rgb_open.mjs`. Not covered: the Rust side (Library
+  thumbnails, Quick Look, HDR/focus/panorama merge) still reads these files as sRGB.

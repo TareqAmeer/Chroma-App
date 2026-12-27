@@ -1,6 +1,6 @@
 // ── Session save / restore ──────────────────────────────────────────────────────
 const _SESS_KEY='chromasmith-session-v1';
-const _SESS_SLIDERS=['sl-adj-exp','sl-adj-con','sl-adj-hi','sl-adj-sh','sl-adj-wh','sl-adj-bl',
+const _SESS_SLIDERS=['sl-adj-exp','sl-adj-exp-model','sl-adj-exp-dev','sl-adj-con','sl-adj-hi','sl-adj-sh','sl-adj-wh','sl-adj-bl',
   'sl-adj-temp','sl-adj-tint','sl-adj-vib','sl-adj-sat','sl-adj-clarity','sl-adj-sharp','sl-adj-sharp-radius','sl-adj-sharp-detail','sl-adj-sharp-mask','sl-adj-wavelet-1','sl-adj-wavelet-2','sl-adj-wavelet-3','sl-adj-wavelet-res','sl-adj-mix-rr','sl-adj-mix-rg','sl-adj-mix-rb','sl-adj-mix-gr','sl-adj-mix-gg','sl-adj-mix-gb','sl-adj-mix-br','sl-adj-mix-bg','sl-adj-mix-bb','sl-adj-lab-l','sl-adj-lab-con','sl-adj-lab-chroma','sl-adj-tone-sa','sl-adj-tone-sb','sl-adj-tone-ha','sl-adj-tone-hb','sl-adj-skin','sl-adj-dehaze','sl-adj-texture','sl-adj-hl-mode','sl-adj-drc-sh','sl-adj-drc-hl','sl-fneg-exp','sl-fneg-red','sl-fneg-blue','sl-fneg-br','sl-fneg-bg','sl-fneg-bb','sl-fneg-bx','sl-fneg-by','sl-fneg-domain','sl-fneg-source','sl-nr-lum','sl-nr-col','sl-nr-det','sl-nr-con','sl-nr-color-detail','sl-nr-smooth','sl-nr-hldesat','sl-deconv-amt','sl-deconv-rad',
   'sl-lens-dist','sl-lens-vig','sl-lens-ca','sl-lens-defr','sl-lens-pv','sl-lens-ph','sl-lens-rot','sl-lens-scale','sl-lens-asp','sl-lens-ox','sl-lens-oy',
   'sl-upright-amt','sl-heal-feather',
@@ -69,6 +69,8 @@ function loadSession(userTriggered){
     const raw=localStorage.getItem(_SESS_KEY);if(!raw)return;
     const s=JSON.parse(raw);
     if(s['sl-adj-exp']!=null&&s._ver!==2)s['sl-adj-exp']=Math.max(-100,Math.min(100,parseFloat(s['sl-adj-exp'])*(20/50)));
+    if(s['sl-adj-exp']!=null&&s['sl-adj-exp-model']==null)s['sl-adj-exp-model']=0; // saved before the exposure model existed
+    if(s['sl-adj-exp']!=null&&s['sl-adj-exp-dev']==null)s['sl-adj-exp-dev']=0;
     _SESS_SLIDERS.forEach(id=>{const el=document.getElementById(id);if(el&&s[id]!=null)el.value=s[id];});
     {if(typeof _upAmtLabel==='function')_upAmtLabel();const hf=document.getElementById('sl-heal-feather'),hv=document.getElementById('vl-heal-feather');if(hf&&hv){hv.textContent=hf.value;if(typeof fxPaintSlider==='function')fxPaintSlider(hf);}}
     _SESS_TOGGLES.forEach(id=>{

@@ -461,7 +461,11 @@ fn store_dcp_lut(request: tauri::ipc::Request) -> Result<(), String> {
     // offline full-res background job (catalog::hq_offline_run) apply DCP-accurate color without
     // depending on the interactive editor having baked this exact profile earlier in the SAME
     // session; once baked here, it survives every future launch.
-    catalog::persist_dcp_lut(&key, &lut);
+    // A LUT with Exposure baked in ("#dev<stops>") belongs to one edit: not on disk, and only the latest few stay in memory.
+    let one_edit = key.contains("#dev");
+    if !one_edit {
+        catalog::persist_dcp_lut(&key, &lut);
+    }
     // `make` (the raw EXIF camera make this LUT was resolved for, e.g. "Panasonic") — recorded in
     // a small manifest so hq_offline_run can map a photo's OWN decoded.make (free from its full
     // decode, no extra IPC) back to this key. camPrefix's bundled-vs-disk-profile resolution is
@@ -482,7 +486,11 @@ fn store_dcp_lut(request: tauri::ipc::Request) -> Result<(), String> {
         }
     }
     let mut guard = DCP_LUTS.lock().map_err(|_| "DCP LUT cache lock poisoned".to_string())?;
-    guard.get_or_insert_with(HashMap::new).insert(key, std::sync::Arc::new(lut));
+    let luts = guard.get_or_insert_with(HashMap::new);
+    if one_edit && luts.keys().filter(|k| k.contains("#dev")).count() >= 12 {
+        luts.retain(|k, _| !k.contains("#dev"));
+    }
+    luts.insert(key, std::sync::Arc::new(lut));
     Ok(())
 }
 
@@ -1479,7 +1487,10 @@ fn decode_raw_v2_vec(json: &serde_json::Value, payload: &[u8], pre_shared: Optio
     };
     // The RAW bytes are hashed ONCE per request; raw_decode's own demosaic/prepared caches key on
     // this same value (RawInput.hash) instead of re-hashing the 30MB file.
-    let raw_input = raw_decode::RawInput { bytes: payload, shared: path_bytes.as_ref(), hash: raw_decode::raw_bytes_hash(payload) };
+    // `wide`: the LUT has Exposure baked in and wants what the sensor recorded above white (desktop-native.js sends the two together).
+    let wide = mode == "lut" && !film_source && json["wide"].as_bool().unwrap_or(false);
+    let hash = raw_decode::raw_bytes_hash(payload);
+    let raw_input = raw_decode::RawInput { bytes: payload, shared: path_bytes.as_ref(), hash: if wide { raw_decode::wide_hash(hash) } else { hash }, wide };
     // Half-resolution first picture (cold Library open, see raw_decode::decode_rw2_half): only for
     // a final RGBA body (lut/srgb), never film work or the HDR companion. The full-quality decode
     // JS requests right after it is a normal fast=false call and takes the prepared Bayer data.
@@ -1569,6 +1580,8 @@ fn decode_raw_v2_vec(json: &serde_json::Value, payload: &[u8], pre_shared: Optio
             let src = on_interactive_pool(|| lut_input_rgb16(key, payload, &decoded));
             let plain = matches!(src, std::borrow::Cow::Borrowed(_)) && json["filmNegative"].is_null();
             let src = film_negative_input(&src, &json)?;
+            // Such a LUT is indexed by the square root, so the shadows get enough of its steps.
+            let src = if wide { std::borrow::Cow::Owned(on_interactive_pool(|| raw_decode::sqrt_rgb16(&src))) } else { src };
             if want_ext {
                 let (rgba, e) = on_interactive_pool(|| raw_decode::apply_lut_rgba_ext(&src, &lut, n))?;
                 ext = Some(e);
@@ -1630,7 +1643,7 @@ fn decode_raw_v2_vec(json: &serde_json::Value, payload: &[u8], pre_shared: Optio
     // Not also inserted into RAW_EDITOR_CACHE: the WebView already holds this frame for promotion
     // (imgCache fullImg), and a second 96MB-per-photo copy was measurable extra swap on 8GB.
     let persist_target: Option<(&str, &str)> = match (json["cachePath"].as_str(), json["recipeKey"].as_str(), is_half) {
-        (Some(cp), Some(rk), false) if matches!(effective_mode, "lut" | "srgb") && !cp.is_empty() && !rk.is_empty()
+        (Some(cp), Some(rk), false) if !wide && matches!(effective_mode, "lut" | "srgb") && !cp.is_empty() && !rk.is_empty()
             && std::fs::metadata(cp).is_ok_and(|m| m.len() == payload.len() as u64) => Some((cp, rk)),
         _ => None,
     };

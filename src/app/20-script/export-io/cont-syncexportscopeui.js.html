@@ -39,7 +39,7 @@ window.chromasmithRenderCurrentGraded=async function(maxEdge){
   const it=fxImages[fxCurIdx]||fxImages[0];if(!it)throw new Error('no photo loaded');
   const savedMasks=fxState.masks;fxState.masks=it.masks||savedMasks;
   const P=getFXParams(it.adjustOverride||undefined);
-  fxState.masks=savedMasks;
+  fxState.masks=savedMasks;P.devHave=fxDevHave(it);
   const src=geomCanvas(await fxHlItemFor(it,P));
   const iw=src.naturalWidth||src.width,ih=src.naturalHeight||src.height;
   const proc=await processToCanvas(P,src,iw,ih,()=>{});
@@ -361,7 +361,7 @@ async function _exportFXRun(opts){
       // content process into its 8 GB kill threshold mid-batch. Decode into an export-only copy
       // instead and drop it once this photo is encoded. A single-photo export keeps the old in-place
       // upgrade (bounded to one photo, and the editor keeps the cleaned pixels).
-      const useExportCopy=()=>{if(N>1&&it===sourceItem){exportCopy=it={...sourceItem,img:document.createElement('canvas')};}};
+      const useExportCopy=()=>{if(N>1&&it===sourceItem){exportCopy=it={...sourceItem,img:document.createElement('canvas')};it.img._devEv=fxDevHave(sourceItem);}};
       const dropExportCopy=()=>{if(exportCopy){const c=exportCopy.img;delete c._sceneLinear;delete c._sceneLinearPresent;c._rgbaSrc=null;c.width=c.height=0;exportCopy=null;}};
       try{
         if(typeof sourceItem._exportLoad==='function'){ // decode on demand (Library Quick export)
@@ -388,6 +388,15 @@ async function _exportFXRun(opts){
         // with what is on the canvas rather than losing the export.
         const filmRecipe=_expPs[idx]._nativeFilmRecipe;
         it=await fnNativeExportItem(it,filmRecipe);
+        // Auto's exposure on a RAW is taken when it is developed: make sure this photo has it, at full size. Into a copy, so the
+        // editor keeps its own picture. High NR has its own decode, and where this fails the shader makes up the difference.
+        {const dev=!filmRecipe&&_expPs[idx].adjust.expDev||0;
+          if(dev!==fxDevHave(it)&&!(nrOf(sourceItem)==='high'&&!forceFast)){
+            setExportPhotoStatus(idx,'rendering','developing…');
+            setProg(idx,`Developing ${idx+1}/${N}: ${it.name}…`);
+            const own={...it};delete own._devBusy;
+            if(await fxDevelop(own,dev,{full:true,path:srcPathOf(sourceItem)})){it=exportCopy=own;own._fullCleanupApplied=!!window.__TAURI__;}
+          }}
         const itNr=forceFast&&nrOf(sourceItem)==='high'?'fast':nrOf(sourceItem);
         if(!window.chromasmithRawFullCleanup&&itNr!=='high'&&!it._nrHighApplied&&!it._fullCleanupApplied&&!(window.__chromasmithFullCleanupPaths&&window.__chromasmithFullCleanupPaths.has(srcPathOf(sourceItem)))&&(it.rawFile||srcPathOf(sourceItem))&&typeof window.chromasmithApplyFullCleanup==='function'){
           setExportPhotoStatus(idx,'rendering','cleaning…');
@@ -436,7 +445,7 @@ async function _exportFXRun(opts){
           try{await sourceItem._applyRecipe();exportRenderer.resetTextureSnapshotFrom(FX);_expPs[idx]=_expP(it);}
           catch(e){log(`Could not apply ${it.name}'s own edits — exported with the batch settings: ${(e&&e.message)||e}`,'warn');}
         }
-        const P=_expPs[idx];
+        const P=_expPs[idx];P.devHave=fxDevHave(it);
         if(fxNeedsFullAndroidJpeg(it)){setExportPhotoStatus(idx,'rendering','preparing…');setProg(idx,`Preparing ${idx+1}/${N}: ${it.name}…`);decodedJpeg=await fxDecodeFullAndroidJpeg(it);}
         tm.geom0=performance.now();
         const src=geomCanvas(await fxHlItemFor(decodedJpeg?{...it,img:decodedJpeg}:it,P));
@@ -546,7 +555,7 @@ async function _exportFXRun(opts){
           }
           tm.blob=performance.now();
           if(!isWebp){ // metadata splicing below is JPEG/PNG-specific; WebP ships with no embedded metadata for now
-            if(it.bytes)out=injectMetadata(out,it.bytes,outExt); // restore Exif/ICC/IPTC/XMP (Orientation neutralised) the re-encode dropped
+            if(it.bytes)out=injectMetadata(out,it.bytes,outExt); // restore Exif/IPTC/XMP (Orientation neutralised, source ICC dropped) the re-encode dropped
             out=embedSRGBTag(out,outExt); // NEVER re-embed it.icc (the SOURCE file's own profile) — see embedSRGBTag's comment
             out=injectDPI(out,outExt,it.dpi);
             // Item 1: record which look/print profile produced this export, since nothing else

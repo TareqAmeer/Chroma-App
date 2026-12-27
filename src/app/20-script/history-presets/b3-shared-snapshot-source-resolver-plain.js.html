@@ -84,6 +84,7 @@ function renderPreview(){
   // pick each rendered the same photo first: three full GPU renders queued in ~100 ms, which WebKit's
   // canvas presentation then waited on (~1 s without a frame on the Intel Mac, measured live).
   if(window.__fxRenderHold){window.__fxRenderHeld=true;return;}
+  fxDevQueue();
   window.__fxRPseq=(window.__fxRPseq|0)+1; // E3: lets hold-Space tell whether FX.cv was redrawn during the hold
   _fxBdGen++;clearTimeout(_fxBdSlice); // abandon any half-finished progressive tile pass
   if(!fxBdHeavy())fxRenderBusy(false);

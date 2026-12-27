@@ -130,7 +130,7 @@ async function fxWorkCopyFor(file){
     const d=await fxProbeDims(file);
     if(!d||Math.max(d.w,d.h)<=3000)return null;
     const k=2560/Math.max(d.w,d.h),w=Math.max(1,Math.round(d.w*k)),h=Math.max(1,Math.round(d.h*k));
-    const bm=await createImageBitmap(file,{resizeWidth:w,resizeHeight:h,resizeQuality:'high',imageOrientation:'from-image'});
+    const bm=await createImageBitmap(await colorTaggedFile(file),{resizeWidth:w,resizeHeight:h,resizeQuality:'high',imageOrientation:'from-image'});
     if(bm.width!==w||bm.height!==h){bm.close();return null;} // orientation/size disagreement between the probe and the bitmap: use the exact path
     const c=document.createElement('canvas');c.width=w;c.height=h;
     c.getContext('2d').drawImage(bm,0,0);bm.close();

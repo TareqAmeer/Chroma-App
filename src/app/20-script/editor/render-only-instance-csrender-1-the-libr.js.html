@@ -25,7 +25,7 @@ window.csRenderEditPreview=async function(srcBuf,recipeB64,longEdge){
   if((wl&&!fxState.lut)||(wp&&fxState.print!==wp))throw new Error('look not loaded');
   const it=curItem();
   const P=getFXParams(it.adjustOverride||undefined);
-  P.redEyeOps=it.redeye||[];
+  P.redEyeOps=it.redeye||[];P.devHave=fxDevHave(it);
   let src=geomCanvas(it);const iw=src.naturalWidth||src.width,ih=src.naturalHeight||src.height;
   const k=Math.min(1,(longEdge||1600)/Math.max(iw,ih));
   const pw=Math.max(1,Math.round(iw*k)),ph=Math.max(1,Math.round(ih*k));

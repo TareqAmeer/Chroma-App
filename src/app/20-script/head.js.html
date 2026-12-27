@@ -1,7 +1,7 @@
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1227A';
+const BUILD='1.1227B';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -9,6 +9,13 @@ const APP_VERSION='1.2.12';
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
+  {date:'2026-12-26',items:[
+    'Auto-enhance and Smart Auto pick brightness much closer to Lightroom\u2019s Auto, keep the contrast in clouds and faces, and leave white balance alone.',
+    'Auto on a RAW brings back sky the camera recorded but the preview showed as white, without a pink cast.',
+    'In the web version, RAW photos open with correct shadows and whites, matching the Mac app. RAW edits you saved in the web version will look lighter in the shadows.',
+    'Photos shot in Adobe RGB open with their full colours instead of looking muted, and exports no longer carry the wrong colour profile.',
+    'Exposure works more like Lightroom\u2019s on new edits: darkening keeps white white, and RAW photos keep richer skies and cleaner contrast. Exposure on edits you already saved works as before.'
+  ]},
   {date:'2026-12-25',items:[
     'The installed apps can tell you when a new version is out. The check is off until you say yes.',
     'The Mac app starts faster and scrolls large libraries more smoothly.',

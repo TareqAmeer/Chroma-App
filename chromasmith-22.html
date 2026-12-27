@@ -4417,7 +4417,7 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
             <button class="btn bgh" onclick="autoSmart()" title="Auto-enhance plus editable masks where an area needs its own fix: a shaded person or pet, the sky, a distracting background. Subject and Background need the desktop app. Click again to undo.">Smart Auto</button>
           </div>
           <div class="fx-row" id="row-auto-amt" style="display:none" title="How much of Auto-enhance to apply. Sliders you changed yourself stay as they are."><div class="fx-label">Auto amount</div><input class="fx-slider" type="range" min="0" max="150" value="100" id="sl-auto-amt" oninput="autoAmount(this.value)"><div class="fx-val" id="vl-auto-amt">100</div></div>
-          <div class="fx-row"><div class="fx-label">Exposure</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-exp" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-exp">0</div></div>
+          <div class="fx-row"><div class="fx-label">Exposure</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-exp" oninput="expModelTouch();fxUpdate()"><div class="fx-val" id="vl-adj-exp">0</div></div><div hidden><!-- not in the row: code that reads "the slider of this row" must find only Exposure --><input type="range" min="0" max="2" value="0" id="sl-adj-exp-model"><input type="range" min="-100" max="100" value="0" id="sl-adj-exp-dev"></div>
           <div class="fx-row"><div class="fx-label">Contrast</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-con" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-con">0</div></div>
           <div class="fx-row"><div class="fx-label">Highlights</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-hi" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-hi">0</div></div>
           <div class="fx-row"><div class="fx-label">Shadows</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-sh" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-sh">0</div></div>
@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1227A';
+const BUILD='1.1227B';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -7714,6 +7714,13 @@ const APP_VERSION='1.2.12';
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
+  {date:'2026-12-26',items:[
+    'Auto-enhance and Smart Auto pick brightness much closer to Lightroom\u2019s Auto, keep the contrast in clouds and faces, and leave white balance alone.',
+    'Auto on a RAW brings back sky the camera recorded but the preview showed as white, without a pink cast.',
+    'In the web version, RAW photos open with correct shadows and whites, matching the Mac app. RAW edits you saved in the web version will look lighter in the shadows.',
+    'Photos shot in Adobe RGB open with their full colours instead of looking muted, and exports no longer carry the wrong colour profile.',
+    'Exposure works more like Lightroom\u2019s on new edits: darkening keeps white white, and RAW photos keep richer skies and cleaner contrast. Exposure on edits you already saved works as before.'
+  ]},
   {date:'2026-12-25',items:[
     'The installed apps can tell you when a new version is out. The check is off until you say yes.',
     'The Mac app starts faster and scrolls large libraries more smoothly.',
@@ -8036,8 +8043,49 @@ function parseXMP(txt){
 // <img> both reject a real iPhone HEIC (test/probe_heic.mjs), and macOS ImageIO decodes the same
 // files fine. So the message has to name the FORMAT and the surface, not just say "failed".
 const HEIC_RE=/\.(heic|heif)$/i;
-function loadImg(file){return new Promise((res,rej)=>{
-  const url=URL.createObjectURL(file);const i=new Image();
+// Cameras set to Adobe RGB write no ICC profile, only the DCF marker: EXIF ColorSpace 0xFFFF plus
+// Interop index "R03" (some software writes ColorSpace 2 instead). Browsers and macOS ImageIO read
+// only ICC profiles, so those photos opened as sRGB with muted colours (measured in Chromium,
+// WKWebView and ImageIO). Decoding goes through a copy that carries an Adobe RGB compatible profile;
+// the original file and the bytes kept for export metadata are never changed.
+const ADOBE_RGB_ICC='AAAB1G5vbmUCEAAAbW50clJHQiBYWVogB+oAAQABAAAAAAAAYWNzcAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPbWAAEAAAAA0y1ub25lAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJZGVzYwAAAPAAAABrY3BydAAAAVwAAAAWd3RwdAAAAXQAAAAUclhZWgAAAYgAAAAUZ1hZWgAAAZwAAAAUYlhZWgAAAbAAAAAUclRSQwAAAcQAAAAOZ1RSQwAAAcQAAAAOYlRSQwAAAcQAAAAOZGVzYwAAAAAAAAARQWRvYmUgUkdCIGNvbXBhdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAdGV4dAAAAABQdWJsaWMgZG9tYWluAAAAWFlaIAAAAAAAAPNRAAEAAAABFsxYWVogAAAAAAAAnBgAAE+lAAAE/FhZWiAAAAAAAAA0jQAAoCwAAA+VWFlaIAAAAAAAACYxAAAQLwAAvpxjdXJ2AAAAAAAAAAECMwAA'; // 468 bytes, own build from the published primaries/gamma 563/256, no Adobe data
+function jpegExifView(seg){ // little helper for one APP1/Exif segment: {u16,u32,find(ifd,tag)} or null
+  if(seg[1]!==0xE1||seg[4]!==0x45||seg[5]!==0x78||seg[6]!==0x69||seg[7]!==0x66)return null;
+  const t=10,le=seg[t]===0x49;
+  const u16=o=>le?seg[o]|(seg[o+1]<<8):(seg[o]<<8)|seg[o+1];
+  const u32=o=>le?(seg[o]|(seg[o+1]<<8)|(seg[o+2]<<16)|(seg[o+3]<<24))>>>0:((seg[o]<<24)|(seg[o+1]<<16)|(seg[o+2]<<8)|seg[o+3])>>>0;
+  // offset of a tag's 4-byte value field inside the IFD at TIFF offset `ifd`, 0 when absent or out of range
+  const find=(ifd,tag)=>{const at=t+ifd;if(!ifd||at+2>seg.length)return 0;
+    for(let e=0,n=u16(at);e<n;e++){const o=at+2+e*12;if(o+12>seg.length)return 0;if(u16(o)===tag)return o+8;}return 0;};
+  const root=u32(t+4),ptr=(ifd,tag)=>{const o=find(ifd,tag);return o?u32(o):0;};
+  const exif=ptr(root,0x8769),interop=ptr(exif,0xA005);
+  return{le,u16,space:find(exif,0xA001),index:find(interop,0x0001)};
+}
+function isIccSeg(s){return s[1]===0xE2&&String.fromCharCode(...s.subarray(4,15))==='ICC_PROFILE';}
+function jpegIsUnprofiledAdobeRgb(b){
+  if(!b||b[0]!==0xFF||b[1]!==0xD8)return false;
+  const segs=jpegMetaSegs(b);
+  if(segs.some(isIccSeg))return false;
+  for(const s of segs){
+    const x=jpegExifView(s);if(!x||!x.space)continue;
+    const cs=x.u16(x.space);
+    return cs===2||(cs===0xFFFF&&!!x.index&&String.fromCharCode(s[x.index],s[x.index+1],s[x.index+2])==='R03');
+  }
+  return false;
+}
+async function colorTaggedFile(file){
+  try{
+    const b=new Uint8Array(await file.slice(0,1<<20).arrayBuffer()); // every APPn segment sits before the image data
+    if(!jpegIsUnprofiledAdobeRgb(b))return file;
+    const icc=Uint8Array.from(atob(ADOBE_RGB_ICC),c=>c.charCodeAt(0)),seg=new Uint8Array(18+icc.length),len=seg.length-2;
+    seg.set([0xFF,0xE2,len>>8,len&255]);seg.set(new TextEncoder().encode('ICC_PROFILE\0'),4);seg[16]=1;seg[17]=1;seg.set(icc,18);
+    const metas=jpegMetaSegs(b),last=metas[metas.length-1],at=last.byteOffset-b.byteOffset+last.length;
+    return new Blob([file.slice(0,at),seg,file.slice(at)],{type:file.type||'image/jpeg'});
+  }catch(e){return file;}
+}
+window.chromasmithColorTaggedFile=colorTaggedFile; // library-ui decodes some originals itself (collage)
+async function loadImg(file){const src=await colorTaggedFile(file);return new Promise((res,rej)=>{
+  const url=URL.createObjectURL(src);const i=new Image();
   i.onload=()=>{URL.revokeObjectURL(url);res(i)};
   i.onerror=()=>{
     URL.revokeObjectURL(url);
@@ -8814,6 +8862,7 @@ vec2 vidUV(vec2 u){
 // the edited image, as real film would). adjOn gates the whole block (default 0 = bypass,
 // byte-identical to before). exposure in stops; contrast/temp/tint/tone/sat/vib in -1..1.
 uniform float adjOn,adjExp,adjCon,adjHi,adjSh,adjWh,adjBl,adjTemp,adjTint,adjVib,adjSat,adjSharp,adjSharpDetail,adjSharpRadius,adjSharpMask,adjSharpMaskPreview,adjClarity,adjSkin,adjDehaze,adjTexture;
+uniform float adjExpMode,preExpMode;uniform vec4 adjExpTb[17],preExpTb[17]; // exposure as a white-preserving curve: see expToneTable (JS)
 uniform float adjWavelet1,adjWavelet2,adjWavelet3,adjWaveletResidual;
 uniform float useVlog;   // input transform: 1 = source is Panasonic V-Log (convert to Rec.709 first)
 // CHR-262 film negative: out = fnOut * (in / base)^-p per channel, applied to every source tap (fnTex).
@@ -9183,11 +9232,27 @@ vec3 rtColour(vec3 c){
   lin=useTonemap<0.5?clamp(lin,0.0,1.0):max(lin,0.0);
   return vec3(l2sp(lin.r),l2sp(lin.g),l2sp(lin.b));
 }
+// Exposure through a curve (adjExpMode 1) instead of a plain gain. The table holds sqrt(curve(u*u)) at 68 even steps of u. As in the
+// Adobe DNG SDK, it runs in linear ProPhoto on the largest and smallest channel, and the middle one keeps its place
+// between them, so hue holds and white stays white. JS mirror: expToneApply.
+float expAt(int i,bool pre){vec4 v=pre?preExpTb[i>>2]:adjExpTb[i>>2];return v[i&3];}
+float expT(float x,bool pre){
+  float p=sqrt(clamp(x,0.0,1.0))*67.0;int i=int(min(p,66.0)),j=i+1;
+  float y=mix(expAt(i,pre),expAt(j,pre),p-float(i));
+  return y*y+max(x-1.0,0.0);
+}
+vec3 expTone(vec3 l,bool pre){
+  vec3 v=max(vec3(dot(vec3(0.529346,0.330073,0.140581),l),dot(vec3(0.098374,0.873461,0.028165),l),dot(vec3(0.016883,0.117672,0.865444),l)),0.0);
+  float hi=max(v.r,max(v.g,v.b)),lo=min(v.r,min(v.g,v.b)),H=expT(hi,pre);
+  if(hi-lo<1e-6)return vec3(H);
+  float L=expT(lo,pre);v=L+(v-lo)*((H-L)/(hi-lo));
+  return max(vec3(dot(vec3(2.0340758,-0.7273341,-0.3067418),v),dot(vec3(-0.2288131,1.2317301,-0.0029168),v),dot(vec3(-0.0085698,-0.1532866,1.1618564),v)),0.0);
+}
 vec3 basicAdjust(vec3 c){
   if(adjOn<0.5)return c;
   // exposure + white balance in linear light
   vec3 lin=vec3(s2lp(c.r),s2lp(c.g),s2lp(c.b));
-  lin*=exp2(adjExp);
+  if(adjExpMode>0.5)lin=expTone(lin,false);else lin*=exp2(adjExp);
   lin.r*=1.0+0.22*adjTemp; lin.b*=1.0-0.22*adjTemp;          // temp: + warmer
   lin.g*=1.0-0.14*adjTint; lin.r*=1.0+0.05*adjTint; lin.b*=1.0+0.05*adjTint; // tint: + magenta
   c=vec3(l2sp(lin.r),l2sp(lin.g),l2sp(lin.b));
@@ -9502,6 +9567,8 @@ if(adjOn>.5&&adjTexture!=0.){
 // for all 5 taps; log-space unsharp is fine). With V-Log in and no LUT the image is neutral Rec.709.
 if(useHlg>.5)c.rgb=hlg2rec709(c.rgb,hlgLw);
 if(useVlog>.5)c.rgb=vlog2rec709(clamp(c.rgb,0.0,1.0));
+// The part of Exposure that belongs in front of the look but is not in the pixels (see expToneUniforms).
+if(preExpMode>.5){vec3 e=expTone(vec3(s2lp(c.r),s2lp(c.g),s2lp(c.b)),true);c.rgb=vec3(l2sp(e.r),l2sp(e.g),l2sp(e.b));}
 // CHR-289 Retinex DRC: scene-linear gain from the illumination map, after the input transform and before the look LUT and exposure. Gain is applied in linear light (hue preserving); maxGain is 4 (+-2 stops).
 if(drcOn>.5){
   float drcD=texture(drcMap,uvOffL+uv*uvScaleL).r;
@@ -11194,7 +11261,7 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
        mskShowSelColor:(opts&&opts.previewOnly===MSK_PREVIEW_RENDER_TOKEN&&opts.showSelColor)?opts.showSelColor:[1,.15,.15],
        mskShowSharpMask:(opts&&opts.previewOnly===MSK_PREVIEW_RENDER_TOKEN&&opts.showSharpMask!=null)?opts.showSharpMask:-1,
       uvOffL,uvScaleL,
-      adjOn:A.enabled?1:0,adjExp:A.exposure||0,adjCon:A.contrast||0,adjHi:A.highlights||0,
+      adjOn:A.enabled?1:0,adjExp:A.exposure||0,...expToneUniforms(A,P.devHave!=null?P.devHave:typeof fxDevHave==='function'?fxDevHave(curItem()):0),adjCon:A.contrast||0,adjHi:A.highlights||0,
       adjSh:A.shadows||0,adjWh:A.whites||0,adjBl:A.blacks||0,adjTemp:A.temp||0,
       // saturation/vibrance moved to the comp pass (applied AFTER the print stage, Dehancer
       // grade-after-print order) — zero them here so they aren't applied twice.
@@ -12523,9 +12590,20 @@ function neutralizeExifOrientation(seg){
   }catch(e){}
   return seg;
 }
+// Exported pixels are always sRGB, so the source's own colour description must not travel with them: a copied
+// Adobe RGB / Display P3 profile (or DCF "R03" marker) makes viewers stretch sRGB values into the wider gamut.
+function exifSegToSrgb(seg){
+  try{
+    const x=jpegExifView(seg);if(!x||!x.space)return seg;
+    const c=seg.slice();
+    c[x.space]=x.le?1:0;c[x.space+1]=x.le?0:1;
+    if(x.index&&c[x.index]===0x52&&c[x.index+1]===0x30&&c[x.index+2]===0x33){c[x.index+1]=0x39;c[x.index+2]=0x38;} // R03 → R98
+    return c;
+  }catch(e){return seg;}
+}
 function injectMetadataJPEG(out,src){
   try{
-    const metas=jpegMetaSegs(src).map(neutralizeExifOrientation);
+    const metas=jpegMetaSegs(src).filter(s=>!isIccSeg(s)).map(s=>exifSegToSrgb(neutralizeExifOrientation(s)));
     if(!metas.length)return out;
     // drop whatever leading APPn segments the re-encoder wrote (e.g. a bare JFIF), keep the rest
     let cut=2,i=2;
@@ -12543,8 +12621,8 @@ function injectMetadataJPEG(out,src){
     return res;
   }catch(e){return out}
 }
-function pngMetaChunks(b){ // ancillary chunks worth preserving: iCCP, eXIf, tEXt/zTXt/iTXt
-  const KEEP=new Set(['iCCP','eXIf','tEXt','zTXt','iTXt','pHYs']);
+function pngMetaChunks(b){ // ancillary chunks worth preserving: eXIf, tEXt/zTXt/iTXt (never iCCP: exported pixels are sRGB)
+  const KEEP=new Set(['eXIf','tEXt','zTXt','iTXt','pHYs']);
   const chunks=[];let i=8;
   while(i<b.length-12){
     const len=((b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3])>>>0;
@@ -14644,17 +14722,31 @@ function _cpuRun(fnName,args,transfer){
 function bakeDcpLUT(dcp,fit,N){
   N=N||65;
   const nh=dcp.dims[0],ns=dcp.dims[1],nv=dcp.dims[2],tbl=dcp.look;
-  const expo=Math.pow(2,fit.ev+dcp.baseOff);
+  // fit.dev (stops): Exposure taken at develop time, where Lightroom takes it: brightening before the profile's tables, darkening in
+  // front of the tone curve through the DNG SDK's exposure curve, with white moved to RAW_DEV_WHITE so recorded highlights come back.
+  // Its input is the wide form (rawWideInput): sqrt-encoded, 0..RAW_DEV_RANGE, so the shadows get enough LUT steps.
+  const dev=fit.dev==null?null:fit.dev,RANGE=2,WHITE=1.5;
+  const expo=Math.pow(2,fit.ev+dcp.baseOff+(dev>0?dev:0));
   const TN=4096,toneL=new Float32Array(TN); // dense tone curve (sampled via RGBTone below)
   {const p=dcp.tone,np2=p.length/2;
    for(let i=0;i<TN;i++){const x=i/(TN-1);let j=1;while(j<np2-1&&p[2*j]<x)j++;
      const x0=p[2*(j-1)],y0=p[2*(j-1)+1],x1=p[2*j],y1=p[2*j+1];
      toneL[i]=x1>x0?y0+(y1-y0)*(x-x0)/(x1-x0):y0;}}
-  const tone=v=>toneL[Math.round(Math.min(Math.max(v,0),1)*(TN-1))];
+  const at=v=>toneL[Math.round(Math.min(Math.max(v,0),1)*(TN-1))];
+  let tone=at;
+  if(dev!=null){
+    const fine=v=>{const p=Math.min(Math.max(v,0),1)*(TN-1),i=Math.min(TN-2,p|0);return toneL[i]+(toneL[i+1]-toneL[i])*(p-i);};
+    const k=Math.pow(2,dev),x0=0.25*WHITE,y0=x0*k,m=k*(WHITE-x0);
+    tone=dev<0?v=>{if(v<=x0)return fine(v*k);const t=Math.min(1,(v-x0)/(WHITE-x0));return fine(y0+m*t+(1-y0-m)*t*t);}:fine;
+  }
+  // White moved: the look table must see it there too, or bright sky turns turquoise. Eased in over the first stop. And neutral must stay
+  // exactly neutral (no gr/gb nudge): the steeper top of the curve would show it as green.
+  const lookW=dev<0?1+(WHITE-1)*Math.min(1,-dev):1,gr=dev==null?fit.gr:1,gb=dev==null?fit.gb:1;
+  const node=dev==null?i=>i/(N-1):i=>{const u=i/(N-1);return u*u*RANGE;};
   const out=new Float32Array(N*N*N*3);
   let o=0;
   for(let bi=0;bi<N;bi++)for(let gi=0;gi<N;gi++)for(let ri=0;ri<N;ri++){
-    const cr=ri/(N-1)*fit.gr,cg=gi/(N-1),cb=bi/(N-1)*fit.gb;
+    const cr=node(ri)*gr,cg=node(gi),cb=node(bi)*gb;
     // ForwardMatrix → XYZ(D50) → ProPhoto, then exposure (floor 0, no ceiling)
     const X=dcp.fm[0]*cr+dcp.fm[1]*cg+dcp.fm[2]*cb,
           Y=dcp.fm[3]*cr+dcp.fm[4]*cg+dcp.fm[5]*cb,
@@ -14668,7 +14760,7 @@ function bakeDcpLUT(dcp,fit,N){
     let s=mx>1e-12?c/mx:0,v=mx;
     // LookTable trilinear (hue wraps; V axis sRGB-encoded when enc===1). venc/vi clamps are
     // TABLE-INDEX bounds only — v itself stays extended-range for the v*dv product below.
-    const venc=Math.min(dcp.enc===1?srgbG(v):v,1);
+    const vl=v/lookW,venc=Math.min(dcp.enc===1?srgbG(vl):vl,1);
     const hi=h/360*nh,si=s*(ns-1),vi=venc*(nv-1);
     const h0=Math.floor(hi)%nh,h1=(h0+1)%nh,hf=hi-Math.floor(hi);
     const s0=Math.min(Math.floor(si),ns-2),sf=si-s0,s1=s0+1;
@@ -14767,11 +14859,28 @@ const _dcpCache={},_dcpLutCache={};
 // Adobe Camera Raw / DNG Converter profile already installed on this machine, read in place via
 // Tauri IPC instead of fetch(). Bundled always wins when it matches (resolveDcpSource never
 // returns a disk source unless the bundled 2-camera table already missed), so this is additive.
-async function getDcpLUT(cameraPrefix,name,iso,source){
+// Undoes LibRaw's default output curve (BT.709).
+const rec709Linear=x=>x<0.081?x/4.5:Math.pow((x+0.099)/1.099,1/0.45);
+// Linear camera RGB with everything the sensor recorded above white kept (wb = white balance, smallest = 1) -> the input of a LUT baked
+// with fit.dev. Where a channel hit the sensor's limit it is raised to at least the cube-root mean of the other two ("opposed", as in
+// darktable), so clipped cloud or paint is neutral instead of pink; with all three at the limit the pixel is neutral.
+// Changes rgb in place. raw_decode.rs does the same per Bayer cell.
+function rawWideInput(rgb,scale,wb){
+  const n=rgb.length,c0=0.97*wb[0],c1=0.97*wb[1],c2=0.97*wb[2],k=scale/65535,cb=Math.cbrt,mean=(a,b)=>{const m=(cb(a)+cb(b))/2;return m*m*m;},enc=v=>v>=2?65535:Math.sqrt(v/2)*65535;
+  for(let i=0;i<n;i+=3){
+    const r=rgb[i]*k,g=rgb[i+1]*k,b=rgb[i+2]*k,R=r>=c0,G=g>=c1,B=b>=c2;let x=r,y=g,z=b;
+    if(R&&G&&B)x=y=z=Math.max(r,g,b);
+    else if(R||G||B){if(R)x=Math.max(r,mean(g,b));if(G)y=Math.max(g,mean(r,b));if(B)z=Math.max(b,mean(r,g));}
+    rgb[i]=enc(x);rgb[i+1]=enc(y);rgb[i+2]=enc(z);
+  }
+  return rgb;
+}
+// dev: stops of Exposure to bake in (see bakeDcpLUT), or null for the ordinary develop. Only the last few of those are kept.
+async function getDcpLUT(cameraPrefix,name,iso,source,dev){
   if(!cameraPrefix)throw new Error('no bundled DCP profile for this camera');
   source=source||'bundled';
   const cacheKey=source+':'+cameraPrefix+'|'+name;
-  const key=cacheKey+'@'+(iso||200);
+  const key=cacheKey+'@'+(iso||200)+(dev==null?'':'#dev'+dev);
   if(_dcpLutCache[key])return _dcpLutCache[key];
   if(!_dcpCache[cacheKey]){
     let buf;
@@ -14808,7 +14917,8 @@ async function getDcpLUT(cameraPrefix,name,iso,source){
   // the whole bake on every RAW load / profile change. parseDCP's output is plain arrays and
   // numbers, so it structured-clones into the worker as-is; nothing is transferred, because
   // _dcpCache keeps the parsed profile for the next profile switch.
-  const lut=await _cpuRun('bakeDcpLUT',[_dcpCache[cacheKey],dcpFit(iso,cameraPrefix)]);
+  const lut=await _cpuRun('bakeDcpLUT',[_dcpCache[cacheKey],dev==null?dcpFit(iso,cameraPrefix):{...dcpFit(iso,cameraPrefix),dev}]);
+  if(dev!=null){const old=Object.keys(_dcpLutCache).filter(k=>k.includes('#dev'));if(old.length>5)delete _dcpLutCache[old[0]];}
   _dcpLutCache[key]=lut;return lut;
 }
 // HDR from RAW (ROADMAP 13/14's replacement — see gainmap.rs's own header): CIRAWFilter was
@@ -15037,6 +15147,8 @@ async function loadRw2(file,opts){
   const half=!!(opts&&opts.half)&&!window.__TAURI__;
   const filmSource=!!(opts&&opts.filmSource);
   const privateEntry=!!(opts&&opts.privateEntry);
+  // opts.devEv: develop with this much Exposure baked in (see fxDevSync). Done only with a camera profile; the canvas says so in _devEv.
+  let dev=opts&&opts.devEv||null;
   const rawDecodeSettings=file&&file.__csRawDecodeSettings||null;
   if(!privateEntry)window.__pm&&window.__pm('loadRw2-enter');
   if(!rawSharedMemoryOk())throw new Error('RW2 needs SharedArrayBuffer — reload the page once so the service worker can enable it');
@@ -15048,6 +15160,7 @@ async function loadRw2(file,opts){
   const srcPath=(window.__TAURI__&&file.__csSourcePath)||null;
   const bytes=srcPath?new Uint8Array(0):new Uint8Array(await file.arrayBuffer());
   let bytesCopy=srcPath?null:bytes.slice(); // raw.open() transfers (detaches) `bytes`; kept for the embedded-profile parse / sRGB fallback re-decode
+  if(dev!=null&&(!profile||(!window.__TAURI__&&!(sn=>sn&&cameraDcpPrefix(sn.make,sn.model))(rawSniffMakeModel(bytesCopy)))))dev=null;
   const fullBytes=async()=>bytesCopy||(bytesCopy=new Uint8Array(await file.arrayBuffer()));
   const t0=performance.now();
   const raw=new LibRaw();
@@ -15071,6 +15184,7 @@ async function loadRw2(file,opts){
       if(srcPath)openSettings.sourcePath=srcPath;
       if(rawDecodeSettings&&!sdrFirst)Object.assign(openSettings,rawDecodeSettings);
       if(privateEntry)openSettings.privateEntry=true;
+      if(dev!=null&&!sdrFirst){if(window.__TAURI__){openSettings.devEv=dev;if(opts.fullCleanup)openSettings.fullCleanup=true;}else openSettings.highlight=1;} // highlight 1: LibRaw keeps what is above white
       await raw.open(bytes,openSettings);
       if(!privateEntry)window.__pm&&window.__pm('loadRw2-opened');
       // sdrFirst reads metadata AFTER imageData, like the old fallback decode (which never called
@@ -15083,7 +15197,7 @@ async function loadRw2(file,opts){
       // in width/height (make/model/iso unchanged). No caller reads meta.width/height (checked
       // with app-uses/grep); the probe test/raw_decode_coverage.mjs only logs them.
       const meta=async()=>{
-        m=await raw.metadata();
+        m=await raw.metadata(dev!=null);
         // libraw-wasm names these camera_make/camera_model; everything below (and the desktop shim) reads make/model. Without this the web build found no bundled profile for ANY camera and decoded every RAW a second time.
         if(m){if(m.make==null)m.make=m.camera_make;if(m.model==null)m.model=m.camera_model;}
         if(profile)profile=rawProfileFor(m,profile);
@@ -15159,7 +15273,7 @@ async function loadRw2(file,opts){
   }
   const w=img.width,h=img.height,ch=img.colors||3;let rgb=img.data;
   if(!w||!h||!rgb||rgb.length<w*h*ch)throw new Error(`RW2 decode produced no image (got ${rgb&&rgb.length} samples for ${w}×${h}×${ch})`);
-  let rgba,c,dt,hrOut,sceneLinear;
+  let rgba,c,dt,hrOut,sceneLinear,devDone=img.devEv||0;
   // ⚠️ hrOut/sceneLinear are declared HERE, not with `const` inside the branches below, and
   // this is load-bearing, not stylistic: the `if(typeof hrOut!=='undefined')` stash check
   // further down used to sit OUTSIDE the `else if(profile){}` block that declared `hrOut` with
@@ -15184,18 +15298,14 @@ async function loadRw2(file,opts){
       sceneLinear=img.sceneLinear;
     }else if(profile){
       if(ch!==3)throw new Error('DCP path expects 3-channel RAW output, got '+ch);
-      // libraw-wasm's "linear" output is measurably non-linear vs true (ADC-count) linearity:
-      // wasm ≈ 1.22·native^0.634 per channel (fitted on identical frames vs the desktop shell's
-      // rawler decode, 3% residual). The DCP constants are calibrated on TRUE linear data, so
-      // in the browser (no native shell) linearize first: v' = (v/gain)^(1/0.634). The desktop
-      // shell's NativeLibRawShim already returns true-linear data — skip there.
+      // libraw-wasm ignores a two-number `gamm`, so its "linear" output carries LibRaw's default BT.709 curve (checked against the
+      // sensor values of three RW2 files). Undo exactly that curve. A fitted power law stood here until BUILD 1.1227: it crushed the
+      // shadows to half and put white at 0.74, slightly pink. The desktop shell's NativeLibRawShim returns true-linear data; skip there.
       if(!window.__TAURI__){
-        const GAIN=[1.219,1.215,1.193],PW=1/0.634;
-        // Per-channel 65536-entry tables: identical output to the per-sample Math.pow (Uint16Array
-        // store truncates the same value), but ~72M pow calls on a 24MP frame become 196K.
-        const T=GAIN.map(g=>{const t=new Uint16Array(65536);for(let v=0;v<65536;v++)t[v]=Math.min(Math.pow((v/65535)/g,PW)*65535,65535);return t;});
-        const lin=new Uint16Array(rgb.length),T0=T[0],T1=T[1],T2=T[2];
-        for(let i=0;i<rgb.length;i+=3){lin[i]=T0[rgb[i]];lin[i+1]=T1[rgb[i+1]];lin[i+2]=T2[rgb[i+2]];}
+        const T=new Uint16Array(65536);
+        for(let v=0;v<65536;v++)T[v]=Math.round(rec709Linear(v/65535)*65535);
+        const lin=new Uint16Array(rgb.length);
+        for(let i=0;i<rgb.length;i++)lin[i]=T[rgb[i]];
         rgb=lin;
       }
       const camPrefix=cameraDcpPrefix(m.make,m.model);
@@ -15212,7 +15322,11 @@ async function loadRw2(file,opts){
         if(embDcp.gainMap)applyDngGainMap(rgb,w,h,embDcp.gainMap,dngGainInputMatrix(embDcp,fit));
       }else
       if(!camPrefix)throw new Error(`No bundled colour profile for ${m.make||'this camera'} ${m.model||''} — try "None (LibRaw sRGB)" in RAW profile, or open this photo in the CHRO-MA-SMITH desktop app, which can also use camera profiles you've installed with Adobe Camera Raw.`);
-      if(!lut)lut=await getDcpLUT(camPrefix,profile,m.iso_speed);
+      if(!lut){
+        const cm=((m.color_data||{}).cam_mul||[]).slice(0,3),lo=Math.min(...cm);
+        if(dev!=null){if(!(lo>0))throw new Error('no white balance in the file');const wb=cm.map(v=>v/lo);rawWideInput(rgb,Math.max(...wb),wb);devDone=dev;lut=await getDcpLUT(camPrefix,profile,m.iso_speed,undefined,dev);}
+        else lut=await getDcpLUT(camPrefix,profile,m.iso_speed);
+      }
       hrOut=new Uint8ClampedArray(w*h);
       // ROADMAP.md R1: the real scene-linear buffer — see applyDcpLUT's own comment. Always
       // computed (the loop already runs regardless; this is one more write per channel, not a
@@ -15228,6 +15342,7 @@ async function loadRw2(file,opts){
     dt=Math.round(performance.now()-t0);
     c=document.createElement('canvas');c.width=w;c.height=h;
     c.getContext('2d').putImageData(new ImageData(rgba,w,h),0,0);
+    if(devDone)c._devEv=devDone;
     if(!privateEntry&&img.work)c._csWork=fxWorkCanvasFromRGBA(img.work,w); // Rust-built ~2560px working copy (loadFXImages installs it)
     if(!privateEntry&&window.__TAURI__&&typeof raw.filmBase==='function'){c._filmRaw=raw;c._filmApplied=false;}
     // The canvas (and its working copy) now own these pixels. The native shim is kept alive by
@@ -15489,7 +15604,7 @@ async function fxWorkCopyFor(file){
     const d=await fxProbeDims(file);
     if(!d||Math.max(d.w,d.h)<=3000)return null;
     const k=2560/Math.max(d.w,d.h),w=Math.max(1,Math.round(d.w*k)),h=Math.max(1,Math.round(d.h*k));
-    const bm=await createImageBitmap(file,{resizeWidth:w,resizeHeight:h,resizeQuality:'high',imageOrientation:'from-image'});
+    const bm=await createImageBitmap(await colorTaggedFile(file),{resizeWidth:w,resizeHeight:h,resizeQuality:'high',imageOrientation:'from-image'});
     if(bm.width!==w||bm.height!==h){bm.close();return null;} // orientation/size disagreement between the probe and the bitmap: use the exact path
     const c=document.createElement('canvas');c.width=w;c.height=h;
     c.getContext('2d').drawImage(bm,0,0);bm.close();
@@ -15802,7 +15917,7 @@ function fxScheduleRender(){
     renderPreview();
   },180);
 }
-const ADJ_RESET_FIELDS=['adj-exp','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-hl-mode','adj-drc-sh','adj-drc-hl'];
+const ADJ_RESET_FIELDS=['adj-exp','adj-exp-model','adj-exp-dev','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-hl-mode','adj-drc-sh','adj-drc-hl'];
 function resetAdjust(){
   ADJ_RESET_FIELDS.forEach(id=>{const sl=document.getElementById('sl-'+id);if(sl)sl.value=parseFloat(sl.defaultValue||0);});
   fxPaintAllSliders(document.querySelector('.fx-ctrl[data-fxsec="adjust"]'));
@@ -24537,7 +24652,7 @@ function _mskDrawMoved(d,e){const[px,py,W,H]=mskHandlePos(e);return Math.hypot((
 window.addEventListener('resize',()=>{if(typeof mskOverlaySync==='function')mskOverlaySync();if(typeof redeyeOverlaySync==='function')redeyeOverlaySync();});
 
 // ══ UNDO / REDO ═══════════════════════════════════════════════════════════════
-const _FX_SNAP_SLIDERS=['adj-exp','adj-con','adj-hi','adj-sh','adj-wh','adj-bl',
+const _FX_SNAP_SLIDERS=['adj-exp','adj-exp-model','adj-exp-dev','adj-con','adj-hi','adj-sh','adj-wh','adj-bl',
   // adj-dehaze was missing here (T2, editor_ux_spec.json: a script cross-checking this list
   // against the DOM's real sl- ids found it 2026-09-10) — present in _SESS_SLIDERS (session
   // save/restore) but absent from the undo-history/copy-paste/.fx-mod snapshot, same class of
@@ -24630,7 +24745,7 @@ const PASTE_CATEGORIES=[
   {key:'lut',label:'Look (LUT + Print profile)',sliders:['lut-mix'],toggles:[],selects:['sel-lut','sel-print']},
   {key:'curves',label:'Curves + Color Mixer',sliders:[],toggles:['tg-curves','tg-hsl','tg-pointcolor'],selects:[],extra:['curves','curveMode','curveParam','hsl','pointColors']},
   {key:'wheels',label:'Colour Wheels',sliders:[],toggles:['tg-wheels'],selects:[],extra:['wheels']},
-  {key:'adjust',label:'Tone',sliders:['adj-exp','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-dehaze','adj-texture','adj-hl-mode','adj-drc-sh','adj-drc-hl'],toggles:['tg-adjust'],selects:[]},
+  {key:'adjust',label:'Tone',sliders:['adj-exp','adj-exp-model','adj-exp-dev','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-dehaze','adj-texture','adj-hl-mode','adj-drc-sh','adj-drc-hl'],toggles:['tg-adjust'],selects:[]},
   {key:'filmneg',label:'Film Negative',sliders:['fneg-exp','fneg-red','fneg-blue','fneg-br','fneg-bg','fneg-bb','fneg-bx','fneg-by','fneg-domain','fneg-source'],toggles:['tg-filmneg'],selects:['sel-fneg-mode']},
   {key:'nr',label:'Noise Reduction',sliders:['nr-lum','nr-col','nr-det','nr-con','nr-color-detail','nr-smooth','nr-hldesat'],toggles:['tg-nr'],selects:[]},
   {key:'deconv',label:'Deconvolution',sliders:['deconv-amt','deconv-rad'],toggles:['tg-deconv'],selects:[]},
@@ -24734,6 +24849,8 @@ function applyUISnapshot(s,opts){
   if(s.sliders&&s.sliders['adj-exp']!==undefined&&s.ver!==2){
     s.sliders['adj-exp']=Math.max(-100,Math.min(100,parseFloat(s.sliders['adj-exp'])*(20/50)));
   }
+  // An edit saved before the exposure model existed keeps the plain gain it was made with. Same absent-key rule: only when it sets Exposure.
+  if(s.sliders&&s.sliders['adj-exp']!==undefined)for(const k of['adj-exp-model','adj-exp-dev'])if(s.sliders[k]===undefined)s.sliders[k]=0;
   // Retouch. An ABSENT key means "leave alone" (selective paste, same rule as `selects` — see
   // the harness note in CLAUDE.md §2); an explicit null means "this state had no repairs", which
   // is what makes undoing back past the first spot actually clear it.
@@ -25870,14 +25987,14 @@ function fxPromoteWebRaw(it){
   const gen=it._rawGen=(it._rawGen||0)+1;
   if(it===curItem()&&typeof toast==='function')toast('Loading full-resolution RAW…');
   log(`${it.name}: decoding full resolution…`,'info');
-  return it._rawFullP=loadRw2(it.rawFile).then(r=>{
+  return it._rawFullP=loadRw2(it.rawFile,{devEv:it===curItem()&&_fxDevCan(it)?fxDevWant():fxDevHave(it)}).then(r=>{
     if(it._rawGen!==gen)return;
     it.img=r.canvas;delete it._rawHalf;
     if(it===curItem()){if(r.rgbaSrc)r.canvas._rgbaSrc=r.rgbaSrc;fxImg=it.img;try{autoDetectBW(it.img)}catch(_){}updateWork();r.canvas._rgbaSrc=null;renderPreview();}
   }).catch(e=>{
     log(`${it.name}: full-resolution decode failed — ${errStr(e)}`,'err');
     throw e;
-  }).finally(()=>{if(it._rawGen===gen)delete it._rawFullP;});
+  }).finally(()=>{if(it._rawGen===gen)delete it._rawFullP;if(it===curItem())fxDevQueue();});
 }
 function _updateZoomReadout(){
   const pct=document.getElementById('fx-zoom-pct');if(!pct)return;
@@ -26516,7 +26633,7 @@ function wbEyedropperClick(e){
 
 // ── Auto-enhance ───────────────────────────────────────────────────────────────
 let _autoEnh=null; // {item,amt,full,set}: what the last Auto applied; a second click while it still holds resets Light
-const _AE_IDS=['sl-adj-exp','sl-adj-bl','sl-adj-wh','sl-adj-temp','sl-adj-tint','sl-adj-hi','sl-adj-sh','sl-adj-con','sl-adj-vib'];
+const _AE_IDS=['sl-adj-exp','sl-adj-bl','sl-adj-wh','sl-adj-temp','sl-adj-tint','sl-adj-hi','sl-adj-sh','sl-adj-con','sl-adj-vib','sl-adj-drc-sh','sl-adj-drc-hl'];
 // Pure analysis of an RGBA thumbnail -> Basic slider values. Works in linear light (so "exposure" is
 // real stops, not a gamma-space nudge), protects highlights before brightening, lifts shadows and
 // trims highlights by how much of the frame is actually crushed/blown, sets contrast from tonal
@@ -26629,10 +26746,101 @@ function autoEnhanceParams(data){
 // that as the reference, then re-fits exposure/highlights/vibrance so the photo WITH its look and print
 // lands at the same brightness. The look keeps its own contrast, black point and colour cast.
 // autoToneRender mirrors basicAdjust() in the lut shader for the sliders Auto sets.
+//
+// Exposure models (slider sl-adj-exp-model, hidden; saved with the edit so an old edit never changes):
+//   0  plain gain in linear light. Every edit made before BUILD 1.1226X.
+//   1  JPEG and other finished pictures: darkening follows the Adobe DNG SDK's exposure curve, which leaves white white instead of
+//      turning it grey. Brightening is the plain gain.
+//   2  RAW: the same, applied to the scene brightness BEHIND the camera profile's tone curve, as Lightroom does. The curve is undone,
+//      exposure applied, the curve put back. One curve stands in for every profile: the Panasonic and Sony ones are all close to it.
+// sqrt(tone(u*u)) for u=0..1 in 40 steps, from "Panasonic DC-S9 Camera Standard".
+const EXP_RAW_CURVE=[0,.0161,.0323,.0484,.0699,.0953,.1365,.1864,.2361,.2877,.3372,.384,.4296,.4714,.5108,.5475,.5816,.6159,.6486,.6793,.7088,.7382,.7648,.7903,.8133,.8335,.8532,.8706,.8879,.9039,.9183,.9322,.9434,.9537,.9628,.9712,.9785,.9861,.9928,.9985,1];
+// The curve for ev stops, as sqrt(T(u*u)) at u=i/67 (68 values = the shader's 17 vec4s). null = the plain gain is right.
+function expToneTable(ev,model){
+  if(!ev||!model||(model<2&&ev>0))return null;
+  const C=EXP_RAW_CURVE,N=C.length-1,raw=model>=2,k=Math.pow(2,ev),a=16/9*(1-k),b=k-0.5*a,out=new Float32Array(68);
+  const fwd=u=>{const p=Math.min(1,Math.max(0,u))*N,i=Math.min(N-1,p|0);return C[i]+(C[i+1]-C[i])*(p-i);};
+  const inv=y=>{let i=0;while(i<N-1&&C[i+1]<y)i++;return(i+(y-C[i])/(C[i+1]-C[i]))/N;};
+  for(let i=0;i<68;i++){
+    const u=raw?inv(i/67):i/67,x=u*u,y=Math.sqrt(Math.max(0,ev>0?Math.min(1,x*k):x<=0.25?x*k:(a*x+b)*x+1-a-b));
+    out[i]=raw?fwd(y):y;
+  }
+  return out;
+}
+// have = stops already in the pixels (fxDevHave). The edit wants A.expDev of them there: the difference goes in front of the look (pre), so
+// a picture that was not re-developed, or whose edits are off, still comes out right. The rest of Exposure acts after the look, as always.
+function expToneUniforms(A,have){
+  const dev=A.enabled?A.expDev||0:0,ev=(A.exposure||0)-dev,p=expToneTable(+(dev-(have||0)).toFixed(3),2),t=expToneTable(ev,dev?2:A.expModel);
+  return{adjExp:ev,...(t?{adjExpMode:1,'adjExpTb[0]':t}:{adjExpMode:0}),...(p?{preExpMode:1,'preExpTb[0]':p}:{preExpMode:0})};
+}
+// 8-bit pixels through that curve (mirrors expTone in the lut shader). Returns d itself when there is nothing to do.
+function expToneApply(d,ev,model){
+  const t=expToneTable(ev,model);if(!t)return d;
+  const S=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;S[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  const T=x=>{const p=Math.sqrt(x<0?0:x>1?1:x)*67,i=Math.min(66,p|0),y=t[i]+(t[i+1]-t[i])*(p-i);return y*y;},enc=c=>255*(c<=0?0:c<=0.0031308?c*12.92:1.055*Math.pow(c<1?c:1,1/2.4)-0.055);
+  const o=new Uint8ClampedArray(d.length);
+  for(let i=0;i<d.length;i+=4){
+    const r=S[d[i]],g=S[d[i+1]],b=S[d[i+2]],x=0.529346*r+0.330073*g+0.140581*b,y=0.098374*r+0.873461*g+0.028165*b,z=0.016883*r+0.117672*g+0.865444*b;
+    const hi=Math.max(x,y,z),lo=Math.min(x,y,z),H=T(hi),L=hi-lo<1e-6?H:T(lo),k=hi-lo<1e-6?0:(H-L)/(hi-lo),X=L+(x-lo)*k,Y=L+(y-lo)*k,Z=L+(z-lo)*k;
+    o[i]=enc(2.0340758*X-0.7273341*Y-0.3067418*Z);o[i+1]=enc(-0.2288131*X+1.2317301*Y-0.0029168*Z);o[i+2]=enc(-0.0085698*X-0.1532866*Y+1.1618564*Z);o[i+3]=255;
+  }
+  return o;
+}
+// ── Exposure taken when a RAW is developed (slider sl-adj-exp-dev, hidden; set by Auto) ──
+// Lightroom applies Exposure to the sensor data, in front of the camera profile. Doing the same keeps colours right and brings back what
+// the sensor recorded above white, which the ordinary develop has to clip. The photo is developed again in the background with that much
+// baked in; until it lands, and wherever it can't be done, the shader makes up the difference.
+const fxDevHave=it=>it&&it.img&&it.img._devEv||0;
+const fxDevWant=()=>(+(document.getElementById('sl-adj-exp-dev')||{}).value||0)/20;
+const _fxDevCan=it=>!!it&&it.kind!=='video'&&expModelFor(it)===2&&!it._devNo&&!it._nrHighApplied&&!window.chromasmithHdrPreview&&!(typeof fnNativeRecipe==='function'&&fnNativeRecipe(it));
+let _fxDevT=0;
+function fxDevQueue(){
+  const it=curItem();if(!_fxDevCan(it)||it._devBusy||it._rawFullP||fxDevWant()===fxDevHave(it))return;
+  clearTimeout(_fxDevT);_fxDevT=setTimeout(()=>{const c=curItem();if(_fxDevCan(c))fxDevelop(c,fxDevWant()).catch(()=>{});},150);
+}
+// Develops it with ev stops baked in and swaps the picture. opts: full = the full frame, path = its file on disk when there is no File.
+async function fxDevelop(it,ev,opts={}){
+  if(it._devBusy)await it._devBusy.catch(()=>{});
+  if(it._rawFullP)await it._rawFullP.catch(()=>{}); // the full-size decode takes the exposure along
+  if(!_fxDevCan(it)||(ev===fxDevHave(it)&&!(opts.full&&it._rawHalf)))return false;
+  let file=it.rawFile;const path=opts.path||(it===curItem()&&window.__TAURI__?window.chromasmithSourcePath:'');
+  if(!file&&path&&window.__TAURI__){file=new File([],it.name);file.__csSourcePath=path;}
+  if(!file){it._devNo=true;return false;}
+  const run=(async()=>{
+    const src=it.img,half=!!it._rawHalf&&!opts.full,{canvas:c}=await loadRw2(file,{half,devEv:ev||undefined,privateEntry:true,fullCleanup:!!opts.full});
+    if((c._devEv||0)!==ev){it._devNo=true;return false;}
+    if(it.img!==src&&fxDevHave(it)===ev)return true; // something else brought the same picture meanwhile
+    const small=!opts.full&&(half||it.fullImg&&it.img!==it.fullImg)?fxDisplayTierCanvas(c):null;
+    if(small)small._devEv=c._devEv;
+    if(half)(small||c)._csFullW=c.width*2;else if(it.fullImg)it.fullImg=c;
+    if(opts.full)delete it._rawHalf;
+    it.img=small||c;
+    if(it===curItem()){fxImg=it.img;updateWork();renderPreview();}
+    return true;
+  })();
+  it._devBusy=run;
+  try{return await run;}
+  catch(e){it._devNo=true;log(`${it.name}: could not develop the RAW again for Exposure, using the picture as opened (${errStr(e)})`,'warn');return false;}
+  finally{delete it._devBusy;if(it===curItem())fxDevQueue();}
+}
+const expModelFor=it=>it&&typeof RAW_FILE_EXT_RE!=='undefined'&&RAW_FILE_EXT_RE.test('.'+(it.ext||''))?2:1;
+// The user moved Exposure. Coming from 0 there is nothing saved to preserve, so it becomes a new-model edit; an older edit keeps its own.
+// The value before the move is read at the start of each gesture, whatever loaded it (saved edit, paste, undo, reset).
+// Back at 0 the model means nothing, so it returns to 0 too and Tone does not count as changed.
+let _expBefore=[0,0]; // [Exposure, model] at the start of the gesture
+const _expEls=()=>['sl-adj-exp','sl-adj-exp-model'].map(id=>document.getElementById(id));
+['pointerdown','keydown','wheel','focusin'].forEach(t=>window.addEventListener(t,()=>{const[e,m]=_expEls();if(e&&m)_expBefore=[+e.value,+m.value];},{capture:true,passive:true}));
+function expModelTouch(){
+  const[e,m]=_expEls();
+  if(e&&m)m.value=!+e.value?0:_expBefore[0]?_expBefore[1]:expModelFor(curItem());
+  const d=document.getElementById('sl-adj-exp-dev');if(e&&d&&!+e.value)d.value=0;
+}
+// d has the exposure of P['exp-dev'] in it already (autoDevPx).
 function autoToneRender(d,P){
+  const E=((P.exp||0)-(P['exp-dev']||0))/20,X=expToneApply(d,E,P['exp-model']),G=X===d?Math.pow(2,E):1;d=X;
   const cl=v=>v<0?0:v>1?1:v,l2s=c=>c<=0.0031308?c*12.92:1.055*Math.pow(c,1/2.4)-0.055;
   const S=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;S[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
-  const G=Math.pow(2,(P.exp||0)/20),T=(P.temp||0)/100,I=(P.tint||0)/100,K=1+(P.con||0)/200;
+  const T=(P.temp||0)/100,I=(P.tint||0)/100,K=1+(P.con||0)/200;
   const gr=G*(1+0.22*T)*(1+0.05*I),gg=G*(1-0.14*I),gb=G*(1-0.22*T)*(1+0.05*I);
   const R=new Float32Array(256),Gn=new Float32Array(256),B=new Float32Array(256),con=v=>cl((v-0.5)*K+0.5);
   for(let i=0;i<256;i++){R[i]=con(cl(l2s(S[i]*gr)));Gn[i]=con(cl(l2s(S[i]*gg)));B[i]=con(cl(l2s(S[i]*gb)));}
@@ -26654,6 +26862,94 @@ function autoToneStats(d,inside){
   const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i;}return 255;};
   return{n,key:(q(.25)+q(.5)+q(.75))/3,med:q(.5),p75:q(.75),top:q(.95),clip:n?H.subarray(250).reduce((a,b)=>a+b,0)/n:0,chroma:n?ch/n:0};
 }
+// Auto's Shadows/Highlights: the area-based pair (CHR-289, sliders drc-sh/drc-hl), as the lut shader applies it. It moves
+// whole areas and keeps the texture inside them. Runs on the photo before the look. Returns px itself when both are 0.
+function autoLocalTone(px,w,h,P,map){
+  const s=(P['drc-sh']||0)/100,k=(P['drc-hl']||0)/100;if(!s&&!k)return px;
+  const M=map||drcBuildMap(px,w,h).data,L=new Float32Array(256),o=new Uint8ClampedArray(px.length);
+  for(let i=0;i<256;i++){const c=i/255;L[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  const enc=c=>c<=0.0031308?c*12.92:1.055*Math.pow(Math.min(1,c),1/2.4)-0.055;
+  for(let i=0,p=0;i<px.length;i+=4,p++){
+    const d=M[p],g=Math.exp(Math.max(-1.3862944,Math.min(1.3862944,-(d<0?s:k)*d)));
+    for(let c=0;c<3;c++)o[i+c]=enc(L[px[i+c]]*g)*255;o[i+3]=255;
+  }
+  return o;
+}
+// Auto for a photo. The model above learned Lightroom's slider NUMBERS, which on our whole-photo tone curve flatten clouds and
+// skin. This instead estimates what Lightroom's Auto would choose from a few brightness measurements, then converts that into the
+// values that give the same picture with OUR sliders (Shadows/Highlights on the area-based pair). Fitted on 12 of Tareq's photos
+// with their Lightroom Auto exports and checked on 7 others; exposure also uses 68 more photos with Lightroom values.
+// How, and the numbers: docs/auto-enhance-model-decision.md. White balance is not touched, as in Lightroom.
+function autoLikeLightroom(px,model=1){
+  const lin=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  // Lightroom's likely choice for a picture. Exposure in our units (20 = one stop).
+  const guess=d=>{
+    const H=new Uint32Array(256),n=d.length>>2;let geo=0,ch=0;
+    for(let i=0;i<d.length;i+=4){
+      const r=d[i],g=d[i+1],b=d[i+2];
+      geo+=Math.log2(0.2126*lin[r]+0.7152*lin[g]+0.0722*lin[b]+0.001);
+      ch+=Math.max(r,g,b)-Math.min(r,g,b);H[Math.round(0.2126*r+0.7152*g+0.0722*b)]++;
+    }
+    geo/=n;ch/=n*255;
+    const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i/255;}return 1;},bright=H.subarray(230).reduce((a,b)=>a+b,0)/n,top=q(.98);
+    return{E:0.886-8.148*geo-27.565*top,S:16.1-7.23*geo,Hi:-22.2-89*bright,B:-11.5-24.3*q(.05),V:16-22.3*ch,top};
+  };
+  const cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v))),part=v=>Math.max(0,Math.min(1,v)),g=guess(px),{E,S,Hi,B,V,top}=g;
+  // The same picture with our sliders. The limits are for near-black and near-white photos, where the rule overshoots: a stage
+  // with one spotlit person turned milky, an overexposed beach turned grey.
+  const Q={exp:cl(1+0.87*E,-12,16),con:cl(13.5-1.05*E,0,20),sh:cl(4+0.65*E,-6,20),wh:cl(1-1.45*E,-20,24),bl:cl(-6+0.7*B-0.45*E,-24,0),
+    vib:cl(6+0.5*V,0,14),hi:0,temp:0,tint:0,'drc-sh':cl(-1.5+0.7*S,0,42),'drc-hl':cl(2-0.15*Hi,0,20),'exp-model':model};
+  // Nothing bright in it (often a RAW exposed for the highlights): safe to brighten by up to two stops.
+  const calm=part((0.64-top)/0.08);
+  if(model===2){
+    // RAW: exposure acts behind the tone curve and does nearly all the work, so the other sliders are chosen from the picture AFTER it.
+    // Bright photos have more room to come down, and calm ones to go up, than a finished picture; with bright areas present, go up less.
+    const e=E/20,up=calm*(e+0.5*Math.max(0,e-1))+(1-calm)*(e>0.6?0.6+0.3*(e-0.6):e),ev=e<0?e+1.5*Math.min(0,e+0.6):up;
+    Q.exp=cl(20*ev,-40,40);
+    const a=guess(expToneApply(px,Q.exp/20,2)),lift=part(ev-1); // lift: two stops up leaves deep shadows behind
+    Object.assign(Q,{con:cl(14-20*lift,-20,20),sh:cl(4+24*lift,0,40),wh:1,bl:cl(-6+0.7*a.B,-24,0),vib:cl(6+0.5*a.V,0,14),'drc-sh':cl(-1.5+0.7*a.S+12*lift,0,60),'drc-hl':cl(2-0.15*a.Hi,0,20)});
+    return Q;
+  }
+  // Too bright: the white-preserving exposure curve can follow Lightroom all the way down. Middle tones get a little darker and
+  // the colours come back; Shadows and Blacks must not work against it.
+  const over=part((-E-2)/5);
+  if(over){
+    const o=part(-E/20),D={exp:cl(E,-40,0),hi:-20*o,sh:4-24*o,con:14-24*o,wh:1-12*o,vib:cl(6+0.5*V,0,14)+28*o,bl:cl(-6+0.7*B,-24,0)*(1-o),'drc-sh':cl(-1.5+0.7*S,0,42)*(1-o),'drc-hl':cl(2-0.15*Hi,0,20)*(1-o)};
+    for(const k in D)Q[k]=cl(Q[k]+(D[k]-Q[k])*over,-45,45);
+  }
+  const dim=calm*part((E-12)/10);
+  if(dim){Q.exp=cl(Q.exp+24*dim,-12,Math.min(40,1.15*E));Q.wh=cl(Q.wh+20*dim,-20,24);Q.bl=cl(Q.bl+24*dim,-24,0);Q['drc-sh']=cl(Q['drc-sh']+20*dim,0,60);}
+  return Q;
+}
+// Pixels of the ordinary develop as they will be with P's develop exposure (close: what was clipped stays clipped here).
+const autoDevPx=(px,P)=>expToneApply(px,(P['exp-dev']||0)/20,2);
+// The photo at a small size, always as the ordinary develop, whatever is on screen.
+const autoOwnPx=(src,w,h)=>expToneApply(resizePx(src,w,h),-fxDevHave(curItem()),2);
+// local=false (video, which has no per-frame area map): the older model's result with small Shadows/Highlights on the tone curve.
+function autoKeepContrast(px,w,h,P,local=true,model=1){
+  const cl=(v,hi)=>Math.round(Math.max(0,Math.min(hi,v))),own=autoToneStats(px);
+  if(local){
+    // On a RAW, all of Auto's exposure is taken when the photo is developed (exp-dev), in front of the profile's curve and with the
+    // highlights the sensor recorded.
+    const Q=autoLikeLightroom(px,model),raw=model===2,draw=()=>{if(raw)Q['exp-dev']=Q.exp;return autoToneRender(raw?autoLocalTone(autoDevPx(px,Q),w,h,Q):base,Q);},base=raw?null:autoLocalTone(px,w,h,Q);
+    // A lit subject in a dark scene must not burn out: near-white areas may grow by 2% of the photo at most.
+    const white=d=>{let c=0;for(let i=0;i<d.length;i+=4)if(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]>=235)c++;return c/(d.length>>2);};
+    const max=white(px)+0.02;while(white(draw())>max&&Q.exp>0)Q.exp--;
+    return Q;
+  }
+  const want=own.key+0.6*(autoToneStats(autoToneRender(px,P)).key-own.key);
+  const Q={exp:0,bl:0,wh:0,temp:0,tint:0,hi:0,sh:0,con:0,vib:cl(P.vib*0.35,10),'drc-sh':0,'drc-hl':0},show=q=>autoToneRender(px,q),S=q=>autoToneStats(show(q));
+  let lo=-20,hi=24;for(let i=0;i<7;i++){const m=(lo+hi)/2;if(S({...Q,exp:m}).key<want)lo=m;else hi=m;}
+  Q.exp=Math.round((lo+hi)/2);if(Math.abs(Q.exp)<2)Q.exp=0;
+  while(Q.exp>0&&S(Q).clip>own.clip+0.008)Q.exp--;
+  const H=new Uint32Array(256),o=show(Q),n=o.length>>2;for(let i=0;i<o.length;i+=4)H[Math.round(0.2126*o[i]+0.7152*o[i+1]+0.0722*o[i+2])]++;
+  const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i;}return 255;},top=q(.95);
+  Q.con=cl(4+(170-(top-q(.05)))*0.2,20);
+  Q.bl=0-cl((q(.01)-10)*0.6,12);Q.wh=cl((238-q(.99))*0.5,20);
+  Q.sh=cl((H.subarray(0,32).reduce((a,b)=>a+b,0)/n-0.12)*80,26); // only when a real part of the photo is near black
+  Q.hi=0-cl((top-225)*0.4,10);
+  return Q;
+}
 // px = the photo, graded = the photo through its look, print = optional function for the print profile.
 function autoFitLook(px,graded,P,print){
   const ref=autoToneStats(autoToneRender(px,P)),Q={...P},show=q=>{const o=autoToneRender(graded,q);return autoToneStats(print?print(o):o);};
@@ -26662,14 +26958,14 @@ function autoFitLook(px,graded,P,print){
   Q.exp=Math.round(Math.max(-60,Math.min(60,P.exp+0.75*((lo+hi)/2-P.exp)))); // 0.75: keep some of the look's own density
   // Extra exposure must not cost highlights: hold the top end near the brighter of the reference and the old result.
   const old=show(P),h0=Q.hi,over=m=>{const s=show(Q);return s.top>Math.max(ref.top,old.top)+m||s.clip>Math.max(ref.clip,old.clip)+0.01;};
-  while(Q.hi>Math.max(-100,h0-40)&&over(4))Q.hi=Math.max(-100,Q.hi-5);
+  while(Q.hi>h0-10&&over(4))Q.hi=Math.max(-100,Q.hi-5); // no further: more flattens the photo
   while(Q.exp>P.exp&&over(12))Q.exp--;       // Highlights alone was not enough: give exposure back
   // A saturated look needs less added vibrance. Never below zero: that would fight the look itself.
   while(Q.vib>0&&show(Q).chroma>ref.chroma)Q.vib=Math.max(0,Q.vib-2);
   return Q;
 }
 // Backlit faces (after CAPE, Kaufman/Lischinski/Werman 2012): when a face is darker than the scene around it, move its 75th
-// percentile halfway to 120/255, mostly with Shadows. A face that is not in shade is left alone, whatever its skin tone.
+// percentile halfway to 120/255, with Exposure and Shadows. A face that is not in shade is left alone, whatever its skin tone.
 // boxes: [{x0,y0,x1,y1}] as 0..1 fractions of the photo.
 function autoLiftFaces(graded,w,h,P,boxes,print){
   if(!boxes||!boxes.length)return P;
@@ -26679,7 +26975,7 @@ function autoLiftFaces(graded,w,h,P,boxes,print){
   const rest=autoToneStats(draw(P),p=>!inFace(p));
   if(f0.p75>=120||f0.p75>=rest.med)return P;
   const goal=f0.p75+(120-f0.p75)/2;let Q=P;
-  for(let t=1;t<=8&&face(Q).p75<goal;t++)Q={...P,exp:Math.min(60,P.exp+t),sh:Math.min(100,P.sh+5*t),hi:Math.max(-100,P.hi-2*t)};
+  for(let t=1;t<=6&&face(Q).p75<goal;t++)Q={...P,exp:Math.min(60,P.exp+t),sh:Math.min(40,P.sh+4*t)};
   return Q;
 }
 // Faces in a working image, as 0..1 boxes. Desktop only (SCRFD); elsewhere, or on any failure, none.
@@ -26702,7 +26998,8 @@ function autoLookFns(){
 async function autoEnhanceFor(src,opt={}){
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
   const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
-  const px=resizePx(src,w,h);let P=autoEnhanceParams(px);
+  const own=autoOwnPx(src,w,h),it=curItem();let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it));
+  const px=autoLocalTone(autoDevPx(own,P),w,h,P); // everything below sees the photo as the look will
   const{look,print}=autoLookFns(),graded=look?look(px):px;
   if(look||print)P=autoFitLook(px,graded,P,print);
   if(opt.faces!==false)P=autoLiftFaces(graded,w,h,P,await autoFaceBoxes(src),print);
@@ -26732,25 +27029,25 @@ function autoSmartPlan(o,subj,sky,blownAt){
     let warm=0,blue=0,cr=0,blown=0;
     for(let p=0;p<N;p++)if(inK(p)){const r=o[p*4],b=o[p*4+2];if(blownAt&&blownAt(p))blown++;if(r>b+10)warm++;if(b>r+12){blue++;cr+=Math.max(r,o[p*4+1],b)-Math.min(r,o[p*4+1],b);}}
     const real=Math.max(0,1-blown/K.n/0.08);          // 1 = no blown sky, 0 = 8% or more of it is blown
-    if(warm/K.n<0.25){                               // sunset or sunrise: hands off
+    if(warm/K.n<0.25){                               // sunset or sunrise: hands off. Exposure only: Highlights would flatten the clouds
       if(blue/K.n>0.4){
-        const c=cr/blue,m={exp:0,hi:0,sat:0},over=Math.max(0,K.med-150)/105*real;
-        if(over>0.05){m.exp=-r2(Math.min(0.35,over*0.8));m.hi=-r2(Math.min(0.4,over*0.8));}
-        if(c<70)m.sat=r2(Math.min(0.25,(70-c)/70*0.4));else if(c>135)m.sat=-r2(Math.min(0.25,(c-135)/120*0.6)); // too vivid already: calm it
+        const c=cr/blue,m={exp:0,sat:0},over=Math.max(0,K.med-150)/105*real;
+        if(over>0.05){m.exp=-r2(Math.min(0.25,over*0.5));}
+        if(c<70)m.sat=r2(Math.min(0.12,(70-c)/70*0.25));else if(c>135)m.sat=-r2(Math.min(0.2,(c-135)/120*0.6)); // too vivid already: calm it
         if(m.exp||Math.abs(m.sat)>=0.04)out.sky=m;
-      }else if(K.med>200&&real>0.3)out.sky={exp:-r2(0.25*real),hi:-r2(0.35*real),sat:0}; // bright cloud with detail left in it
+      }else if(K.med>200&&real>0.3)out.sky={exp:-r2(0.2*real),sat:0}; // bright cloud with detail left in it
     }
   }
   if(S.n>N*0.003&&B.n>N*0.15){
     const d=B.p75-subjTone;                         // the surroundings still outshine the subject
-    if(d>25)out.background={exp:-r2(Math.min(0.35,d/255)),sat:-0.06};
+    if(d>40)out.background={exp:-r2(Math.min(0.2,(d-20)/255)),sat:0};
   }
   return out;
 }
 // Clipped in the photo itself, or pushed over the top by Auto's own exposure (masks run after that clip).
 function autoBlownFn(px,graded,P){
-  const g=Math.pow(2,(P.exp||0)/20),lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},lo=(d,p)=>Math.min(d[p*4],d[p*4+1],d[p*4+2]);
-  return p=>lo(px,p)>=244||lin(lo(graded,p))*g>=0.9;
+  const ev=((P.exp||0)-(P['exp-dev']||0))/20,E=expToneApply(graded,ev,P['exp-model']),g=E===graded?Math.pow(2,ev):1,lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},lo=(d,p)=>Math.min(d[p*4],d[p*4+1],d[p*4+2]);
+  return p=>lo(px,p)>=244||lin(lo(E,p))*g>=0.9;
 }
 // Coverage raster -> 0..255 at another size, box-averaged so thin subjects survive.
 function autoCoverAt(px,mw,mh,w,h){
@@ -26804,9 +27101,9 @@ async function autoSmart(){
     if(curItem()!==item)return;
     const P=await autoEnhanceFor(src,{faces:!R.subj}); // a subject mask does the lifting better than a global change
     if(curItem()!==item)return;
-    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),px=resizePx(src,w,h);
+    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),own=autoOwnPx(src,w,h),px=autoLocalTone(autoDevPx(own,P),w,h,P);
     const{look,print}=autoLookFns(),graded=look?look(px):px,drawn=autoToneRender(graded,P),o=print?print(drawn):drawn;
-    const at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,plan=autoSmartPlan(o,at(R.subj),at(R.sky),autoBlownFn(px,graded,P));
+    const at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,plan=autoSmartPlan(o,at(R.subj),at(R.sky),autoBlownFn(own,graded,P));
     // Keep the user's own masks; replace only what an earlier Smart Auto left behind.
     const keep=fxState.masks.filter(m=>!m.smartAuto),add=[];
     if(plan.subject)add.push(_autoMask(item,'Auto '+(R.subj.label||'Subject'),R.subj,plan.subject,{aiSelectionMode:'matte'}));
@@ -26832,7 +27129,7 @@ function _autoSetMasks(list,sel){
   const tg=document.getElementById('tg-local');if(list.length&&tg&&!tg.classList.contains('on'))toggleFX('local');
   mskRebuild();fxUpdate();
 }
-const _AE_KEYS=['exp','bl','wh','temp','tint','hi','sh','con','vib']; // same order as _AE_IDS
+const _AE_KEYS=['exp','bl','wh','temp','tint','hi','sh','con','vib','drc-sh','drc-hl']; // same order as _AE_IDS
 const _aeVal=id=>+document.getElementById(id)?.value;
 function _autoToneHolds(){return!!_autoEnh&&_autoEnh.item===curItem()&&_AE_IDS.every((id,i)=>_aeVal(id)===_autoEnh.set[i]);}
 function _autoIsOn(){return _autoToneHolds()&&!_autoEnh.masks;}
@@ -26862,6 +27159,7 @@ function autoAmount(v){
 function _autoApply(P,masks){
   const full=_AE_KEYS.map(k=>P[k]||0);
   _AE_IDS.forEach((id,i)=>{const el=document.getElementById(id);if(el){el.value=full[i];if(typeof fxPaintSlider==='function')fxPaintSlider(el);}});
+  {const m=document.getElementById('sl-adj-exp-model');if(m)m.value=P.exp&&P['exp-model']||0;const d=document.getElementById('sl-adj-exp-dev');if(d)d.value=P.exp&&P['exp-dev']||0;}
   if(!document.getElementById('tg-adjust').classList.contains('on'))toggleFX('adjust');
   _autoEnh={item:curItem(),amt:100,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
   fxUpdate();
@@ -26876,7 +27174,7 @@ async function autoEnhance(){
     const P=await autoEnhanceFor(src);
     if(curItem()!==item)return; // photo switched while faces were being found
     _autoApply(P);
-    log(`Auto-enhance: exp ${P.exp}, highlights ${P.hi}, shadows ${P.sh}, contrast ${P.con}, blacks ${P.bl}, whites ${P.wh}, vibrance ${P.vib}, temp ${P.temp}, tint ${P.tint}`,'ok');
+    log(`Auto-enhance: exp ${P.exp}, highlights ${P.hi}, shadows ${P.sh}, area shadows ${P['drc-sh']}, area highlights ${P['drc-hl']}, contrast ${P.con}, blacks ${P.bl}, whites ${P.wh}, vibrance ${P.vib}, temp ${P.temp}, tint ${P.tint}`,'ok');
   }finally{autoEnhance._busy=false;}
 }
 
@@ -27409,7 +27707,7 @@ function exportPresetListRefresh(selectName){
 }
 // ── Session save / restore ──────────────────────────────────────────────────────
 const _SESS_KEY='chromasmith-session-v1';
-const _SESS_SLIDERS=['sl-adj-exp','sl-adj-con','sl-adj-hi','sl-adj-sh','sl-adj-wh','sl-adj-bl',
+const _SESS_SLIDERS=['sl-adj-exp','sl-adj-exp-model','sl-adj-exp-dev','sl-adj-con','sl-adj-hi','sl-adj-sh','sl-adj-wh','sl-adj-bl',
   'sl-adj-temp','sl-adj-tint','sl-adj-vib','sl-adj-sat','sl-adj-clarity','sl-adj-sharp','sl-adj-sharp-radius','sl-adj-sharp-detail','sl-adj-sharp-mask','sl-adj-wavelet-1','sl-adj-wavelet-2','sl-adj-wavelet-3','sl-adj-wavelet-res','sl-adj-mix-rr','sl-adj-mix-rg','sl-adj-mix-rb','sl-adj-mix-gr','sl-adj-mix-gg','sl-adj-mix-gb','sl-adj-mix-br','sl-adj-mix-bg','sl-adj-mix-bb','sl-adj-lab-l','sl-adj-lab-con','sl-adj-lab-chroma','sl-adj-tone-sa','sl-adj-tone-sb','sl-adj-tone-ha','sl-adj-tone-hb','sl-adj-skin','sl-adj-dehaze','sl-adj-texture','sl-adj-hl-mode','sl-adj-drc-sh','sl-adj-drc-hl','sl-fneg-exp','sl-fneg-red','sl-fneg-blue','sl-fneg-br','sl-fneg-bg','sl-fneg-bb','sl-fneg-bx','sl-fneg-by','sl-fneg-domain','sl-fneg-source','sl-nr-lum','sl-nr-col','sl-nr-det','sl-nr-con','sl-nr-color-detail','sl-nr-smooth','sl-nr-hldesat','sl-deconv-amt','sl-deconv-rad',
   'sl-lens-dist','sl-lens-vig','sl-lens-ca','sl-lens-defr','sl-lens-pv','sl-lens-ph','sl-lens-rot','sl-lens-scale','sl-lens-asp','sl-lens-ox','sl-lens-oy',
   'sl-upright-amt','sl-heal-feather',
@@ -27478,6 +27776,8 @@ function loadSession(userTriggered){
     const raw=localStorage.getItem(_SESS_KEY);if(!raw)return;
     const s=JSON.parse(raw);
     if(s['sl-adj-exp']!=null&&s._ver!==2)s['sl-adj-exp']=Math.max(-100,Math.min(100,parseFloat(s['sl-adj-exp'])*(20/50)));
+    if(s['sl-adj-exp']!=null&&s['sl-adj-exp-model']==null)s['sl-adj-exp-model']=0; // saved before the exposure model existed
+    if(s['sl-adj-exp']!=null&&s['sl-adj-exp-dev']==null)s['sl-adj-exp-dev']=0;
     _SESS_SLIDERS.forEach(id=>{const el=document.getElementById(id);if(el&&s[id]!=null)el.value=s[id];});
     {if(typeof _upAmtLabel==='function')_upAmtLabel();const hf=document.getElementById('sl-heal-feather'),hv=document.getElementById('vl-heal-feather');if(hf&&hv){hv.textContent=hf.value;if(typeof fxPaintSlider==='function')fxPaintSlider(hf);}}
     _SESS_TOGGLES.forEach(id=>{
@@ -28120,7 +28420,7 @@ function matchSeriesClear(){
 }
 let _adjSharpMaskPreview=false;
 let _mskSharpMaskPreview=false;
-const ADJ_FIELDS=['exp','con','hi','sh','wh','bl','temp','tint','vib','sat','clarity','sharp','sharp-radius','sharp-detail','sharp-mask','wavelet-1','wavelet-2','wavelet-3','wavelet-res','mix-rr','mix-rg','mix-rb','mix-gr','mix-gg','mix-gb','mix-br','mix-bg','mix-bb','lab-l','lab-con','lab-chroma','tone-sa','tone-sb','tone-ha','tone-hb','skin','dehaze','texture','hl-mode','drc-sh','drc-hl'];
+const ADJ_FIELDS=['exp','exp-model','exp-dev','con','hi','sh','wh','bl','temp','tint','vib','sat','clarity','sharp','sharp-radius','sharp-detail','sharp-mask','wavelet-1','wavelet-2','wavelet-3','wavelet-res','mix-rr','mix-rg','mix-rb','mix-gr','mix-gg','mix-gb','mix-br','mix-bg','mix-bb','lab-l','lab-con','lab-chroma','tone-sa','tone-sb','tone-ha','tone-hb','skin','dehaze','texture','hl-mode','drc-sh','drc-hl'];
 function domAdjustVals(){const o={};ADJ_FIELDS.forEach(f=>o[f]=adjVal('sl-adj-'+f));return o;}
 // Non-zero slider defaults; a missing key (older recipes/snapshots) falls back to these.
 const ADJ_DEFAULTS={'sharp-detail':50,'sharp-radius':1,'mix-rr':100,'mix-gg':100,'mix-bb':100};
@@ -28148,6 +28448,8 @@ function computeAdjustBlock(v){
   v=v||domAdjustVals();
   return{enabled:(document.getElementById('tg-adjust')||{classList:{contains:()=>false}}).classList.contains('on'),
     exposure:(v.exp||0)/20,   // ±5 stops (slider stays -100..100)
+    expModel:v['exp-model']||0, // 0 = plain gain (edits saved before BUILD 1.1226X), 1/2 = see expToneTable
+    expDev:(v['exp-dev']||0)/20, // stops of it taken when the RAW is developed (fxDevSync); the rest is applied after the look
     contrast:(v.con||0)/200,  // ±0.5
     highlights:(v.hi||0)/100, shadows:(v.sh||0)/100,
     whites:(v.wh||0)/100, blacks:(v.bl||0)/100,
@@ -28726,7 +29028,7 @@ window.csRenderEditPreview=async function(srcBuf,recipeB64,longEdge){
   if((wl&&!fxState.lut)||(wp&&fxState.print!==wp))throw new Error('look not loaded');
   const it=curItem();
   const P=getFXParams(it.adjustOverride||undefined);
-  P.redEyeOps=it.redeye||[];
+  P.redEyeOps=it.redeye||[];P.devHave=fxDevHave(it);
   let src=geomCanvas(it);const iw=src.naturalWidth||src.width,ih=src.naturalHeight||src.height;
   const k=Math.min(1,(longEdge||1600)/Math.max(iw,ih));
   const pw=Math.max(1,Math.round(iw*k)),ph=Math.max(1,Math.round(ih*k));
@@ -28827,6 +29129,7 @@ function renderPreview(){
   // pick each rendered the same photo first: three full GPU renders queued in ~100 ms, which WebKit's
   // canvas presentation then waited on (~1 s without a frame on the Intel Mac, measured live).
   if(window.__fxRenderHold){window.__fxRenderHeld=true;return;}
+  fxDevQueue();
   window.__fxRPseq=(window.__fxRPseq|0)+1; // E3: lets hold-Space tell whether FX.cv was redrawn during the hold
   _fxBdGen++;clearTimeout(_fxBdSlice); // abandon any half-finished progressive tile pass
   if(!fxBdHeavy())fxRenderBusy(false);
@@ -32068,7 +32371,7 @@ window.chromasmithRenderCurrentGraded=async function(maxEdge){
   const it=fxImages[fxCurIdx]||fxImages[0];if(!it)throw new Error('no photo loaded');
   const savedMasks=fxState.masks;fxState.masks=it.masks||savedMasks;
   const P=getFXParams(it.adjustOverride||undefined);
-  fxState.masks=savedMasks;
+  fxState.masks=savedMasks;P.devHave=fxDevHave(it);
   const src=geomCanvas(await fxHlItemFor(it,P));
   const iw=src.naturalWidth||src.width,ih=src.naturalHeight||src.height;
   const proc=await processToCanvas(P,src,iw,ih,()=>{});
@@ -32390,7 +32693,7 @@ async function _exportFXRun(opts){
       // content process into its 8 GB kill threshold mid-batch. Decode into an export-only copy
       // instead and drop it once this photo is encoded. A single-photo export keeps the old in-place
       // upgrade (bounded to one photo, and the editor keeps the cleaned pixels).
-      const useExportCopy=()=>{if(N>1&&it===sourceItem){exportCopy=it={...sourceItem,img:document.createElement('canvas')};}};
+      const useExportCopy=()=>{if(N>1&&it===sourceItem){exportCopy=it={...sourceItem,img:document.createElement('canvas')};it.img._devEv=fxDevHave(sourceItem);}};
       const dropExportCopy=()=>{if(exportCopy){const c=exportCopy.img;delete c._sceneLinear;delete c._sceneLinearPresent;c._rgbaSrc=null;c.width=c.height=0;exportCopy=null;}};
       try{
         if(typeof sourceItem._exportLoad==='function'){ // decode on demand (Library Quick export)
@@ -32417,6 +32720,15 @@ async function _exportFXRun(opts){
         // with what is on the canvas rather than losing the export.
         const filmRecipe=_expPs[idx]._nativeFilmRecipe;
         it=await fnNativeExportItem(it,filmRecipe);
+        // Auto's exposure on a RAW is taken when it is developed: make sure this photo has it, at full size. Into a copy, so the
+        // editor keeps its own picture. High NR has its own decode, and where this fails the shader makes up the difference.
+        {const dev=!filmRecipe&&_expPs[idx].adjust.expDev||0;
+          if(dev!==fxDevHave(it)&&!(nrOf(sourceItem)==='high'&&!forceFast)){
+            setExportPhotoStatus(idx,'rendering','developing…');
+            setProg(idx,`Developing ${idx+1}/${N}: ${it.name}…`);
+            const own={...it};delete own._devBusy;
+            if(await fxDevelop(own,dev,{full:true,path:srcPathOf(sourceItem)})){it=exportCopy=own;own._fullCleanupApplied=!!window.__TAURI__;}
+          }}
         const itNr=forceFast&&nrOf(sourceItem)==='high'?'fast':nrOf(sourceItem);
         if(!window.chromasmithRawFullCleanup&&itNr!=='high'&&!it._nrHighApplied&&!it._fullCleanupApplied&&!(window.__chromasmithFullCleanupPaths&&window.__chromasmithFullCleanupPaths.has(srcPathOf(sourceItem)))&&(it.rawFile||srcPathOf(sourceItem))&&typeof window.chromasmithApplyFullCleanup==='function'){
           setExportPhotoStatus(idx,'rendering','cleaning…');
@@ -32465,7 +32777,7 @@ async function _exportFXRun(opts){
           try{await sourceItem._applyRecipe();exportRenderer.resetTextureSnapshotFrom(FX);_expPs[idx]=_expP(it);}
           catch(e){log(`Could not apply ${it.name}'s own edits — exported with the batch settings: ${(e&&e.message)||e}`,'warn');}
         }
-        const P=_expPs[idx];
+        const P=_expPs[idx];P.devHave=fxDevHave(it);
         if(fxNeedsFullAndroidJpeg(it)){setExportPhotoStatus(idx,'rendering','preparing…');setProg(idx,`Preparing ${idx+1}/${N}: ${it.name}…`);decodedJpeg=await fxDecodeFullAndroidJpeg(it);}
         tm.geom0=performance.now();
         const src=geomCanvas(await fxHlItemFor(decodedJpeg?{...it,img:decodedJpeg}:it,P));
@@ -32575,7 +32887,7 @@ async function _exportFXRun(opts){
           }
           tm.blob=performance.now();
           if(!isWebp){ // metadata splicing below is JPEG/PNG-specific; WebP ships with no embedded metadata for now
-            if(it.bytes)out=injectMetadata(out,it.bytes,outExt); // restore Exif/ICC/IPTC/XMP (Orientation neutralised) the re-encode dropped
+            if(it.bytes)out=injectMetadata(out,it.bytes,outExt); // restore Exif/IPTC/XMP (Orientation neutralised, source ICC dropped) the re-encode dropped
             out=embedSRGBTag(out,outExt); // NEVER re-embed it.icc (the SOURCE file's own profile) — see embedSRGBTag's comment
             out=injectDPI(out,outExt,it.dpi);
             // Item 1: record which look/print profile produced this export, since nothing else
@@ -37649,6 +37961,7 @@ async function clGradeOne(p){
   const src0=it?geomCanvas(it):p.orig.img;
   const sm=fxState.masks;fxState.masks=(it&&it.masks)||[];let P;
   try{P=getFXParams(it&&!CL.oneLook?(it.adjustOverride||undefined):undefined);}finally{fxState.masks=sm;}
+  P.devHave=fxDevHave(it);
   const iw0=src0.naturalWidth||src0.width,ih0=src0.naturalHeight||src0.height,k=Math.min(1,2600/Math.max(iw0,ih0));
   let src=src0,iw=iw0,ih=ih0;
   if(k<1){iw=Math.max(1,Math.round(iw0*k));ih=Math.max(1,Math.round(ih0*k));src=document.createElement('canvas');src.width=iw;src.height=ih;src.getContext('2d').drawImage(src0,0,0,iw,ih);}

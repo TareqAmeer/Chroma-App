@@ -171,6 +171,8 @@ async function loadRw2(file,opts){
   const half=!!(opts&&opts.half)&&!window.__TAURI__;
   const filmSource=!!(opts&&opts.filmSource);
   const privateEntry=!!(opts&&opts.privateEntry);
+  // opts.devEv: develop with this much Exposure baked in (see fxDevSync). Done only with a camera profile; the canvas says so in _devEv.
+  let dev=opts&&opts.devEv||null;
   const rawDecodeSettings=file&&file.__csRawDecodeSettings||null;
   if(!privateEntry)window.__pm&&window.__pm('loadRw2-enter');
   if(!rawSharedMemoryOk())throw new Error('RW2 needs SharedArrayBuffer — reload the page once so the service worker can enable it');
@@ -182,6 +184,7 @@ async function loadRw2(file,opts){
   const srcPath=(window.__TAURI__&&file.__csSourcePath)||null;
   const bytes=srcPath?new Uint8Array(0):new Uint8Array(await file.arrayBuffer());
   let bytesCopy=srcPath?null:bytes.slice(); // raw.open() transfers (detaches) `bytes`; kept for the embedded-profile parse / sRGB fallback re-decode
+  if(dev!=null&&(!profile||(!window.__TAURI__&&!(sn=>sn&&cameraDcpPrefix(sn.make,sn.model))(rawSniffMakeModel(bytesCopy)))))dev=null;
   const fullBytes=async()=>bytesCopy||(bytesCopy=new Uint8Array(await file.arrayBuffer()));
   const t0=performance.now();
   const raw=new LibRaw();
@@ -205,6 +208,7 @@ async function loadRw2(file,opts){
       if(srcPath)openSettings.sourcePath=srcPath;
       if(rawDecodeSettings&&!sdrFirst)Object.assign(openSettings,rawDecodeSettings);
       if(privateEntry)openSettings.privateEntry=true;
+      if(dev!=null&&!sdrFirst){if(window.__TAURI__){openSettings.devEv=dev;if(opts.fullCleanup)openSettings.fullCleanup=true;}else openSettings.highlight=1;} // highlight 1: LibRaw keeps what is above white
       await raw.open(bytes,openSettings);
       if(!privateEntry)window.__pm&&window.__pm('loadRw2-opened');
       // sdrFirst reads metadata AFTER imageData, like the old fallback decode (which never called
@@ -217,7 +221,7 @@ async function loadRw2(file,opts){
       // in width/height (make/model/iso unchanged). No caller reads meta.width/height (checked
       // with app-uses/grep); the probe test/raw_decode_coverage.mjs only logs them.
       const meta=async()=>{
-        m=await raw.metadata();
+        m=await raw.metadata(dev!=null);
         // libraw-wasm names these camera_make/camera_model; everything below (and the desktop shim) reads make/model. Without this the web build found no bundled profile for ANY camera and decoded every RAW a second time.
         if(m){if(m.make==null)m.make=m.camera_make;if(m.model==null)m.model=m.camera_model;}
         if(profile)profile=rawProfileFor(m,profile);
@@ -293,7 +297,7 @@ async function loadRw2(file,opts){
   }
   const w=img.width,h=img.height,ch=img.colors||3;let rgb=img.data;
   if(!w||!h||!rgb||rgb.length<w*h*ch)throw new Error(`RW2 decode produced no image (got ${rgb&&rgb.length} samples for ${w}×${h}×${ch})`);
-  let rgba,c,dt,hrOut,sceneLinear;
+  let rgba,c,dt,hrOut,sceneLinear,devDone=img.devEv||0;
   // ⚠️ hrOut/sceneLinear are declared HERE, not with `const` inside the branches below, and
   // this is load-bearing, not stylistic: the `if(typeof hrOut!=='undefined')` stash check
   // further down used to sit OUTSIDE the `else if(profile){}` block that declared `hrOut` with
@@ -318,18 +322,14 @@ async function loadRw2(file,opts){
       sceneLinear=img.sceneLinear;
     }else if(profile){
       if(ch!==3)throw new Error('DCP path expects 3-channel RAW output, got '+ch);
-      // libraw-wasm's "linear" output is measurably non-linear vs true (ADC-count) linearity:
-      // wasm ≈ 1.22·native^0.634 per channel (fitted on identical frames vs the desktop shell's
-      // rawler decode, 3% residual). The DCP constants are calibrated on TRUE linear data, so
-      // in the browser (no native shell) linearize first: v' = (v/gain)^(1/0.634). The desktop
-      // shell's NativeLibRawShim already returns true-linear data — skip there.
+      // libraw-wasm ignores a two-number `gamm`, so its "linear" output carries LibRaw's default BT.709 curve (checked against the
+      // sensor values of three RW2 files). Undo exactly that curve. A fitted power law stood here until BUILD 1.1227: it crushed the
+      // shadows to half and put white at 0.74, slightly pink. The desktop shell's NativeLibRawShim returns true-linear data; skip there.
       if(!window.__TAURI__){
-        const GAIN=[1.219,1.215,1.193],PW=1/0.634;
-        // Per-channel 65536-entry tables: identical output to the per-sample Math.pow (Uint16Array
-        // store truncates the same value), but ~72M pow calls on a 24MP frame become 196K.
-        const T=GAIN.map(g=>{const t=new Uint16Array(65536);for(let v=0;v<65536;v++)t[v]=Math.min(Math.pow((v/65535)/g,PW)*65535,65535);return t;});
-        const lin=new Uint16Array(rgb.length),T0=T[0],T1=T[1],T2=T[2];
-        for(let i=0;i<rgb.length;i+=3){lin[i]=T0[rgb[i]];lin[i+1]=T1[rgb[i+1]];lin[i+2]=T2[rgb[i+2]];}
+        const T=new Uint16Array(65536);
+        for(let v=0;v<65536;v++)T[v]=Math.round(rec709Linear(v/65535)*65535);
+        const lin=new Uint16Array(rgb.length);
+        for(let i=0;i<rgb.length;i++)lin[i]=T[rgb[i]];
         rgb=lin;
       }
       const camPrefix=cameraDcpPrefix(m.make,m.model);
@@ -346,7 +346,11 @@ async function loadRw2(file,opts){
         if(embDcp.gainMap)applyDngGainMap(rgb,w,h,embDcp.gainMap,dngGainInputMatrix(embDcp,fit));
       }else
       if(!camPrefix)throw new Error(`No bundled colour profile for ${m.make||'this camera'} ${m.model||''} — try "None (LibRaw sRGB)" in RAW profile, or open this photo in the CHRO-MA-SMITH desktop app, which can also use camera profiles you've installed with Adobe Camera Raw.`);
-      if(!lut)lut=await getDcpLUT(camPrefix,profile,m.iso_speed);
+      if(!lut){
+        const cm=((m.color_data||{}).cam_mul||[]).slice(0,3),lo=Math.min(...cm);
+        if(dev!=null){if(!(lo>0))throw new Error('no white balance in the file');const wb=cm.map(v=>v/lo);rawWideInput(rgb,Math.max(...wb),wb);devDone=dev;lut=await getDcpLUT(camPrefix,profile,m.iso_speed,undefined,dev);}
+        else lut=await getDcpLUT(camPrefix,profile,m.iso_speed);
+      }
       hrOut=new Uint8ClampedArray(w*h);
       // ROADMAP.md R1: the real scene-linear buffer — see applyDcpLUT's own comment. Always
       // computed (the loop already runs regardless; this is one more write per channel, not a
@@ -362,6 +366,7 @@ async function loadRw2(file,opts){
     dt=Math.round(performance.now()-t0);
     c=document.createElement('canvas');c.width=w;c.height=h;
     c.getContext('2d').putImageData(new ImageData(rgba,w,h),0,0);
+    if(devDone)c._devEv=devDone;
     if(!privateEntry&&img.work)c._csWork=fxWorkCanvasFromRGBA(img.work,w); // Rust-built ~2560px working copy (loadFXImages installs it)
     if(!privateEntry&&window.__TAURI__&&typeof raw.filmBase==='function'){c._filmRaw=raw;c._filmApplied=false;}
     // The canvas (and its working copy) now own these pixels. The native shim is kept alive by

@@ -177,11 +177,20 @@ pub struct RawInput<'a> {
     pub bytes: &'a [u8],
     pub shared: Option<&'a std::sync::Arc<Vec<u8>>>,
     pub hash: u64,
+    /// Keep what the sensor recorded above white, for a LUT that has Exposure baked in: clipped sites are rebuilt from
+    /// their neighbours instead of whitened, and everything is scaled by `WIDE_SCALE` to fit. The caller must give
+    /// `hash` a different value than for the ordinary decode of the same file (see `wide_hash`).
+    pub wide: bool,
 }
+
+/// 1.0 (white) lands here in a `wide` decode.
+pub const WIDE_SCALE: f32 = 0.5;
+/// Every decode cache keys on `RawInput.hash`, so this alone keeps the two kinds of decode apart.
+pub fn wide_hash(hash: u64) -> u64 { hash ^ 0x5769_6465_4465_7600 }
 
 impl<'a> RawInput<'a> {
     pub fn new(bytes: &'a [u8]) -> Self {
-        Self { bytes, shared: None, hash: raw_bytes_hash(bytes) }
+        Self { bytes, shared: None, hash: raw_bytes_hash(bytes), wide: false }
     }
 }
 
@@ -455,6 +464,62 @@ fn sub_stage(name: &str, started: &mut std::time::Instant) {
     *started = std::time::Instant::now();
 }
 
+/// Raises a channel that hit the sensor's limit (white balance `wb`, smallest 1) to at least the cube-root mean of the other two
+/// ("opposed" reconstruction, as in darktable), so clipped cloud is neutral instead of pink. All three at the limit: neutral.
+/// Mirrors rawWideInput() in chromasmith-22.html.
+fn rebuild_clipped(v: [f32; 3], wb: [f32; 3]) -> [f32; 3] {
+    let clipped: [bool; 3] = std::array::from_fn(|c| v[c] >= 0.97 * wb[c]);
+    if clipped == [false; 3] {
+        return v;
+    }
+    if clipped == [true; 3] {
+        return [v[0].max(v[1]).max(v[2]); 3];
+    }
+    std::array::from_fn(|c| {
+        if !clipped[c] {
+            return v[c];
+        }
+        let m = (v[(c + 1) % 3].cbrt() + v[(c + 2) % 3].cbrt()) / 2.0;
+        v[c].max(m * m * m)
+    })
+}
+
+/// `rebuild_clipped` over a mosaic, one 2x2 cell at a time (the greens are averaged for the estimate), then `WIDE_SCALE`.
+/// A mosaic that isn't 2x2 (X-Trans) keeps the ordinary clip at white.
+fn rebuild_clipped_wide(pixels: &mut [f32], w: usize, cfa: &rawler::cfa::CFA, wb: [f32; 3]) {
+    let site: [usize; 4] = std::array::from_fn(|k| match cfa.color_at(k / 2, k % 2) { 3 => 1, c => c });
+    let bayer = (cfa.width, cfa.height) == (2, 2) && site.iter().filter(|&&c| c == 1).count() == 2 && site.contains(&0) && site.contains(&2);
+    if !bayer {
+        pixels.par_iter_mut().for_each(|v| *v = v.min(1.0) * WIDE_SCALE);
+        return;
+    }
+    pixels.par_chunks_mut(2 * w).for_each(|rows| {
+        if rows.len() == 2 * w {
+            let (top, bot) = rows.split_at_mut(w);
+            for x in (0..w - w % 2).step_by(2) {
+                let cell = [top[x], top[x + 1], bot[x], bot[x + 1]];
+                if !(0..4).any(|k| cell[k] >= 0.97 * wb[site[k]]) {
+                    continue;
+                }
+                let mut v = [0f32; 3];
+                for k in 0..4 {
+                    v[site[k]] += cell[k] * if site[k] == 1 { 0.5 } else { 1.0 };
+                }
+                let r = rebuild_clipped(v, wb);
+                let all = r[0] == r[1] && r[1] == r[2];
+                let put = |k: usize| {
+                    let c = site[k];
+                    if all || cell[k] >= 0.97 * wb[c] { cell[k].max(r[c]) } else { cell[k] }
+                };
+                (top[x], top[x + 1], bot[x], bot[x + 1]) = (put(0), put(1), put(2), put(3));
+            }
+        }
+        for v in rows {
+            *v *= WIDE_SCALE;
+        }
+    });
+}
+
 fn prepare_raw(input: &RawInput, film_source: bool) -> Result<Prepared, String> {
     let mut st = std::time::Instant::now();
     // An already-owned buffer is shared with rawler as-is; only a borrowed slice is copied.
@@ -630,7 +695,9 @@ fn prepare_raw(input: &RawInput, film_source: bool) -> Result<Prepared, String> 
     // gold-tag saturation gate (0.86, unchanged — the tag is bright but NOT clipped, so the
     // cell test never fires on it); sparkle-patch chroma smear (mean |chroma|) drops 26% with
     // NR on, and luma gradient energy slightly IMPROVES (whitened cells demosaic crisper).
-    if !film_source && std::env::var_os("CS_NO_CLIP_WHITE").is_none() {
+    if input.wide {
+        rebuild_clipped_wide(&mut pixels, w, &cfa, [wb[0], wb[1], wb[2]]);
+    } else if !film_source && std::env::var_os("CS_NO_CLIP_WHITE").is_none() {
         const CLIP: f32 = 0.995; // post-WB clip threshold (pack clamps at 1.0)
         pixels.par_chunks_mut(2 * w).for_each(|rows| {
             // On an ODD image height, the final chunk from par_chunks_mut(2*w) is only `w`
@@ -686,6 +753,12 @@ fn prepare_raw(input: &RawInput, film_source: bool) -> Result<Prepared, String> 
                 px[0] = (px[0] * wb[0]).max(0.0);
                 px[1] = (px[1] * wb[1]).max(0.0);
                 px[2] = (px[2] * wb[2]).max(0.0);
+                if input.wide {
+                    let v = rebuild_clipped([px[0], px[1], px[2]], [wb[0], wb[1], wb[2]]);
+                    for c in 0..3 {
+                        px[c] = v[c] * WIDE_SCALE;
+                    }
+                }
             });
             PreparedPixels::Linear { pixels }
         }
@@ -2212,6 +2285,12 @@ pub fn apply_lut_rgba(rgb16: &[u16], lut: &[f32], n: usize) -> Result<Vec<u8>, S
     Ok(rgba)
 }
 
+/// Linear u16 to its square root, the input of a LUT with Exposure baked in (see bakeDcpLUT's `node` in chromasmith-22.html).
+pub fn sqrt_rgb16(rgb16: &[u16]) -> Vec<u16> {
+    let table: Vec<u16> = (0..=65535u32).map(|v| ((v as f64 / 65535.0).sqrt() * 65535.0).round() as u16).collect();
+    rgb16.par_iter().map(|&v| table[v as usize]).collect()
+}
+
 /// `apply_lut_rgba` writing into a caller-owned buffer (`rgba.len()` must be pixels*4) — lets
 /// decode_raw_v2 develop straight into its IPC response instead of copying a 96MB body into it.
 pub fn apply_lut_rgba_into(rgb16: &[u16], lut: &[f32], n: usize, rgba: &mut [u8]) -> Result<(), String> {
@@ -2825,5 +2904,49 @@ mod chroma_streak_tests {
         let after = max_streak(&out, w, h);
         eprintln!("max thin-line chroma excursion: input {before:.1}, denoised {after:.1}");
         assert!(after <= before + 15.0, "chroma NR drew a thin chroma streak: excursion {after:.1} (input {before:.1})");
+    }
+}
+
+#[cfg(test)]
+mod wide_decode_tests {
+    use super::*;
+
+    const WB: [f32; 3] = [2.0, 1.0, 1.6];
+
+    fn cell(rggb: [f32; 4]) -> [f32; 4] {
+        let mut px = rggb.to_vec();
+        rebuild_clipped_wide(&mut px, 2, &rawler::cfa::CFA::new("RGGB"), WB);
+        std::array::from_fn(|k| px[k] / WIDE_SCALE)
+    }
+
+    #[test]
+    fn colour_above_white_is_kept() {
+        assert_eq!(cell([0.62, 0.90, 0.90, 1.35]), [0.62, 0.90, 0.90, 1.35]);
+    }
+
+    #[test]
+    fn clipped_green_is_rebuilt_from_red_and_blue() {
+        let v = cell([1.7, 1.0, 1.0, 1.5]);
+        assert!(v[1] > 1.55 && v[1] == v[2] && v[0] == 1.7 && v[3] == 1.5, "{v:?}");
+    }
+
+    #[test]
+    fn a_fully_clipped_cell_is_neutral() {
+        assert_eq!(cell([2.0, 1.0, 1.0, 1.6]), [2.0; 4]);
+    }
+
+    #[test]
+    fn odd_sizes_and_other_mosaics_are_safe() {
+        let mut px = vec![0.4f32; 15];
+        rebuild_clipped_wide(&mut px, 5, &rawler::cfa::CFA::new("RGGB"), WB);
+        assert!(px.iter().all(|v| *v == 0.2));
+        let mut px = vec![1.5f32; 36];
+        rebuild_clipped_wide(&mut px, 6, &rawler::cfa::CFA::new("GGRGGBGGBGGRBRGRBGGGBGGRGGRGGBRBGBRG"), WB);
+        assert!(px.iter().all(|v| *v == 0.5));
+    }
+
+    #[test]
+    fn lut_input_is_the_square_root() {
+        assert_eq!(sqrt_rgb16(&[0, 65535, 16384]), vec![0, 65535, 32768]);
     }
 }

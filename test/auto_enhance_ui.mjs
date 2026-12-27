@@ -85,19 +85,62 @@ try {
     const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(src, 0, 0, w, h);
     const d = c.getContext('2d').getImageData(0, 0, w, h).data, p = getFXParams({ ...domAdjustVals(), ...P });
     p.adjust.enabled = true; p.masks = []; for (const k of ['grain', 'halation', 'bloom', 'artifacts']) p[k].enabled = false; p.vignette = 0;
-    const o = await processToCanvas(p, c, w, h, () => {}), g = o.getContext('2d').getImageData(0, 0, w, h).data, e = autoToneRender(d, P);
+    const o = await processToCanvas(p, c, w, h, () => {}), g = o.getContext('2d').getImageData(0, 0, w, h).data, e = autoToneRender(autoLocalTone(d, w, h, P), P);
     let s = 0; for (let i = 0; i < d.length; i += 4) for (let k = 0; k < 3; k++) s += Math.abs(g[i + k] - e[i + k]);
     return s / (w * h * 3);
   }, look.plain);
+  // Exposure models (New edits only): the shader must match the JS curve, and an older edit must keep its plain gain.
+  const model = await page.evaluate(async () => {
+    const w = 64, h = 64, c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'), im = x.createImageData(w, h);
+    for (let i = 0; i < w * h; i++) { im.data[i * 4] = (i % 64) * 4; im.data[i * 4 + 1] = (i >> 6) * 4; im.data[i * 4 + 2] = (i * 7) % 256; im.data[i * 4 + 3] = 255; } x.putImageData(im, 0, 0);
+    const out = async (exp, m) => { const v = Object.fromEntries(ADJ_FIELDS.map(f => [f, ADJ_DEFAULTS[f] || 0])); v.exp = exp; v['exp-model'] = m; const p = getFXParams(v); p.adjust.enabled = true; p.masks = []; for (const k of ['grain', 'halation', 'bloom', 'artifacts']) p[k].enabled = false; p.vignette = 0;
+      return (await processToCanvas(p, c, w, h, () => {})).getContext('2d').getImageData(0, 0, w, h).data; };
+    const far = (a, b) => { let m = 0; for (let i = 0; i < a.length; i++) m = Math.max(m, Math.abs(a[i] - b[i])); return m; }, off = [];
+    for (const [e, m] of [[-60, 1], [-20, 1], [20, 1], [-40, 2], [30, 2], [40, 2]]) off.push([e, m, far(await out(e, m), autoToneRender(im.data, { exp: e, 'exp-model': m }))]);
+    return { off, old: far(await out(-20, 0), autoToneRender(im.data, { exp: -20 })), differs: far(await out(-20, 0), await out(-20, 1)) };
+  });
+  check(model.off.every(v => v[2] <= 3), 'Both exposure curves match the real renderer', JSON.stringify(model.off));
+  check(model.old <= 2 && model.differs > 20, 'An edit without a model still gets the plain gain', JSON.stringify([model.old, model.differs]));
+  const saved = await page.evaluate(async () => {
+    const e = document.getElementById('sl-adj-exp'), m = document.getElementById('sl-adj-exp-model'), it = curItem(), ext = it.ext, drag = v => { e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }, r = {}, keep = getUISnapshot();
+    fxResetSection('adjust'); drag(-20); r.fresh = m.value; const now = getUISnapshot(); drag(-30); r.again = m.value;
+    e.value = 0; e.dispatchEvent(new Event('input', { bubbles: true })); r.zero = m.value; e.value = 15; e.dispatchEvent(new Event('input', { bubbles: true })); r.through = m.value;
+    const old = structuredClone(now); delete old.sliders['adj-exp-model']; delete old.sliders['adj-exp-dev']; await applyUISnapshot(old); r.oldEdit = [m.value, e.value]; drag(-25); r.oldDragged = m.value;
+    await applyUISnapshot(now); r.newEdit = m.value; fxResetSection('adjust'); r.reset = [e.value, m.value];
+    it.ext = 'rw2'; drag(10); r.raw = m.value; it.ext = ext; fxResetSection('adjust'); await applyUISnapshot(keep); fxUpdate(); return r;
+  });
+  check(JSON.stringify(saved) === JSON.stringify({ fresh: '1', again: '1', zero: '0', through: '1', oldEdit: ['0', '-20'], oldDragged: '0', newEdit: '1', reset: ['0', '0'], raw: '2' }), 'New edits get the new exposure, saved edits keep theirs', JSON.stringify(saved));
+  // RAW: Auto's exposure is taken at develop time. The decoder is replaced by one that reports what it was asked for.
+  const dev = await page.evaluate(async () => {
+    const it = curItem(), ext = it.ext, img = it.img, real = loadRw2, asked = [], keep = getUISnapshot(), wait = async f => { for (let i = 0; i < 100 && !f(); i++) await new Promise(r => setTimeout(r, 50)); return !!f(); };
+    const copy = (ev = 0) => { const c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); if (ev) { const d = x.getImageData(0, 0, c.width, c.height); d.data.set(expToneApply(d.data, ev, 2)); x.putImageData(d, 0, 0); c._devEv = ev; } return c; };
+    const shot = async () => { const p = getFXParams(); for (const k of ['grain', 'halation', 'bloom', 'artifacts']) p[k].enabled = false; const o = await processToCanvas(p, it.img, 160, 120, () => {}); return o.getContext('2d').getImageData(0, 0, 160, 120).data; };
+    const far = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return s / a.length; }, r = {};
+    loadRw2 = async (f, o) => { asked.push(o.devEv || 0); return { canvas: copy(o.devEv) }; };
+    try {
+      it.ext = 'rw2'; it.rawFile = new File([], 'x.rw2'); it.img = fxImg = copy(); fxResetSection('adjust'); updateWork();
+      const P = getFXParams({ ...domAdjustVals(), exp: 20, 'exp-model': 2, 'exp-dev': 20 }); P.adjust.enabled = true;
+      document.getElementById('sl-adj-exp').value = 20; document.getElementById('sl-adj-exp-model').value = 2; document.getElementById('sl-adj-exp-dev').value = 20; if (!document.getElementById('tg-adjust').classList.contains('on')) document.getElementById('tg-adjust').click();
+      const before = await shot(); fxUpdate(); r.swapped = await wait(() => fxDevHave(it) === 1 && !it._devBusy); r.same = far(before, await shot());
+      const first = await autoEnhanceFor(it.img); it.img = fxImg = copy(); const second = await autoEnhanceFor(it.img); r.stable = Math.abs(first.exp - second.exp); r.baked = first['exp-dev'] != null;
+      it.img = fxImg = copy(1); document.getElementById('sl-adj-exp').value = 0; document.getElementById('sl-adj-exp').dispatchEvent(new Event('input', { bubbles: true })); r.back = await wait(() => fxDevHave(it) === 0 && !it._devBusy); r.asked = asked.slice();
+      loadRw2 = async () => ({ canvas: copy() }); document.getElementById('sl-adj-exp').value = 20; document.getElementById('sl-adj-exp-model').value = 2; document.getElementById('sl-adj-exp-dev').value = 20; fxUpdate(); r.gaveUp = await wait(() => it._devNo && !it._devBusy); r.fallback = far(before, await shot());
+    } finally { loadRw2 = real; it.ext = ext; delete it.rawFile; delete it._devNo; it.img = fxImg = img; fxResetSection('adjust'); await applyUISnapshot(keep); updateWork(); fxUpdate(); }
+    return r;
+  });
+  check(dev.swapped && dev.back && dev.asked[0] === 1 && dev.asked.at(-1) === 0, 'A RAW is developed again with the exposure in it, and back without it', JSON.stringify(dev));
+  check(dev.same < 3 && dev.gaveUp && dev.fallback < 0.5, 'It looks the same before that lands, and when it cannot be done');
+  check(dev.baked && dev.stable <= 1, 'Auto gives the same answer on either picture');
+  check(look.plain['drc-sh'] > 0, 'Auto lifts shadows by area', JSON.stringify(look.plain));
   check(diff < 1.5, 'Predicted tones match the real renderer', diff.toFixed(2) + ' of 255');
 
   const face = await page.evaluate(async () => {
-    const had = window.__TAURI__; let asked = null;
-    window.__TAURI__ = { core: { invoke: async (cmd) => { asked = cmd; throw new Error('no detector'); } } };
+    const had = window.__TAURI__, plain = JSON.stringify(await autoEnhanceFor(fxWork || fxImg)); let asked = null;
+    window.__TAURI__ = { core: { invoke: async (cmd) => { if (cmd === 'scrfd_detect') asked = cmd; throw new Error('no detector'); } } };
     const r = await autoEnhanceFor(fxWork || fxImg); if (had) window.__TAURI__ = had; else delete window.__TAURI__;
-    return { asked, ok: Number.isFinite(r.exp), same: JSON.stringify(r) };
+    return { asked, ok: Number.isFinite(r.exp), same: JSON.stringify(r), plain };
   });
-  check(face.asked === 'scrfd_detect' && face.same === JSON.stringify(look.plain), 'A failed face detector falls back to the whole photo');
+  check(face.asked === 'scrfd_detect' && face.same === face.plain, 'A failed face detector falls back to the whole photo', JSON.stringify({ ...face, first: look.plain }));
   // Smart Auto. The native models are replaced by known rasters; everything after them is the real code.
   await page.evaluate(() => fxSelectImage(1)); await page.waitForTimeout(500);
   await page.evaluate(() => {
