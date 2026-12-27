@@ -126,6 +126,20 @@ up to 2x white and rebuilds clipped channels from the others (the "opposed" meth
 Error against Lightroom in the real web page: 02 5.4, 04 5.7, 12 6.8, 13 11.3, 16 16.2, 19 8.0, mean 8.9 (with only the decode corrected: 11.8,
 13 at 24.6). The Rust decode gives the same sensor values as the web one. 16 stays darker than Lightroom. No offsets were fitted on these six.
 
+### RAW: tuned on 20 more Lightroom exports (2026-12-27)
+Tareq exported 20 further RAWs with Lightroom's Auto. The version before this one had never seen them and was closer to Lightroom than the
+untouched photo on all 20, but left shaded faces dark. Tareq liked most of Lightroom's results, except where it brightened too much: a
+face already lit looked shot with a flash, two dark photos turned noisy, a pale dog's forehead was overexposed. So those are not copied:
+- Backlit photos (`open`: wide brightness spread) get local Shadows (`drc-sh`) and deeper blacks, not more exposure. `autoLiftFaces`
+  opens a RAW face that is still in shade the same way; the global Shadows slider washed out blacks. It needs face boxes, which come from
+  the Mac app; the web version has none.
+- High ISO (from 12800, full at 25600) and a face that is already the lit part of the photo (`autoFaceLit`) reduce the lift.
+- Two stops up: exposure stops where the brightest details would look overexposed.
+- A bright photo with nothing clipped comes down less than half as far.
+Error against Lightroom in the web page with injected face boxes, before -> after: 13 of the 20 closer (backlit 22: 10.5 -> 6.0, 24: 10.7 ->
+5.4), three within 0.1, the four above further away on purpose. Of the first six, 04, 12, 16 and 19 are closer, 13 is the same and 02 is
+slightly further (5.4 -> 6.1). The rules were chosen while looking at these 26 photos, so this is not an independent test.
+
 ## Smart Auto (2026-12-25)
 `autoSmart()` = overall Auto plus up to three ordinary, editable masks (`smartAuto:true`): the detected person or
 animal, the sky, and the background. `autoSmartPlan()` decides from the photo as rendered; an area that looks right
