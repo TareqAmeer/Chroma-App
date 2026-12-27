@@ -237,7 +237,7 @@ function _mskRebuildInner(){
   const batchUI=(batchActions?'<div class="btn-row" style="margin-bottom:8px">'+batchActions+'</div>':'')+batchStatus;
   const m=fxState.masks[mskSel];
   mskTeethGuideSync();
-  if(!m){ctl.innerHTML=batchUI+'<div style="font-size:var(--fs-1);color:var(--mut);font-family:var(--sans);margin-top:6px">Add a mask to begin — Radial for faces/subjects, Linear or Sky for skies, Brush to paint any area (e.g. lifting shadow under an eye).</div>';return;}
+  if(!m){ctl.innerHTML=batchUI+'<div style="font-size:var(--fs-1);color:var(--mut);font-family:var(--sans);margin-top:6px">'+(fxState.masks.length?'Select a mask to edit it, or add a new one.':'Add a mask to begin — Radial for faces/subjects, Linear or Sky for skies, Brush to paint any area (e.g. lifting shadow under an eye).')+'</div>';return;}
   let h=batchUI;
   // The mask's own row: name, the "..." menu, and (for raster masks) the paint tools. Everything
   // that shapes the selection is collected into `shape` and rendered inside the Selection group

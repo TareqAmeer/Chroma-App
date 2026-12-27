@@ -135,12 +135,12 @@ try {
   check(diff < 1.5, 'Predicted tones match the real renderer', diff.toFixed(2) + ' of 255');
 
   const face = await page.evaluate(async () => {
-    const had = window.__TAURI__; let asked = null;
+    const had = window.__TAURI__, plain = JSON.stringify(await autoEnhanceFor(fxWork || fxImg)); let asked = null;
     window.__TAURI__ = { core: { invoke: async (cmd) => { if (cmd === 'scrfd_detect') asked = cmd; throw new Error('no detector'); } } };
     const r = await autoEnhanceFor(fxWork || fxImg); if (had) window.__TAURI__ = had; else delete window.__TAURI__;
-    return { asked, ok: Number.isFinite(r.exp), same: JSON.stringify(r) };
+    return { asked, ok: Number.isFinite(r.exp), same: JSON.stringify(r), plain };
   });
-  check(face.asked === 'scrfd_detect' && face.same === JSON.stringify(look.plain), 'A failed face detector falls back to the whole photo');
+  check(face.asked === 'scrfd_detect' && face.same === face.plain, 'A failed face detector falls back to the whole photo', JSON.stringify({ ...face, first: look.plain }));
   // Smart Auto. The native models are replaced by known rasters; everything after them is the real code.
   await page.evaluate(() => fxSelectImage(1)); await page.waitForTimeout(500);
   await page.evaluate(() => {
