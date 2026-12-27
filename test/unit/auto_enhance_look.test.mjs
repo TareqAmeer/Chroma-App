@@ -135,6 +135,15 @@ test('RAW: noise, an already lit face and unclipped bright scenes hold Auto back
   assert.ok(auto(pastel(false), 100, []).exp > auto(pastel(true), 100, []).exp, 'a pastel scene is darkened less than a clipped one');
 });
 
+test('RAW: a dark scene under a bright sky is brightened while Highlights hold the sky; muted photos get more colour', () => {
+  const auto = (d, iso = 100) => ae.autoKeepContrast(d, W, H, {}, true, 2, iso, []), sky = (y, a, b) => y < 28 ? a : b;
+  const meadow = auto(img((x, y) => sky(y, [205, 208, 212], [38 + x % 12, 46 + x % 12, 30]))), even = auto(img((x, y) => sky(y, [140, 143, 147], [104 + x % 12, 112 + x % 12, 98])));
+  assert.ok(meadow.hi <= -10, JSON.stringify(meadow)); assert.equal(even.hi, 0);
+  assert.equal(auto(img((x, y) => sky(y, [205, 208, 212], [38 + x % 12, 46 + x % 12, 30])), 25600).hi, 0, 'not where it would only show noise');
+  const vivid = auto(img((x, y) => sky(y, [20, 120, 235], [200, 140, 30])));
+  assert.ok(even.vib > 14 && even.vib <= 26 && vivid.vib <= 14, `${even.vib} ${vivid.vib}`);
+});
+
 // Smart Auto: which areas get a mask, and with what.
 const cover = f => { const m = new Uint8ClampedArray(N); for (let i = 0; i < N; i++) m[i] = f(i % W, (i / W) | 0) ? 255 : 0; return m; };
 const top = (x, y) => y < 30, mid = (x, y) => x >= 40 && x < 60 && y >= 40 && y < 75;
