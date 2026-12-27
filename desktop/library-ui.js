@@ -6631,7 +6631,7 @@
             applyUISnapshot(snapshotFromB64(sc.recipe));
             // A recipe saved before the RAW-defaults feature existed carries nr-col:0 (its
             // honest value at save time), which would otherwise clobber the RAW defaults.
-            if (typeof applyRawDefaults === 'function') applyRawDefaults();
+            if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults();
             window.__fxRestorePush = true; // the push fxUpdate schedules is a restore, not an edit: no full-quality promotion
             fxUpdate();
           } catch (e) { console.error('restore recipe', e); }
@@ -6653,7 +6653,7 @@
         const applyPristine = () => {
           try {
             window.chromasmithApplyPristineDefault();
-            if (typeof applyRawDefaults === 'function') applyRawDefaults();
+            if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults();
             window.__fxRestorePush = true; // the push fxUpdate schedules is a restore, not an edit: no full-quality promotion
             fxUpdate();
           } catch (e) { console.error('reset to defaults', e); }
@@ -8580,7 +8580,7 @@
             prog.update && prog.update(`Rendering edit ${i + 1}/${files.length}…`);
             await libLoadFX([files[i]]);
             await applyUISnapshot(snapshotFromB64(sc.recipe));
-            if (typeof applyRawDefaults === 'function') applyRawDefaults();
+            if (RAW_EXT_RE.test(okPaths[i]) && typeof applyRawDefaults === 'function') applyRawDefaults();
             bm = await window.chromasmithRenderCurrentGraded(Math.round(3200 * 0.75));
           }
         } catch (e) { console.error('collage: graded render failed, using original', okPaths[i], e); }
@@ -8703,7 +8703,7 @@
     if (typeof window.chromasmithRenderCurrentGraded !== 'function') throw new Error(`Cannot render ${baseName(path)} at full photo quality`);
     await libLoadFX([file]);
     if (sc && sc.recipe) await applyUISnapshot(snapshotFromB64(sc.recipe));
-    if (typeof applyRawDefaults === 'function') applyRawDefaults();
+    if (RAW_EXT_RE.test(path) && typeof applyRawDefaults === 'function') applyRawDefaults();
     const bitmap = await window.chromasmithRenderCurrentGraded(maxEdge);
     if (!bitmap || !(bitmap.width > 0 && bitmap.height > 0)) throw new Error(`Photo render failed for ${baseName(path)}`);
     return bitmap;
@@ -9068,7 +9068,7 @@
       const firstSc = await getSidecar(okPaths[0]);
       if (firstSc.recipe) {
         applyUISnapshot(snapshotFromB64(firstSc.recipe));
-        if (typeof applyRawDefaults === 'function') applyRawDefaults();
+        if (RAW_EXT_RE.test(okPaths[0]) && typeof applyRawDefaults === 'function') applyRawDefaults();
       }
     } catch (e) { console.error('seed shared FX for batch open', e); }
     paths.forEach((p) => invoke('touch_recent', { path: p }).catch(() => {}));
@@ -10128,7 +10128,7 @@
         const firstSnap = snapOf(sidecars[paths.indexOf(items[0]._srcPath)]);
         if (firstSnap) {
           await applyUISnapshot(firstSnap, { noRawReload: true }); // resolves once the look's LUT has loaded
-          if (typeof applyRawDefaults === 'function') applyRawDefaults();
+          if (RAW_EXT_RE.test(items[0]._srcPath) && typeof applyRawDefaults === 'function') applyRawDefaults();
         }
       } catch (e) { console.error('seed shared FX for batch export', e); }
       // The editor's filename field auto-fills with the OPEN photo's name; a Library/drag-out export of
@@ -12438,13 +12438,13 @@
         // Editor photo's override) and the RAW decode settings, which re-decode the Editor's current
         // photo when they change (the cell's own source was decoded with this photo's settings).
         const withoutLook=s=>{const out={...s};['geom','heal','inpaint','redeye','adjustIndependent','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo'].forEach(k=>delete out[k]);if(lookSel===undefined)return out;const selects={...s.selects};delete selects['sel-lut'];return {...out,selects};};
-        // The Library's Editor open runs applyRawDefaults() after every recipe/pristine restore;
+        // The Library's Editor open runs applyRawDefaults() after every recipe/pristine restore of a RAW;
         // it also rewrites two sliders' defaultValue, which the live restore below does not.
         const rawDefSl=['sl-nr-col','sl-adj-sharp'].map(id=>document.getElementById(id)).filter(Boolean),rawDefVals=rawDefSl.map(e=>e.defaultValue);
         _fxHistLocked=true;
         try{
-          if(snap&&snap!=='orig'){applyUISnapshot(withoutLook(snap));applyRawDefaults();}
-          else if(privateBaseline){applyUISnapshot(withoutLook(_fxPristineDefault),{skipRender:true});applyRawDefaults();}
+          if(snap&&snap!=='orig'){applyUISnapshot(withoutLook(snap));if(RAW_EXT_RE.test(path))applyRawDefaults();}
+          else if(privateBaseline){applyUISnapshot(withoutLook(_fxPristineDefault),{skipRender:true});if(RAW_EXT_RE.test(path))applyRawDefaults();}
           const sourceOwnsVlog=it.exif?.photoStyle===17&&!(snap&&typeof snap==='object'&&snap.selects&&Object.prototype.hasOwnProperty.call(snap.selects,'sel-input'));
           const P=snap==='orig'?{...FX_ORIG_PARAMS,...(sourceOwnsVlog?{input:'vlog'}:{})}:getFXParams((restoreUI?null:it.adjustOverride)||undefined,sourceOwnsVlog?{input:'vlog'}:undefined);
           P.devHave=typeof fxDevHave==='function'?fxDevHave(it):0;
@@ -20078,7 +20078,7 @@
       const files = await readPathsAsFiles([path]); if (!files.length) return camera(path);
       touchedEditor = true;
       await libLoadFX([files[0]]); await applyUISnapshot(snapshotFromB64(sc.recipe));
-      if (typeof applyRawDefaults === 'function') applyRawDefaults();
+      if (RAW_EXT_RE.test(path) && typeof applyRawDefaults === 'function') applyRawDefaults();
       const bm = await window.chromasmithRenderCurrentGraded(2400);
       const c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); bm.close && bm.close();
       const blob = await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.92)); c.width = c.height = 0;
