@@ -7512,8 +7512,8 @@ const LUT_META={
   "provia_100f_ilfochrome_m":"Reversal",
   "ektachrome_100d_radiance_iii":"Reversal",
   "kodachrome_64_radiance_iii":"Reversal",
-  "fp100c_fujiflex_new":"Instant",
-  "instax_color_fujiflex_new":"Instant",
+  "fp100c":"Instant",
+  "instax_color":"Instant",
   "aerocolor_endura_premier":"Niche",
   "aerocolor_high_endura_premier":"Niche",
   "agfa_vista_100_ca_dpii":"Niche",
@@ -7635,13 +7635,16 @@ const LUT_META={
 // negative paper (a negative picture). "_v2" is the corrected bake (tools/calib/spektrafilm/bake.py).
 // The menus only offer _v2; the old keys stay loadable so a saved edit still finds its look:
 // a saved negative look keeps its exact old colours, a saved slide look gets the corrected bytes.
-const LUT_LEGACY=new Set(Object.keys(LUT_META).filter(k=>LUT_META[k+'_v2']));
+// FP-100C and Instax were printed on Fujiflex paper the same way (tools/calib/bake_instant.py).
 const LUT_ALIAS={
+  "fp100c_fujiflex_new":"fp100c",
+  "instax_color_fujiflex_new":"instax_color",
   "spektra_fuji_provia_100f":"spektra_fuji_provia_100f_v2",
   "spektra_fuji_velvia_100":"spektra_fuji_velvia_100_v2",
   "spektra_kodak_ektachrome_100":"spektra_kodak_ektachrome_100_v2",
   "spektra_kodak_kodachrome_64":"spektra_kodak_kodachrome_64_v2"
 };
+const LUT_LEGACY=new Set([...Object.keys(LUT_META).filter(k=>LUT_META[k+'_v2']),...Object.keys(LUT_ALIAS)]);
 const isSpektraLook=v=>/^p:spektra_/.test(v||'');
 // Per stock, measured by tools/calib/spektrafilm/bake.py: w = paper white, h = halation strength R,G,B,
 // u = halation sigma in um, g = grain sigma (8-bit levels at 6 um per pixel) for R,G,B at 17 even output levels.
@@ -7774,7 +7777,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1227N';
+const BUILD='1.1227O';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -13249,11 +13252,11 @@ function lutWarmCache(){
 }
 let lastUploadedLUT=null; // {name,lut} — most recent .cube upload, candidate for the library
 // Prettify a preset key for display only (value keeps the exact key). "classic_neg_composed" → "Classic Neg Composed"
-function prettyLUT(k){return k.replace(/^(spektra_.*)_v2$/,'$1').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase())+(LUT_LEGACY.has(k)&&!LUT_ALIAS[k]?' (first version)':'');}
-// Favourites and recents picked before the corrected Spektrafilm bake point at its replacement.
+function prettyLUT(k){return (LUT_ALIAS[k]||k).replace(/^(spektra_.*)_v2$/,'$1').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase())+(LUT_LEGACY.has(k)&&!LUT_ALIAS[k]?' (first version)':'');}
+// Favourites and recents picked before a look was corrected point at its replacement.
 ['csFavLooks','csRecentLooks'].forEach(id=>{try{
   const a=JSON.parse(localStorage.getItem(id)||'[]');if(!Array.isArray(a)||!a.some(k=>LUT_LEGACY.has(k)))return;
-  localStorage.setItem(id,JSON.stringify([...new Set(a.map(k=>LUT_LEGACY.has(k)?k+'_v2':k))]));
+  localStorage.setItem(id,JSON.stringify([...new Set(a.map(k=>LUT_LEGACY.has(k)?LUT_ALIAS[k]||k+'_v2':k))]));
 }catch(e){}});
 // Built-in LUT category order for grouped UI (dropdown optgroups + Looks gallery sections).
 // LUT_META maps key -> category string; keys missing from LUT_META fall into "Other".

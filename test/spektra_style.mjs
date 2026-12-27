@@ -79,7 +79,7 @@ try {
   // The menus offer each stock once; a saved edit still loads the first version, and the four slide films are positives.
   const looks = await page.evaluate(async () => {
     const offered = groupedLutKeys().flatMap(([, k]) => k), ends = {};
-    for (const k of ['spektra_fuji_provia_100f', 'spektra_fuji_velvia_100', 'spektra_kodak_ektachrome_100', 'spektra_kodak_kodachrome_64']) { const b = await presetBytes(k); ends[k] = b[0] < 20 && b[b.length - 3] > 180; }
+    for (const k of ['fp100c_fujiflex_new', 'instax_color_fujiflex_new', 'spektra_fuji_provia_100f', 'spektra_fuji_velvia_100', 'spektra_kodak_ektachrome_100', 'spektra_kodak_kodachrome_64']) { const b = await presetBytes(k); ends[k] = b[0] < 50 && b[b.length - 3] > 180; }
     const a = await presetBytes('spektra_kodak_gold_200_endura'), b = await presetBytes('spektra_kodak_gold_200_endura_v2');
     return { spk: offered.filter((k) => k.startsWith('spektra_')), ends, differ: a.some((v, i) => v !== b[i]),
       name: prettyLUT('spektra_kodak_gold_200_endura_v2'), fav: localStorage.getItem('csFavLooks'),

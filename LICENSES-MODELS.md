@@ -111,6 +111,13 @@ attribution text already covers for `spektra_*.bin`. The same attribution applie
 The film/print pairing for each `_shoulder.bin` is identical to its `.bin` counterpart in the
 table above (same key, same stock, same print).
 
+## Instant looks (`vendor/luts/fp100c.bin`, `vendor/luts/instax_color.bin`)
+
+Baked by `tools/calib/bake_instant.py` from a separate checkout of
+[spectral_film_lut](https://github.com/JanLohse/spectral_film_lut) (MIT, Copyright (c) 2026 Jan Lohse;
+run, not vendored). Both films are positives, viewed directly. The first bake printed them on Fujiflex
+paper, a negative picture; it has been removed and the old keys load the corrected looks.
+
 ## Bundled data: GeoNames cities
 
 `desktop/src-tauri/src/cities.tsv` is derived from GeoNames `cities15000` (https://www.geonames.org), licensed CC BY 4.0. Used offline for reverse-geocoding photo GPS to place names.
