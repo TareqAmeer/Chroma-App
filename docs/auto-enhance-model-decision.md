@@ -143,6 +143,18 @@ Error against Lightroom of that first version in the web page with injected face
 5.4), three within 0.1, the four above further away on purpose. Of the first six, 04, 12, 16 and 19 are closer, 13 is the same and 02 is
 slightly further (5.4 -> 6.1). The rules were chosen while looking at these 26 photos, so this is not an independent test.
 
+Second round, after Tareq asked not to lose anything on the other samples and to go further (2026-12-27). Every slider was moved one step on
+all 26 and compared with Lightroom. Two changes helped broadly:
+- `dark`: most of the photo is still dark after exposure (median under 0.48) while the brightness spread is wide (a bright sky or window).
+  Exposure goes up by up to 6 (0.3 stop) at develop time and Highlights down by up to 20 to hold the bright part. Shadows alone gained
+  as much on paper but left grass and skin grey. Leaving one photo out of the fit at a time, 9 improved and 4 got worse with the Shadows
+  version. Not at high ISO or around a lit face, and the spread limit (3.2 stops) leaves the approved 21 and 23 as they were.
+- Colour: our RAWs were paler than Lightroom's on 25 of 26. Vibrance up by 12, fading out for photos that are colourful already.
+  Kaufman et al., "Content-Aware Automatic Photo Enhancement" (CGF 2012), likewise raise saturation by about 20% but leave skin alone;
+  Vibrance acts less on saturated colours, and faces were checked at full size.
+Tried and dropped: warmer/cooler, tint (no gain); lower Contrast and lighter Blacks (closer on paper, but Tareq asked for blacker blacks);
+Highlights down everywhere (as many worse as better). A dark silhouette against the sun (12) comes out a little brighter than Lightroom's.
+
 ## Smart Auto (2026-12-25)
 `autoSmart()` = overall Auto plus up to three ordinary, editable masks (`smartAuto:true`): the detected person or
 animal, the sky, and the background. `autoSmartPlan()` decides from the photo as rendered; an area that looks right

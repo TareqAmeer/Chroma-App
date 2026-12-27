@@ -154,7 +154,7 @@ function autoLikeLightroom(px,model=1,noise=0,lit=0){
     }
     geo/=n;ch/=n*255;
     const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i/255;}return 1;},bright=H.subarray(230).reduce((a,b)=>a+b,0)/n,top=q(.98);
-    return{E:0.886-8.148*geo-27.565*top,S:16.1-7.23*geo,Hi:-22.2-89*bright,B:-11.5-24.3*q(.05),V:16-22.3*ch,top,clip:H.subarray(250).reduce((a,b)=>a+b,0)/n,gap:Math.log2((lin[Math.round(255*q(.75))]+0.001)/(lin[Math.round(255*q(.25))]+0.001)),p95:q(.95),peak:q(.995)};
+    return{E:0.886-8.148*geo-27.565*top,S:16.1-7.23*geo,Hi:-22.2-89*bright,B:-11.5-24.3*q(.05),V:16-22.3*ch,top,clip:H.subarray(250).reduce((a,b)=>a+b,0)/n,gap:Math.log2((lin[Math.round(255*q(.75))]+0.001)/(lin[Math.round(255*q(.25))]+0.001)),p95:q(.95),peak:q(.995),mid:q(.5),ch};
   };
   const cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v))),part=v=>Math.max(0,Math.min(1,v)),g=guess(px),{E,S,Hi,B,V,top}=g;
   // The same picture with our sliders. The limits are for near-black and near-white photos, where the rule overshoots: a stage
@@ -175,8 +175,14 @@ function autoLikeLightroom(px,model=1,noise=0,lit=0){
     // Two stops up: stop where the brightest details (a pale dog on dark grass) would look overexposed.
     if(calm)for(let t;Q.exp>20&&(t=guess(expToneApply(px,Q.exp/20,2))).peak>0.88&&t.peak-t.p95>0.2;)Q.exp--;
     const a=guess(expToneApply(px,Q.exp/20,2)),lift=part(ev-1); // lift: two stops up leaves deep shadows behind
-    Object.assign(Q,{con:cl(14-34*lift*open,-4,20),sh:cl(4+12*Math.max(lift,noise)+26*lift*open,0,40),wh:1,bl:cl(-6+0.7*a.B-4*Math.max(lit,open),-24,0),vib:cl(6+0.5*a.V,0,14),
+    Object.assign(Q,{con:cl(14-34*lift*open,-4,20),sh:cl(4+12*Math.max(lift,noise)+26*lift*open,0,40),wh:1,bl:cl(-6+0.7*a.B-4*Math.max(lit,open),-24,0),
       'drc-sh':cl((-1.5+0.7*a.S+12*lift)*(1-Math.max(0.1*noise,0.5*lit))+8*open,0,60),'drc-hl':cl(2-0.15*a.Hi,0,20)});
+    // Colours come out a little paler than Lightroom's: give some back, but not where the photo is colourful already.
+    Q.vib=cl(6+0.5*a.V+12*part((0.3-a.ch)/0.1),0,26);
+    // Most of the photo still dark under a bright sky or window: brighten while developing and hold the bright part with Highlights.
+    // Shadows alone would do it too, but turns grass and skin grey and flat.
+    const dark=part((0.48-a.mid)/0.1)*part((a.gap-3.2)/0.5)*(1-noise)*(1-lit);
+    Q.exp=cl(Q.exp+6*dark,-40,40);Q.hi=0-cl(20*dark,0,20);
     return Q;
   }
   // Too bright: the white-preserving exposure curve can follow Lightroom all the way down. Middle tones get a little darker and
