@@ -123,10 +123,36 @@ function mskPeek(on){
 document.addEventListener('keydown',e=>{if(e.key!=='\\'||e.repeat||e.metaKey||e.ctrlKey||e.altKey)return;const t=e.target;if(t&&t.closest&&t.closest('textarea,select,[contenteditable],input:not([type=checkbox]):not([type=range]):not([type=button]):not([type=color])'))return;const ff=document.getElementById('ff-local');if(!ff||ff.offsetParent===null)return;e.preventDefault();mskPeek(true);});
 document.addEventListener('keyup',e=>{if(e.key==='\\')mskPeek(false);});
 addEventListener('blur',()=>mskPeek(false));
+// Is Masks the tool in use? A phone's lowered sheet and focus mode still count: both are ways to see more
+// of the photo while painting. Pages with neither tool layout show every card at once.
+function mskToolOpen(){
+  const b=document.body.classList;
+  if(!b.contains('deskx')&&!b.contains('mobile-fx'))return true;
+  const card=document.querySelector('.fx-ctrl[data-fxsec="local"]');
+  return !!(card&&card.classList.contains('sec-active'))&&!b.contains('panel-closed')&&!b.contains('tools-open');
+}
+// Leaving Masks (another tool, the panel closed): put every mask tool down and deselect the mask, so no
+// overlay, brush or eyedropper follows the user into the next tool. View state only: the masks, their
+// edits, the undo history and the saved overlay preference stay as they are.
+let _mskLeftSel=null;
+function mskToolLeaveSync(){
+  if(mskToolOpen())return;
+  if(mskSel<0&&mskSolo==null&&!mskPaintMode&&!mskAiTapMode&&!_mskCrEyeActive&&!_mskLumEyeActive)return;
+  _mskLeftSel=fxState.masks[mskSel]||null;
+  mskPeek(false);mskPaintStop();
+  if(mskAiTapMode)mskAiTapToggle(false);
+  if(_mskCrEyeActive)mskCrEyedropper(false);
+  if(_mskLumEyeActive)mskLumEyedropper(false);
+  _mskDrawFor=null;_mskAdjHeld=false;_mskSharpMaskPreview=false;mskHoverIdx=-1;mskSolo=null;mskSel=-1;
+  document.querySelectorAll('.msk-more-menu').forEach(e=>e.remove());
+  mskRebuild();mskOverlaySync();
+  if(fxImages.length)fxScheduleRender();
+}
 // Which mask index the shader should render as a selection map (-1 = normal photo). Gated on the
 // Local Adjustments section being on and a mask being selected; preview render options carry a
 // private token so export/tile callers cannot activate this path with recipe data.
 function mskShowSelIdx(){
+  if(!mskToolOpen())return -1;
   // The overlay obeys ONE switch (mskPreviewMode, toggled by O / the Show selection menu). Painting, adding
   // and erasing never turn it on or change its style behind the user's back; a B&W view only exists when
   // the user picks a B&W style.

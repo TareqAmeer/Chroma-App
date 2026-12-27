@@ -55,6 +55,7 @@ try{
     const pixels=opts=>{renderer.render(P,w,h,{glowScale:1,seed:3.5,...opts});return Uint8Array.from(renderer.getPixels().px);};
     const hash=a=>{let v=2166136261>>>0;for(const b of a){v^=b;v=Math.imul(v,16777619)>>>0;}return v.toString(16);};
     const stats=px=>{let min=255,max=0,energy=0;for(let i=0;i<px.length;i+=4)for(let c=0;c<3;c++){min=Math.min(min,px[i+c]);max=Math.max(max,px[i+c]);energy+=px[i+c];}return{min,max,energy};};
+    fxSection('local',true);   // the overlay only shows while Masks is the open tool
     const tg=document.getElementById('tg-local');if(tg)tg.classList.add('on');
     fxState.masks=masks;mskSel=1;mskPreviewMode='select';
     // Let the ordinary editor state settle first; fxUpdate synchronizes slider-backed values and

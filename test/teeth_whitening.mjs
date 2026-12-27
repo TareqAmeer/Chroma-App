@@ -79,7 +79,7 @@ async function main() {
     await page.waitForFunction(() => typeof window.loadFXImages === 'function'
       && typeof window.getUISnapshot === 'function' && Array.isArray(fxState?.masks), null, { timeout: 30000 });
     const reopenedMask = await page.evaluate(() => {
-      const mask = fxState.masks[mskSel];
+      const mask = fxState.masks[0]; // nothing is selected until Masks is opened
       return mask && { name: mask.name, origin: mask.origin, type: mask.type, temp: mask.temp, sat: mask.sat,
         mtW: mask.mtW, mtH: mask.mtH, coverage: [mask.px?.[0], mask.px?.[mask.px.length - 1]],
         maskCount: fxState.masks.length };

@@ -137,7 +137,7 @@ function fxToolsOpen(){
   document.querySelectorAll('#fx-tool-grid .fx-sec-btn').forEach(b=>{const d=b.querySelector('.fx-sec-ds');
     if(d&&!d.textContent)d.textContent=(window.CS_SUB||{})[b.dataset.sec]||FX_MOBILE_DESC[b.dataset.sec]||'';});
   document.body.classList.remove('sheet-open');
-  document.body.classList.add('tools-open');
+  document.body.classList.add('tools-open');mskToolLeaveSync();
   {const nv=document.getElementById('fx-mobile-nav');if(nv){const h=nv.offsetHeight;if(h)document.body.style.setProperty('--mnav-h',h+'px');}}
   document.getElementById('fx-nav-tools')?.classList.add('on');
   document.getElementById('fx-nav-looks')?.classList.remove('on');document.getElementById('fx-nav-crop')?.classList.remove('on');
