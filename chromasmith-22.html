@@ -7715,6 +7715,7 @@ const APP_VERSION='1.2.12';
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
   {date:'2026-12-27',items:[
+    'Auto on RAW photos opens up people standing against the light, keeps blacks deeper, and brightens less where that would show noise or make a face or a pale subject look overexposed.',
     'Noise reduction on High now works in exports from the Library, keeps the colours you see on screen, and no longer makes photos too bright after Auto.',
     'RAW exports with noise reduction on High keep the sky Auto brought back.',
     'On the Mac, iPhone photos and camera JPEGs shot in Adobe RGB now open and export with their full colours, including photos you already edited.'
@@ -26961,7 +26962,7 @@ function autoLocalTone(px,w,h,P,map){
 // values that give the same picture with OUR sliders (Shadows/Highlights on the area-based pair). Fitted on 12 of Tareq's photos
 // with their Lightroom Auto exports and checked on 7 others; exposure also uses 68 more photos with Lightroom values.
 // How, and the numbers: docs/auto-enhance-model-decision.md. White balance is not touched, as in Lightroom.
-function autoLikeLightroom(px,model=1){
+function autoLikeLightroom(px,model=1,noise=0,lit=0){
   const lin=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
   // Lightroom's likely choice for a picture. Exposure in our units (20 = one stop).
   const guess=d=>{
@@ -26973,7 +26974,7 @@ function autoLikeLightroom(px,model=1){
     }
     geo/=n;ch/=n*255;
     const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i/255;}return 1;},bright=H.subarray(230).reduce((a,b)=>a+b,0)/n,top=q(.98);
-    return{E:0.886-8.148*geo-27.565*top,S:16.1-7.23*geo,Hi:-22.2-89*bright,B:-11.5-24.3*q(.05),V:16-22.3*ch,top};
+    return{E:0.886-8.148*geo-27.565*top,S:16.1-7.23*geo,Hi:-22.2-89*bright,B:-11.5-24.3*q(.05),V:16-22.3*ch,top,clip:H.subarray(250).reduce((a,b)=>a+b,0)/n,gap:Math.log2((lin[Math.round(255*q(.75))]+0.001)/(lin[Math.round(255*q(.25))]+0.001)),p95:q(.95),peak:q(.995)};
   };
   const cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v))),part=v=>Math.max(0,Math.min(1,v)),g=guess(px),{E,S,Hi,B,V,top}=g;
   // The same picture with our sliders. The limits are for near-black and near-white photos, where the rule overshoots: a stage
@@ -26985,10 +26986,17 @@ function autoLikeLightroom(px,model=1){
   if(model===2){
     // RAW: exposure acts behind the tone curve and does nearly all the work, so the other sliders are chosen from the picture AFTER it.
     // Bright photos have more room to come down, and calm ones to go up, than a finished picture; with bright areas present, go up less.
-    const e=E/20,up=calm*(e+0.5*Math.max(0,e-1))+(1-calm)*(e>0.6?0.6+0.3*(e-0.6):e),ev=e<0?e+1.5*Math.min(0,e+0.6):up;
-    Q.exp=cl(20*ev,-40,40);
+    // Without clipped areas a bright photo is bright on purpose (sky over wet sand): it comes down less than half as far.
+    const e=E/20,up=calm*(e+0.5*Math.max(0,e-1))+(1-calm)*(e>0.6?0.6+0.3*(e-0.6):e),down=(e+2*Math.min(0,e+0.6))*(0.4+0.6*part(g.clip/0.08));
+    // Large dark areas next to bright ones (someone against the light): open those areas up instead of the whole photo. Not where that only
+    // shows noise, and not around a subject that is lit already, which would look like a flash.
+    const open=part((g.gap-1.6)/1.2)*(1-noise)*(1-lit),raise=(1-0.25*noise)*(1-0.6*lit),ev=e<0?down:up*raise;
+    Q.exp=cl(20*ev-1.5*open*(1-calm),-40,40);
+    // Two stops up: stop where the brightest details (a pale dog on dark grass) would look overexposed.
+    if(calm)for(let t;Q.exp>20&&(t=guess(expToneApply(px,Q.exp/20,2))).peak>0.88&&t.peak-t.p95>0.2;)Q.exp--;
     const a=guess(expToneApply(px,Q.exp/20,2)),lift=part(ev-1); // lift: two stops up leaves deep shadows behind
-    Object.assign(Q,{con:cl(14-20*lift,-20,20),sh:cl(4+24*lift,0,40),wh:1,bl:cl(-6+0.7*a.B,-24,0),vib:cl(6+0.5*a.V,0,14),'drc-sh':cl(-1.5+0.7*a.S+12*lift,0,60),'drc-hl':cl(2-0.15*a.Hi,0,20)});
+    Object.assign(Q,{con:cl(14-34*lift*open,-4,20),sh:cl(4+12*lift+26*lift*open,0,40),wh:1,bl:cl(-6+0.7*a.B-4*Math.max(lit,open),-24,0),vib:cl(6+0.5*a.V,0,14),
+      'drc-sh':cl((-1.5+0.7*a.S+12*lift)*(1-0.5*Math.max(noise,lit))+25*open,0,60),'drc-hl':cl(2-0.15*a.Hi,0,20)});
     return Q;
   }
   // Too bright: the white-preserving exposure curve can follow Lightroom all the way down. Middle tones get a little darker and
@@ -27007,12 +27015,12 @@ const autoDevPx=(px,P)=>expToneApply(px,(P['exp-dev']||0)/20,2);
 // The photo at a small size, always as the ordinary develop, whatever is on screen.
 const autoOwnPx=(src,w,h)=>expToneApply(resizePx(src,w,h),-fxDevHave(curItem()),2);
 // local=false (video, which has no per-frame area map): the older model's result with small Shadows/Highlights on the tone curve.
-function autoKeepContrast(px,w,h,P,local=true,model=1){
+function autoKeepContrast(px,w,h,P,local=true,model=1,iso=0,boxes=[]){
   const cl=(v,hi)=>Math.round(Math.max(0,Math.min(hi,v))),own=autoToneStats(px);
   if(local){
     // On a RAW, all of Auto's exposure is taken when the photo is developed (exp-dev), in front of the profile's curve and with the
     // highlights the sensor recorded.
-    const Q=autoLikeLightroom(px,model),raw=model===2,draw=()=>{if(raw)Q['exp-dev']=Q.exp;return autoToneRender(raw?autoLocalTone(autoDevPx(px,Q),w,h,Q):base,Q);},base=raw?null:autoLocalTone(px,w,h,Q);
+    const raw=model===2,Q=autoLikeLightroom(px,model,Math.max(0,Math.min(1,Math.log2((iso||1)/12800))),raw?autoFaceLit(px,w,h,boxes):0),draw=()=>{if(raw)Q['exp-dev']=Q.exp;return autoToneRender(raw?autoLocalTone(autoDevPx(px,Q),w,h,Q):base,Q);},base=raw?null:autoLocalTone(px,w,h,Q);
     // A lit subject in a dark scene must not burn out: near-white areas may grow by 2% of the photo at most.
     const white=d=>{let c=0;for(let i=0;i<d.length;i+=4)if(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]>=235)c++;return c/(d.length>>2);};
     const max=white(px)+0.02;while(white(draw())>max&&Q.exp>0)Q.exp--;
@@ -27031,6 +27039,16 @@ function autoKeepContrast(px,w,h,P,local=true,model=1){
   Q.hi=0-cl((top-225)*0.4,10);
   return Q;
 }
+// 0..1: how much a face is already the lit part of the photo (1 = at least twice as bright as the rest).
+function autoFaceLit(px,w,h,boxes){
+  const f=autoFaceStats(px,w,h,boxes);if(!f||f.face.n<0.004*w*h)return 0;
+  const p=v=>Math.max(0,Math.min(1,v));return p((f.face.med/Math.max(1,f.rest.med)-1.3)/0.7)*p((f.face.med-90)/30);
+}
+function autoFaceStats(d,w,h,boxes){
+  if(!boxes||!boxes.length)return null;
+  const inFace=p=>{const x=(p%w+0.5)/w,y=(((p/w)|0)+0.5)/h;return boxes.some(b=>{const mx=(b.x1-b.x0)*0.15,my=(b.y1-b.y0)*0.15;return x>b.x0+mx&&x<b.x1-mx&&y>b.y0+my&&y<b.y1-my;});};
+  const face=autoToneStats(d,inFace);return face.n?{face,rest:autoToneStats(d,p=>!inFace(p))}:null;
+}
 // px = the photo, graded = the photo through its look, print = optional function for the print profile.
 function autoFitLook(px,graded,P,print){
   const ref=autoToneStats(autoToneRender(px,P)),Q={...P},show=q=>{const o=autoToneRender(graded,q);return autoToneStats(print?print(o):o);};
@@ -27048,15 +27066,14 @@ function autoFitLook(px,graded,P,print){
 // Backlit faces (after CAPE, Kaufman/Lischinski/Werman 2012): when a face is darker than the scene around it, move its 75th
 // percentile halfway to 120/255, with Exposure and Shadows. A face that is not in shade is left alone, whatever its skin tone.
 // boxes: [{x0,y0,x1,y1}] as 0..1 fractions of the photo.
-function autoLiftFaces(graded,w,h,P,boxes,print){
+// regrade (RAW only) = the graded photo again for other slider values: there the lift opens the dark area around the face, not all shadows.
+function autoLiftFaces(graded,w,h,P,boxes,print,regrade){
   if(!boxes||!boxes.length)return P;
-  const inFace=p=>{const x=(p%w+0.5)/w,y=(((p/w)|0)+0.5)/h;return boxes.some(b=>{const mx=(b.x1-b.x0)*0.15,my=(b.y1-b.y0)*0.15;return x>b.x0+mx&&x<b.x1-mx&&y>b.y0+my&&y<b.y1-my;});};
-  const draw=q=>{const o=autoToneRender(graded,q);return print?print(o):o;},face=q=>autoToneStats(draw(q),inFace);
-  const f0=face(P);if(!f0.n)return P;
-  const rest=autoToneStats(draw(P),p=>!inFace(p));
-  if(f0.p75>=120||f0.p75>=rest.med)return P;
+  const draw=q=>{const o=autoToneRender(regrade?regrade(q):graded,q);return print?print(o):o;},stats=autoFaceStats(draw(P),w,h,boxes);if(!stats)return P;
+  const face=q=>autoFaceStats(draw(q),w,h,boxes).face,f0=stats.face,rest=stats.rest;
+  if(f0.p75>=120||f0.p75>=rest.med*(regrade?0.6:1))return P;
   const goal=f0.p75+(120-f0.p75)/2;let Q=P;
-  for(let t=1;t<=6&&face(Q).p75<goal;t++)Q={...P,exp:Math.min(60,P.exp+t),sh:Math.min(40,P.sh+4*t)};
+  for(let t=1;t<=6&&face(Q).p75<goal;t++)Q=regrade?{...P,exp:P.exp+t,'exp-dev':P['exp-dev']+t,'drc-sh':Math.min(80,P['drc-sh']+5*t)}:{...P,exp:Math.min(60,P.exp+t),sh:Math.min(40,P.sh+4*t)};
   return Q;
 }
 // Faces in a working image, as 0..1 boxes. Desktop only (SCRFD); elsewhere, or on any failure, none.
@@ -27079,11 +27096,11 @@ function autoLookFns(){
 async function autoEnhanceFor(src,opt={}){
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
   const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
-  const own=autoOwnPx(src,w,h),it=curItem();let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it));
-  const px=autoLocalTone(autoDevPx(own,P),w,h,P); // everything below sees the photo as the look will
-  const{look,print}=autoLookFns(),graded=look?look(px):px;
-  if(look||print)P=autoFitLook(px,graded,P,print);
-  if(opt.faces!==false)P=autoLiftFaces(graded,w,h,P,await autoFaceBoxes(src),print);
+  const own=autoOwnPx(src,w,h),it=curItem(),boxes=await autoFaceBoxes(src),iso=+String(it&&it.exif&&it.exif.iso||'').replace(/\D/g,'')||0;
+  let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it),iso,boxes);
+  const{look,print}=autoLookFns(),grade=q=>{const px=autoLocalTone(autoDevPx(own,q),w,h,q);return look?look(px):px;},graded=grade(P); // the photo as the sliders see it
+  if(look||print)P=autoFitLook(autoLocalTone(autoDevPx(own,P),w,h,P),graded,P,print);
+  if(opt.faces!==false)P=autoLiftFaces(graded,w,h,P,boxes,print,P['exp-model']===2?grade:null);
   return P;
 }
 // ── Smart Auto: overall Auto plus editable Subject / Sky / Background masks ──────
