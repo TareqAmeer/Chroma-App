@@ -39,10 +39,20 @@ function samInputDims(){
 function mskEnsureDims(m,width,height){
   const{w,h}=mskTexDims(width,height);
   if(m.mtW===w&&m.mtH===h&&m.px&&m.px.length===w*h)return;
-  const nw=new Uint8ClampedArray(w*h);
-  if(m.px&&m.mtW&&m.mtH){for(let y=0;y<h;y++){const sy=Math.min(m.mtH-1,(y/h*m.mtH)|0);
-    for(let x=0;x<w;x++){const sx=Math.min(m.mtW-1,(x/w*m.mtW)|0);nw[y*w+x]=m.px[sy*m.mtW+sx];}}}
-  m.px=nw;m.mtW=w;m.mtH=h;
+  m.px=m.px&&m.mtW&&m.mtH?_mskResized(m.px,m.mtW,m.mtH,w,h):new Uint8ClampedArray(w*h);m.mtW=w;m.mtH=h;
+}
+function _mskResized(px,pw,ph,w,h){
+  if(pw===w&&ph===h)return px;
+  const out=new Uint8ClampedArray(w*h);
+  for(let y=0;y<h;y++){const sy=Math.min(ph-1,(y/h*ph)|0);
+    for(let x=0;x<w;x++){const sx=Math.min(pw-1,(x/w*pw)|0);out[y*w+x]=px[sy*pw+sx];}}
+  return out;
+}
+// Rasters are kept at the ORIGINAL's proportions (mskTexDims), so on a turned or cropped photo they are stretched. Shape-sensitive
+// code (head crop, eye spacing) gets the mask at the proportions of the photo as shown.
+function _mskUnstretched(m){
+  if(!m||!m.px||!m.mtW||!m.mtH||!fxWork||!_mskGeomOf(curItem()))return m;
+  const{w,h}=mskTexDims(fxWork.width,fxWork.height);return{px:_mskResized(m.px,m.mtW,m.mtH,w,h),mtW:w,mtH:h};
 }
 function _mskDepthSmoothstep(a,b,x){const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);}
 // Bake only the depth range into a photo-local coverage raster. Luminance/colour gates and
@@ -252,7 +262,7 @@ const _mskRefineJobs=new WeakMap();
 function mskRefineEdges(m){
   if(!m||m.type!=='brush'||!m.px||!m.mtW||!m.mtH)return Promise.resolve(false);
   if(_mskRefineJobs.has(m))return _mskRefineJobs.get(m);
-  const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;if(!img)return Promise.resolve(false);
+  const img=_mskShownImg();if(!img)return Promise.resolve(false);
   mskEnsureDims(m);
   const w=m.mtW,h=m.mtH,d=mskSourceData(w,h,img);if(!d)return Promise.resolve(false);
   const srcPx=m.px,dc=new Uint8ClampedArray(d),pc=new Uint8ClampedArray(srcPx); // copies: the photo cache and the live mask stay readable here
@@ -359,8 +369,8 @@ function mskGenerateSky(m){
   if(!img){m.px=new Uint8ClampedArray(0);m.mtW=0;m.mtH=0;return;}
   const{w,h}=mskTexDims();
   const d=mskSourceData(w,h,img);if(!d){m.px=new Uint8ClampedArray(0);m.mtW=0;m.mtH=0;return;}
-  const px=_skyHeuristic(d,w,h);
-  m.px=px;m.mtW=w;m.mtH=h;_mskTexDirty=true;_mskRecordAIProvenance(m,typeof curItem==='function'?curItem():null,null,true);
+  const r=_mskShown({px:_skyHeuristic(d,w,h),w,h},typeof curItem==='function'?curItem():null);
+  m.px=r.px;m.mtW=r.w;m.mtH=r.h;_mskTexDirty=true;_mskRecordAIProvenance(m,typeof curItem==='function'?curItem():null,null,true);
 }
 // One undo step per re-detect: the history entry is recorded once the edge clean-up has landed (or failed),
 // not once for the heuristic and again for the clean-up.
@@ -413,7 +423,7 @@ function mskSkyUpgrade(m,opt={}){
   if(!m||m.origin!=='sky')return Promise.resolve(false);
   if(_skyJobs.has(m))return _skyJobs.get(m);
   const it=opt.item||(typeof curItem==='function'?curItem():null),srcPx=m.px;
-  const job=_skyBuild(it).then(r=>{
+  const job=_skyBuild(it).then(r=>_mskShown(r,it)).then(r=>{
     if(!r||m.px!==srcPx||(typeof curItem==='function'&&curItem()!==it))return false;
     if(!opt.detached&&!fxState.masks.includes(m))return false;
     m.px=r.px;m.mtW=r.w;m.mtH=r.h;delete m._refineCache;_mskTexDirty=true;

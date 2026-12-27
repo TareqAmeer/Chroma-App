@@ -30,7 +30,7 @@ const context = {
   _mskMigrate: mask => { if (mask.pxb64) { mask.px = Uint8ClampedArray.from(mask.pxb64.split(',').map(Number)); delete mask.pxb64; } return mask; },
   _mskNewId: () => 'mask-id',
   // sky maths is not under test here: a fresh raster of the right size, and no model upgrade
-  _skyHeuristic: (d, w, h) => new Uint8ClampedArray(w * h).fill(200), mskSkyUpgrade: () => {},
+  _mskShown: r => r, _skyHeuristic: (d, w, h) => new Uint8ClampedArray(w * h).fill(200), mskSkyUpgrade: () => {},
 };
 vm.createContext(context);
 vm.runInContext(

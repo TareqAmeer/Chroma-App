@@ -7710,7 +7710,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1227O';
+const BUILD='1.1227P';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -18805,7 +18805,7 @@ async function mskAddSubjectMatte(opt={}){
     const cover=n/src.length;
     if(cover<0.0005||cover>0.98){toast(cover<0.0005?'No clear subject stands out in this photo':'The whole photo reads as the subject — try Subject or Objects','warn');throw new Error('no distinct subject');}
     if(bg)src=Uint8ClampedArray.from(src,v=>255-v);
-    const f=_mskFinishAiRaster(src,sw,sh,{specks:true});
+    const f=_mskShown(_mskFinishAiRaster(src,sw,sh,{specks:true}),it);
     m.px=f.px;m.mtW=f.w;m.mtH=f.h;
     _mskTexDirty=true;_mskRecordAIProvenance(m,it,backend,false);
     if(typeof hapt==='function')hapt();
@@ -18841,7 +18841,7 @@ async function mskAddForeground(){
     if(!fxState.masks.includes(m))return null;
     const px=mskForegroundFromDepth(dm.data,dm.w,dm.h);
     if(!px){toast('Nothing in front stands out from the background','warn');throw new Error('flat depth');}
-    const f=_mskFinishAiRaster(px,dm.w,dm.h,{specks:true});
+    const f=_mskShown(_mskFinishAiRaster(px,dm.w,dm.h,{specks:true}),it);
     m.px=f.px;m.mtW=f.w;m.mtH=f.h;
     _mskTexDirty=true;_mskRecordAIProvenance(m,it,'depth:foreground',true);
     mskRebuild();fxUpdate();renderPreview();fxHistoryPush();
@@ -19105,11 +19105,10 @@ async function mskPresetToggle(kind){
     const src=await _mskPresetRaster(kind,item);if(curItem()!==item)return;
     const w=256,h=Math.max(1,Math.round(256*(item.img.naturalHeight||item.img.height)/(item.img.naturalWidth||item.img.width))),val=id=>+(document.getElementById(id)||{}).value||0;
     const ev=(val('sl-adj-exp')-val('sl-adj-exp-dev'))/20,plan=src&&mskPresetPlan(kind,mskSourceData(w,h,item.img),autoCoverAt(src.px,src.w,src.h,w,h),ev);
-    // The models read the original photo; masks live in the frame on screen (crop, rotation and flips applied).
-    const shown=plan&&fxDepthForGeom({data:src.px,w:src.w,h:src.h},item.geom);
-    if(!shown||!shown.data.some(v=>v>127)){toast(P.none,'warn');return;}
+    const shown=plan&&_mskShown(src,item);
+    if(!shown||!shown.px.some(v=>v>127)){toast(P.none,'warn');return;}
     if(fxState.masks.length>=MSK_MAX)return;
-    const m=_autoMask(item,P.label,{px:Uint8ClampedArray.from(shown.data),w:shown.w,h:shown.h,backend:src.backend},plan,
+    const m=_autoMask(item,P.label,shown,plan,
       kind==='sky'?{origin:'sky',ai:undefined}:{aiSelectionMode:{subject:'matte',background:'matte-bg',face:'faces'}[kind]});
     delete m.smartAuto;m.preset=kind;m.amount=50;
     mskPreviewMode='off'; // show the result, not the red selection; Show overlay (O) brings that back
@@ -19179,7 +19178,8 @@ async function mskLandscapePreview(cat){
     if(gi<0||_lsPrev!==cat||curItem()!==it)return;
     const box=mskOverlayBox();if(!box)return;
     _scenePrevId='ls:'+cat;
-    mskPaintOverlaySync({type:'brush',px:lc.body.subarray(gi*lc.w*lc.h,(gi+1)*lc.w*lc.h),mtW:lc.w,mtH:lc.h},box,false);
+    const r=_mskShown({px:lc.body.subarray(gi*lc.w*lc.h,(gi+1)*lc.w*lc.h),w:lc.w,h:lc.h},it);
+    mskPaintOverlaySync({type:'brush',px:r.px,mtW:r.w,mtH:r.h},box,false);
   }catch(e){log('Landscape preview: '+(e&&e.message||e),'warn');}
 }
 async function mskAddLandscape(cat){
@@ -19201,7 +19201,7 @@ async function mskAddLandscape(cat){
     // around it, then cleaned and snapped to the full-res photo (24). Sky also drops low isolated blobs.
     const raw=lc.body.subarray(gi*w*h,(gi+1)*w*h),rgba=mskSourceData(w,h,img);
     const matted=rgba?_skyMatte(raw,w,h,rgba,cat==='sky'?0.012:0.008):Uint8ClampedArray.from(raw);
-    const f=_mskFinishAiRaster(matted,w,h,cat==='sky'?{sky:true}:{specks:true});
+    const f=_mskShown(_mskFinishAiRaster(matted,w,h,cat==='sky'?{sky:true}:{specks:true}),it);
     m.px=f.px;m.mtW=f.w;m.mtH=f.h;
     let n=0;for(let i=0;i<m.px.length;i++)if(m.px[i]>127)n++;
     _mskTexDirty=true;_mskRecordAIProvenance(m,it,'landscape:'+cat,false);
@@ -19599,7 +19599,8 @@ async function samRunPoints(m,opts={}){
     // still holding a model-size raster with manual Paint/Erase on it, whose brush delta must keep matching sizes.
     const T=mskTexDims(),legacy=m.px&&m.px.length&&m.px.length!==T.w*T.h&&m._aiBase;
     if(m.aiUpsample!==false&&!legacy){const f=_mskFinishAiRaster(refined,header.width,header.height,{specks:true});refined=f.px;header={width:f.w,height:f.h};}
-    const resolvedMask=m.aiSelectionMode==='background'?_samComplementSubjectMask(refined):refined;
+    let resolvedMask=m.aiSelectionMode==='background'?_samComplementSubjectMask(refined):refined;
+    if(resolvedMask){const s=_mskShown({px:resolvedMask,w:header.width,h:header.height},item);resolvedMask=_mskResized(s.px,s.w,s.h,header.width,header.height);}
     if(!resolvedMask){
       const msg='AI Background could not be created because the subject mask is empty or covers the entire photo';
       if(!opts.silent){log(msg,'warn');_samLastError=msg;if(typeof toast==='function')toast(msg);mskRebuild();}
@@ -19794,6 +19795,17 @@ function _subjSaveThumb(subjId,refId,m){
     localStorage.setItem(_subjThumbKey(subjId,refId),t.toDataURL('image/jpeg',0.55));
   }catch(e){/* cosmetic only — a failed thumbnail never blocks teaching */}
 }
+// The mask as the model saw the photo: original frame, at the size samEnsureEncoded encoded (subject_learn rejects any other).
+function _mskModelRaster(m){
+  const{w,h}=samInputDims(),geom=_mskGeomOf(curItem());
+  if(!geom&&m.mtW===w&&m.mtH===h)return{px:Uint8Array.from(m.px),w,h};
+  const px=new Uint8Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=(x+.5)/w,v=(y+.5)/h,p=geom?_healFwd(u,v):{nx:u,ny:v};
+    if(p.nx>=0&&p.nx<1&&p.ny>=0&&p.ny<1)px[y*w+x]=m.px[(p.ny*m.mtH|0)*m.mtW+(p.nx*m.mtW|0)];
+  }
+  return{px,w,h};
+}
 async function subjTeach(idx){
   const m=fxState.masks[mskSel];
   if(!m||!m.px||!m.px.length){toast('Select the subject first — scribble over it');return;}
@@ -19808,10 +19820,7 @@ async function subjTeach(idx){
     if(!name)return;
     id='subj-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
   }else{const s=_subjects[idx];id=s.id;name=s.name;}
-  // The mask raster is stored at mtW x mtH, which is the SAME working resolution samEnsureEncoded
-  // encoded from — so it can go straight across with no rescale. If that ever stops being true,
-  // subject_learn will reject it on size rather than learn from misaligned pixels.
-  const raster=new Uint8Array(m.px.length);raster.set(m.px);
+  const raster=_mskModelRaster(m).px;
   _subjBusy=true;mskRebuild();
   try{
     const item=(typeof curItem==='function')?curItem():null;
@@ -19871,7 +19880,7 @@ function _subjMaskBBox(px,w,h){
 }
 async function _subjRecordSighting(name,m,confirmed){
   if(!window.__TAURI__||!m||!m.px||!m.mtW||!m.mtH)return;
-  const box=_subjMaskBBox(m.px,m.mtW,m.mtH);
+  const src=_mskModelRaster(m),box=_subjMaskBBox(src.px,src.w,src.h);
   if(!box)return;
   const item=(typeof curItem==='function')?curItem():null;
   const path=item&&item.path;
@@ -19891,9 +19900,10 @@ async function _subjRecordSighting(name,m,confirmed){
 /// and subjApplyLowConf's "use it anyway" path, so the two can't drift on what "applying a Find"
 /// actually does.
 function _subjInstallFindResult(m,s,header,mask){
-  m.px=Uint8ClampedArray.from(mask); // model edge only — see samRunPoints on why no colour matting
+  const r=_mskShown({px:Uint8ClampedArray.from(mask),w:header.width,h:header.height},curItem());
+  m.px=r.px; // model edge only — see samRunPoints on why no colour matting
   if(m._aiBase)m._aiBase=null;
-  m.mtW=header.width;m.mtH=header.height;
+  m.mtW=r.w;m.mtH=r.h;
   // The scribble points that produced any PREVIOUS selection no longer describe this raster —
   // leaving them would make the next stroke resubmit a contradictory point set and appear to
   // undo the find.
@@ -20298,11 +20308,12 @@ function _mskSubjectBBox(m){
 // (ONE group, as a new plain selection) — both need the identical head-crop-and-run plumbing,
 // only what they DO with the 4 returned layers differs.
 async function _faceparseRunLayers(m){
+  m=_mskUnstretched(m);
   const bbox=_mskSubjectBBox(m);
   if(!bbox)throw new Error('No selection yet — scribble over the subject first');
-  const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;
+  const img=_mskShownImg();
   if(!img)throw new Error('no photo loaded');
-  const{w:mtW,h:mtH}=mskTexDims();
+  const{w:mtW,h:mtH}=_mskGeomOf(curItem())?{w:m.mtW,h:m.mtH}:mskTexDims();
   // Head crop: a square anchored at the TOP of the subject's own bounding box, sized as a
   // fraction of the subject's height (self-calibrating regardless of how tightly the person
   // fills the frame) rather than guessing an absolute size.
@@ -20363,6 +20374,15 @@ function fxDepthForGeom(map,geom){
   for(let i=0;i<out.length;i++)out[i]=pixels[i*4];
   const source={data:out,w,h,identity:map,fingerprint,geometry:key};map._geomDepthCache={key,fingerprint,source};return source;
 }
+// The models read the ORIGINAL photo, masks live in the frame on screen: carry a model's raster {px,w,h} through the photo's crop,
+// rotation, straighten and flips. An unedited frame returns the raster itself.
+function _mskGeomOf(item){const g=item&&item.geom;return g&&(g.crop||g.rot||g.flipH||g.flipV||g.angle)?g:null;}
+function _mskShown(r,item){
+  const g=r&&r.px&&_mskGeomOf(item);if(!g)return r;
+  const s=fxDepthForGeom({data:r.px,w:r.w,h:r.h},g);return s?{...r,px:Uint8ClampedArray.from(s.data),w:s.w,h:s.h}:r;
+}
+// The photo as shown, for code that compares a mask with the pixels under it.
+function _mskShownImg(){const it=typeof curItem==='function'?curItem():null;return(_mskGeomOf(it)?fxWork:it&&it.img)||fxWork||fxImg;}
 function fxSyncDepthTexture(renderer,item){
   if(!renderer)return null;
   if(!item){if(renderer._depthSnapshot)renderer.clearDepthTex();if(typeof mskDepthPreviewSync==='function')mskDepthPreviewSync(item);return null;}
@@ -20883,7 +20903,7 @@ async function _mskPortableReevaluate(m,target){
   if(_mskIsOneShotAI(m)){
     if(target&&target.item&&curItem()!==target.item)return{ok:false,error:'Photo changed before mask recomputation'};
     try{
-      const r=await _mskOneShotRaster(m,target&&target.item||curItem());
+      const it=target&&target.item||curItem(),r=_mskShown(await _mskOneShotRaster(m,it),it);
       if(target&&target.item&&curItem()!==target.item)return{ok:false,error:'Photo changed during mask recomputation'};
       m.px=r.px;m.mtW=r.w;m.mtH=r.h;delete m._refineCache;_mskRecordAIProvenance(m,target&&target.item||curItem(),r.backend,false);
       return{ok:true};
@@ -21172,10 +21192,20 @@ function samInputDims(){
 function mskEnsureDims(m,width,height){
   const{w,h}=mskTexDims(width,height);
   if(m.mtW===w&&m.mtH===h&&m.px&&m.px.length===w*h)return;
-  const nw=new Uint8ClampedArray(w*h);
-  if(m.px&&m.mtW&&m.mtH){for(let y=0;y<h;y++){const sy=Math.min(m.mtH-1,(y/h*m.mtH)|0);
-    for(let x=0;x<w;x++){const sx=Math.min(m.mtW-1,(x/w*m.mtW)|0);nw[y*w+x]=m.px[sy*m.mtW+sx];}}}
-  m.px=nw;m.mtW=w;m.mtH=h;
+  m.px=m.px&&m.mtW&&m.mtH?_mskResized(m.px,m.mtW,m.mtH,w,h):new Uint8ClampedArray(w*h);m.mtW=w;m.mtH=h;
+}
+function _mskResized(px,pw,ph,w,h){
+  if(pw===w&&ph===h)return px;
+  const out=new Uint8ClampedArray(w*h);
+  for(let y=0;y<h;y++){const sy=Math.min(ph-1,(y/h*ph)|0);
+    for(let x=0;x<w;x++){const sx=Math.min(pw-1,(x/w*pw)|0);out[y*w+x]=px[sy*pw+sx];}}
+  return out;
+}
+// Rasters are kept at the ORIGINAL's proportions (mskTexDims), so on a turned or cropped photo they are stretched. Shape-sensitive
+// code (head crop, eye spacing) gets the mask at the proportions of the photo as shown.
+function _mskUnstretched(m){
+  if(!m||!m.px||!m.mtW||!m.mtH||!fxWork||!_mskGeomOf(curItem()))return m;
+  const{w,h}=mskTexDims(fxWork.width,fxWork.height);return{px:_mskResized(m.px,m.mtW,m.mtH,w,h),mtW:w,mtH:h};
 }
 function _mskDepthSmoothstep(a,b,x){const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);}
 // Bake only the depth range into a photo-local coverage raster. Luminance/colour gates and
@@ -21385,7 +21415,7 @@ const _mskRefineJobs=new WeakMap();
 function mskRefineEdges(m){
   if(!m||m.type!=='brush'||!m.px||!m.mtW||!m.mtH)return Promise.resolve(false);
   if(_mskRefineJobs.has(m))return _mskRefineJobs.get(m);
-  const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;if(!img)return Promise.resolve(false);
+  const img=_mskShownImg();if(!img)return Promise.resolve(false);
   mskEnsureDims(m);
   const w=m.mtW,h=m.mtH,d=mskSourceData(w,h,img);if(!d)return Promise.resolve(false);
   const srcPx=m.px,dc=new Uint8ClampedArray(d),pc=new Uint8ClampedArray(srcPx); // copies: the photo cache and the live mask stay readable here
@@ -21492,8 +21522,8 @@ function mskGenerateSky(m){
   if(!img){m.px=new Uint8ClampedArray(0);m.mtW=0;m.mtH=0;return;}
   const{w,h}=mskTexDims();
   const d=mskSourceData(w,h,img);if(!d){m.px=new Uint8ClampedArray(0);m.mtW=0;m.mtH=0;return;}
-  const px=_skyHeuristic(d,w,h);
-  m.px=px;m.mtW=w;m.mtH=h;_mskTexDirty=true;_mskRecordAIProvenance(m,typeof curItem==='function'?curItem():null,null,true);
+  const r=_mskShown({px:_skyHeuristic(d,w,h),w,h},typeof curItem==='function'?curItem():null);
+  m.px=r.px;m.mtW=r.w;m.mtH=r.h;_mskTexDirty=true;_mskRecordAIProvenance(m,typeof curItem==='function'?curItem():null,null,true);
 }
 // One undo step per re-detect: the history entry is recorded once the edge clean-up has landed (or failed),
 // not once for the heuristic and again for the clean-up.
@@ -21546,7 +21576,7 @@ function mskSkyUpgrade(m,opt={}){
   if(!m||m.origin!=='sky')return Promise.resolve(false);
   if(_skyJobs.has(m))return _skyJobs.get(m);
   const it=opt.item||(typeof curItem==='function'?curItem():null),srcPx=m.px;
-  const job=_skyBuild(it).then(r=>{
+  const job=_skyBuild(it).then(r=>_mskShown(r,it)).then(r=>{
     if(!r||m.px!==srcPx||(typeof curItem==='function'&&curItem()!==it))return false;
     if(!opt.detached&&!fxState.masks.includes(m))return false;
     m.px=r.px;m.mtW=r.w;m.mtH=r.h;delete m._refineCache;_mskTexDirty=true;
@@ -21699,7 +21729,7 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
   let am=null;
   if(mskBrushAuto&&!erase){
     if(!m._amData||m._amW!==w||m._amH!==h){
-      const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;
+      const img=_mskShownImg();
       const d=img&&mskSourceData(w,h,img);
       Object.defineProperty(m,'_amData',{value:d&&d.length===w*h*4?d:null,writable:true,enumerable:false,configurable:true});
       Object.defineProperty(m,'_amW',{value:w,writable:true,enumerable:false,configurable:true});
@@ -21836,7 +21866,7 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
     const box=mskOverlayBox();if(!box){svg.classList.remove('on');return;}
     svg.style.left=box.left+'px';svg.style.top=box.top+'px';svg.style.width=box.width+'px';svg.style.height=box.height+'px';
     svg.classList.add('on');
-    const pts=m.aiPoints||[];
+    const pts=(m.aiPoints||[]).map(q=>({..._healFwd(q.nx,q.ny),positive:q.positive}));
     // One smooth round-capped stroke per run of nearby points (soft edge via blur), not a dot per sample: it reads as paint, like the Brush.
     const r=+mskScribbleDotR(),runs=[];let cur=null,prev=null;
     for(const q of pts){
@@ -21866,7 +21896,9 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
   const aiBoxEnd=e=>{
     if(!_aiBoxDrag)return;const d=_aiBoxDrag;_aiBoxDrag=null;
     if(e.type==='pointercancel'||curItem()!==d.item||fxState.masks[mskSel]!==d.mask){d.mask.aiBox=d.previous;mskOverlaySync();return;}
-    const box=_samNormalizeBox({x0:d.start.nx,y0:d.start.ny,x1:d.end.nx,y1:d.end.ny});
+    // Prompts are stored in the original photo's frame, which is the one the model sees.
+    const cs=[[d.start.nx,d.start.ny],[d.end.nx,d.start.ny],[d.start.nx,d.end.ny],[d.end.nx,d.end.ny]].map(c=>_uvToSource(...c)),xs=cs.map(c=>c.nx),ys=cs.map(c=>c.ny);
+    const big=Math.abs(d.end.nx-d.start.nx)>=0.004&&Math.abs(d.end.ny-d.start.ny)>=0.004,box=big&&_samNormalizeBox({x0:Math.min(...xs),y0:Math.min(...ys),x1:Math.max(...xs),y1:Math.max(...ys)});
     if(!box){if(typeof toast==='function')toast('Drag a larger rectangle around the object');mskOverlaySync();return;}
     d.mask.aiBox=box;d.mask.aiPoints=[];samRunPoints(d.mask,{expectedItem:d.item});
   };
@@ -21880,7 +21912,7 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
     const p=_mskPointToUV(e);
     if(p){
       if(!m.aiPoints)m.aiPoints=[];
-      m.aiPoints.push({nx:p.nx,ny:p.ny,positive:!e.altKey});
+      m.aiPoints.push({..._uvToSource(p.nx,p.ny),positive:!e.altKey}); // original-photo frame, the one the model sees
       _aiStrokeLast=p;_aiStrokeAdded=true;
       _aiRenderLiveStroke(m);
     }
@@ -21892,7 +21924,7 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
     const p=_mskPointToUV(e);if(!p)return;
     if(_aiStrokeLast&&Math.hypot(p.nx-_aiStrokeLast.nx,p.ny-_aiStrokeLast.ny)<AI_MIN_SPACING)return;
     if(!m.aiPoints)m.aiPoints=[];
-    m.aiPoints.push({nx:p.nx,ny:p.ny,positive:!e.altKey});
+    m.aiPoints.push({..._uvToSource(p.nx,p.ny),positive:!e.altKey});
     _aiStrokeLast=p;_aiStrokeAdded=true;
     _aiRenderLiveStroke(m);
   });
@@ -22355,9 +22387,10 @@ function mskEyeBright(v){
 // Returns {cx,cy,rx,ry} in TOP-DOWN normalised fractions (0,0 = top-left) spanning both eyes, or
 // null. Caller is responsible for flipping cy into the stored bottom-up mask convention.
 function _mskDetectEyes(m){
+  m=_mskUnstretched(m);
   if(!m||!m.px||!m.mtW||!m.mtH)return null;
   const bbox=_mskSubjectBBox(m);if(!bbox)return null;
-  const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;
+  const img=_mskShownImg();
   if(!img)return null;
   const w=m.mtW,h=m.mtH;
   const d=mskSourceData(w,h,img);if(!d)return null;
@@ -24475,7 +24508,7 @@ function _mskSceneCache(sc,id,v){
 async function _mskSkyCandidate(item,img){
   let px=null,w=0,h=0;
   if(await mskLandscapeProbe()){try{const lc=await _mskLandscapeResult(item,img),gi=lc.groups.indexOf('sky');if(gi>=0){px=lc.body.subarray(gi*lc.w*lc.h,(gi+1)*lc.w*lc.h);w=lc.w;h=lc.h;}}catch(_){}}
-  if(!px){const t={type:'brush',origin:'sky'};mskGenerateSky(t);if(!t.px)return null;px=t.px;w=t.mtW;h=t.mtH;}
+  if(!px){({w,h}=mskTexDims());const d=mskSourceData(w,h,img);if(!d)return null;px=_skyHeuristic(d,w,h);}
   let n=0;for(let i=0;i<px.length;i++)if(px[i]>128)n++;
   return{cover:n/px.length,mask:{type:'brush',px:Uint8ClampedArray.from(px),mtW:w,mtH:h}};
 }
@@ -24531,7 +24564,8 @@ async function mskScenePreview(id){
     const t=await _mskSceneMask(c);
     if(!t||_scenePrevId!==id)return; // pointer already left, or the photo changed
     const box=mskOverlayBox();if(!box)return;
-    mskPaintOverlaySync(t,box,false);
+    const r=_mskShown({px:t.px,w:t.mtW,h:t.mtH},curItem());
+    mskPaintOverlaySync({type:'brush',px:r.px,mtW:r.w,mtH:r.h},box,false);
   }catch(e){log('Preview: '+(e&&e.message||e),'warn');}
 }
 async function mskSceneAdd(id){
@@ -31627,9 +31661,10 @@ function redeyeClear(){const ops=redeyeOps();if(!ops||!ops.length)return;const i
 // somewhere else the moment the photo was cropped.
 function _healPointToSource(e){
   const uv=(typeof _mskPointToUV==='function')?_mskPointToUV(e):null;
-  if(!uv)return null;
+  return uv&&_uvToSource(uv.nx,uv.ny);
+}
+function _uvToSource(nx,ny){
   const it=curItem(),g=it&&it.geom;
-  let{nx,ny}=uv;
   if(g){
     if(g.crop){nx=g.crop.x+nx*g.crop.w;ny=g.crop.y+ny*g.crop.h;}
     const rot=(((g.rot||0)%360)+360)%360;
@@ -31988,6 +32023,8 @@ function mskRemapRaster(m,kind,crop){
     nw=h;nh=w;out=new Uint8ClampedArray(w*h);
     for(let j=0;j<nh;j++)for(let i=0;i<nw;i++)out[j*nw+i]=kind==='cw'?src[(nw-1-i)*w+j]:src[i*w+(w-1-j)];
   }
+  // The untouched AI result moves too: samRunPoints takes manual brushing as px minus _aiBase.
+  if(m._aiBase&&m._aiBase.length===w*h){const b={px:m._aiBase,mtW:w,mtH:h};mskRemapRaster(b,kind,crop);m._aiBase=b.px;}
   m.px=out;m._pxFrozen=false;m.mtW=nw;m.mtH=nh;_mskTexDirty=true;
 }
 function mskRemapForGeom(kind){

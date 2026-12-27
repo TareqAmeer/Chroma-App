@@ -168,7 +168,7 @@ async function mskAddSubjectMatte(opt={}){
     const cover=n/src.length;
     if(cover<0.0005||cover>0.98){toast(cover<0.0005?'No clear subject stands out in this photo':'The whole photo reads as the subject — try Subject or Objects','warn');throw new Error('no distinct subject');}
     if(bg)src=Uint8ClampedArray.from(src,v=>255-v);
-    const f=_mskFinishAiRaster(src,sw,sh,{specks:true});
+    const f=_mskShown(_mskFinishAiRaster(src,sw,sh,{specks:true}),it);
     m.px=f.px;m.mtW=f.w;m.mtH=f.h;
     _mskTexDirty=true;_mskRecordAIProvenance(m,it,backend,false);
     if(typeof hapt==='function')hapt();
@@ -204,7 +204,7 @@ async function mskAddForeground(){
     if(!fxState.masks.includes(m))return null;
     const px=mskForegroundFromDepth(dm.data,dm.w,dm.h);
     if(!px){toast('Nothing in front stands out from the background','warn');throw new Error('flat depth');}
-    const f=_mskFinishAiRaster(px,dm.w,dm.h,{specks:true});
+    const f=_mskShown(_mskFinishAiRaster(px,dm.w,dm.h,{specks:true}),it);
     m.px=f.px;m.mtW=f.w;m.mtH=f.h;
     _mskTexDirty=true;_mskRecordAIProvenance(m,it,'depth:foreground',true);
     mskRebuild();fxUpdate();renderPreview();fxHistoryPush();
@@ -468,11 +468,10 @@ async function mskPresetToggle(kind){
     const src=await _mskPresetRaster(kind,item);if(curItem()!==item)return;
     const w=256,h=Math.max(1,Math.round(256*(item.img.naturalHeight||item.img.height)/(item.img.naturalWidth||item.img.width))),val=id=>+(document.getElementById(id)||{}).value||0;
     const ev=(val('sl-adj-exp')-val('sl-adj-exp-dev'))/20,plan=src&&mskPresetPlan(kind,mskSourceData(w,h,item.img),autoCoverAt(src.px,src.w,src.h,w,h),ev);
-    // The models read the original photo; masks live in the frame on screen (crop, rotation and flips applied).
-    const shown=plan&&fxDepthForGeom({data:src.px,w:src.w,h:src.h},item.geom);
-    if(!shown||!shown.data.some(v=>v>127)){toast(P.none,'warn');return;}
+    const shown=plan&&_mskShown(src,item);
+    if(!shown||!shown.px.some(v=>v>127)){toast(P.none,'warn');return;}
     if(fxState.masks.length>=MSK_MAX)return;
-    const m=_autoMask(item,P.label,{px:Uint8ClampedArray.from(shown.data),w:shown.w,h:shown.h,backend:src.backend},plan,
+    const m=_autoMask(item,P.label,shown,plan,
       kind==='sky'?{origin:'sky',ai:undefined}:{aiSelectionMode:{subject:'matte',background:'matte-bg',face:'faces'}[kind]});
     delete m.smartAuto;m.preset=kind;m.amount=50;
     mskPreviewMode='off'; // show the result, not the red selection; Show overlay (O) brings that back

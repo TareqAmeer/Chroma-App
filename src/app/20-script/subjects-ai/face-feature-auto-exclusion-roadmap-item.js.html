@@ -20,11 +20,12 @@ function _mskSubjectBBox(m){
 // (ONE group, as a new plain selection) — both need the identical head-crop-and-run plumbing,
 // only what they DO with the 4 returned layers differs.
 async function _faceparseRunLayers(m){
+  m=_mskUnstretched(m);
   const bbox=_mskSubjectBBox(m);
   if(!bbox)throw new Error('No selection yet — scribble over the subject first');
-  const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;
+  const img=_mskShownImg();
   if(!img)throw new Error('no photo loaded');
-  const{w:mtW,h:mtH}=mskTexDims();
+  const{w:mtW,h:mtH}=_mskGeomOf(curItem())?{w:m.mtW,h:m.mtH}:mskTexDims();
   // Head crop: a square anchored at the TOP of the subject's own bounding box, sized as a
   // fraction of the subject's height (self-calibrating regardless of how tightly the person
   // fills the frame) rather than guessing an absolute size.

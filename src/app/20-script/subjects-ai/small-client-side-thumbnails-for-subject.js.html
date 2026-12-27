@@ -40,6 +40,17 @@ function _subjSaveThumb(subjId,refId,m){
     localStorage.setItem(_subjThumbKey(subjId,refId),t.toDataURL('image/jpeg',0.55));
   }catch(e){/* cosmetic only — a failed thumbnail never blocks teaching */}
 }
+// The mask as the model saw the photo: original frame, at the size samEnsureEncoded encoded (subject_learn rejects any other).
+function _mskModelRaster(m){
+  const{w,h}=samInputDims(),geom=_mskGeomOf(curItem());
+  if(!geom&&m.mtW===w&&m.mtH===h)return{px:Uint8Array.from(m.px),w,h};
+  const px=new Uint8Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=(x+.5)/w,v=(y+.5)/h,p=geom?_healFwd(u,v):{nx:u,ny:v};
+    if(p.nx>=0&&p.nx<1&&p.ny>=0&&p.ny<1)px[y*w+x]=m.px[(p.ny*m.mtH|0)*m.mtW+(p.nx*m.mtW|0)];
+  }
+  return{px,w,h};
+}
 async function subjTeach(idx){
   const m=fxState.masks[mskSel];
   if(!m||!m.px||!m.px.length){toast('Select the subject first — scribble over it');return;}
@@ -54,10 +65,7 @@ async function subjTeach(idx){
     if(!name)return;
     id='subj-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
   }else{const s=_subjects[idx];id=s.id;name=s.name;}
-  // The mask raster is stored at mtW x mtH, which is the SAME working resolution samEnsureEncoded
-  // encoded from — so it can go straight across with no rescale. If that ever stops being true,
-  // subject_learn will reject it on size rather than learn from misaligned pixels.
-  const raster=new Uint8Array(m.px.length);raster.set(m.px);
+  const raster=_mskModelRaster(m).px;
   _subjBusy=true;mskRebuild();
   try{
     const item=(typeof curItem==='function')?curItem():null;
@@ -117,7 +125,7 @@ function _subjMaskBBox(px,w,h){
 }
 async function _subjRecordSighting(name,m,confirmed){
   if(!window.__TAURI__||!m||!m.px||!m.mtW||!m.mtH)return;
-  const box=_subjMaskBBox(m.px,m.mtW,m.mtH);
+  const src=_mskModelRaster(m),box=_subjMaskBBox(src.px,src.w,src.h);
   if(!box)return;
   const item=(typeof curItem==='function')?curItem():null;
   const path=item&&item.path;
@@ -137,9 +145,10 @@ async function _subjRecordSighting(name,m,confirmed){
 /// and subjApplyLowConf's "use it anyway" path, so the two can't drift on what "applying a Find"
 /// actually does.
 function _subjInstallFindResult(m,s,header,mask){
-  m.px=Uint8ClampedArray.from(mask); // model edge only — see samRunPoints on why no colour matting
+  const r=_mskShown({px:Uint8ClampedArray.from(mask),w:header.width,h:header.height},curItem());
+  m.px=r.px; // model edge only — see samRunPoints on why no colour matting
   if(m._aiBase)m._aiBase=null;
-  m.mtW=header.width;m.mtH=header.height;
+  m.mtW=r.w;m.mtH=r.h;
   // The scribble points that produced any PREVIOUS selection no longer describe this raster —
   // leaving them would make the next stroke resubmit a contradictory point set and appear to
   // undo the find.

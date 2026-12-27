@@ -17,7 +17,7 @@ const source=html.slice(provStart,provEnd)+'\n'+html.slice(boxStart,html.indexOf
 // Globals samRunPoints reaches that are not under test: busy pill DOM, mask texture size, raster finishing (identity here).
 Object.assign(globalThis,{document:{getElementById:()=>null,querySelector:()=>null,createElement:()=>({classList:{add(){},remove(){},toggle(){}},style:{},appendChild(){},querySelector:()=>null})},
  mskTexDims:()=>({w:2,h:2}),samInputDims:()=>({w:1024,h:1024}),_mskFinishAiRaster:(px,w,h)=>({px,w,h}),mskMatteModelFor:async()=>null,
- _mskMatteFor:async()=>null,_mskEdgeMatte:async()=>null,fxState:{masks:[]},mskSel:-1});
+ _mskMatteFor:async()=>null,_mskEdgeMatte:async()=>null,_mskShown:r=>r,_mskResized:px=>px,fxState:{masks:[]},mskSel:-1});
 function response(){const body=new Uint8Array([40,80,120,160]),header=new TextEncoder().encode(JSON.stringify({width:2,height:2})),buf=new Uint8Array(4+header.length+body.length);new DataView(buf.buffer).setUint32(0,header.length,true);buf.set(header,4);buf.set(body,4+header.length);return buf.buffer;}
 async function invokeCase({stale=false,sam2=false}={}){
  let active={path:'photo-a.jpg'},sourceItem=active,calls=[];

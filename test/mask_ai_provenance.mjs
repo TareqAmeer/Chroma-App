@@ -16,7 +16,7 @@ const make= new Function('window','curItem','fxPhotoActivity','samEnsureEncoded'
  `${html.slice(helperStart,helperEnd)}\n${html.slice(complementStart,complementEnd)}\n${html.slice(samStart,samEnd)}\nreturn{samRunPoints,_samComplementSubjectMask,_mskRecordAIProvenance,_mskNormalizeAIProvenance};`);
 // Globals samRunPoints reaches that are not under test: busy pill, mask texture size, raster finishing (identity here).
 Object.assign(globalThis,{mskAiBusy:()=>({cancelled:false,done(){}}),mskTexDims:()=>({w:2,h:2}),samInputDims:()=>({w:1024,h:1024}),
- _mskFinishAiRaster:(px,w,h)=>({px,w,h}),mskMatteModelFor:async()=>null,_mskMatteFor:async()=>null,_mskEdgeMatte:async()=>null,_samNormalizeBox:()=>null,
+ _mskFinishAiRaster:(px,w,h)=>({px,w,h}),_mskShown:r=>r,_mskResized:px=>px,mskMatteModelFor:async()=>null,_mskMatteFor:async()=>null,_mskEdgeMatte:async()=>null,_samNormalizeBox:()=>null,
  fxState:{masks:[]},mskSel:-1,
  // one-shot AI masks (Auto Subject, Foreground, Landscape) re-run through their own path; this test covers point prompts + sky
  _mskIsOneShotAI:()=>false,_mskOneShotRaster:async()=>null});

@@ -236,7 +236,7 @@ async function _mskPortableReevaluate(m,target){
   if(_mskIsOneShotAI(m)){
     if(target&&target.item&&curItem()!==target.item)return{ok:false,error:'Photo changed before mask recomputation'};
     try{
-      const r=await _mskOneShotRaster(m,target&&target.item||curItem());
+      const it=target&&target.item||curItem(),r=_mskShown(await _mskOneShotRaster(m,it),it);
       if(target&&target.item&&curItem()!==target.item)return{ok:false,error:'Photo changed during mask recomputation'};
       m.px=r.px;m.mtW=r.w;m.mtH=r.h;delete m._refineCache;_mskRecordAIProvenance(m,target&&target.item||curItem(),r.backend,false);
       return{ok:true};

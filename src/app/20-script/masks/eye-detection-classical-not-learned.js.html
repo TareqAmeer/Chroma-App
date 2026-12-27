@@ -13,9 +13,10 @@
 // Returns {cx,cy,rx,ry} in TOP-DOWN normalised fractions (0,0 = top-left) spanning both eyes, or
 // null. Caller is responsible for flipping cy into the stored bottom-up mask convention.
 function _mskDetectEyes(m){
+  m=_mskUnstretched(m);
   if(!m||!m.px||!m.mtW||!m.mtH)return null;
   const bbox=_mskSubjectBBox(m);if(!bbox)return null;
-  const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;
+  const img=_mskShownImg();
   if(!img)return null;
   const w=m.mtW,h=m.mtH;
   const d=mskSourceData(w,h,img);if(!d)return null;

@@ -219,9 +219,10 @@ function redeyeClear(){const ops=redeyeOps();if(!ops||!ops.length)return;const i
 // somewhere else the moment the photo was cropped.
 function _healPointToSource(e){
   const uv=(typeof _mskPointToUV==='function')?_mskPointToUV(e):null;
-  if(!uv)return null;
+  return uv&&_uvToSource(uv.nx,uv.ny);
+}
+function _uvToSource(nx,ny){
   const it=curItem(),g=it&&it.geom;
-  let{nx,ny}=uv;
   if(g){
     if(g.crop){nx=g.crop.x+nx*g.crop.w;ny=g.crop.y+ny*g.crop.h;}
     const rot=(((g.rot||0)%360)+360)%360;
