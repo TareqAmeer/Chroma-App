@@ -631,6 +631,7 @@
     }
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     c.getContext('2d').putImageData(new ImageData(rgba2, w, h), 0, 0);
+    c._rgbaSrc = null; // the earlier decode's bytes: setImage would upload those instead of these pixels
     if (dev && usedLut) c._devEv = dev; else delete c._devEv; // the ordinary develop: the shader takes over Auto's exposure
     if (sceneLinear2) {
       let any = false; for (let i = 0; i < sceneLinear2.length; i++) { if (sceneLinear2[i] > 1.05) { any = true; break; } }
@@ -712,6 +713,7 @@
     }
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     c.getContext('2d').putImageData(new ImageData(rgba2, w, h), 0, 0);
+    c._rgbaSrc = null; // the earlier decode's bytes: setImage would upload those instead of these pixels
     if (dev && usedLut) c._devEv = dev; else delete c._devEv;
     if (sceneLinear2) {
       let any = false; for (let i = 0; i < sceneLinear2.length; i++) { if (sceneLinear2[i] > 1.05) { any = true; break; } }

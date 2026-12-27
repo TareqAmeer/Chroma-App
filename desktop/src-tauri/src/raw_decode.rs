@@ -1148,10 +1148,7 @@ pub fn decode_rw2_input(
         } else {
             let clean = rawdenoise::denoise_frame_high(&rgb16, out_w, out_h, xyz_to_cam, high_strength, progress, cancel)?;
             let before = std::mem::replace(&mut rgb16, clean);
-            // Only with Exposure baked in, so High exports of older edits stay as they were.
-            if input.wide {
-                match_local_colour(&before, &mut rgb16, out_w);
-            }
+            match_local_colour(&before, &mut rgb16, out_w); // High keeps the colours that were edited on screen
         }
     }
     stage("high_nr", &mut stage_started);
