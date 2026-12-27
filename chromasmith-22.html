@@ -7707,7 +7707,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1227O';
+const BUILD='1.1227P';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -33818,6 +33818,14 @@ const _ALLFX=['grain','hal','bloom','borders'];
 // No saved recipe = the original behaviour (flip grain/halation/bloom/borders at current values).
 const _ALLFX_LS='chromasmith.allfx.v1';
 const _ALLFX_DEFAULT_KEYS=['grain','halation','bloom','canvas'];
+// Without a saved recipe, All FX on a photo uses this halation instead of the panel's own starting
+// values. Videos, and amounts set by hand or by a look, are left alone.
+const _ALLFX_PHOTO_HAL={'hal-a':50,'hal-p':10};
+function allFxPhotoHal(sliders,isVideo){
+  const std=(_fxPristineDefault&&_fxPristineDefault.sliders)||{};
+  if(isVideo||Object.keys(_ALLFX_PHOTO_HAL).some(k=>sliders[k]!=null&&+sliders[k]!==+std[k]))return {};
+  return _ALLFX_PHOTO_HAL;
+}
 function allFxCats(){return PASTE_CATEGORIES.filter(c=>c.key!=='masks');}
 function allFxRecipe(){try{const r=JSON.parse(localStorage.getItem(_ALLFX_LS)||'null');return r&&Array.isArray(r.keys)&&r.snap?r:null;}catch(e){return null;}}
 function allFxOnToggles(r){ // the toggle ids a recipe switches ON — what "All FX is active" means
@@ -33831,18 +33839,23 @@ function allFxIsOn(){
   return lutOk&&(tg.length?tg.every(tgOn):r.keys.includes('lut'));
 }
 // Merged snapshot = base (a photo's own recipe, or factory defaults) + only the recipe's categories.
-window.chromasmithAllFxApplyTo=function(baseSnap){
+window.chromasmithAllFxApplyTo=function(baseSnap,isVideo){
   const r=allFxRecipe();
   let base=baseSnap?JSON.parse(JSON.stringify(baseSnap)):JSON.parse(JSON.stringify(_fxPristineDefault||getUISnapshot()));
   if(!baseSnap){['geom','heal','adjustIndependent','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo'].forEach(k=>delete base[k]);base.masks=[];}
   base.sliders=base.sliders||{};base.toggles=base.toggles||{};base.selects=base.selects||{};
   if(r)return pasteEditSelectiveApply(base,r.snap,r.keys);
-  _ALLFX.forEach(n=>{base.toggles[n]=true;});return base;
+  _ALLFX.forEach(n=>{base.toggles[n]=true;});Object.assign(base.sliders,allFxPhotoHal(base.sliders,isVideo));return base;
 };
 function enableAll(){          // toggle: apply the All FX recipe if it isn't fully on, otherwise turn it off
   const r=allFxRecipe(),target=!allFxIsOn();
   if(typeof hapt==='function')hapt();
   if(!r){
+    if(target){
+      const it=curItem(),el=k=>document.getElementById('sl-'+k);
+      const hal=allFxPhotoHal({'hal-a':el('hal-a').value,'hal-p':el('hal-p').value},!!it&&it.kind==='video');
+      for(const k in hal){el(k).value=hal[k];if(typeof fxPaintSlider==='function')fxPaintSlider(el(k));}
+    }
     _ALLFX.forEach(name=>{
       const tg=document.getElementById(`tg-${name}`);
       tg.classList.toggle('on',target);
@@ -33896,7 +33909,7 @@ function syncAllFxBtn(){       // highlight the All-FX buttons when every effect
   document.querySelectorAll('.js-allfx').forEach(b=>b.classList.toggle('allon',allOn));
 }
 function allFxSummary(r){      // one readable line of what a saved recipe does
-  if(!r)return 'Default: turns on Grain, Halation, Bloom and Borders at whatever their sliders are set to.';
+  if(!r)return 'Default: turns on Grain, Halation, Bloom and Borders at whatever their sliders are set to. Photos start with Halation 50 and Shadow protect 10.';
   const s=r.snap,sl=s.sliders||{},parts=[];
   if(r.keys.includes('lut')){const v=(s.selects||{})['sel-lut']||'';parts.push('Look: '+(v?v.slice(2):'none')+(sl['lut-mix']!==undefined&&v?` (${sl['lut-mix']}%)`:''));}
   const amt=(key,label,id,tg)=>{if(r.keys.includes(key))parts.push(label+' '+((s.toggles||{})[tg]?(sl[id]!==undefined?sl[id]:'on'):'off'));};
