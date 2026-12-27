@@ -77,7 +77,7 @@ async function lookLutFor(val){
   const rec=await lutLibGet(val.slice(2));if(!rec)throw new Error('Look not found');
   return lutFromBytes(rec.data);
 }
-async function refreshLUTSelect(keep){
+async function refreshLUTSelect(keep){ // without `keep`: the look in use
   const sel=document.getElementById('sel-lut');if(!sel)return;
   let lib=[];try{lib=await lutLibList()}catch(e){}
   sel.innerHTML='<option value="">None</option>'
@@ -85,7 +85,7 @@ async function refreshLUTSelect(keep){
       `<optgroup label="${cat}">`+keys.map(k=>`<option value="p:${k}">${prettyLUT(k)}</option>`).join('')+'</optgroup>'
     ).join('')
     +(lib.length?'<optgroup label="My library">'+lib.map(k=>`<option value="l:${k}">${k}</option>`).join('')+'</optgroup>':'');
-  sel.value=keep||'';
+  sel.value=keep===undefined?_lutWanted:keep;if(sel.selectedIndex<0)sel.value='';
   // Saved, renamed, deleted or overwritten under the same name: redraw the gallery, never from an old thumbnail.
   if(lib.length||_lutLibNames.length){
     _lutLibNames=lib;
@@ -95,7 +95,11 @@ async function refreshLUTSelect(keep){
 // A look/print pick changes the recipe but (unlike a slider) never went through fxUpdate(), so no history
 // push -> chromasmithOnEdit -> sidecar write ever happened and the look was lost on Editor close.
 function _fxLookPersist(){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=setTimeout(fxHistoryPush,400);}
+// The look asked for last. Loading one takes a moment: one that arrives after another was chosen must not replace it.
+// The menu alone can't tell, it is empty until its list has loaded (a restored look then stayed on every photo opened).
+let _lutWanted='',_lutSeq=0;
 async function selectLUT(v,skipFxDefaults){
+  const seq=++_lutSeq;_lutWanted=v;
   setTimeout(()=>{if(typeof fxMobileCaption==='function')fxMobileCaption();},0);
   const del=document.getElementById('btn-lut-del');del.disabled=!v.startsWith('l:');
   if(typeof syncSectionEnabled==='function')syncSectionEnabled();
@@ -108,6 +112,7 @@ async function selectLUT(v,skipFxDefaults){
     // decoded this look already, and re-decoding it here paid for that twice.
     if(v.startsWith('p:'))lut=await presetLut(v.slice(2));
     else{const rec=await lutLibGet(v.slice(2));if(!rec){log('LUT not found in library','err');return}lut=lutFromBytes(rec.data)}
+    if(seq!==_lutSeq)return;
     FX.setLUT(lut);fxState.lut=lut;
     // Dehancer-derived looks carry a calibrated Grain/Halation/Bloom starting point (per-film
     // measured against Dehancer, see tools/calib/dehancer/ONE_FILM_GATE.md) -- apply it once, the
@@ -157,7 +162,7 @@ async function saveLUTToLibrary(){
 async function deleteLUTFromLibrary(){
   const sel=document.getElementById('sel-lut');const v=sel.value;
   if(!v.startsWith('l:'))return;
-  try{await lutLibDel(v.slice(2));await refreshLUTSelect();fxState.lut=null;renderPreview();log(`Deleted "${v.slice(2)}" from library`,'ok')}
+  try{await lutLibDel(v.slice(2));await refreshLUTSelect('');_lutSeq++;_lutWanted='';fxState.lut=null;renderPreview();log(`Deleted "${v.slice(2)}" from library`,'ok')}
   catch(e){log('Could not delete LUT: '+e.message,'err')}
 }
 // TIFF: browsers can't decode TIFF natively — use the embedded UTIF (incl. 16-bit and
