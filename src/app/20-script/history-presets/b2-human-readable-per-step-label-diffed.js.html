@@ -70,11 +70,6 @@ function snapDiffLabel(prevSnap,nextSnap){
 function fxHistoryPush(opts){
   opts=opts||{};
   if(_fxHistLocked)return;
-  // A Library open's recipe/defaults restore calls fxUpdate(), which schedules this push 400ms later. That is not an
-  // edit: promoting here made EVERY open decode and render the full-resolution frame (~1s GPU freeze on Intel). The
-  // restore sets window.__fxRestorePush; zoom, loupe, crop, export and the next real edit still promote.
-  const _restorePush=window.__fxRestorePush===true;window.__fxRestorePush=false;
-  if(!_restorePush)fxEnsureFullQuality('edit'); // first real edit → full-resolution source (see fxEnsureFullQuality)
   const snap=getUISnapshot({skipRaster:true});
   const j=JSON.stringify(snap);
   const rasters=fxState.masks.map(m=>(m.px&&m.px.length)?m.px:null);
@@ -83,6 +78,7 @@ function fxHistoryPush(opts){
   // equality is exactly the right test and costs nothing.
   const cur=fxHistory[fxHistIdx];
   if(!opts.force&&cur&&cur.j===j&&cur.rasters.length===rasters.length&&cur.rasters.every((p,i)=>p===rasters[i]))return;
+  if(!opts.restored)fxEnsureFullQuality('edit'); // first real edit → full-resolution source. Not for a restore: that made EVERY open decode the full frame (~1s GPU freeze on Intel)
   const prev=cur?cur.snap:null;   // kept as an object; re-parsing it per push was pure waste
   fxHistory=fxHistory.slice(0,fxHistIdx+1);
   const entry={j,snap,rasters,label:opts.label||snapDiffLabel(prev,snap),ts:Date.now()};
@@ -94,6 +90,7 @@ function fxHistoryPush(opts){
   // Freeze every live raster: an entry now references these exact arrays, so the next in-place
   // write must clone first.
   fxState.masks.forEach(m=>{if(m.px&&m.px.length)m._pxFrozen=true;});
+  if(opts.restored)return; // showing a saved look is not an edit: nothing to save
   // The persistence hooks below DO need the raster — a sidecar or saved session without it would
   // silently lose the mask. Only pay the base64 encode when a raster actually exists.
   if(typeof window.chromasmithOnEdit==='function'||typeof sessionAutosave==='function'){
@@ -238,6 +235,23 @@ function fxHistFlash(verb,label){
 // Edits are recorded 400 ms after the last change. Record a waiting one now, so that Undo/Redo or the next one-click
 // edit straight after it never skips or swallows a step.
 function fxHistoryFlush(){if(_fxHistPushTimer){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=null;fxHistoryPush();}}
+// A Library open puts the photo's own look on after installFXImages, whose baseline still held the PREVIOUS photo's values
+// (memory and display-cache opens skip loadFXImages' reset). The delayed push then saw a difference and saved an untouched
+// photo as edited, and Reset returned to the other photo's look. fxHistoryBaseline(): the controls now show this photo's
+// defaults, start here. fxHistoryRestored(): its saved look is on, record it for Undo without saving.
+//   node test/library_jpg_reopen_defaults.mjs
+function fxHistoryBaseline(){
+  clearTimeout(_fxHistPushTimer);_fxHistPushTimer=null;
+  const snap=getUISnapshot({skipRaster:true});
+  fxHistory=[{j:JSON.stringify(snap),snap,rasters:fxState.masks.map(m=>(m.px&&m.px.length)?m.px:null),label:'Start',ts:Date.now()}];fxHistIdx=0;
+  fxSyncTopbarDisabled();
+}
+function fxHistoryRestored(){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=null;fxHistoryPush({restored:true});}
+// Before the controls are reset for the next photo: a change made less than 400 ms ago belongs to the photo being left.
+function fxLeavePhoto(){
+  fxHistoryFlush();_fxEditFlush();
+  if(typeof window.chromasmithFlushPendingSave==='function')window.chromasmithFlushPendingSave();
+}
 async function fxUndo(){
   fxHistoryFlush();
   if(fxHistIdx<=0){log('Nothing to undo','info');return;}

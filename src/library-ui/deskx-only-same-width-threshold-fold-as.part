@@ -14,8 +14,19 @@
     }
     syncTopOverflow(); // one staged, collision-driven fold (see syncTopOverflow)
   }
-  new ResizeObserver(syncTopTight).observe(libTop);
-  window.addEventListener('resize', syncTopTight);
+  // One measurement per size and frame: the bar had three resize listeners and three observers, each folding and measuring
+  // the whole bar again (half the time of a switch to the gallery).
+  let _topSizeKey = '';
+  function topBarResized() {
+    const key = [window.innerWidth, libTop.clientWidth, overlay.className, document.body.classList.contains('deskx')].join('|');
+    if (key === _topSizeKey) return;
+    _topSizeKey = key;
+    requestAnimationFrame(() => { _topSizeKey = ''; });
+    syncTopTight();
+    if (!document.body.classList.contains('deskx') || (!overlay.classList.contains('full') && !state.unified_view)) syncTopOverflow();
+  }
+  new ResizeObserver(topBarResized).observe(libTop);
+  window.addEventListener('resize', topBarResized);
 
   // Measure the actual side tracks after the grid has resolved, rather than relying on the
   // top bar's aggregate scrollWidth (which can stay unchanged when a grid item overflows its
@@ -69,6 +80,5 @@
     if (libTop.classList.contains('lib-top-overflow5') && e.target.id !== 'lib-search') { e.preventDefault(); libTop.querySelector('#lib-search').focus(); }
   });
   new ResizeObserver(()=>requestAnimationFrame(syncTopOverflow)).observe(libTop);
-  window.addEventListener('resize', syncTopOverflow);
   // Webfonts swap in after first layout and change button widths — re-measure once they land.
   document.fonts?.ready?.then(()=>requestAnimationFrame(syncTopOverflow));

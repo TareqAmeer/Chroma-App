@@ -35,6 +35,10 @@
     }
     return anchor;
   }
+  function galleryAnchorOffset(anchor) { // how far the remembered photo is from where it was; null when it is not mounted
+    const main = document.getElementById('lib-main'), card = document.querySelector(`#lib-grid .lib-card[data-path="${CSS.escape(anchor.path)}"]`);
+    return main && card ? { off: card.getBoundingClientRect().top - main.getBoundingClientRect().top - anchor.viewportOffset } : null;
+  }
   function restoreGalleryScrollAnchor(folder, token) {
     const anchor = galleryScrollByFolder.get(folder);
     if (!anchor || !anchor.path) return;

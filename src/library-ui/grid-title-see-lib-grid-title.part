@@ -108,6 +108,7 @@
     // can have slipped in: every non-scroll path calls virtUpdate(true) / renderGrid, which rebuild everything).
     const reuseMap = new Map();
     if (opts && opts.reuse) {
+      if (_spareCards) for (const [p, c] of _spareCards) reuseMap.set(p, c); // the gallery's own cards, back from behind the photo strip
       for (const ch of grid.children) if (ch._reuseTag) reuseMap.set(ch.dataset.path, ch);
     }
     if (!reuseMap.size) grid.innerHTML = '';
@@ -198,6 +199,7 @@
           ${offlineBadge}
           ${stripInfo}`;
       }
+      syncFlagged(card);
       card._reuseTag = { entry, idx, shown, isList };
       want.push(card);
       built.push({ entry, card, idx });

@@ -102,13 +102,22 @@ async function fxDrcApplyFor(renderer,P,src){
   setInterval(()=>{if(!document.hidden)upd();},900);upd();
 })();
 // Recompute the working image after any geometry change and upload it to the GL renderer.
+// What the working image is made from. applyUISnapshot compares it to skip rebuilding and re-uploading an unchanged photo (undoing a
+// slider re-uploaded the whole frame: ~175 of 212ms on the Intel Mac). Pixels edited in place always come with their own updateWork().
+let _fxWorkSrc=null;
+function _fxWorkKey(it){return JSON.stringify([it.geom||defGeom(),it.heal&&it.heal.length?it.heal:0,it.inpaint&&it.inpaint.length?it.inpaint:0,fxHlDesiredMode(it)]);}
+function fxWorkUnchanged(){
+  const it=curItem(),p=_fxWorkSrc;
+  return !!(it&&p&&fxWork&&it.kind!=='video'&&!it._inpaintLoading&&!it._inpaintError&&p.it===it&&p.img===it.img&&p.work===fxWork&&p.key===_fxWorkKey(it));
+}
 function updateWork(){
-  const it=curItem();
+  const it=curItem();_fxWorkSrc=null;
   if(typeof mskDepthPreviewSync==='function')mskDepthPreviewSync(it);
   if(window.chromasmithInpaintSync)window.chromasmithInpaintSync();
   if(it&&(it._inpaintLoading||it._inpaintError)){fxWork=null;const message=it._inpaintError||'Loading accepted erase repair assets…';const status=document.getElementById('fx-no-img');if(status){status.textContent=message;status.style.display='block';}return;}
   {const wi=it?fxHlItem(it):null;fxWork=wi?geomCanvas(wi.kind==='video'&&wi._pvImg?{...wi,img:wi._pvImg}:wi):null;}
   if(fxWork)FX.setImage(fxWork);
+  if(it&&fxWork)_fxWorkSrc={it,img:it.img,work:fxWork,key:_fxWorkKey(it)};
   if(typeof fxSyncDepthTexture==='function')fxSyncDepthTexture(FX,it);
   if(typeof fxInvalidateFullBase==='function')fxInvalidateFullBase(); // coarse full-res underlay must re-render for the new image/geometry
   fxSyncDcpProfileUI();

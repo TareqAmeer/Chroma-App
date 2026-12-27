@@ -55,6 +55,7 @@ function csSyncControlUnitTree(root){
   if(root&&root.querySelectorAll)root.querySelectorAll('input[type="range"]').forEach(csSyncControlUnit);
 }
 csSyncControlUnitTree(document);
+window.__csUnitsReady=true; // CS_CONTROL_UNIT_SPECS is a const: unreadable before this line
 document.addEventListener('input',e=>csSyncControlUnit(e.target));
 document.addEventListener('change',e=>csSyncControlUnit(e.target));
 new MutationObserver(records=>{

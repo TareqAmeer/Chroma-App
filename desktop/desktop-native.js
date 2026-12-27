@@ -877,7 +877,7 @@
   wire('menu-zoom-in', () => typeof zoomBy === 'function' && zoomBy(1.25));
   wire('menu-zoom-out', () => typeof zoomBy === 'function' && zoomBy(0.8));
   wire('menu-zoom-fit', () => typeof _resetZoom === 'function' && _resetZoom(true));
-  wire('menu-zoom-100', () => typeof zoomSet === 'function' && zoomSet(1));
+  wire('menu-zoom-100', () => typeof zoom100 === 'function' && zoom100());
   wire('menu-split', () => typeof toggleSplit === 'function' && toggleSplit());
   wire('menu-histogram', () => typeof toggleHist === 'function' && toggleHist());
   wire('menu-loupe', () => typeof toggleLoupe === 'function' && toggleLoupe());

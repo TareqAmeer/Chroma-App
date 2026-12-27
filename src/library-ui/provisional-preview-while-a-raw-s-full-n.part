@@ -94,6 +94,7 @@
     fitProvisionalToColumn(el);
     el.classList.add('on');
     document.body.classList.add('lib-provisional-on');
+    reveal.standin(path, src, !!thumb.dataset.editedThumb);
     rawPerf('open-thumb-overlay', path, { width: thumb.naturalWidth, height: thumb.naturalHeight });
   }
   // Default hider for opens that never call showDisplayProvisional: clears the instant thumbnail
@@ -133,6 +134,7 @@
       el.style.cssText = '';
       el.classList.add('on');
       document.body.classList.add('lib-provisional-on');
+      reveal.standin(path, img.src);
       rawPerf('open-display-overlay', path, { width: img.naturalWidth, height: img.naturalHeight });
     } catch (e) {
       rawPerf('open-display-overlay-miss', path, { error: String(e) });
@@ -153,6 +155,7 @@
             fitProvisionalToColumn(el); // object-fit:contain keeps the aspect
             el.classList.add('on');
             document.body.classList.add('lib-provisional-on');
+            reveal.standin(path, embeddedUrl);
             rawPerf('open-embedded-overlay', path);
             shown = true;
           }
@@ -193,6 +196,7 @@
           fitProvisionalToColumn(el);
           el.classList.add('on');
           document.body.classList.add('lib-provisional-on');
+          reveal.standin(path, embeddedUrl);
           rawPerf('open-still-standin', path, { mem });
         }
       }

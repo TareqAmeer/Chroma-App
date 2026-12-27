@@ -119,7 +119,7 @@
           localStorage.setItem('chromasmith_lib_side_w', w);
         }
       } else {
-        const sideW = parseInt(getComputedStyle(overlay).getPropertyValue('--lib-side-w'), 10);
+        const sideW = parseInt(overlay.style.getPropertyValue('--lib-side-w'), 10); // the user's own width only: the computed value is 230px when none was set
         const ownW = parseInt(getComputedStyle(fxLayoutEl).getPropertyValue('--dock-w-user'), 10);
         if (sideW && !stripHidden && !(ownW < readable)) {
           const w = Math.max(90, Math.min(420, sideW));
@@ -128,6 +128,17 @@
         }
       }
     }
+    // Take the cards out before the classes below change their layout, and do not animate the column widths: each step of
+    // that animation laid out the whole page, and the gallery could only settle once it had ended.
+    const switching = state.open && goingFull !== state.expanded_view;
+    if (switching) {
+      const still = [overlay, document.querySelector('.fx-layout')].filter(Boolean);
+      still.forEach((el) => el.classList.add('fx-nodrag-anim'));
+      requestAnimationFrame(() => requestAnimationFrame(() => still.forEach((el) => el.classList.remove('fx-nodrag-anim'))));
+    }
+    let anchor = switching ? gridLeave(leavingGallery) : null;
+    const saved = enteringGallery && state.currentFolder ? galleryScrollByFolder.get(state.currentFolder) : null;
+    if (saved && anchor) anchor = { ...saved, scroller: anchor.scroller };
     state.expanded_view = goingFull;
     if (leavingGallery) galleryScrollSnapshotLocked = false;
     state.unified_view = false;
@@ -136,6 +147,9 @@
     if (unifiedToggle) unifiedToggle.checked = false;
     overlay.classList.toggle('full', state.expanded_view);
     document.body.classList.toggle('lib-full', state.expanded_view);
+    // Gallery and studio have their own light/dark theme. It follows from the class above, but only after this function: the
+    // cards were styled for the old theme and then all over again.
+    window.sk2ApplyViewTheme?.(); window.Kinetic?.syncTheme?.();
     syncDockPadding();
     syncListViewAvailability(); // HANDOVER §3.12 — docked-ness just changed, re-sync the list button
     syncSideTabs(); // the Library/Develop tab pair's active state was static — see that function
@@ -145,8 +159,12 @@
     // detection. Without it, #lib-grid kept whatever markup/columns it had from the mode you were
     // just in (often empty, if the grid never rendered while full-view was still loading), so the
     // docked filmstrip could read as "no photos in this folder" for a folder that plainly has some.
-    const gridReady = renderGrid();
-    if (enteringGallery && state.currentFolder && galleryScrollByFolder.has(state.currentFolder)) {
+    const gridReady = renderGrid(switching ? { anchor } : undefined);
+    const inPlace = saved && galleryAnchorOffset(saved);
+    if (inPlace && Math.abs(inPlace.off) < 1.5) { // already where it was left: nothing to restore
+      galleryScrollRestoreToken++;
+      galleryScrollTransitionPending = false;
+    } else if (enteringGallery && state.currentFolder && galleryScrollByFolder.has(state.currentFolder)) {
       galleryScrollTransitionPending = true;
       const folder = state.currentFolder;
       const token = ++galleryScrollRestoreToken;

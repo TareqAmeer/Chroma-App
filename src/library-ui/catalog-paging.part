@@ -316,7 +316,7 @@
     }
     const firstRow = Math.max(0, topRow - over);
     const lastRow = Math.min(totalRows - 1, endRow + over);
-    if (!force && state._virtRange && state._virtRange[0] === firstRow && state._virtRange[1] === lastRow) return;
+    if (!force && state._virtRange && state._virtRange[0] === firstRow && state._virtRange[1] === lastRow) { if (fill) _spareCards = null; return; }
     state._virtRange = [firstRow, lastRow];
     // Within 3 rows of the end of what's actually been FETCHED (not just what's been scrolled
     // past — `all`/`totalRows` are state._virtAll, which is only as long as state.entries):
@@ -333,7 +333,60 @@
       padTop: firstRow > 0 ? Math.max(1, firstRow * m.rowH - (m.rowH - m.cardH)) : 0,
       padBot: lastRow < totalRows - 1 ? Math.max(1, (totalRows - 1 - lastRow) * m.rowH - (m.rowH - m.cardH)) : 0,
     });
+    if (fill || force) _spareCards = null;
     pruneThumbQueue();
+  }
+  // ── Keeping the gallery's cards while the photo strip is shown ──────────────────────────────
+  // Gallery and strip share #lib-grid. Each switch used to rebuild it: the outgoing cards were restyled for the other layout
+  // and then thrown away, and the gallery came back in up to four passes. Now the cards leave before the layout changes and
+  // the gallery's own cards return as they were, scroll position included. A card whose photo changed meanwhile is rebuilt.
+  //   node test/library_switch_keep.mjs
+  let _parkedGallery = null, _spareCards = null; // spare: kept cards not on the page yet, by path
+  const gridLook = () => JSON.stringify([state.viewMode, state.showTitle, state.metaDisplay, !!state.gridMat, !!state.gridAspect, state.thumbSize]);
+  // Everything a card shows. Sidecars and metadata are replaced, never edited in place, so comparing the objects is enough.
+  function cardFacts(path, entry) {
+    return [state.sidecars.get(path), state.meta.get(path), state.selected.has(path), path === state.openedPath, path === state._kbCursor,
+      epThumbs.get(path), thumbBlobUrls.get(path), state.dupeClusters.get(path), state.syncedPaths.has(path), dropStagedSet.has(path),
+      entry.missing, entry.offline, entry.thumb_path, entry.mtime, entry.stack_n, entry.color_label, state._expandedStacks.has(entry.id)];
+  }
+  /// Empties the grid ahead of a gallery/strip switch. Returns the first visible photo, for the next layout to line up with.
+  function gridLeave(fromGallery) {
+    const gridEl = document.getElementById('lib-grid');
+    if (!gridEl || state.source === 'lr' || !state._virtAll || !gridEl.querySelector('.lib-card')) return null;
+    const scroller = gridEl.parentElement, anchor = captureGalleryScrollAnchor();
+    if (fromGallery) {
+      _parkedGallery = _spareCards = null;
+      if (!_strip && state.viewMode !== 'list' && gridEl.clientWidth) {
+        const facts = new Map();
+        for (const c of gridEl.children) if (c._reuseTag) facts.set(c, cardFacts(c.dataset.path, c._reuseTag.entry));
+        _parkedGallery = { facts, shown: state._virtAll, virtOn: state._virtOn, metrics: state._virtMetrics, top: scroller.scrollTop, height: gridEl.offsetHeight, look: gridLook() };
+      }
+    }
+    gridEl.replaceChildren();
+    return anchor && { ...anchor, scroller };
+  }
+  /// Puts the kept cards back for `shown`; false when they no longer fit it (other photos, another view).
+  function galleryReturn(gridEl, shown) {
+    const p = _parkedGallery, scroller = gridEl.parentElement; _parkedGallery = null; _spareCards = null;
+    if (!p || p.shown !== shown || p.virtOn !== state._virtOn || p.look !== gridLook() || (p.virtOn && !p.metrics)) return false;
+    const keep = new Map();
+    for (const [c, was] of p.facts) {
+      const now = cardFacts(c.dataset.path, c._reuseTag.entry), img = c.querySelector('img');
+      if (img && img.getAttribute('src') && now.every((v, i) => v === was[i])) keep.set(c.dataset.path, c);
+    }
+    _spareCards = keep;
+    gridEl.style.minHeight = p.height + 'px'; // room for the scroll position; renderGrid clears it
+    scroller.scrollTop = p.top;
+    if (!p.virtOn) { renderCards(gridEl, shown, shown, false, { offset: 0, reuse: true }); _spareCards = null; }
+    else { // the screenful in view now, the rows beyond it once this has been painted
+      state._virtMetrics = p.metrics; state._virtRange = null;
+      virtUpdate(false);
+      const live = virtMetrics(gridEl);
+      if (live && (live.cols !== p.metrics.cols || Math.abs(live.rowH - p.metrics.rowH) > 0.5)) { state._virtMetrics = live; state._virtRange = null; virtUpdate(false); }
+    }
+    if (scroller.scrollTop !== p.top) scroller.scrollTop = p.top;
+    syncPhotoWorkBadges(null);
+    return true;
   }
   // ── Filmstrip windowing ─────────────────────────────────────────────────────────────────
   // The strip beside the photo shows each frame at its own shape, so its rows have different heights. The grid's

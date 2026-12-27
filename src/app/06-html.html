@@ -2398,9 +2398,9 @@ body.deskx #cs-brand{gap:18px}
 #lib-overlay #lib-grid:not(.list-view) .lib-flag[data-flag=Green].on{background:var(--k-color-accent-a);color:#fff}
 #lib-overlay #lib-grid:not(.list-view) .lib-flag[data-flag=Favorite].on{background:var(--k-color-accent-b);color:#fff}
 #lib-overlay #lib-grid:not(.list-view) .lib-flag:not(.on):hover{background:var(--k-color-ink);color:var(--k-color-bg)}
-#lib-overlay #lib-grid:not(.list-view) .lib-flags:has(.lib-flag.on) .lib-flag:not(.on){display:none}
+#lib-overlay #lib-grid:not(.list-view) .lib-card.lib-flagged .lib-flags .lib-flag:not(.on){display:none}
 /* The type badges share the top-left corner: drop them below the chip row while it shows. */
-#lib-overlay #lib-grid:not(.list-view) .lib-card:is(:hover,:has(.lib-flag.on)) :is(.lib-raw-badge,.lib-video-badge){top:24px}
+#lib-overlay #lib-grid:not(.list-view) .lib-card:is(:hover,.lib-flagged.lib-flagged) :is(.lib-raw-badge,.lib-video-badge){top:24px}
 #lib-overlay #lib-grid:not(.list-view) :is(.lib-raw-badge,.lib-video-badge){transition:top var(--k-motion-hover) var(--k-motion-easing)}
 #lib-overlay .lib-card.lbl-red .lib-thumb-wrap::after{display:none}
 /* Rejected photos read as set aside: the photo fades, and comes back on hover/selection. */

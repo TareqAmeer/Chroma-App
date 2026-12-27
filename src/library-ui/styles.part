@@ -105,6 +105,8 @@
     }
   `;
   style.textContent = DS_FONTS + `
+    /* Not inherited: dragging the sidebar edge restyled every element under the Library on each move. Same 230px default as below. */
+    @property --lib-side-w{syntax:'<length>';inherits:false;initial-value:230px}
     /* overflow:hidden — nothing (grid blowout, an oversized top bar) can ever paint past this
        column into the editor preview, whatever mode/width it's in. */
     #lib-overlay{position:fixed;top:0;left:0;bottom:0;width:${DOCK_W}px;z-index:4000;overflow:hidden;
@@ -956,7 +958,8 @@
     /* the chip itself (dark rounded background) is invisible at rest, not just the icons inside
        it — reveal on hover, or keep it revealed if a flag is already selected (hover or not). */
     #lib-grid:not(.list-view) .lib-card:hover .lib-flags,
-    #lib-grid:not(.list-view) .lib-flags:has(.lib-flag.on){opacity:1}
+    /* .lib-flagged, not :has(.lib-flag.on): with :has, turning on any button in the app restyled every flag in the grid. */
+    #lib-grid:not(.list-view) .lib-card.lib-flagged .lib-flags{opacity:1}
     .lib-flags{display:flex;gap:3px}
     /* Was a bare <span> around an inline SVG — inline content defaults to baseline vertical-align,
        so the flag/pick/favorite glyphs (different intrinsic SVG heights) sat at slightly different
@@ -976,7 +979,7 @@
        un-hides the row on hover again. Scoped to .lib-flags (grid/list card overlay) only — the
        TOPBAR's #lib-flagrow is a different, always-three-visible control and must not be hit by
        this rule. */
-    .lib-flags:has(.lib-flag.on) .lib-flag:not(.on){display:none}
+    .lib-card.lib-flagged .lib-flags .lib-flag:not(.on){display:none}
     .lib-thumb-wrap img.thumb-error{opacity:0}
     .lib-thumb-wrap.thumb-broken::after{content:'⚠';position:absolute;top:50%;left:50%;
       transform:translate(-50%,-50%);color:var(--mut);font-size:16px}
@@ -1126,6 +1129,8 @@
     #fx-reveal{position:absolute;inset:0;pointer-events:none;z-index:51;display:none;overflow:hidden;contain:layout paint}
     #fx-reveal.on{display:block}
     #fx-reveal .fx-reveal-snap{position:absolute;display:none}
+    #fx-reveal .fx-reveal-stand{position:absolute;display:none;object-fit:cover}
+    #fx-reveal .fx-reveal-stand.on{display:block}
     #fx-reveal .fx-reveal-frame{position:absolute;inset:0;opacity:0}
     #fx-reveal .fx-reveal-line{position:absolute;left:0;top:0;width:1px;height:1px;background:var(--txt);
       transform-origin:0 0;will-change:transform}
@@ -1319,6 +1324,7 @@
     body.deskx #lib-overlay #lib-zoomflag-cluster{display:flex;align-items:center;gap:8px}
     /* CHR-150: the dock column tracks the cursor 1:1 while dragging (no 200ms grid tween). */
     body.lib-dock-dragging .fx-layout{transition:none!important}
+    #lib-overlay.fx-nodrag-anim{transition:none}
     body.lib-dock-dragging{cursor:col-resize;user-select:none;-webkit-user-select:none}
     /* Thumbnail-size zoom row: fixed, compact width matching the Editor's own zoom slider —
        no longer needs to grow into empty row space now that it's a #lib-top-right cluster. */

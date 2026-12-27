@@ -75,18 +75,21 @@
     // Lightroom-style instant picture: the grid thumbnail (for a RAW it IS the camera's embedded
     // preview, so no new colour jump) goes up at the click, before any save flush, probe or
     // cache lookup. Sharper stand-ins and the real render replace it as they land.
-    if (path !== state.openedPath && !imgCache.has(path)) showInstantThumb(path);
+    // (Not again for the photo already opening, e.g. the second half of a double-click: it would cover the sharper stand-in.)
+    if (path !== state.openedPath && path !== openingPath && !imgCache.has(path)) showInstantThumb(path);
     if (openBusy) { openPendingPath = path; return; }
-    openBusy = true;
+    openBusy = true; openingPath = path;
     window.chromasmithLibraryBusy = true;
     try {
       await openInEditorInner(path);
     } finally {
-      openBusy = false;
+      openBusy = false; openingPath = null;
       window.chromasmithLibraryBusy = false;
-      const next = (openPendingPath && openPendingPath !== path) ? openPendingPath : null;
-      openPendingPath = null;
+      const next = (openPendingPath && openPendingPath !== path) ? openPendingPath : openAgain ? path : null;
+      if (next === path) imgCache.delete(path);
+      openPendingPath = null; openAgain = false;
       if (next) openInEditor(next);
+      else requestAnimationFrame(() => { if (!openBusy) hideInstantThumb(instantThumbToken)(); }); // A, B, A in quick succession: nobody else would take the last thumbnail down
     }
   }
   // Called by chromasmith-22.html's Auto lens-profile / RAW Noise Reduction toggles: both are
@@ -96,6 +99,8 @@
   // from the same cached decode, silently. Evict the cache entry and force a real re-decode
   // immediately instead of relying on the user to remember an extra manual step.
   window.chromasmithReloadCurrentPhoto = () => {
+    // While a photo is opening, that is the one to reload; state.openedPath is still the one before it.
+    if (openBusy) { openAgain = true; return true; }
     if (!state.openedPath) return false;
     imgCache.delete(state.openedPath);
     openInEditor(state.openedPath);
@@ -151,7 +156,7 @@
     const probeT0 = performance.now();
     const sourceProbe = invoke('read_file_head', { path, len: 0 }).then(() => true, () => false)
       .then((ok) => { rawPerf('open-source-probe', path, { ms: performance.now() - probeT0, ok }); return ok; });
-    const flushT0 = performance.now(); await flushPendingSave(); rawPerf('open-flush-save', path, { ms: performance.now() - flushT0 }); if (window.chromasmithSaveState) window.chromasmithSaveState('');
+    const flushT0 = performance.now(); if (typeof fxHistoryFlush === 'function') fxHistoryFlush(); await flushPendingSave(); rawPerf('open-flush-save', path, { ms: performance.now() - flushT0 }); if (window.chromasmithSaveState) window.chromasmithSaveState('');
     // Selecting a photo from the full-window home screen transitions into the editor — the
     // library collapses to the docked filmstrip (stays open, just narrow), it doesn't close.
     if (state.expanded_view) toggleExpandedView(false);
@@ -578,6 +583,7 @@
         // Full cleanup, High export) read them as non-RAW. Attach a path-backed File (arrayBuffer reads on demand).
         if (isRaw && !diskCached.rawFile) diskCached.rawFile = makePathRawFile(path, new Uint8Array(0), 0, '');
         if (deferEditorRender) holdRenders(true);
+        fxLeavePhoto();
         installFXImages([diskCached], loadKey, { deferRender: deferEditorRender });
         rawPerf('open-display-install', path, { ms: performance.now() - installT0, deferred: deferEditorRender });
         // Keep the in-memory reopen source at the display tier. The active entry is promoted
@@ -596,6 +602,7 @@
         // A copy: promotion swaps the ACTIVE entry's img to full resolution, and the cached
         // entry must stay at the display tier so the next reopen is fast too.
         holdRenders(true);
+        fxLeavePhoto();
         installFXImages([{ ...cached.entry, exif: { ...(cached.entry.exif || {}) } }], cached.loadKey, { deferRender: true });
       } else {
         // N1a piece 1: a real decode source for a cached-only (offline) photo. There is no
@@ -806,40 +813,29 @@
       window.chromasmithSourcePath = path;
       state.openedPaths = [];
       invoke('touch_recent', { path }).then(() => { if (state.source === 'recents') renderCollectionCounts(); }).catch(() => {});
-      if (sc.recipe) {
-        const applyRecipe = () => {
+      // The controls hold the previous photo's look when this one came from memory or the display cache (loadFXImages, the
+      // only other place that resets them, was skipped to avoid a decode): this photo's defaults first, then its saved edit.
+      // See test/probe_reset_cached_reopen.mjs and test/library_jpg_reopen_defaults.mjs.
+      if (sc.recipe || cached || diskCached) {
+        const applyLook = () => {
           try {
-            applyUISnapshot(snapshotFromB64(sc.recipe));
-            // A recipe saved before the RAW-defaults feature existed carries nr-col:0 (its
-            // honest value at save time), which would otherwise clobber the RAW defaults.
-            if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults();
-            window.__fxRestorePush = true; // the push fxUpdate schedules is a restore, not an edit: no full-quality promotion
+            const rawDefaults = () => { if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults(); };
+            if (cached || diskCached) {
+              applyUISnapshot(fxPristineForOpen(), { skipRender: true, noRawReload: true });
+              rawDefaults();
+            }
+            fxHistoryBaseline(); // what Reset and Undo go back to
+            if (sc.recipe) {
+              applyUISnapshot(snapshotFromB64(sc.recipe), { noRawReload: true }); // decoded with this recipe's RAW settings already
+              // A recipe saved before the RAW-defaults feature existed carries nr-col:0 (its
+              // honest value at save time), which would otherwise clobber the RAW defaults.
+              rawDefaults();
+            }
             fxUpdate();
+            fxHistoryRestored(); // opening is not an edit: nothing to save, no full-quality promotion
           } catch (e) { console.error('restore recipe', e); }
         };
-        if (deferEditorRender) deferredRecipeApply = applyRecipe; else applyRecipe();
-      } else if ((cached || diskCached) && typeof window.chromasmithApplyPristineDefault === 'function') {
-        // diskCached (display proxy) opens go through installFXImages() too, which never reverts the
-        // sliders: without this the previous photo's edit showed on every recipe-less proxy photo.
-        // No saved recipe (e.g. right after "Reset edit"/⌘⇧R) AND this photo was served from
-        // the in-memory `cached` branch above — that branch calls installFXImages() directly
-        // instead of loadFXImages(), which is the ONLY place that normally reverts the live
-        // editor to `_fxPristineDefault` on a genuinely different load key (see loadFXImages'
-        // own comment). Skipping loadFXImages here is a deliberate perf win — the whole point
-        // of `cached` is no re-decode — but it means fxState/the sliders are simply whatever
-        // was left over from the edit session the user just reset: "Reset edit" correctly
-        // blanks the on-disk sidecar recipe and greys out the menu item, but without this the
-        // ACTUAL RENDER never reverts, since nothing else re-applies defaults when there's no
-        // recipe to restore. See test/probe_reset_cached_reopen.mjs.
-        const applyPristine = () => {
-          try {
-            window.chromasmithApplyPristineDefault();
-            if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults();
-            window.__fxRestorePush = true; // the push fxUpdate schedules is a restore, not an edit: no full-quality promotion
-            fxUpdate();
-          } catch (e) { console.error('reset to defaults', e); }
-        };
-        if (deferEditorRender) deferredRecipeApply = applyPristine; else applyPristine();
+        if (deferEditorRender) deferredRecipeApply = applyLook; else applyLook();
       }
       rawPerf('open-mark-after-recipe', path, { ms: performance.now() - openT0 });
       // Real metadata (camera/lens/shutter/aperture/iso/date) via rawler on the Rust side —

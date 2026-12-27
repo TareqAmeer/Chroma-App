@@ -19,16 +19,22 @@
   const sideResizer = overlay.querySelector('#lib-side-resizer');
   const savedSideW = parseInt(localStorage.getItem('chromasmith_lib_side_w'), 10);
   if (savedSideW >= 150 && savedSideW <= 420) overlay.style.setProperty('--lib-side-w', savedSideW + 'px');
-  let sideResizing = false;
+  let sideResizing = false, sideX = 0, sideRaf = 0;
+  const applySideW = () => {
+    sideRaf = 0;
+    const w = Math.min(420, Math.max(150, sideX - sideEl.getBoundingClientRect().left));
+    overlay.style.setProperty('--lib-side-w', w + 'px');
+  };
   sideResizer.addEventListener('mousedown', (e) => { sideResizing = true; sideResizer.classList.add('active'); e.preventDefault(); });
   window.addEventListener('mousemove', (e) => {
     if (!sideResizing) return;
-    const w = Math.min(420, Math.max(150, e.clientX - sideEl.getBoundingClientRect().left));
-    overlay.style.setProperty('--lib-side-w', w + 'px');
+    sideX = e.clientX; // applied once per frame: the mouse reports faster than the screen draws
+    if (!sideRaf) sideRaf = requestAnimationFrame(applySideW);
   });
   window.addEventListener('mouseup', () => {
     if (!sideResizing) return;
+    if (sideRaf) { cancelAnimationFrame(sideRaf); applySideW(); }
     sideResizing = false; sideResizer.classList.remove('active');
-    const w = parseInt(getComputedStyle(overlay).getPropertyValue('--lib-side-w'), 10);
+    const w = parseInt(overlay.style.getPropertyValue('--lib-side-w'), 10);
     if (w) localStorage.setItem('chromasmith_lib_side_w', w);
   });

@@ -205,7 +205,7 @@ async function loadFXImages(fileList,opts){
   // tg-canvas — everything outside the small _ALLFX set) kept showing "enabled" (orange) on a
   // never-touched photo simply because the LAST photo had left that toggle's DOM class on.
   const loadKey=[...files,...videoFiles].map(fxFileLoadKey).sort().join('|');
-  if(!privateEntries&&loadKey!==_fxLoadKey&&_fxPristineDefault)applyUISnapshot(_fxPristineDefault,{skipRender:true});
+  if(!privateEntries&&loadKey!==_fxLoadKey&&_fxPristineDefault){fxLeavePhoto();applyUISnapshot(fxPristineForOpen(),{skipRender:true,noRawReload:true});}
   if(!privateEntries)window.__pm&&window.__pm('lfx-snapshot-done');
   const entries=[];
   for(const file of videoFiles){

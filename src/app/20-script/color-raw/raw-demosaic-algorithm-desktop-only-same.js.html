@@ -60,13 +60,13 @@ function fxFullResPreviewToggle(){
 // backing-store change), so crossing the fxZoom>1 threshold needs an explicit re-render to
 // actually swap backing-store resolution — but not on every wheel/pinch tick (60+/s mid-gesture).
 let _fxZoomRenderTimer=null, _fxZoomInteractTimer=null, _fxZoomWasCrisp=false;
-function _fxZoomRenderDebounced(){
+function _fxZoomRenderDebounced(smooth){
   // Also re-render once on the way back out (zoomed -> Fit): otherwise the big zoomed backing store stays
   // up at Fit, shrunk and softer, until the next edit.
   const crisp=fxCrispZoom(),leaving=!crisp&&_fxZoomWasCrisp;_fxZoomWasCrisp=crisp;
   if(!crisp&&!leaving)return;
   clearTimeout(_fxZoomRenderTimer);
-  _fxZoomRenderTimer=setTimeout(()=>{if(!_fxPreviewInteracting)fxRenderPreviewViewOnly();},90);
+  _fxZoomRenderTimer=setTimeout(()=>{if(!_fxPreviewInteracting)fxRenderPreviewViewOnly();},smooth?270:90); // an animated zoom (.22s) renders after it lands, not in the middle
 }
 if(typeof window!=='undefined')window.addEventListener('DOMContentLoaded',()=>{
   const b=document.getElementById('btn-fx-fullres');if(b)b.classList.toggle('on',fxFullResPreview);
