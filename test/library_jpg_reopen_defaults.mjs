@@ -98,7 +98,7 @@ try {
   assert.equal(await recipeOf('/test/reopen/new.JPG'), null);
   // A real edit made right after a photo appears is still saved.
   await page.evaluate(async (p) => { await window.chromasmithOpenInEditor(p); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); const s = document.getElementById('sl-adj-exp'); s.value = 3; s.dispatchEvent(new Event('input', { bubbles: true })); }, F);
-  await page.waitForTimeout(3000);
+  await page.waitForFunction((p) => window.__saved[p]?.recipe, F, { timeout: 30000 }).catch(() => {}); // 0.4 s + 2 s of debounce, more on a slow machine
   assert.equal(+(await recipeOf(F))?.sliders?.['adj-exp'], 3, 'an edit within half a second of opening is saved');
 
   // A double-click opens twice: the preview picture must not stay on top of the photo.

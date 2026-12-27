@@ -481,6 +481,7 @@
     window.dispatchEvent(new CustomEvent('chromasmith-color-label-visibility', { detail: { enabled: COLOR_LABELS_ENABLED } }));
   }
   // Reject/Pick remain xmp:Label flags; the independent Chromasmith colour-label dot is a status indicator.
+  function syncFlagged(card) { card.classList.toggle('lib-flagged', !!card.querySelector('.lib-flag.on')); }
   function flagsHtml(label, favorite, colorLabel) {
     return `<span class="lib-flag${label === 'Red' ? ' on' : ''}" data-flag="Red" title="Reject (X)">${FLAG_SVG_RED}</span>` +
            `<span class="lib-flag${label === 'Green' ? ' on' : ''}" data-flag="Green" title="Pick (flag)">${FLAG_SVG_GREEN}</span>` +

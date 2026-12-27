@@ -2404,7 +2404,8 @@
     /* the chip itself (dark rounded background) is invisible at rest, not just the icons inside
        it — reveal on hover, or keep it revealed if a flag is already selected (hover or not). */
     #lib-grid:not(.list-view) .lib-card:hover .lib-flags,
-    #lib-grid:not(.list-view) .lib-flags:has(.lib-flag.on){opacity:1}
+    /* .lib-flagged, not :has(.lib-flag.on): with :has, turning on any button in the app restyled every flag in the grid. */
+    #lib-grid:not(.list-view) .lib-card.lib-flagged .lib-flags{opacity:1}
     .lib-flags{display:flex;gap:3px}
     /* Was a bare <span> around an inline SVG — inline content defaults to baseline vertical-align,
        so the flag/pick/favorite glyphs (different intrinsic SVG heights) sat at slightly different
@@ -2424,7 +2425,7 @@
        un-hides the row on hover again. Scoped to .lib-flags (grid/list card overlay) only — the
        TOPBAR's #lib-flagrow is a different, always-three-visible control and must not be hit by
        this rule. */
-    .lib-flags:has(.lib-flag.on) .lib-flag:not(.on){display:none}
+    .lib-card.lib-flagged .lib-flags .lib-flag:not(.on){display:none}
     .lib-thumb-wrap img.thumb-error{opacity:0}
     .lib-thumb-wrap.thumb-broken::after{content:'⚠';position:absolute;top:50%;left:50%;
       transform:translate(-50%,-50%);color:var(--mut);font-size:16px}
@@ -2769,6 +2770,7 @@
     body.deskx #lib-overlay #lib-zoomflag-cluster{display:flex;align-items:center;gap:8px}
     /* CHR-150: the dock column tracks the cursor 1:1 while dragging (no 200ms grid tween). */
     body.lib-dock-dragging .fx-layout{transition:none!important}
+    #lib-overlay.fx-nodrag-anim{transition:none}
     body.lib-dock-dragging{cursor:col-resize;user-select:none;-webkit-user-select:none}
     /* Thumbnail-size zoom row: fixed, compact width matching the Editor's own zoom slider —
        no longer needs to grow into empty row space now that it's a #lib-top-right cluster. */
@@ -4479,7 +4481,7 @@
     }
     const firstRow = Math.max(0, topRow - over);
     const lastRow = Math.min(totalRows - 1, endRow + over);
-    if (!force && state._virtRange && state._virtRange[0] === firstRow && state._virtRange[1] === lastRow) return;
+    if (!force && state._virtRange && state._virtRange[0] === firstRow && state._virtRange[1] === lastRow) { if (fill) _spareCards = null; return; }
     state._virtRange = [firstRow, lastRow];
     // Within 3 rows of the end of what's actually been FETCHED (not just what's been scrolled
     // past — `all`/`totalRows` are state._virtAll, which is only as long as state.entries):
@@ -4496,7 +4498,60 @@
       padTop: firstRow > 0 ? Math.max(1, firstRow * m.rowH - (m.rowH - m.cardH)) : 0,
       padBot: lastRow < totalRows - 1 ? Math.max(1, (totalRows - 1 - lastRow) * m.rowH - (m.rowH - m.cardH)) : 0,
     });
+    if (fill || force) _spareCards = null;
     pruneThumbQueue();
+  }
+  // ── Keeping the gallery's cards while the photo strip is shown ──────────────────────────────
+  // Gallery and strip share #lib-grid. Each switch used to rebuild it: the outgoing cards were restyled for the other layout
+  // and then thrown away, and the gallery came back in up to four passes. Now the cards leave before the layout changes and
+  // the gallery's own cards return as they were, scroll position included. A card whose photo changed meanwhile is rebuilt.
+  //   node test/library_switch_keep.mjs
+  let _parkedGallery = null, _spareCards = null; // spare: kept cards not on the page yet, by path
+  const gridLook = () => JSON.stringify([state.viewMode, state.showTitle, state.metaDisplay, !!state.gridMat, !!state.gridAspect, state.thumbSize]);
+  // Everything a card shows. Sidecars and metadata are replaced, never edited in place, so comparing the objects is enough.
+  function cardFacts(path, entry) {
+    return [state.sidecars.get(path), state.meta.get(path), state.selected.has(path), path === state.openedPath, path === state._kbCursor,
+      epThumbs.get(path), thumbBlobUrls.get(path), state.dupeClusters.get(path), state.syncedPaths.has(path), dropStagedSet.has(path),
+      entry.missing, entry.offline, entry.thumb_path, entry.mtime, entry.stack_n, entry.color_label, state._expandedStacks.has(entry.id)];
+  }
+  /// Empties the grid ahead of a gallery/strip switch. Returns the first visible photo, for the next layout to line up with.
+  function gridLeave(fromGallery) {
+    const gridEl = document.getElementById('lib-grid');
+    if (!gridEl || state.source === 'lr' || !state._virtAll || !gridEl.querySelector('.lib-card')) return null;
+    const scroller = gridEl.parentElement, anchor = captureGalleryScrollAnchor();
+    if (fromGallery) {
+      _parkedGallery = _spareCards = null;
+      if (!_strip && state.viewMode !== 'list' && gridEl.clientWidth) {
+        const facts = new Map();
+        for (const c of gridEl.children) if (c._reuseTag) facts.set(c, cardFacts(c.dataset.path, c._reuseTag.entry));
+        _parkedGallery = { facts, shown: state._virtAll, virtOn: state._virtOn, metrics: state._virtMetrics, top: scroller.scrollTop, height: gridEl.offsetHeight, look: gridLook() };
+      }
+    }
+    gridEl.replaceChildren();
+    return anchor && { ...anchor, scroller };
+  }
+  /// Puts the kept cards back for `shown`; false when they no longer fit it (other photos, another view).
+  function galleryReturn(gridEl, shown) {
+    const p = _parkedGallery, scroller = gridEl.parentElement; _parkedGallery = null; _spareCards = null;
+    if (!p || p.shown !== shown || p.virtOn !== state._virtOn || p.look !== gridLook() || (p.virtOn && !p.metrics)) return false;
+    const keep = new Map();
+    for (const [c, was] of p.facts) {
+      const now = cardFacts(c.dataset.path, c._reuseTag.entry), img = c.querySelector('img');
+      if (img && img.getAttribute('src') && now.every((v, i) => v === was[i])) keep.set(c.dataset.path, c);
+    }
+    _spareCards = keep;
+    gridEl.style.minHeight = p.height + 'px'; // room for the scroll position; renderGrid clears it
+    scroller.scrollTop = p.top;
+    if (!p.virtOn) { renderCards(gridEl, shown, shown, false, { offset: 0, reuse: true }); _spareCards = null; }
+    else { // the screenful in view now, the rows beyond it once this has been painted
+      state._virtMetrics = p.metrics; state._virtRange = null;
+      virtUpdate(false);
+      const live = virtMetrics(gridEl);
+      if (live && (live.cols !== p.metrics.cols || Math.abs(live.rowH - p.metrics.rowH) > 0.5)) { state._virtMetrics = live; state._virtRange = null; virtUpdate(false); }
+    }
+    if (scroller.scrollTop !== p.top) scroller.scrollTop = p.top;
+    syncPhotoWorkBadges(null);
+    return true;
   }
   // ── Filmstrip windowing ─────────────────────────────────────────────────────────────────
   // The strip beside the photo shows each frame at its own shape, so its rows have different heights. The grid's
@@ -5302,6 +5357,7 @@
     window.dispatchEvent(new CustomEvent('chromasmith-color-label-visibility', { detail: { enabled: COLOR_LABELS_ENABLED } }));
   }
   // Reject/Pick remain xmp:Label flags; the independent Chromasmith colour-label dot is a status indicator.
+  function syncFlagged(card) { card.classList.toggle('lib-flagged', !!card.querySelector('.lib-flag.on')); }
   function flagsHtml(label, favorite, colorLabel) {
     return `<span class="lib-flag${label === 'Red' ? ' on' : ''}" data-flag="Red" title="Reject (X)">${FLAG_SVG_RED}</span>` +
            `<span class="lib-flag${label === 'Green' ? ' on' : ''}" data-flag="Green" title="Pick (flag)">${FLAG_SVG_GREEN}</span>` +
@@ -7346,6 +7402,10 @@
     }
     return anchor;
   }
+  function galleryAnchorOffset(anchor) { // how far the remembered photo is from where it was; null when it is not mounted
+    const main = document.getElementById('lib-main'), card = document.querySelector(`#lib-grid .lib-card[data-path="${CSS.escape(anchor.path)}"]`);
+    return main && card ? { off: card.getBoundingClientRect().top - main.getBoundingClientRect().top - anchor.viewportOffset } : null;
+  }
   function restoreGalleryScrollAnchor(folder, token) {
     const anchor = galleryScrollByFolder.get(folder);
     if (!anchor || !anchor.path) return;
@@ -7954,7 +8014,7 @@
     const card = grid && grid.querySelector(`.lib-card[data-path="${CSS.escape(path)}"]`);
     if (card) {
       const flags = card.querySelector('.lib-flags');
-      if (flags) flags.innerHTML = flagsHtml(sc.label, sc.favorite, sc.color_label);
+      if (flags) { flags.innerHTML = flagsHtml(sc.label, sc.favorite, sc.color_label); syncFlagged(card); }
       // HANDOVER section 8 item 12: keep the lbl-red/lbl-green class in step (the .lbl-red rule dims a
       // rejected thumbnail; it only applied after a full renderGrid() rebuilt card.className).
       card.classList.remove('lbl-red', 'lbl-green');
@@ -8068,7 +8128,7 @@
     const card = grid && grid.querySelector(`.lib-card[data-path="${CSS.escape(path)}"]`);
     if (card) {
       const flags = card.querySelector('.lib-flags');
-      if (flags) flags.innerHTML = flagsHtml(updated.label, updated.favorite, updated.color_label);
+      if (flags) { flags.innerHTML = flagsHtml(updated.label, updated.favorite, updated.color_label); syncFlagged(card); }
     }
     if (path === state.openedPath && typeof window.fxUpdateColorLabelControl === 'function') window.fxUpdateColorLabelControl();
     if (state.colorLabelFilter !== 'all') applyCatalogFilterChange(); else renderGrid();
@@ -10763,7 +10823,7 @@
     });
   }
 
-  async function renderGrid() {
+  async function renderGrid(switchTo) { // switchTo: only the layout changed (gallery <-> strip), with the photo to line up with
     // Cloud album on screen: every filter/sort/search/view-mode handler funnels through here,
     // and rebuilding from state.entries (the previous FOLDER's files) would silently replace
     // the cloud grid. Delegate to the cloud renderer instead (lrState.assets, no refetch).
@@ -10776,8 +10836,9 @@
     // refresh (for example when background metadata finishes) collapses the spacer and makes
     // the browser clamp scrollTop to zero. Remember the first visible photo so the rebuilt
     // window can restore the user's place even if sorting moved that photo to another row.
-    let scrollAnchor = null;
-    if (state._virtOn && grid && state._virtMetrics) {
+    let scrollAnchor = (switchTo && switchTo.anchor) || null;
+    if (!switchTo) _parkedGallery = _spareCards = null; // something else changed: the kept gallery is out of date
+    if (!scrollAnchor && state._virtOn && grid && state._virtMetrics) {
       const scroller = grid.parentElement && grid.parentElement.scrollHeight > grid.parentElement.clientHeight
         ? grid.parentElement : (grid.closest('#lib-overlay') || document.documentElement);
       const viewportTop = scroller.getBoundingClientRect().top;
@@ -10792,9 +10853,9 @@
     // Keep the grid's height while it is rebuilt: an emptied grid makes the browser clamp scrollTop to 0, and putting it
     // back is a scroll the user did not make (it also cuts a trackpad fling short in WebKit).
     if (scrollAnchor) { grid.style.alignContent = 'start'; grid.style.minHeight = grid.offsetHeight + 'px'; }
-    try { renderGridBody(scrollAnchor); } finally { grid.style.minHeight = ''; grid.style.alignContent = ''; }
+    try { renderGridBody(scrollAnchor, switchTo); } finally { grid.style.minHeight = ''; grid.style.alignContent = ''; }
   }
-  function renderGridBody(scrollAnchor) {
+  function renderGridBody(scrollAnchor, switchTo) {
     grid.innerHTML = '';
     thumbQueueReset(); // drop queued thumbnail jobs from the previous grid/folder
     const overlayEl = document.getElementById('lib-overlay');
@@ -10805,7 +10866,10 @@
     grid.style.setProperty('--lib-thumb', state.thumbSize + 'px');
     const listHead = document.getElementById('lib-list-head');
     if (listHead) { listHead.classList.toggle('on', isList); syncListHead(); }
-    const shown = libraryNavigationOrder(true).entries;
+    const before = state._virtAll, nav = libraryNavigationOrder(true);
+    // Same photos in the same order: keep the same list object, which is what kept cards are tied to.
+    if (switchTo && before && before.length === nav.entries.length && nav.entries.every((e, i) => e === before[i])) nav.entries = before;
+    const shown = nav.entries;
     // ── Virtualisation ────────────────────────────────────────────────────────────────────
     // Measured (test/probe_grid.mjs, before this): 200 files = 5,114 DOM nodes, 1,000 = 17,914,
     // and 5,000 never finished loading at all — the page timed out at 30s. About 18 nodes per
@@ -10832,7 +10896,9 @@
     // (thumbnail load, click/drag handlers) still has to happen in a SEPARATE pass after the
     // fragment lands in the live grid: loadThumb()'s pump checks img.isConnected synchronously
     // (see its comment above), so calling it on a still-detached card silently drops the job.
-    renderCards(grid, virtOn ? [] : shown, shown, isList, { offset: 0 });
+    const returned = !!switchTo && !docked && !isList && galleryReturn(grid, shown);
+    if (returned) scrollAnchor = null;
+    else renderCards(grid, virtOn ? [] : shown, shown, isList, { offset: 0 });
     if (virtOn) {
       // Mount one screenful first so the live grid can be MEASURED (column count and row pitch
       // both come from the browser's own auto-fill layout — see virtMetrics), then window to the
@@ -10843,7 +10909,7 @@
       const strip = docked && !!grid.clientWidth;
       if (strip) stripStart(grid, shown, scrollAnchor, wasStrip);
       const seed = stripHidden ? 24 : Math.max(24, 3 * ((state._virtMetrics || {}).cols || 20));
-      if (!strip) {
+      if (!strip && !returned) {
       renderCards(grid, shown.slice(0, seed), shown, isList, { offset: 0 });
       let seedMetrics = virtMetrics(grid);
       if (seedMetrics && seedMetrics.cols >= seed) { // not even one full row: measure with more cards
@@ -10891,9 +10957,10 @@
         roW = w;
       });
       _virtRO.observe(grid);
-    } else if (_virtScrollBound) {
-      _virtScrollBound.el.removeEventListener('scroll', _virtScrollBound.fn);
+    } else {
+      if (_virtScrollBound) _virtScrollBound.el.removeEventListener('scroll', _virtScrollBound.fn);
       _virtScrollBound = null;
+      if (_virtRO) { _virtRO.disconnect(); _virtRO = null; } // the strip's observer rebuilt a small gallery a second time
     }
     renderGridTail(shown);
     if (!docked) { gridTitleIndex(shown); gridTitleUpdate(); } // the filmstrip has no title band
@@ -11028,6 +11095,7 @@
     // can have slipped in: every non-scroll path calls virtUpdate(true) / renderGrid, which rebuild everything).
     const reuseMap = new Map();
     if (opts && opts.reuse) {
+      if (_spareCards) for (const [p, c] of _spareCards) reuseMap.set(p, c); // the gallery's own cards, back from behind the photo strip
       for (const ch of grid.children) if (ch._reuseTag) reuseMap.set(ch.dataset.path, ch);
     }
     if (!reuseMap.size) grid.innerHTML = '';
@@ -11118,6 +11186,7 @@
           ${offlineBadge}
           ${stripInfo}`;
       }
+      syncFlagged(card);
       card._reuseTag = { entry, idx, shown, isList };
       want.push(card);
       built.push({ entry, card, idx });
@@ -12989,6 +13058,17 @@
         }
       }
     }
+    // Take the cards out before the classes below change their layout, and do not animate the column widths: each step of
+    // that animation laid out the whole page, and the gallery could only settle once it had ended.
+    const switching = state.open && goingFull !== state.expanded_view;
+    if (switching) {
+      const still = [overlay, document.querySelector('.fx-layout')].filter(Boolean);
+      still.forEach((el) => el.classList.add('fx-nodrag-anim'));
+      requestAnimationFrame(() => requestAnimationFrame(() => still.forEach((el) => el.classList.remove('fx-nodrag-anim'))));
+    }
+    let anchor = switching ? gridLeave(leavingGallery) : null;
+    const saved = enteringGallery && state.currentFolder ? galleryScrollByFolder.get(state.currentFolder) : null;
+    if (saved && anchor) anchor = { ...saved, scroller: anchor.scroller };
     state.expanded_view = goingFull;
     if (leavingGallery) galleryScrollSnapshotLocked = false;
     state.unified_view = false;
@@ -12997,6 +13077,9 @@
     if (unifiedToggle) unifiedToggle.checked = false;
     overlay.classList.toggle('full', state.expanded_view);
     document.body.classList.toggle('lib-full', state.expanded_view);
+    // Gallery and studio have their own light/dark theme. It follows from the class above, but only after this function: the
+    // cards were styled for the old theme and then all over again.
+    window.sk2ApplyViewTheme?.(); window.Kinetic?.syncTheme?.();
     syncDockPadding();
     syncListViewAvailability(); // HANDOVER §3.12 — docked-ness just changed, re-sync the list button
     syncSideTabs(); // the Library/Develop tab pair's active state was static — see that function
@@ -13006,8 +13089,12 @@
     // detection. Without it, #lib-grid kept whatever markup/columns it had from the mode you were
     // just in (often empty, if the grid never rendered while full-view was still loading), so the
     // docked filmstrip could read as "no photos in this folder" for a folder that plainly has some.
-    const gridReady = renderGrid();
-    if (enteringGallery && state.currentFolder && galleryScrollByFolder.has(state.currentFolder)) {
+    const gridReady = renderGrid(switching ? { anchor } : undefined);
+    const inPlace = saved && galleryAnchorOffset(saved);
+    if (inPlace && Math.abs(inPlace.off) < 1.5) { // already where it was left: nothing to restore
+      galleryScrollRestoreToken++;
+      galleryScrollTransitionPending = false;
+    } else if (enteringGallery && state.currentFolder && galleryScrollByFolder.has(state.currentFolder)) {
       galleryScrollTransitionPending = true;
       const folder = state.currentFolder;
       const token = ++galleryScrollRestoreToken;
@@ -14585,8 +14672,6 @@
     if (!overlay.classList.contains('full')) return; // :not(.full) covers itself via CSS
     syncTopOverflow();
   }
-  new ResizeObserver(syncTopCompact).observe(libTop);
-  window.addEventListener('resize', syncTopCompact);
 
   // ── deskx-only: same width-threshold fold as the Editor's own #fx-deskbar (chromasmith-22.html
   // — body.fx-deskbar-tight1/2, driven by a ResizeObserver on #fx-deskbar). Kept as a SEPARATE
@@ -14604,8 +14689,19 @@
     }
     syncTopOverflow(); // one staged, collision-driven fold (see syncTopOverflow)
   }
-  new ResizeObserver(syncTopTight).observe(libTop);
-  window.addEventListener('resize', syncTopTight);
+  // One measurement per size and frame: the bar had three resize listeners and three observers, each folding and measuring
+  // the whole bar again (half the time of a switch to the gallery).
+  let _topSizeKey = '';
+  function topBarResized() {
+    const key = [window.innerWidth, libTop.clientWidth, overlay.className, document.body.classList.contains('deskx')].join('|');
+    if (key === _topSizeKey) return;
+    _topSizeKey = key;
+    requestAnimationFrame(() => { _topSizeKey = ''; });
+    syncTopTight();
+    if (!document.body.classList.contains('deskx') || (!overlay.classList.contains('full') && !state.unified_view)) syncTopOverflow();
+  }
+  new ResizeObserver(topBarResized).observe(libTop);
+  window.addEventListener('resize', topBarResized);
 
   // Measure the actual side tracks after the grid has resolved, rather than relying on the
   // top bar's aggregate scrollWidth (which can stay unchanged when a grid item overflows its
@@ -14659,7 +14755,6 @@
     if (libTop.classList.contains('lib-top-overflow5') && e.target.id !== 'lib-search') { e.preventDefault(); libTop.querySelector('#lib-search').focus(); }
   });
   new ResizeObserver(()=>requestAnimationFrame(syncTopOverflow)).observe(libTop);
-  window.addEventListener('resize', syncTopOverflow);
   // Webfonts swap in after first layout and change button widths — re-measure once they land.
   document.fonts?.ready?.then(()=>requestAnimationFrame(syncTopOverflow));
 

@@ -2441,9 +2441,9 @@ body.deskx #cs-brand{gap:18px}
 #lib-overlay #lib-grid:not(.list-view) .lib-flag[data-flag=Green].on{background:var(--k-color-accent-a);color:#fff}
 #lib-overlay #lib-grid:not(.list-view) .lib-flag[data-flag=Favorite].on{background:var(--k-color-accent-b);color:#fff}
 #lib-overlay #lib-grid:not(.list-view) .lib-flag:not(.on):hover{background:var(--k-color-ink);color:var(--k-color-bg)}
-#lib-overlay #lib-grid:not(.list-view) .lib-flags:has(.lib-flag.on) .lib-flag:not(.on){display:none}
+#lib-overlay #lib-grid:not(.list-view) .lib-card.lib-flagged .lib-flags .lib-flag:not(.on){display:none}
 /* The type badges share the top-left corner: drop them below the chip row while it shows. */
-#lib-overlay #lib-grid:not(.list-view) .lib-card:is(:hover,:has(.lib-flag.on)) :is(.lib-raw-badge,.lib-video-badge){top:24px}
+#lib-overlay #lib-grid:not(.list-view) .lib-card:is(:hover,.lib-flagged.lib-flagged) :is(.lib-raw-badge,.lib-video-badge){top:24px}
 #lib-overlay #lib-grid:not(.list-view) :is(.lib-raw-badge,.lib-video-badge){transition:top var(--k-motion-hover) var(--k-motion-easing)}
 #lib-overlay .lib-card.lbl-red .lib-thumb-wrap::after{display:none}
 /* Rejected photos read as set aside: the photo fades, and comes back on hover/selection. */
@@ -3427,7 +3427,7 @@ function apply(){var lib=isLib();if(lib===wasLib)return;wasLib=lib;var t=null;tr
   var light=(t||(lib?'light':'dark'))==='light';if(b.classList.contains('light')===light)return;
   b.classList.toggle('light',light);try{localStorage.setItem('csTheme',light?'light':'dark')}catch(e){}
   if(typeof syncThemeBtns==='function')syncThemeBtns();if(typeof window.chromasmithSyncLibTheme==='function')window.chromasmithSyncLibTheme();}
-new MutationObserver(apply).observe(b,{attributes:true,attributeFilter:['class']});apply();})();</script>
+new MutationObserver(apply).observe(b,{attributes:true,attributeFilter:['class']});window.sk2ApplyViewTheme=apply;apply();})();</script>
 <script>/* Swiss v2 — stage header for the tool panel: a big stage title, then a sticky sub-tab row that
    jumps between the stage's stacked cards and follows the scroll. Called by fxSection (deskx). */
 // CHR-196: ONE visible name per tool, used by the jump strip, the section headers, the rail
@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1227H';
+const BUILD='1.1227I';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}

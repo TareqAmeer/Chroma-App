@@ -17,4 +17,4 @@ function apply(){var lib=isLib();if(lib===wasLib)return;wasLib=lib;var t=null;tr
   var light=(t||(lib?'light':'dark'))==='light';if(b.classList.contains('light')===light)return;
   b.classList.toggle('light',light);try{localStorage.setItem('csTheme',light?'light':'dark')}catch(e){}
   if(typeof syncThemeBtns==='function')syncThemeBtns();if(typeof window.chromasmithSyncLibTheme==='function')window.chromasmithSyncLibTheme();}
-new MutationObserver(apply).observe(b,{attributes:true,attributeFilter:['class']});apply();})();</script>
+new MutationObserver(apply).observe(b,{attributes:true,attributeFilter:['class']});window.sk2ApplyViewTheme=apply;apply();})();</script>

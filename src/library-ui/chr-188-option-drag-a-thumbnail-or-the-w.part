@@ -835,7 +835,7 @@
     });
   }
 
-  async function renderGrid() {
+  async function renderGrid(switchTo) { // switchTo: only the layout changed (gallery <-> strip), with the photo to line up with
     // Cloud album on screen: every filter/sort/search/view-mode handler funnels through here,
     // and rebuilding from state.entries (the previous FOLDER's files) would silently replace
     // the cloud grid. Delegate to the cloud renderer instead (lrState.assets, no refetch).
@@ -848,8 +848,9 @@
     // refresh (for example when background metadata finishes) collapses the spacer and makes
     // the browser clamp scrollTop to zero. Remember the first visible photo so the rebuilt
     // window can restore the user's place even if sorting moved that photo to another row.
-    let scrollAnchor = null;
-    if (state._virtOn && grid && state._virtMetrics) {
+    let scrollAnchor = (switchTo && switchTo.anchor) || null;
+    if (!switchTo) _parkedGallery = _spareCards = null; // something else changed: the kept gallery is out of date
+    if (!scrollAnchor && state._virtOn && grid && state._virtMetrics) {
       const scroller = grid.parentElement && grid.parentElement.scrollHeight > grid.parentElement.clientHeight
         ? grid.parentElement : (grid.closest('#lib-overlay') || document.documentElement);
       const viewportTop = scroller.getBoundingClientRect().top;
@@ -864,9 +865,9 @@
     // Keep the grid's height while it is rebuilt: an emptied grid makes the browser clamp scrollTop to 0, and putting it
     // back is a scroll the user did not make (it also cuts a trackpad fling short in WebKit).
     if (scrollAnchor) { grid.style.alignContent = 'start'; grid.style.minHeight = grid.offsetHeight + 'px'; }
-    try { renderGridBody(scrollAnchor); } finally { grid.style.minHeight = ''; grid.style.alignContent = ''; }
+    try { renderGridBody(scrollAnchor, switchTo); } finally { grid.style.minHeight = ''; grid.style.alignContent = ''; }
   }
-  function renderGridBody(scrollAnchor) {
+  function renderGridBody(scrollAnchor, switchTo) {
     grid.innerHTML = '';
     thumbQueueReset(); // drop queued thumbnail jobs from the previous grid/folder
     const overlayEl = document.getElementById('lib-overlay');
@@ -877,7 +878,10 @@
     grid.style.setProperty('--lib-thumb', state.thumbSize + 'px');
     const listHead = document.getElementById('lib-list-head');
     if (listHead) { listHead.classList.toggle('on', isList); syncListHead(); }
-    const shown = libraryNavigationOrder(true).entries;
+    const before = state._virtAll, nav = libraryNavigationOrder(true);
+    // Same photos in the same order: keep the same list object, which is what kept cards are tied to.
+    if (switchTo && before && before.length === nav.entries.length && nav.entries.every((e, i) => e === before[i])) nav.entries = before;
+    const shown = nav.entries;
     // ── Virtualisation ────────────────────────────────────────────────────────────────────
     // Measured (test/probe_grid.mjs, before this): 200 files = 5,114 DOM nodes, 1,000 = 17,914,
     // and 5,000 never finished loading at all — the page timed out at 30s. About 18 nodes per
@@ -904,7 +908,9 @@
     // (thumbnail load, click/drag handlers) still has to happen in a SEPARATE pass after the
     // fragment lands in the live grid: loadThumb()'s pump checks img.isConnected synchronously
     // (see its comment above), so calling it on a still-detached card silently drops the job.
-    renderCards(grid, virtOn ? [] : shown, shown, isList, { offset: 0 });
+    const returned = !!switchTo && !docked && !isList && galleryReturn(grid, shown);
+    if (returned) scrollAnchor = null;
+    else renderCards(grid, virtOn ? [] : shown, shown, isList, { offset: 0 });
     if (virtOn) {
       // Mount one screenful first so the live grid can be MEASURED (column count and row pitch
       // both come from the browser's own auto-fill layout — see virtMetrics), then window to the
@@ -915,7 +921,7 @@
       const strip = docked && !!grid.clientWidth;
       if (strip) stripStart(grid, shown, scrollAnchor, wasStrip);
       const seed = stripHidden ? 24 : Math.max(24, 3 * ((state._virtMetrics || {}).cols || 20));
-      if (!strip) {
+      if (!strip && !returned) {
       renderCards(grid, shown.slice(0, seed), shown, isList, { offset: 0 });
       let seedMetrics = virtMetrics(grid);
       if (seedMetrics && seedMetrics.cols >= seed) { // not even one full row: measure with more cards
@@ -963,9 +969,10 @@
         roW = w;
       });
       _virtRO.observe(grid);
-    } else if (_virtScrollBound) {
-      _virtScrollBound.el.removeEventListener('scroll', _virtScrollBound.fn);
+    } else {
+      if (_virtScrollBound) _virtScrollBound.el.removeEventListener('scroll', _virtScrollBound.fn);
       _virtScrollBound = null;
+      if (_virtRO) { _virtRO.disconnect(); _virtRO = null; } // the strip's observer rebuilt a small gallery a second time
     }
     renderGridTail(shown);
     if (!docked) { gridTitleIndex(shown); gridTitleUpdate(); } // the filmstrip has no title band

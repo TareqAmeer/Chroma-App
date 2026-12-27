@@ -24,7 +24,7 @@
     const card = grid && grid.querySelector(`.lib-card[data-path="${CSS.escape(path)}"]`);
     if (card) {
       const flags = card.querySelector('.lib-flags');
-      if (flags) flags.innerHTML = flagsHtml(sc.label, sc.favorite, sc.color_label);
+      if (flags) { flags.innerHTML = flagsHtml(sc.label, sc.favorite, sc.color_label); syncFlagged(card); }
       // HANDOVER section 8 item 12: keep the lbl-red/lbl-green class in step (the .lbl-red rule dims a
       // rejected thumbnail; it only applied after a full renderGrid() rebuilt card.className).
       card.classList.remove('lbl-red', 'lbl-green');
@@ -138,7 +138,7 @@
     const card = grid && grid.querySelector(`.lib-card[data-path="${CSS.escape(path)}"]`);
     if (card) {
       const flags = card.querySelector('.lib-flags');
-      if (flags) flags.innerHTML = flagsHtml(updated.label, updated.favorite, updated.color_label);
+      if (flags) { flags.innerHTML = flagsHtml(updated.label, updated.favorite, updated.color_label); syncFlagged(card); }
     }
     if (path === state.openedPath && typeof window.fxUpdateColorLabelControl === 'function') window.fxUpdateColorLabelControl();
     if (state.colorLabelFilter !== 'all') applyCatalogFilterChange(); else renderGrid();

@@ -958,7 +958,8 @@
     /* the chip itself (dark rounded background) is invisible at rest, not just the icons inside
        it — reveal on hover, or keep it revealed if a flag is already selected (hover or not). */
     #lib-grid:not(.list-view) .lib-card:hover .lib-flags,
-    #lib-grid:not(.list-view) .lib-flags:has(.lib-flag.on){opacity:1}
+    /* .lib-flagged, not :has(.lib-flag.on): with :has, turning on any button in the app restyled every flag in the grid. */
+    #lib-grid:not(.list-view) .lib-card.lib-flagged .lib-flags{opacity:1}
     .lib-flags{display:flex;gap:3px}
     /* Was a bare <span> around an inline SVG — inline content defaults to baseline vertical-align,
        so the flag/pick/favorite glyphs (different intrinsic SVG heights) sat at slightly different
@@ -978,7 +979,7 @@
        un-hides the row on hover again. Scoped to .lib-flags (grid/list card overlay) only — the
        TOPBAR's #lib-flagrow is a different, always-three-visible control and must not be hit by
        this rule. */
-    .lib-flags:has(.lib-flag.on) .lib-flag:not(.on){display:none}
+    .lib-card.lib-flagged .lib-flags .lib-flag:not(.on){display:none}
     .lib-thumb-wrap img.thumb-error{opacity:0}
     .lib-thumb-wrap.thumb-broken::after{content:'⚠';position:absolute;top:50%;left:50%;
       transform:translate(-50%,-50%);color:var(--mut);font-size:16px}
@@ -1323,6 +1324,7 @@
     body.deskx #lib-overlay #lib-zoomflag-cluster{display:flex;align-items:center;gap:8px}
     /* CHR-150: the dock column tracks the cursor 1:1 while dragging (no 200ms grid tween). */
     body.lib-dock-dragging .fx-layout{transition:none!important}
+    #lib-overlay.fx-nodrag-anim{transition:none}
     body.lib-dock-dragging{cursor:col-resize;user-select:none;-webkit-user-select:none}
     /* Thumbnail-size zoom row: fixed, compact width matching the Editor's own zoom slider —
        no longer needs to grow into empty row space now that it's a #lib-top-right cluster. */

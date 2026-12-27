@@ -13,5 +13,3 @@
     if (!overlay.classList.contains('full')) return; // :not(.full) covers itself via CSS
     syncTopOverflow();
   }
-  new ResizeObserver(syncTopCompact).observe(libTop);
-  window.addEventListener('resize', syncTopCompact);
