@@ -242,3 +242,10 @@ test('drcBuildMap model 2 leaves the light on a face alone where model 1 follows
   assert.ok(step(m2) < step(m1) * 0.92, `${step(m1)} -> ${step(m2)}`);
   assert.ok(at(m2, 64, 52) < -0.8, 'the face is still seen as dark');
 });
+
+test('drcBuildMap model 3 counts a mostly dark photo as dark; in a bright photo it equals model 2', () => {
+  const w = 96, h = 64, scene = (part, lo, hi) => { const a = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = y < h * part ? hi : lo; a.set([v, v, v, 255], (y * w + x) * 4); } return a; };
+  const mean = m => m.data.reduce((s, v) => s + v, 0) / m.data.length, dark = scene(0.3, 12, 200), light = scene(0.9, 120, 220);
+  assert.ok(mean(app.drcBuildMap(dark, w, h, 3)) < mean(app.drcBuildMap(dark, w, h, 2)) - 1);
+  assert.deepEqual([...app.drcBuildMap(light, w, h, 3).data], [...app.drcBuildMap(light, w, h, 2).data]);
+});

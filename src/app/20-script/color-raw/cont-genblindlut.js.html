@@ -313,7 +313,7 @@ uniform vec4 mskL[8];     // x: local Sharpen amount (-1..1); y: smooth-area pro
 uniform float mskShowSharpMask; // selected mask edge-protection preview index, -1 when inactive
 uniform vec2 uvOffL,uvScaleL;
 // CHR-289 Retinex DRC: drcMap is a per-photo R16F map of d = (log illumination - log anchor), read in GLOBAL uv so preview, loupe and tiled export agree. drcOn gates everything; shadows/highlights are strengths 0..1.
-uniform sampler2D drcMap;uniform float drcOn,drcSh,drcHl;
+uniform sampler2D drcMap;uniform float drcOn,drcSh,drcHl,drcLim;
 // ROADMAP R7 — Depth Range gate (colRangeWeight's sibling): x: gate on 0/1, y: depLo, z: depHi
 // (0..1, same range-gate convention as mskD's lumLo/lumHi); w: signed local Vibrance (-1..1).
 // depthTx is the per-photo

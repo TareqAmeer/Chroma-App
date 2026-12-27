@@ -53,7 +53,7 @@ async function fxHlItemFor(it,P){
 function fxDrcActive(P){const A=P&&P.adjust;return !!(A&&A.enabled&&A.drc&&(A.drc.shadows||A.drc.highlights));}
 // Whole-image illumination map of a finished source frame (one per frame, cached on it).
 async function fxDrcMapFor(src,model){
-  model=model===2?2:1;let both=_drcCache.get(src);if(!both){both={1:{},2:{}};_drcCache.set(src,both);}
+  model=model===2||model===3?model:1;let both=_drcCache.get(src);if(!both){both={1:{},2:{},3:{}};_drcCache.set(src,both);}
   const ent=both[model];
   if(ent.map)return ent.map;
   if(ent.pending)return ent.pending;
@@ -73,7 +73,7 @@ function fxDrcPreviewSync(){
   if(!work||!FX.ok)return;
   const a=fxAdvState(it);
   if(!(a.on&&(a.sh||a.hi))){if(FX._drcSnapshot)FX.clearDrcTex();return;}
-  const both=_drcCache.get(work),ent=both&&both[a.drcModel===2?2:1];
+  const both=_drcCache.get(work),ent=both&&both[a.drcModel===2||a.drcModel===3?a.drcModel:1];
   if(ent&&ent.map){if(FX._drcIdentity!==ent.map)FX.setDrcTex(ent.map.data,ent.map.w,ent.map.h,ent.map);return;}
   if(FX._drcSnapshot)FX.clearDrcTex(); // never apply another photo's / geometry's map
   fxDrcMapFor(work,a.drcModel).then(()=>{if((fxWork||fxImg)===work)renderPreview();}).catch(e=>log('Dynamic range map failed: '+errStr(e),'warn'));
