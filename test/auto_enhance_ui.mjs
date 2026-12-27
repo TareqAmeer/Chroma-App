@@ -136,7 +136,7 @@ try {
 
   const face = await page.evaluate(async () => {
     const had = window.__TAURI__; let asked = null;
-    window.__TAURI__ = { core: { invoke: async (cmd) => { asked = cmd; throw new Error('no detector'); } } };
+    window.__TAURI__ = { core: { invoke: async (cmd) => { if (cmd === 'scrfd_detect') asked = cmd; throw new Error('no detector'); } } };
     const r = await autoEnhanceFor(fxWork || fxImg); if (had) window.__TAURI__ = had; else delete window.__TAURI__;
     return { asked, ok: Number.isFinite(r.exp), same: JSON.stringify(r) };
   });

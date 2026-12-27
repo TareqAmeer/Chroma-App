@@ -4417,7 +4417,7 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
             <button class="btn bgh" onclick="autoSmart()" title="Auto-enhance plus editable masks where an area needs its own fix: a shaded person or pet, the sky, a distracting background. Subject and Background need the desktop app. Click again to undo.">Smart Auto</button>
           </div>
           <div class="fx-row" id="row-auto-amt" style="display:none" title="How much of Auto-enhance to apply. Sliders you changed yourself stay as they are."><div class="fx-label">Auto amount</div><input class="fx-slider" type="range" min="0" max="150" value="100" id="sl-auto-amt" oninput="autoAmount(this.value)"><div class="fx-val" id="vl-auto-amt">100</div></div>
-          <div class="fx-row"><div class="fx-label">Exposure</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-exp" oninput="expModelTouch();fxUpdate()"><div class="fx-val" id="vl-adj-exp">0</div><input type="range" min="0" max="2" value="0" id="sl-adj-exp-model" style="display:none" aria-hidden="true" tabindex="-1"><input type="range" min="-100" max="100" value="0" id="sl-adj-exp-dev" style="display:none" aria-hidden="true" tabindex="-1"></div>
+          <div class="fx-row"><div class="fx-label">Exposure</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-exp" oninput="expModelTouch();fxUpdate()"><div class="fx-val" id="vl-adj-exp">0</div></div><div hidden><!-- not in the row: code that reads "the slider of this row" must find only Exposure --><input type="range" min="0" max="2" value="0" id="sl-adj-exp-model"><input type="range" min="-100" max="100" value="0" id="sl-adj-exp-dev"></div>
           <div class="fx-row"><div class="fx-label">Contrast</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-con" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-con">0</div></div>
           <div class="fx-row"><div class="fx-label">Highlights</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-hi" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-hi">0</div></div>
           <div class="fx-row"><div class="fx-label">Shadows</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-sh" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-sh">0</div></div>
@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1226A';
+const BUILD='1.1227A';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
