@@ -14668,9 +14668,9 @@
     if (!paths.length) { toast('Select photos to apply All FX to'); return; }
     if (typeof window.chromasmithAllFxApplyTo !== 'function') return;
     try {
-      await startRecipeBatch('Apply All FX', paths, cur => {
+      await startRecipeBatch('Apply All FX', paths, (cur, path) => {
         const base = cur.recipe ? snapshotFromB64(cur.recipe) : null;
-        return snapshotToB64(window.chromasmithAllFxApplyTo(base));
+        return snapshotToB64(window.chromasmithAllFxApplyTo(base, LIB_VID_RE.test(path)));
       });
     } catch (e) { toast(humanizeErr('apply All FX', e), 'err'); }
   };
