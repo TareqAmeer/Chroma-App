@@ -68,3 +68,19 @@ Everything is in one file. Key pieces:
   on idle after the crisp frame (`_fxRebuildFullBase`), never synchronously. In the Mac app the still view is a
   separate copy (`fxCrispDraw`) that sits BELOW the zoom wrapper, so every opaque canvas in the wrapper, the underlay
   included, must be transparent while the copy is on (`test/still_zoom_sharpness.mjs`).
+
+## Spektra grain and halation (second style)
+
+Grain and Halation each have a **Spektra** switch (`tg-grain-spk`, `tg-hal-spk`; `P.grain.spektra`,
+`P.halation.spektra`). Off is Classic: every Classic pass, constant and golden is byte-identical.
+
+- **Halation** (`_spektraHalation`) runs *before* the look: decode to linear, scatter, three reflections off
+  the film base, renormalise, re-encode, and the lut pass reads the result (`lutSrc='spkTmp'`). It is placed
+  after the skin/colour gates so masks still select on the photo's own colours. Bloom is unaffected.
+- **Grain** stays in the comp pass at the Classic position. Sigma comes from a per-stock table against output
+  level, measured from spektrafilm, so it peaks in the midtones and is gone in paper white.
+- All lengths are micrometres on the film (`spkGeom`): the Film format select sets the film width for both.
+- Tiles must overlap by `spkReach` (used by `renderTiled` and `_fxTileHaloOut`).
+- `fxStyleForLook` switches both on with a `spektra_*` look and restores the Classic values afterwards.
+- Checked by `test/spektra_style.mjs` and the `spektra` export recipe.
+- Not modelled: spektrafilm's spatial coupler diffusion (local edge contrast) and its scanner unsharp mask.

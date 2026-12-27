@@ -146,6 +146,7 @@ function fxExportTileSize(P,src,halo,renderer){
   // layout. Larger tiles are validated here for point adjustments, grain, glow and skin masks.
   const conservative=P.tonemap||src._sceneLinearPresent
     ||(P.nr&&(P.nr.luma>0||P.nr.color>0||P.nr.hlDesat>0))
+    ||(P.halation&&P.halation.enabled&&P.halation.spektra)
     ||(P.deconv&&P.deconv.amount>0)||(P.depthBlur&&P.depthBlur.enabled)
     ||(P.lens&&(P.lens.dist||P.lens.vig||P.lens.ca||P.lens.defringe||P.lens.pv||P.lens.ph||P.lens.rot||P.lens.asp||P.lens.ox||P.lens.oy||(P.lens.scale!=null&&P.lens.scale!==1)))
     ||(P.tiltShift&&P.tiltShift.enabled);
@@ -184,7 +185,7 @@ function fxReadExportTile(renderer,x,y,w,h){
 async function renderTiled(P,src,iw,ih,onTile,renderer=FX){
   const REF=FXR.CAL.refWidth,sc=iw/REF;
   const H=FXR.CAL.halation,B=FXR.CAL.bloom;
-  let maxSig=Math.max((P.halation&&P.halation.radius||H.sigmaR)*sc,(P.bloom&&P.bloom.radius||B.sigma)*sc);
+  let maxSig=Math.max((P.halation&&P.halation.radius||H.sigmaR)*sc,(P.bloom&&P.bloom.radius||B.sigma)*sc,spkReach(P,iw,ih));
   // The skin-tone frequency separation blurs luminance at skinBlurFrac of the reference width, so a
   // tile needs that neighbourhood too — without it each tile would compute its own local lightness
   // from a different neighbourhood and the seams would show as brightness steps across the skin.

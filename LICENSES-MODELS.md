@@ -34,17 +34,22 @@ inside a skin mask.
 
 ## Spektrafilm LUT presets (`vendor/luts/spektra_*.bin`)
 
-20 built-in "Spektrafilm" look presets (`LUT_META`'s `"Spektrafilm"` category) are baked from the
+20 built-in "Spektrafilm" look presets are baked from the
 [spektrafilm](https://github.com/andreavolpato/spektrafilm) project's film/print profiles, by
-Andrea Volpato. The `spektrafilm-lut` CLI (spektrafilm's own tool, GPLv3 — only *run*, never
-vendored or copied into this repo) built one 33³ `.cube` per film stock at `--input srgb --output
-srgb --resolution 33 --topology 1lut`, paired with a real-world print/paper stock per
-`spektrafilm-lut list film`/`list print`'s own registry (each colour-negative paired with its
-`info.target_print` from the profile JSON; the 4 reversal stocks — no negative-native print target
-— paired with the brand-matching paper, following the same default the project's own
-`compare_simulation_revisions.py` script uses for reversal-vs-print comparisons). This is tier (a)
-of docs/ROADMAP.md's R3: baked to **display space** (colour response only, hard-clipped at 1.0) — not
-the real scene-referred roll-off, which is the separate, much larger R4.
+Andrea Volpato. `tools/calib/spektrafilm/bake.py` runs a separate checkout of spektrafilm (GPLv3,
+run, not vendored) and writes one 33³ table per stock (`<key>_v2.bin`), at native exposure
+(sRGB mid-grey on the film's mid-grey). Colour negatives are printed on their profile's own
+`target_print`; the 4 slide films are scanned directly, without a print.
+
+The first bake (`<key>.bin`, 16 negatives) used the `spektrafilm-lut` CLI's "auto" exposure, about
+1.5 stops over. Those files are kept only so that edits saved with them keep their look. The first
+bake of the 4 slide films was a negative picture and has been removed; their old keys load `_v2`.
+
+**Grain and halation.** The "Spektra" style of Grain and Halation is a GLSL rewrite of spektrafilm's
+own model (`model/diffusion.py`, `model/grain.py`; GPL-3.0, like this app): `progs.spk*`,
+`_spektraHalation`, `FXR.SPK`. Per-stock numbers (`SPEKTRA_STOCKS`,
+`tools/calib/spektrafilm/stocks.json`) are measured from, or copied out of, the profiles, so they
+carry the CC BY-SA 4.0 attribution below. The app shows the credit in Guide → Credits.
 
 The **profiles and LUTs themselves** (not the CLI code) are licensed **CC BY-SA 4.0** under
 [`SPEKTRAFILM_LICENSE.txt`](https://github.com/andreavolpato/spektrafilm/blob/main/SPEKTRAFILM_LICENSE.txt),
@@ -76,10 +81,10 @@ format is a modification under that licence, so the required attribution is the 
 | `spektra_kodak_vision3_250d_2383` | Kodak Vision3 250D | Kodak 2383 (cinema print) |
 | `spektra_kodak_vision3_500t_2383` | Kodak Vision3 500T | Kodak 2383 (cinema print) |
 | `spektra_kodak_vision3_50d_2383` | Kodak Vision3 50D | Kodak 2383 (cinema print) |
-| `spektra_fuji_provia_100f` | Fujifilm Provia 100F (reversal) | Fujifilm Crystal Archive Type II |
-| `spektra_fuji_velvia_100` | Fujifilm Velvia 100 (reversal) | Fujifilm Crystal Archive Type II |
-| `spektra_kodak_ektachrome_100` | Kodak Ektachrome 100 (reversal) | Kodak Portra Endura |
-| `spektra_kodak_kodachrome_64` | Kodak Kodachrome 64 (reversal) | Kodak Portra Endura |
+| `spektra_fuji_provia_100f` | Fujifilm Provia 100F (reversal) | none (scanned slide) |
+| `spektra_fuji_velvia_100` | Fujifilm Velvia 100 (reversal) | none (scanned slide) |
+| `spektra_kodak_ektachrome_100` | Kodak Ektachrome 100 (reversal) | none (scanned slide) |
+| `spektra_kodak_kodachrome_64` | Kodak Kodachrome 64 (reversal) | none (scanned slide) |
 
 ### R4 addendum — native film-stock highlight shoulders (`vendor/luts/spektra_*_shoulder.bin`)
 
@@ -100,6 +105,8 @@ attribution text already covers for `spektra_*.bin`. The same attribution applie
     Modified by Chromasmith: real film+print highlight response sampled at synthetic exposures
     up to +4 stops above white via spektrafilm's own SimulationPipeline, resampled to a 256x1
     per-channel table and quantized to 8-bit for vendor/luts/spektra_*_shoulder.bin.
+
+`<key>_v2_shoulder.bin` is the same table at the corrected native exposure.
 
 The film/print pairing for each `_shoulder.bin` is identical to its `.bin` counterpart in the
 table above (same key, same stock, same print).

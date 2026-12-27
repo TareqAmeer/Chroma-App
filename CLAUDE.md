@@ -62,9 +62,9 @@ tools/calib/                  Calibration tooling (Python) — tools/calib/CLAUD
 ```
 
 **Not bundled** (gitignored; supply your own): original RAW/JPEG/TIFF captures, the venv,
-and the proof/validation PNGs the scripts emit. The app ships **113** look presets: the 11
-`User Looks` are embedded as base64 inside `chromasmith-22.html` (`LUT_PRESETS`), the other 102
-live in `vendor/luts/`. `LUT_META` — not `LUT_PRESETS` — is the authoritative key list. Either
+and the proof/validation PNGs the scripts emit. The app offers **135** look presets: the 11
+`User Looks` are embedded as base64 inside `chromasmith-22.html` (`LUT_PRESETS`), the others live in
+`vendor/luts/` (plus 16 first-version Spektrafilm looks kept only for saved edits, `LUT_LEGACY`). `LUT_META` — not `LUT_PRESETS` — is the authoritative key list. Either
 way the app is self-contained without `tools/calib/`.
 
 ---

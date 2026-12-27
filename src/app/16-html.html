@@ -744,8 +744,9 @@
       <div class="fx-ctrl" data-fxsec="grain">
         <div class="fx-ctrl-title">Film Grain <div class="fx-toggle" id="tg-grain" onclick="toggleFX('grain')"></div></div>
         <div class="fx-fields ff-off" id="ff-grain">
+          <div class="fx-row"><div class="fx-label">Spektra <button class="fx-info-i" title="Grain from the spektrafilm film model, measured per film stock: strongest in the midtones, gone in paper white. Amount 50 is the real film. Switches on by itself with a Spektrafilm look; your Classic settings are kept.">i</button></div><div class="fx-toggle" id="tg-grain-spk" onclick="fxStyleToggle('grain')"></div></div>
           <div class="fx-row"><div class="fx-label">Amount</div><input class="fx-slider" type="range" min="0" max="100" value="30" id="sl-grain-a" oninput="fxUpdate();_fxAmtTouched=true"><div class="fx-val" id="vl-grain-a">30</div></div>
-          <div class="fx-row" title="Fine-tune the grain clump size on top of the film format (5 = format-accurate)."><div class="fx-label">Size</div><input class="fx-slider" type="range" min="1" max="20" value="3" id="sl-grain-sz" oninput="fxUpdate()"><div class="fx-val" id="vl-grain-sz">3</div></div>
+          <div class="fx-row fx-classic-only" title="Fine-tune the grain clump size on top of the film format (5 = format-accurate)."><div class="fx-label">Size</div><input class="fx-slider" type="range" min="1" max="20" value="3" id="sl-grain-sz" oninput="fxUpdate()"><div class="fx-val" id="vl-grain-sz">3</div></div>
           <div class="fx-row" title="Dehancer film-format grain: smaller formats are coarser/stronger, 65mm is the finest & weakest."><div class="fx-label">Film format</div>
             <select class="fx-select" id="sel-grain-fmt" onchange="fxUpdate()">
               <option value="8mm">8mm — coarse</option>
@@ -787,12 +788,13 @@
       <div class="fx-ctrl" data-fxsec="hal">
         <div class="fx-ctrl-title" title="Warm film glow — turn on White glow for B&amp;W photos">Halation <div class="fx-toggle" id="tg-hal" onclick="toggleFX('hal')"></div></div>
         <div class="fx-fields ff-off" id="ff-hal">
+          <div class="fx-row"><div class="fx-label">Spektra <button class="fx-info-i" title="Halation from the spektrafilm film model: light scattering in the film and bouncing off its base, before the look is applied. Strength follows the film stock, size follows the Film format under Grain. Amount 50 is the real film, 100 is five times that. Switches on by itself with a Spektrafilm look; your Classic settings are kept.">i</button></div><div class="fx-toggle" id="tg-hal-spk" onclick="fxStyleToggle('hal')"></div></div>
           <div class="fx-row"><div class="fx-label">Amount</div><input class="fx-slider" type="range" min="0" max="100" value="70" id="sl-hal-a" oninput="fxUpdate();_fxAmtTouched=true"><div class="fx-val" id="vl-hal-a">70</div></div>
-          <div class="fx-row"><div class="fx-label">Radius</div><input class="fx-slider" type="range" min="2" max="40" value="6" id="sl-hal-r" oninput="fxUpdate()"><div class="fx-val" id="vl-hal-r">8</div></div>
-          <div class="fx-row"><div class="fx-label">Shadow protect <button class="fx-info-i" title="Keeps dark areas (eyes, nostrils, deep shadows) from flooding red. 0 = full film behavior.">i</button></div><input class="fx-slider" type="range" min="0" max="100" value="0" id="sl-hal-p" oninput="fxUpdate()"><div class="fx-val" id="vl-hal-p">0</div></div>
+          <div class="fx-row fx-classic-only"><div class="fx-label">Radius</div><input class="fx-slider" type="range" min="2" max="40" value="6" id="sl-hal-r" oninput="fxUpdate()"><div class="fx-val" id="vl-hal-r">8</div></div>
+          <div class="fx-row fx-classic-only"><div class="fx-label">Shadow protect <button class="fx-info-i" title="Keeps dark areas (eyes, nostrils, deep shadows) from flooding red. 0 = full film behavior.">i</button></div><input class="fx-slider" type="range" min="0" max="100" value="0" id="sl-hal-p" oninput="fxUpdate()"><div class="fx-val" id="vl-hal-p">0</div></div>
           <div class="fx-row"><div class="fx-label">White glow <button class="fx-info-i" title="Neutral white halation instead of the warm film glow — best for black-and-white photos (auto-enabled when a B&amp;W photo is loaded).">i</button></div><div class="fx-toggle" id="tg-hal-white" onclick="this.classList.toggle('on');fxUpdate()"></div></div>
-          <div class="fx-row"><div class="fx-label">No remjet <button class="fx-info-i" title="Film with no anti-halation backing (remjet) — much stronger, bloomier halos with a yellow→orange→red edge, calibrated to Dehancer's no-remjet look.">i</button></div><div class="fx-toggle" id="tg-hal-noremjet" onclick="this.classList.toggle('on');fxUpdate()"></div></div>
-          <div class="fx-row"><div class="fx-label">Extreme <button class="fx-info-i" title="Extreme halation — the no-remjet glow pushed ≈5–6× stronger for a heavy, stylised bloom. Implies No remjet.">i</button></div><div class="fx-toggle" id="tg-hal-extreme" onclick="this.classList.toggle('on');fxUpdate()"></div></div>
+          <div class="fx-row fx-classic-only"><div class="fx-label">No remjet <button class="fx-info-i" title="Film with no anti-halation backing (remjet) — much stronger, bloomier halos with a yellow→orange→red edge, calibrated to Dehancer's no-remjet look.">i</button></div><div class="fx-toggle" id="tg-hal-noremjet" onclick="this.classList.toggle('on');fxUpdate()"></div></div>
+          <div class="fx-row fx-classic-only"><div class="fx-label">Extreme <button class="fx-info-i" title="Extreme halation — the no-remjet glow pushed ≈5–6× stronger for a heavy, stylised bloom. Implies No remjet.">i</button></div><div class="fx-toggle" id="tg-hal-extreme" onclick="this.classList.toggle('on');fxUpdate()"></div></div>
         </div>
       </div>
       <!-- BLOOM -->
@@ -1400,6 +1402,7 @@
       <a href="#g-copy">Color Copy</a>
       <a href="#g-collage">Collage</a>
       <a href="#g-faq">FAQ</a>
+      <a href="#g-credits">Credits</a>
     </div>
 
     <h2 id="g-start">Getting started</h2>
@@ -1429,7 +1432,7 @@
 
     <h3>Look</h3>
     <ul>
-      <li><b>Preset</b> — 113 film looks (C41 still, cinema, reversal, instant, black &amp; white and more). Hover a look to preview it on your photo, click to apply, and set its <b>Strength</b>.</li>
+      <li><b>Preset</b> — 135 film looks (C41 still, cinema, reversal, instant, black &amp; white and more). Hover a look to preview it on your photo, click to apply, and set its <b>Strength</b>.</li>
       <li><b>Input &amp; print</b> — set Input to <b>V-Log (Lumix)</b> for V-Log stills so a normal Rec.709 look applies correctly. <b>Highlight response</b> and <b>Print</b> change how bright areas roll off.</li>
       <li><b>Apply LUT / LUT chart</b> — drop your own <code>.cube</code>, or use the LUT chart to turn any Lightroom preset into one (see the note below).</li>
       <li><b>All FX</b> (top bar) — applies your chosen effects in one click. The ▾ beside it picks which effects, their strengths and the look.</li>
@@ -1443,6 +1446,7 @@
       <li><b>Curves</b> — master and per-channel point curves. Click to add a point, drag to shape, double-click to remove.</li>
       <li><b>Halation</b> — the red-orange glow real film gives bright edges. <b>Shadow protect</b> stops dark details inside bright areas flooding red.</li>
       <li><b>Bloom</b> — soft highlight glow.</li>
+      <li><b>Spektra</b> (in Halation and Grain) — swaps this app's own effect for the spektrafilm film model. It switches on with a Spektrafilm look and off again with any other look.</li>
     </ul>
 
     <h3>Colour</h3>
@@ -1564,6 +1568,11 @@
 
       <div class="faq-q">It looks like an old version.</div>
       <div class="faq-a">The version is shown in <b>⋯ → About CHRO-MA-SMITH</b>. In the browser, hard-refresh to clear the cached page; on the desktop, download the latest release.</div>
+    </div>
+
+    <h2 id="g-credits">Credits</h2>
+    <div class="gcard">
+      <p>The <b>Spektrafilm</b> looks and the <b>Spektra</b> grain and halation are derived from <a href="https://github.com/andreavolpato/spektrafilm" target="_blank" rel="noopener">spektrafilm by Andrea Volpato</a>. Its film profiles and looks are licensed <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener">CC BY-SA 4.0</a> and its code GPL-3.0. Modified here: baked to look tables, measured grain tables, and rewritten to run on the graphics chip.</p>
     </div>
   </div>
 </template>
