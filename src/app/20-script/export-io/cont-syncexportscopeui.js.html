@@ -183,6 +183,8 @@ async function fxEncodeExportCanvas(canvas,mime,quality){
 async function exportFX(...a){
   if(_fxExportRuns){if(typeof toast==='function')toast('An export is already running');return;}
   _fxExportRuns++;document.body.classList.add('fx-exporting');
+  // A photo is still opening: its picture is already on screen, but the editor holds the previous one until it is ready.
+  if(!(a[0]&&a[0].items)&&window.chromasmithOpenSettled)await window.chromasmithOpenSettled();
   if(!window._expAccumulate){window._expFail=[];window._expSavedSum=0;if(!window._expOnlyItems)window._expVerUsed=fxVersion;}
   // Phone app: keep the screen awake for the whole export (a locked phone suspends the app and
   // the export with it), and if the app was in the background when it finished, say so with a

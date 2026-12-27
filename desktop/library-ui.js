@@ -5569,7 +5569,9 @@
   // the pending decode's installFXImages() overwrote it with the actually-newly-opened photo —
   // a visible flash of the wrong image. Mirroring openBusy onto this global lets fxSelectImage
   // simply no-op while a library load owns the transition, rather than fighting over it.
-  let openBusy = false, openPendingPath = null, openingPath = null;
+  let openBusy = false, openPendingPath = null, openingPath = null, openAgain = false;
+  // Resolves once no photo is opening any more (the export waits for it).
+  window.chromasmithOpenSettled = async () => { while (openBusy) await new Promise((r) => setTimeout(r, 50)); };
   const bgFullDecodes = new Map(); // path|recipeKey -> in-flight full-resolution background decode
   const rawPerf = (event, path, extra = {}) => {
     if (!window.__rawPerfLog) window.__rawPerfLog = [];
@@ -6006,8 +6008,9 @@
     } finally {
       openBusy = false; openingPath = null;
       window.chromasmithLibraryBusy = false;
-      const next = (openPendingPath && openPendingPath !== path) ? openPendingPath : null;
-      openPendingPath = null;
+      const next = (openPendingPath && openPendingPath !== path) ? openPendingPath : openAgain ? path : null;
+      if (next === path) imgCache.delete(path);
+      openPendingPath = null; openAgain = false;
       if (next) openInEditor(next);
       else requestAnimationFrame(() => { if (!openBusy) hideInstantThumb(instantThumbToken)(); }); // A, B, A in quick succession: nobody else would take the last thumbnail down
     }
@@ -6019,6 +6022,8 @@
   // from the same cached decode, silently. Evict the cache entry and force a real re-decode
   // immediately instead of relying on the user to remember an extra manual step.
   window.chromasmithReloadCurrentPhoto = () => {
+    // While a photo is opening, that is the one to reload; state.openedPath is still the one before it.
+    if (openBusy) { openAgain = true; return true; }
     if (!state.openedPath) return false;
     imgCache.delete(state.openedPath);
     openInEditor(state.openedPath);
@@ -6739,12 +6744,12 @@
           try {
             const rawDefaults = () => { if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults(); };
             if (cached || diskCached) {
-              if (sc.recipe) applyUISnapshot(_fxPristineDefault, { skipRender: true, noRawReload: true }); else window.chromasmithApplyPristineDefault();
+              applyUISnapshot(fxPristineForOpen(), { skipRender: true, noRawReload: true });
               rawDefaults();
             }
             fxHistoryBaseline(); // what Reset and Undo go back to
             if (sc.recipe) {
-              applyUISnapshot(snapshotFromB64(sc.recipe));
+              applyUISnapshot(snapshotFromB64(sc.recipe), { noRawReload: true }); // decoded with this recipe's RAW settings already
               // A recipe saved before the RAW-defaults feature existed carries nr-col:0 (its
               // honest value at save time), which would otherwise clobber the RAW defaults.
               rawDefaults();

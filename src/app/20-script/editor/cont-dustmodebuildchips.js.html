@@ -12,6 +12,14 @@ _fxPristineDefault=getUISnapshot(); // factory-default UI state, captured before
 // already-cached photo (skipping loadFXImages, which is the only other place _fxPristineDefault
 // gets applied) after a sidecar "Reset edit" has no recipe to restore, so without an explicit
 // call here the live editor state simply keeps whatever the previous edit session left it at.
+// The defaults for a photo that is being opened. RAW noise reduction and demosaic are already chosen by then (the user's
+// current default, or the photo's own saved values) and the pixels are decoded with them, so they stay: the values from app
+// start would show the wrong setting and look like a change that needs a reload.
+function fxPristineForOpen(){
+  let strength=NaN;try{strength=parseInt(localStorage.getItem('chromasmithRawNrHighStrength'),10);}catch(e){}
+  return {..._fxPristineDefault,rawNr:window.chromasmithRawNr||'fast',demosaicAlgo:window.chromasmithDemosaicAlgo||'',
+    rawNrHighStrength:strength>=0&&strength<=100?strength:_fxPristineDefault.rawNrHighStrength};
+}
 window.chromasmithApplyPristineDefault=()=>{if(_fxPristineDefault)applyUISnapshot(_fxPristineDefault);};
 initSliderErgonomics(); // numeric entry, keyboard nudge, modified-from-default dots
 loadSession();       // restore saved slider state (silent — no image loaded yet)

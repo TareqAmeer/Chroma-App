@@ -12,7 +12,9 @@
   // the pending decode's installFXImages() overwrote it with the actually-newly-opened photo —
   // a visible flash of the wrong image. Mirroring openBusy onto this global lets fxSelectImage
   // simply no-op while a library load owns the transition, rather than fighting over it.
-  let openBusy = false, openPendingPath = null, openingPath = null;
+  let openBusy = false, openPendingPath = null, openingPath = null, openAgain = false;
+  // Resolves once no photo is opening any more (the export waits for it).
+  window.chromasmithOpenSettled = async () => { while (openBusy) await new Promise((r) => setTimeout(r, 50)); };
   const bgFullDecodes = new Map(); // path|recipeKey -> in-flight full-resolution background decode
   const rawPerf = (event, path, extra = {}) => {
     if (!window.__rawPerfLog) window.__rawPerfLog = [];

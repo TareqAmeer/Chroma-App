@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1227I';
+const BUILD='1.1227J';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -15716,7 +15716,7 @@ async function loadFXImages(fileList,opts){
   // tg-canvas — everything outside the small _ALLFX set) kept showing "enabled" (orange) on a
   // never-touched photo simply because the LAST photo had left that toggle's DOM class on.
   const loadKey=[...files,...videoFiles].map(fxFileLoadKey).sort().join('|');
-  if(!privateEntries&&loadKey!==_fxLoadKey&&_fxPristineDefault){fxLeavePhoto();applyUISnapshot(_fxPristineDefault,{skipRender:true});}
+  if(!privateEntries&&loadKey!==_fxLoadKey&&_fxPristineDefault){fxLeavePhoto();applyUISnapshot(fxPristineForOpen(),{skipRender:true,noRawReload:true});}
   if(!privateEntries)window.__pm&&window.__pm('lfx-snapshot-done');
   const entries=[];
   for(const file of videoFiles){
@@ -32622,6 +32622,8 @@ async function fxEncodeExportCanvas(canvas,mime,quality){
 async function exportFX(...a){
   if(_fxExportRuns){if(typeof toast==='function')toast('An export is already running');return;}
   _fxExportRuns++;document.body.classList.add('fx-exporting');
+  // A photo is still opening: its picture is already on screen, but the editor holds the previous one until it is ready.
+  if(!(a[0]&&a[0].items)&&window.chromasmithOpenSettled)await window.chromasmithOpenSettled();
   if(!window._expAccumulate){window._expFail=[];window._expSavedSum=0;if(!window._expOnlyItems)window._expVerUsed=fxVersion;}
   // Phone app: keep the screen awake for the whole export (a locked phone suspends the app and
   // the export with it), and if the app was in the background when it finished, say so with a
@@ -37397,6 +37399,14 @@ _fxPristineDefault=getUISnapshot(); // factory-default UI state, captured before
 // already-cached photo (skipping loadFXImages, which is the only other place _fxPristineDefault
 // gets applied) after a sidecar "Reset edit" has no recipe to restore, so without an explicit
 // call here the live editor state simply keeps whatever the previous edit session left it at.
+// The defaults for a photo that is being opened. RAW noise reduction and demosaic are already chosen by then (the user's
+// current default, or the photo's own saved values) and the pixels are decoded with them, so they stay: the values from app
+// start would show the wrong setting and look like a change that needs a reload.
+function fxPristineForOpen(){
+  let strength=NaN;try{strength=parseInt(localStorage.getItem('chromasmithRawNrHighStrength'),10);}catch(e){}
+  return {..._fxPristineDefault,rawNr:window.chromasmithRawNr||'fast',demosaicAlgo:window.chromasmithDemosaicAlgo||'',
+    rawNrHighStrength:strength>=0&&strength<=100?strength:_fxPristineDefault.rawNrHighStrength};
+}
 window.chromasmithApplyPristineDefault=()=>{if(_fxPristineDefault)applyUISnapshot(_fxPristineDefault);};
 initSliderErgonomics(); // numeric entry, keyboard nudge, modified-from-default dots
 loadSession();       // restore saved slider state (silent — no image loaded yet)
