@@ -172,7 +172,7 @@ async function _mskPersistPortableCurrent(masksToWrite,expectedMasks,targetItem=
 function mskIsPromptedSAM(m){return !!m&&m.origin==='ai'&&(Array.isArray(m.aiPoints)&&m.aiPoints.length>0||!!_samNormalizeBox(m.aiBox));}
 // One-shot AI masks that re-run from scratch on another photo, Lightroom-style (no prompts to replay):
 // Auto Subject, one-click Background, Foreground and the Landscape categories.
-const MSK_REEVAL_MODES=['matte','matte-bg','foreground','landscape'];
+const MSK_REEVAL_MODES=['matte','matte-bg','foreground','landscape','faces'];
 function _mskIsOneShotAI(m){return !!m&&m.origin==='ai'&&MSK_REEVAL_MODES.includes(m.aiSelectionMode);}
 function _mskPortableIsUnsupported(m){
   if(m.origin==='sky'||_mskIsOneShotAI(m))return false;
@@ -195,6 +195,10 @@ async function _mskOneShotRaster(m,item){
     const mt=await _mskMatteFor(item,model);if(!mt)throw new Error('Matting unavailable for this photo');
     const src=mode==='matte-bg'?Uint8ClampedArray.from(mt.px,v=>255-v):mt.px;
     return{..._mskFinishAiRaster(src,mt.w,mt.h,{specks:true}),backend:'matte:'+model};
+  }
+  if(mode==='faces'){
+    const r=await _mskFacesRaster(item);if(!r)throw new Error('No faces in this photo');
+    return r;
   }
   if(mode==='foreground'){
     const dm=await fxEnsureDepthMap();if(!dm)throw new Error('Depth estimate unavailable for this photo');

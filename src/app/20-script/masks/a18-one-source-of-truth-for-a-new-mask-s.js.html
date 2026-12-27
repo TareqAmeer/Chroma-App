@@ -393,3 +393,107 @@ async function mskEmbeddedMatteFallback(kind,label,item){
   if(typeof toast==='function')toast('Scribble around one person’s head. AI Select will run Face Parse for '+label+' when the selection is ready.',true);
   return true;
 }
+// ── One-click mask presets: Brighten subject, Richer sky, Calmer background, Brighten face ───────────────────────
+// One click finds the area, adds an ordinary editable mask and fills in its sliders; a second click takes it off again.
+// The values are stored at twice the starting strength with Amount at 50, so Strength can go up as well as down.
+const MSK_PRESETS=[
+  {k:'subject',label:'Brighten subject',ic:'mskAuto',desktop:true,none:'No clear subject found in this photo'},
+  {k:'face',label:'Brighten face',ic:'mskSkin',desktop:true,none:'No faces found in this photo'},
+  {k:'sky',label:'Richer sky',ic:'mskSky',none:'No clear sky found in this photo'},
+  {k:'background',label:'Calmer background',ic:'mskBackground',desktop:true,none:'No clear subject to separate from the background'}];
+// d = RGBA photo, cov = coverage 0..255 at the same size, ev = Exposure the user already added, in stops (masks run after its clip).
+// null when the area is too small to be worth a mask. Brightening stops where the area's highlights would clip, and an area that
+// is already blown is not darkened: that only turns white into flat grey (same rule as autoSmartPlan).
+function mskPresetPlan(kind,d,cov,ev){
+  const lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},r2=v=>Math.round(v*100)/100,g=Math.pow(2,ev||0);
+  const N=cov.length,hist=new Uint32Array(256);let n=0,blown=0,warm=0;
+  for(let p=0;p<N;p++){if(cov[p]<=127)continue;const r=d[p*4],G=d[p*4+1],b=d[p*4+2],lo=Math.min(r,G,b);n++;hist[Math.round(0.2126*r+0.7152*G+0.0722*b)]++;if(lo>=244||lin(lo)*g>=0.9)blown++;if(r>b+10)warm++;}
+  if(n<N*(kind==='sky'?0.02:kind==='face'?0.0002:0.0005)||(kind!=='sky'&&n>N*0.98))return null;
+  if(kind==='subject'||kind==='face'){
+    let p95=255,c=0;while(p95>0&&(c+=hist[p95])<n*0.05)p95--;
+    const room=Math.log2(lin(245)/Math.max(1e-4,lin(p95)*g)),max=kind==='face'?0.8:1;
+    return{exp:r2(Math.max(0.2,Math.min(max,room*2))),sh:kind==='face'?0.2:0.3};
+  }
+  const real=Math.max(0,1-blown/n/(kind==='sky'?0.08:0.25));
+  if(kind==='sky')return{exp:-r2(0.6*real),sat:warm/n>0.4?0.2:0.36,dehaze:r2(0.24*real)};
+  return{exp:-r2(0.6*real),sat:-0.36,clarity:-24};
+}
+// Every face in the photo as one soft raster (skin, eyes, brows and lips), in the frame of the ORIGINAL photo, or null.
+async function _mskFacesRaster(item){
+  const img=item.img,faces=(await autoFaceBoxes(img)).slice(0,12);if(!faces.length||curItem()!==item)return null;
+  const{w,h}=mskTexDims(),W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,out=new Uint8ClampedArray(w*h);
+  for(const f of faces){
+    const cx=(f.x0+f.x1)/2*w,cy=(f.y0+f.y1)/2*h,fw=(f.x1-f.x0)*w,fh=(f.y1-f.y0)*h;
+    const size=Math.max(8,Math.min(w,h,Math.round(Math.max(fw,fh)*1.7))),x0=Math.max(0,Math.min(w-size,Math.round(cx-size/2))),y0=Math.max(0,Math.min(h-size,Math.round(cy-size/2)));
+    let hit=0;
+    try{
+      const n=Math.max(size,256),c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';
+      g.drawImage(img,x0/w*W,y0/h*H,size/w*W,size/h*H,0,0,n,n);
+      const d=g.getImageData(0,0,n,n).data,rgb=new Uint8Array(n*n*3);for(let i=0,j=0;i<d.length;i+=4){rgb[j++]=d[i];rgb[j++]=d[i+1];rgb[j++]=d[i+2];}
+      const buf=await _samFramedInvoke('faceparse_run',{width:n,height:n},rgb),hl=new DataView(buf).getUint32(0,true),body=new Uint8Array(buf,4+hl);
+      if(curItem()!==item)return null;
+      if(body.length===n*n*5)for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+        const q=Math.min(n-1,((y+0.5)*n/size)|0)*n+Math.min(n-1,((x+0.5)*n/size)|0),v=Math.max(body[q],body[n*n+q],body[2*n*n+q],body[4*n*n+q]),i=(y0+y)*w+x0+x;
+        // Only this face: the crop can hold part of a neighbour, which gets its own pass.
+        if(Math.abs(x0+x-cx)>fw*0.75||Math.abs(y0+y-cy)>fh*0.75)continue;
+        if(v>127)hit++;if(v>out[i])out[i]=v;
+      }
+    }catch(e){log('Brighten face: face outline unavailable, using a soft oval ('+(e&&e.message||e)+')','warn');}
+    if(hit<fw*fh*0.15)for(let y=Math.max(0,(cy-fh*0.6)|0);y<Math.min(h,cy+fh*0.6);y++)for(let x=Math.max(0,(cx-fw*0.6)|0);x<Math.min(w,cx+fw*0.6);x++){
+      const r=Math.hypot((x-cx)/(fw*0.6),(y-cy)/(fh*0.6)),v=255*Math.max(0,Math.min(1,(1-r)/0.35)),i=y*w+x;if(v>out[i])out[i]=v;}
+  }
+  // Skin tones must not show an edge: soften by a fraction of the face, not of the photo.
+  const big=Math.max(...faces.map(f=>(f.x1-f.x0)*w));
+  return{px:_mskBlurCoverage(out,w,h,Math.max(1,Math.round(big*0.04))),w,h,backend:'faces:scrfd'};
+}
+async function _mskPresetRaster(kind,item){
+  if(kind==='face')return _mskFacesRaster(item);
+  if(kind!=='sky')return _mskOneShotRaster({aiSelectionMode:kind==='background'?'matte-bg':'matte'},item);
+  const r=await _skyBuild(item);if(!r||r.backend)return r;
+  // Without the Landscape model the sky is a colour guess, so it must be clearly blue to count (as in Smart Auto).
+  const d=mskSourceData(r.w,r.h,item.img);let n=0,b=0;for(let i=0;i<r.px.length;i++)if(r.px[i]>127){n++;if(d[i*4+2]>d[i*4]+20)b++;}
+  return n&&b/n>0.6?r:null;
+}
+let _mskPresetBusy=null;
+const _mskPresetOf=k=>fxState.masks.find(m=>m.preset===k);
+async function mskPresetToggle(kind){
+  const P=MSK_PRESETS.find(p=>p.k===kind),item=curItem();if(!P||_mskPresetBusy)return;
+  if(!item||!item.img||item.kind==='video'){toast('Open a photo first','warn');return;}
+  fxHistoryFlush(); // each click is its own undo step
+  const old=_mskPresetOf(kind);
+  if(old){const i=fxState.masks.indexOf(old);mskSel=i;mskDelete();return;}
+  if(fxState.masks.length>=MSK_MAX){toast('Maximum '+MSK_MAX+' masks — delete one first','warn');return;}
+  _mskPresetBusy=kind;mskPresetsSync();const done=fxPhotoActivity(item,P.label+'…');
+  try{
+    const src=await _mskPresetRaster(kind,item);if(curItem()!==item)return;
+    const w=256,h=Math.max(1,Math.round(256*(item.img.naturalHeight||item.img.height)/(item.img.naturalWidth||item.img.width))),val=id=>+(document.getElementById(id)||{}).value||0;
+    const ev=(val('sl-adj-exp')-val('sl-adj-exp-dev'))/20,plan=src&&mskPresetPlan(kind,mskSourceData(w,h,item.img),autoCoverAt(src.px,src.w,src.h,w,h),ev);
+    // The models read the original photo; masks live in the frame on screen (crop, rotation and flips applied).
+    const shown=plan&&fxDepthForGeom({data:src.px,w:src.w,h:src.h},item.geom);
+    if(!shown||!shown.data.some(v=>v>127)){toast(P.none,'warn');return;}
+    if(fxState.masks.length>=MSK_MAX)return;
+    const m=_autoMask(item,P.label,{px:Uint8ClampedArray.from(shown.data),w:shown.w,h:shown.h,backend:src.backend},plan,
+      kind==='sky'?{origin:'sky',ai:undefined}:{aiSelectionMode:{subject:'matte',background:'matte-bg',face:'faces'}[kind]});
+    delete m.smartAuto;m.preset=kind;m.amount=50;
+    mskPreviewMode='off'; // show the result, not the red selection; Show overlay (O) brings that back
+    _autoSetMasks([...fxState.masks,m],fxState.masks.length);fxHistoryPush();
+  }catch(e){log(P.label+' failed: '+(e&&e.message||e),'error');toast(P.label+' failed: '+_mskFailReason(e),'warn');}
+  finally{_mskPresetBusy=null;done();mskPresetsSync();}
+}
+function mskPresetStrength(el){
+  const m=fxState.masks[mskSel];if(!m||!m.preset)return;
+  m.amount=+el.value;el.nextElementSibling.textContent=el.value;
+  const a=document.querySelector('#local-ctl input[data-k="amount"]');if(a){a.value=el.value;a.nextElementSibling.textContent=el.value;if(typeof fxPaintSlider==='function')fxPaintSlider(a);}
+  fxUpdate();
+}
+function mskPresetsSync(){
+  const g=document.getElementById('msk-presets'),row=document.getElementById('row-msk-preset-str');if(!g||!row)return;
+  const list=MSK_PRESETS.filter(p=>!p.desktop||window.__TAURI__),full=fxState.masks.length>=MSK_MAX;
+  const sig=list.map(p=>p.k+(_mskPresetOf(p.k)?1:0)+(_mskPresetBusy===p.k?'b':'')).join()+full+!!_mskPresetBusy;
+  if(g._sig!==sig){g._sig=sig;
+    g.innerHTML=list.map(p=>{const on=!!_mskPresetOf(p.k),busy=_mskPresetBusy===p.k;
+      return'<button type="button" class="msk-tile'+(on?' on':'')+'" data-preset="'+p.k+'" aria-pressed="'+on+'"'+(_mskPresetBusy||full&&!on?' disabled':'')+' onclick="mskPresetToggle(\''+p.k+'\')" title="'+(on?'Remove this mask':'Finds the area, adds a mask and adjusts it. Click again to remove it')+'">'+icon(p.ic,18)+'<span>'+(busy?'Finding…':p.label)+'</span></button>';}).join('');}
+  const m=fxState.masks[mskSel],sl=document.getElementById('sl-msk-preset-str');
+  row.style.display=m&&m.preset?'':'none';
+  if(m&&m.preset){const v=m.amount==null?100:m.amount;sl.value=v;document.getElementById('vl-msk-preset-str').textContent=Math.round(v);if(typeof fxPaintSlider==='function')fxPaintSlider(sl);}
+}

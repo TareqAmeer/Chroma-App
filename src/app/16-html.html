@@ -576,6 +576,8 @@
             <button class="btn bpri msk-create-btn" id="btn-msk-create" aria-haspopup="menu" aria-expanded="false" onclick="mskAddMenu(event)"><span class="msk-create-plus" aria-hidden="true">+</span><span>Create New Mask</span><span class="msk-create-chev" aria-hidden="true"></span></button>
             <button class="btn bgh" id="btn-msk-hideall" aria-pressed="false" aria-label="Hide all masks" onclick="mskHideAllToggle()"></button>
           </div>
+          <div id="msk-presets" class="msk-create-grid" role="group" aria-label="One-click mask presets"></div>
+          <div class="fx-row" id="row-msk-preset-str" style="display:none" title="How strongly this preset is applied"><div class="fx-label">Strength</div><input class="fx-slider" type="range" min="0" max="100" value="50" id="sl-msk-preset-str" aria-label="Preset strength" oninput="mskPresetStrength(this)"><div class="fx-val" id="vl-msk-preset-str">50</div></div>
           <div id="msk-ai-busy" class="msk-ai-busy" role="status" aria-live="polite"></div>
           <div id="msk-create-wrap" class="msk-create-wrap">
             <div id="msk-scene" class="msk-scene" role="group" aria-label="Detected in this photo"></div>

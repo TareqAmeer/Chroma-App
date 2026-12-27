@@ -253,7 +253,7 @@ function mskSlide(el){
   // Widening/narrowing the colour gate changes WHICH pixels are selected, so the mean value that
   // "preserve modeling" anchors to has to be re-measured (debounced — it reads back the canvas).
   if(el.dataset.k==='crRange'||el.dataset.k==='crRangeC')mskSrcVDebounced();
-  mskAmountSync();
+  mskAmountSync();mskPresetsSync();
   fxUpdate();
 }
 // hue(0-360)+sat(0-1) at a fixed 50% lightness -> #rrggbb, for the native <input type="color"> picker.
