@@ -520,6 +520,92 @@ fn rebuild_clipped_wide(pixels: &mut [f32], w: usize, cfa: &rawler::cfa::CFA, wb
     });
 }
 
+/// Gives a denoised frame the local colour of the frame it came from. The High model drifts on bright scenes (on a hazy beach: dark areas up
+/// to 2.6x too light, blue sky 5% short of red and green); one gain per channel can't undo that. This is a fast guided filter (He & Sun
+/// 2015) of the difference, guided by the clean frame: per channel, a line fitted over about 72 px says how far off a value is there. Edges and
+/// the removed noise stay as they are, because only averages of the noisy frame are used.
+fn match_local_colour(noisy: &[u16], clean: &mut [u16], w: usize) {
+    const S: usize = 8; // statistics on 8x8 block means
+    const R: usize = 4; // window radius in blocks
+    const EPS: f32 = 1e-5;
+    let h = if w == 0 { 0 } else { clean.len() / (3 * w) };
+    if h == 0 || noisy.len() != clean.len() {
+        return;
+    }
+    let (bw, bh) = (w.div_ceil(S), h.div_ceil(S));
+    let blocks = |px: &[u16]| -> Vec<[f32; 3]> {
+        let mut out = vec![[0f32; 3]; bw * bh];
+        out.par_chunks_mut(bw).enumerate().for_each(|(by, row)| {
+            for (bx, o) in row.iter_mut().enumerate() {
+                let (mut sum, mut n) = ([0u64; 3], 0u64);
+                for y in by * S..((by + 1) * S).min(h) {
+                    for x in bx * S..((bx + 1) * S).min(w) {
+                        for c in 0..3 {
+                            sum[c] += px[(y * w + x) * 3 + c] as u64;
+                        }
+                        n += 1;
+                    }
+                }
+                *o = std::array::from_fn(|c| (sum[c] as f64 / n as f64 / 65535.0) as f32);
+            }
+        });
+        out
+    };
+    // Mean over the (2R+1)^2 window, smaller at the frame's edges.
+    let blur = |v: &[[f32; 3]]| -> Vec<[f32; 3]> {
+        let pass = |v: &[[f32; 3]], across: bool| -> Vec<[f32; 3]> {
+            let mut out = vec![[0f32; 3]; bw * bh];
+            out.par_chunks_mut(bw).enumerate().for_each(|(y, row)| {
+                for (x, o) in row.iter_mut().enumerate() {
+                    let (at, len) = if across { (x, bw) } else { (y, bh) };
+                    let (lo, hi) = (at.saturating_sub(R), (at + R).min(len - 1));
+                    for k in lo..=hi {
+                        let s = if across { v[y * bw + k] } else { v[k * bw + x] };
+                        for c in 0..3 {
+                            o[c] += s[c];
+                        }
+                    }
+                    *o = o.map(|t| t / (hi - lo + 1) as f32);
+                }
+            });
+            out
+        };
+        pass(&pass(v, true), false)
+    };
+    let zip = |a: &[[f32; 3]], b: &[[f32; 3]], f: fn(f32, f32) -> f32| -> Vec<[f32; 3]> {
+        a.iter().zip(b).map(|(a, b)| std::array::from_fn(|c| f(a[c], b[c]))).collect()
+    };
+    let g = blocks(clean);
+    let d = zip(&blocks(noisy), &g, |n, g| n - g);
+    let (mg, md, gg, gd) = (blur(&g), blur(&d), blur(&zip(&g, &g, |a, b| a * b)), blur(&zip(&g, &d, |a, b| a * b)));
+    let slope: Vec<[f32; 3]> = (0..bw * bh)
+        .map(|i| std::array::from_fn(|c| (gd[i][c] - mg[i][c] * md[i][c]) / ((gg[i][c] - mg[i][c] * mg[i][c]).max(0.0) + EPS)))
+        .collect();
+    let offset: Vec<[f32; 3]> = (0..bw * bh).map(|i| std::array::from_fn(|c| md[i][c] - slope[i][c] * mg[i][c])).collect();
+    let (slope, offset) = (blur(&slope), blur(&offset));
+    // Block centres to pixels, bilinear.
+    let place = |p: usize, n: usize| {
+        let t = ((p as f32 + 0.5) / S as f32 - 0.5).clamp(0.0, (n - 1) as f32);
+        let i = t as usize;
+        (i, (i + 1).min(n - 1), t - i as f32)
+    };
+    clean.par_chunks_mut(3 * w).enumerate().for_each(|(y, row)| {
+        let (y0, y1, fy) = place(y, bh);
+        for (x, px) in row.chunks_exact_mut(3).enumerate() {
+            let (x0, x1, fx) = place(x, bw);
+            let at = |m: &[[f32; 3]], c: usize| {
+                let top = m[y0 * bw + x0][c] * (1.0 - fx) + m[y0 * bw + x1][c] * fx;
+                let bot = m[y1 * bw + x0][c] * (1.0 - fx) + m[y1 * bw + x1][c] * fx;
+                top * (1.0 - fy) + bot * fy
+            };
+            for c in 0..3 {
+                let v = px[c] as f32 / 65535.0;
+                px[c] = ((v + at(&slope, c) * v + at(&offset, c)).clamp(0.0, 1.0) * 65535.0).round() as u16;
+            }
+        }
+    });
+}
+
 fn prepare_raw(input: &RawInput, film_source: bool) -> Result<Prepared, String> {
     let mut st = std::time::Instant::now();
     // An already-owned buffer is shared with rawler as-is; only a borrowed slice is copied.
@@ -1060,7 +1146,9 @@ pub fn decode_rw2_input(
         if xyz_to_cam == [[0.0; 3]; 3] {
             eprintln!("raw_decode: skipping High-tier neural NR — no camera colour matrix available for this file");
         } else {
-            rgb16 = rawdenoise::denoise_frame_high(&rgb16, out_w, out_h, xyz_to_cam, high_strength, progress, cancel)?;
+            let clean = rawdenoise::denoise_frame_high(&rgb16, out_w, out_h, xyz_to_cam, high_strength, progress, cancel)?;
+            let before = std::mem::replace(&mut rgb16, clean);
+            match_local_colour(&before, &mut rgb16, out_w); // High keeps the colours that were edited on screen
         }
     }
     stage("high_nr", &mut stage_started);
@@ -2943,6 +3031,33 @@ mod wide_decode_tests {
         let mut px = vec![1.5f32; 36];
         rebuild_clipped_wide(&mut px, 6, &rawler::cfa::CFA::new("GGRGGBGGBGGRBRGRBGGGBGGRGGRGGBRBGBRG"), WB);
         assert!(px.iter().all(|v| *v == 0.5));
+    }
+
+    #[test]
+    fn a_denoised_frame_gets_its_colour_back_and_stays_clean() {
+        // Dark ground under a bright sky; the "model" removed the noise, lifted the ground and dulled red in the sky.
+        let (w, h) = (203, 157);
+        let truth = |y: usize| if y < 80 { [0.6f32, 0.7, 0.8] } else { [0.03, 0.035, 0.04] };
+        let u = |v: f32| (v * 65535.0).round() as u16;
+        let (mut noisy, mut clean) = (vec![], vec![]);
+        for y in 0..h {
+            for x in 0..w {
+                let t = truth(y);
+                let n = (((x * 7919 + y * 104729) % 101) as f32 / 50.0 - 1.0) * 0.2;
+                noisy.extend(t.map(|v| u(v * (1.0 + n))));
+                clean.extend(if y < 80 { [u(t[0] * 0.95), u(t[1]), u(t[2])] } else { t.map(|v| u(v * 1.5)) });
+            }
+        }
+        match_local_colour(&noisy, &mut clean, w);
+        for y in 0..h {
+            for x in 0..w {
+                for c in 0..3 {
+                    let (v, t) = (clean[(y * w + x) * 3 + c] as f32 / 65535.0, truth(y)[c]);
+                    assert!((v - t).abs() < 0.03 * t + 0.002, "{x},{y},{c}: {v} for {t}");
+                }
+            }
+        }
+        match_local_colour(&[], &mut [], 0);
     }
 
     #[test]

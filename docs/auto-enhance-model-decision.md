@@ -116,7 +116,13 @@ up to 2x white and rebuilds clipped channels from the others (the "opposed" meth
 - `rawWideInput` (web) and `RawInput.wide` (Rust) make the input. `canvas._devEv` says how many stops a picture has in it.
 - `fxDevelop` develops again in the background and swaps the picture; `expToneUniforms` makes up any difference in the shader in front of
   the look, so the preview is right (without the recovered highlights) at once, in thumbnails, and wherever it can't be done.
-- Not done for: high noise reduction (its own decode), HDR preview, film negatives, photos without a camera profile, the profile inside a DNG.
+- High noise reduction decodes the RAW itself and takes the exposure along (`fxDevHigh`). Its model drifts in colour on bright scenes (on 13:
+  dark areas up to 2.6x too light, sky 5% short of red and green), so `match_local_colour` puts the local colour of the undenoised frame back.
+  Mean error of 16 px blocks on 13: .029/.034/.006 before, .002/.002/.001 after, with the same noise removed; 0.3 s for 24 MP. It runs on every
+  High decode, so High always keeps the colours seen on screen (13 without Auto: .011/.014/.004 before, .002/.002/.001 after). Until 1.1227E a
+  Library export on High rendered the Fast decode: its bytes stayed on the canvas as `_rgbaSrc`, which `setImage` prefers. After "Denoise now", a later Auto leaves that picture
+  alone (no recovered sky); denoise after Auto instead.
+- Not done for: HDR preview, film negatives, photos without a camera profile, the profile inside a DNG.
 Error against Lightroom in the real web page: 02 5.4, 04 5.7, 12 6.8, 13 11.3, 16 16.2, 19 8.0, mean 8.9 (with only the decode corrected: 11.8,
 13 at 24.6). The Rust decode gives the same sensor values as the web one. 16 stays darker than Lightroom. No offsets were fitted on these six.
 

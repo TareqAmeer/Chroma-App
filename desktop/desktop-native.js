@@ -562,11 +562,12 @@
     const bytes = new Uint8Array(await it.rawFile.arrayBuffer());
     const profile = (typeof rawProfile === 'function') ? rawProfile() : '';
     const ident = it.exif || {};
-    let mode = 'srgb', lutKey = '';
+    let mode = 'srgb', lutKey = '', dev = fxDevHigh(it, over && over.devEv); // dev: Auto's exposure, taken in this decode
     if (profile) {
       // docs/ROADMAP.md's F1 — same bundled-then-disk resolution as open() above.
-      ({ mode, lutKey } = await resolveRawLut(ident, profile, it.rawFile.__csSourcePath ? { path: it.rawFile.__csSourcePath } : { bytes })); // CHR-162: same resolver as open()
-    }
+      const res = await resolveRawLut(ident, profile, it.rawFile.__csSourcePath ? { path: it.rawFile.__csSourcePath } : { bytes }, dev); // CHR-162: same resolver as open()
+      mode = res.mode; lutKey = res.lutKey; dev = res.dev || 0;
+    } else dev = 0;
     const autoLens = !!window.chromasmithAutoLens;
     // over: a batch export's per-photo demosaic/strength — otherwise the open photo's.
     const demosaicAlgo = (over && typeof over.demosaicAlgo === 'string') ? over.demosaicAlgo : (window.chromasmithDemosaicAlgo || '');
@@ -589,7 +590,7 @@
     let buf;
     try {
       const req = mode === 'lut'
-        ? { mode, lutKey, wantExt: true, autoLens, demosaicAlgo, lensOverride, lensOverrideFocal, highStrength, token }
+        ? { mode, lutKey, wantExt: !dev, wide: !!dev, autoLens, demosaicAlgo, lensOverride, lensOverrideFocal, highStrength, token }
         : { mode, autoLens, demosaicAlgo, lensOverride, lensOverrideFocal, highStrength, token };
       req.filmNegative = typeof fnNativeRecipe === 'function' ? fnNativeRecipe(it) : null;
       req.filmSource = !!req.filmNegative;
@@ -630,7 +631,8 @@
     }
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     c.getContext('2d').putImageData(new ImageData(rgba2, w, h), 0, 0);
-    delete c._devEv; // the ordinary develop: the shader takes over Auto's exposure
+    c._rgbaSrc = null; // the earlier decode's bytes: setImage would upload those instead of these pixels
+    if (dev && usedLut) c._devEv = dev; else delete c._devEv; // the ordinary develop: the shader takes over Auto's exposure
     if (sceneLinear2) {
       let any = false; for (let i = 0; i < sceneLinear2.length; i++) { if (sceneLinear2[i] > 1.05) { any = true; break; } }
       c._sceneLinear = { data: sceneLinear2, w, h };
@@ -711,6 +713,7 @@
     }
     if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
     c.getContext('2d').putImageData(new ImageData(rgba2, w, h), 0, 0);
+    c._rgbaSrc = null; // the earlier decode's bytes: setImage would upload those instead of these pixels
     if (dev && usedLut) c._devEv = dev; else delete c._devEv;
     if (sceneLinear2) {
       let any = false; for (let i = 0; i < sceneLinear2.length; i++) { if (sceneLinear2[i] > 1.05) { any = true; break; } }

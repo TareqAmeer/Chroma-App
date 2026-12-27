@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './extract.mjs';
 
-const A = load(['ADOBE_RGB_ICC', 'jpegMetaSegs', 'jpegExifView', 'isIccSeg', 'jpegIsUnprofiledAdobeRgb', 'colorTaggedFile', 'neutralizeExifOrientation',
-  'exifSegToSrgb', 'injectMetadataJPEG', 'pngMetaChunks'], { String, Uint8Array, TextEncoder, Blob, Set, atob });
+const A = load(['ADOBE_RGB_ICC', 'jpegMetaSegs', 'jpegExifView', 'isIccSeg', 'jpegIsUnprofiledAdobeRgb', 'colorTaggedFile', 'imageCarriesProfile', 'neutralizeExifOrientation',
+  'exifSegToSrgb', 'injectMetadataJPEG', 'pngMetaChunks'], { String, Uint8Array, TextEncoder, TextDecoder, Blob, Set, atob });
 
 // SOI + APP1/Exif (ColorSpace, optional Interop index) + optional ICC APP2 + a stub SOS/EOI
 function jpeg({ le = true, space = 0xFFFF, index = 'R03', icc = false } = {}) {
@@ -36,6 +36,20 @@ test('the decode copy gains one valid ICC segment and is otherwise byte-identica
   assert.deepEqual([...out.slice(0, at), ...out.slice(at + icc[0].length)], [...src]);
   const plain = new Blob([jpeg({ space: 1, index: 'R98' })]);
   assert.equal(await A.colorTaggedFile(plain), plain);
+});
+
+test('images with a colour profile of their own are recognised', () => {
+  const str = s => [...s].map(c => c.charCodeAt(0)), icc = name => { const b = [...str('ICC_PROFILE\0'), 1, 1, ...name]; return Uint8Array.from([0xFF, 0xD8, 0xFF, 0xE2, 0, b.length + 2, ...b, 0xFF, 0xDA, 0, 2, 0xFF, 0xD9]); };
+  const utf16 = s => str(s).flatMap(c => [0, c]), chunk = (t, n) => [0, 0, 0, n, ...str(t), ...Array(n + 4).fill(0)];
+  const png = (...c) => Uint8Array.from([0x89, ...str('PNG\r\n\x1a\n'), ...chunk('IHDR', 13), ...c.flat()]);
+  assert.equal(A.imageCarriesProfile(icc(utf16('Display P3'))), true);
+  assert.equal(A.imageCarriesProfile(icc(utf16('sRGB IEC61966-2.1'))), false);
+  assert.equal(A.imageCarriesProfile(icc(str('sRGB built-in'))), false);
+  assert.equal(A.imageCarriesProfile(jpeg({ space: 1, index: 'R98' })), false);
+  assert.equal(A.imageCarriesProfile(Uint8Array.from([0, 0, 0, 24, ...str('ftypheic'), 0, 0, 0, 0])), true);
+  assert.equal(A.imageCarriesProfile(png(chunk('iCCP', 5), chunk('IDAT', 1))), true);
+  assert.equal(A.imageCarriesProfile(png(chunk('sRGB', 1), chunk('IDAT', 1))), false);
+  assert.equal(A.imageCarriesProfile(png([0, 0])), false, 'a cut-off file ends the search');
 });
 
 test('an sRGB export never inherits the source colour description', () => {

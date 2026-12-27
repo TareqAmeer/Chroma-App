@@ -1,7 +1,7 @@
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1227B';
+const BUILD='1.1227F';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -9,6 +9,11 @@ const APP_VERSION='1.2.12';
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
+  {date:'2026-12-27',items:[
+    'Noise reduction on High now works in exports from the Library, keeps the colours you see on screen, and no longer makes photos too bright after Auto.',
+    'RAW exports with noise reduction on High keep the sky Auto brought back.',
+    'On the Mac, iPhone photos and camera JPEGs shot in Adobe RGB now open and export with their full colours, including photos you already edited.'
+  ]},
   {date:'2026-12-26',items:[
     'Auto-enhance and Smart Auto pick brightness much closer to Lightroom\u2019s Auto, keep the contrast in clouds and faces, and leave white balance alone.',
     'Auto on a RAW brings back sky the camera recorded but the preview showed as white, without a pink cast.',
