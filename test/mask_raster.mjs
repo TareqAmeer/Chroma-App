@@ -81,7 +81,7 @@ async function main() {
     }, fixture);
     await page.waitForFunction(() => typeof fxImages !== 'undefined' && fxImages.length > 0, null, { timeout: 60000 });
     await page.waitForFunction(() => typeof fxWork !== 'undefined' && !!fxWork && !!curItem()?.img,
-      null, { timeout: 15000 });
+      null, { timeout: 60000 }); // the first render can hold the page over 15 s on a CI Mac (software graphics)
     await page.evaluate(() => new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
     const sourceProbe=await page.evaluate(() => {
       const lostBeforeUpdate=FX.gl.isContextLost();
