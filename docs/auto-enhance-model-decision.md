@@ -130,13 +130,16 @@ Error against Lightroom in the real web page: 02 5.4, 04 5.7, 12 6.8, 13 11.3, 1
 Tareq exported 20 further RAWs with Lightroom's Auto. The version before this one had never seen them and was closer to Lightroom than the
 untouched photo on all 20, but left shaded faces dark. Tareq liked most of Lightroom's results, except where it brightened too much: a
 face already lit looked shot with a flash, two dark photos turned noisy, a pale dog's forehead was overexposed. So those are not copied:
-- Backlit photos (`open`: wide brightness spread) get local Shadows (`drc-sh`) and deeper blacks, not more exposure. `autoLiftFaces`
-  opens a RAW face that is still in shade the same way; the global Shadows slider washed out blacks. It needs face boxes, which come from
-  the Mac app; the web version has none.
-- High ISO (from 12800, full at 25600) and a face that is already the lit part of the photo (`autoFaceLit`) reduce the lift.
+- Backlit photos (`open`: wide brightness spread) get deeper blacks and a little local Shadows (`drc-sh`). `autoLiftFaces` opens a RAW face
+  that is still in shade with exposure (up to 7 steps of 1/20 stop) and some Shadows. The first version did it with `drc-sh` up to 80:
+  Tareq called the faces on 21, 23 and 24 "flat and wierd". Above about 35 it evens out the light on the face itself (24: ratio of its
+  lit side to its middle 1.52, Lightroom 1.67; now 1.72). Face brightness alone did not show that: look at faces at full size.
+  It needs face boxes, which come from the Mac app; the web version has none.
+- A face that is already the lit part of the photo (`autoFaceLit`) reduces the lift. High ISO (from 12800, full at 25600) reduces it only
+  slightly now: Tareq found 33 and 35 too dark with a stronger limit. They stay darker than Lightroom's, which looked noisy.
 - Two stops up: exposure stops where the brightest details would look overexposed.
 - A bright photo with nothing clipped comes down less than half as far.
-Error against Lightroom in the web page with injected face boxes, before -> after: 13 of the 20 closer (backlit 22: 10.5 -> 6.0, 24: 10.7 ->
+Error against Lightroom of that first version in the web page with injected face boxes, before -> after: 13 of the 20 closer (backlit 22: 10.5 -> 6.0, 24: 10.7 ->
 5.4), three within 0.1, the four above further away on purpose. Of the first six, 04, 12, 16 and 19 are closer, 13 is the same and 02 is
 slightly further (5.4 -> 6.1). The rules were chosen while looking at these 26 photos, so this is not an independent test.
 

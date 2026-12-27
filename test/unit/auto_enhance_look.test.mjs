@@ -114,12 +114,12 @@ test('faces: only a face darker than its scene is lifted', () => {
   assert.deepEqual(ae.autoLiftFaces(back, W, H, zero, []), zero, 'no faces, no change');
 });
 
-test('RAW: a backlit face is opened with the local Shadows, not all shadows', () => {
+test('RAW: a backlit face is opened with exposure, never with more area Shadows (they flatten it)', () => {
   const box = [{ x0: 0.4, y0: 0.4, x1: 0.6, y1: 0.8 }], inBox = (x, y) => x >= 40 && x < 60 && y >= 32 && y < 64;
   const back = img((x, y) => inBox(x, y) ? [40, 32, 26] : [190, 190, 190]), P = { ...zero, 'exp-dev': 0, 'exp-model': 2, 'drc-sh': 20 };
   const grade = q => ae.autoLocalTone(ae.expToneApply(back, q['exp-dev'] / 20, 2), W, H, q), Q = ae.autoLiftFaces(grade(P), W, H, P, box, null, grade);
-  assert.equal(Q.sh, P.sh);
-  assert.ok(Q['drc-sh'] > 20 && Q.exp === Q['exp-dev'] && Q.exp <= 6);
+  assert.equal(Q['drc-sh'], P['drc-sh']);
+  assert.ok(Q.exp > P.exp && Q.exp === Q['exp-dev'] && Q.exp <= 7 && Q.sh <= 24);
   const mild = img((x, y) => inBox(x, y) ? [75, 60, 50] : [85, 85, 85]), g2 = () => mild;
   assert.deepEqual(ae.autoLiftFaces(mild, W, H, P, box, null, g2), P, 'a face in the same shade as its scene stays');
 });
@@ -130,7 +130,7 @@ test('RAW: noise, an already lit face and unclipped bright scenes hold Auto back
   const flash = img((x, y) => inBox(x, y) ? [170, 135, 115] : [30 + x % 20, 30 + x % 20, 30]), free = auto(flash, 100, []), lit = auto(flash, 100, box);
   assert.ok(lit.exp < free.exp && lit['drc-sh'] < free['drc-sh'] && lit.bl < free.bl, 'lit subject');
   const night = img((x, y) => { const v = y < 20 ? 200 : 25 + (x * 7 + y * 3) % 30; return [v, v, v]; }), low = auto(night, 400, []), high = auto(night, 51200, []);
-  assert.ok(high.exp < low.exp && high['drc-sh'] < low['drc-sh'], 'high ISO');
+  assert.ok(high['drc-sh'] < low['drc-sh'] && high.exp <= low.exp + 5, 'high ISO: area Shadows held back, little extra exposure');
   const pastel = white => img((x, y) => y < 45 ? (white && y < 15 ? [255, 255, 255] : [215, 225, 238]) : [150, 165, 190]);
   assert.ok(auto(pastel(false), 100, []).exp > auto(pastel(true), 100, []).exp, 'a pastel scene is darkened less than a clipped one');
 });

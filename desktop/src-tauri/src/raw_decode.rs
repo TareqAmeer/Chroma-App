@@ -1191,7 +1191,8 @@ pub fn decode_rw2_input(
     // spatial OUTLIERS (a pixel that disagrees with its local neighborhood); this catches a
     // specific false-color SIGNATURE (neon-green hue) regardless of how spatially isolated it
     // is, still gated to local hard-contrast regions so ordinary saturated real content
-    // (grass, foliage — which sits in flat, low-contrast areas) is structurally left alone.
+    // (grass, foliage) is left alone. The edge gate alone did not do that: fine leaves are full of edges and lost their
+    // colour in every export (6,885 of 94,000 16 px blocks on a leafy photo; 5 since ChromaAround compares surroundings).
     // Prototyped in tools/calib/false_color_gate.py / tools/calib/highlight_rolloff.py; validated
     // 2026-07-13: full nr_validate suite PASSES all 7 LR-referenced ISO sets (gold-tag gate
     // unchanged at 0.86) and a synthetic grass patch is correctly untouched. Measured on
@@ -2122,11 +2123,15 @@ fn suppress_false_color(rgb: &mut [u16], w: usize, h: usize, contrast_thresh: f3
 /// Ports tools/calib/false_color_gate.py's `hue_defringe_gated` prototype exactly (hue band, sat
 /// threshold, desaturation amount are the values measured there): only desaturate pixels
 /// whose hue falls in the neon-green/magenta band AND sit at a local hard luma edge.
+/// A speck is an outlier: `ChromaAround` says how much of a pixel's colour its surroundings share (the "local average"
+/// comparison of darktable's defringe). Leaves share it and are left alone, also when they are fine and against the sky.
 fn hue_defringe_gated(rgb: &mut [u16], w: usize, h: usize, contrast_thresh: f32) {
     const HUE_LO: f32 = 60.0 / 360.0;
     const HUE_HI: f32 = 170.0 / 360.0;
     const SAT_THRESH: f32 = 0.10;
     const DESAT_AMOUNT: f32 = 0.95;
+    const SHARED_LO: f32 = 0.25; // up to this share of the colour is around it: a speck, greyed fully
+    const SHARED_HI: f32 = 0.50; // from this share on: real colour, untouched
 
     let npx = w * h;
     let mut yv = vec![0f32; npx];
@@ -2139,6 +2144,7 @@ fn hue_defringe_gated(rgb: &mut [u16], w: usize, h: usize, contrast_thresh: f32)
 
     let edge = local_contrast_mask(&mut yv, w, h, contrast_thresh);
     drop(yv);
+    let around = ChromaAround::new(rgb, w, h);
 
     rgb.par_chunks_mut(3).enumerate().for_each(|(i, px)| {
         if edge[i] == 0 {
@@ -2160,14 +2166,72 @@ fn hue_defringe_gated(rgb: &mut [u16], w: usize, h: usize, contrast_thresh: f32)
         let sat = delta / mx.max(1e-9);
         if hue >= HUE_LO && hue <= HUE_HI && sat > SAT_THRESH {
             let y = 0.299 * r + 0.587 * g + 0.114 * b;
-            let new_r = r * (1.0 - DESAT_AMOUNT) + y * DESAT_AMOUNT;
-            let new_g = g * (1.0 - DESAT_AMOUNT) + y * DESAT_AMOUNT;
-            let new_b = b * (1.0 - DESAT_AMOUNT) + y * DESAT_AMOUNT;
+            let t = ((around.shared(i % w, i / w, r, b, y) - SHARED_LO) / (SHARED_HI - SHARED_LO)).clamp(0.0, 1.0);
+            let desat = DESAT_AMOUNT * (1.0 - t);
+            let new_r = r * (1.0 - desat) + y * desat;
+            let new_g = g * (1.0 - desat) + y * desat;
+            let new_b = b * (1.0 - desat) + y * desat;
             px[0] = (new_r * 65535.0).round().clamp(0.0, 65535.0) as u16;
             px[1] = (new_g * 65535.0).round().clamp(0.0, 65535.0) as u16;
             px[2] = (new_b * 65535.0).round().clamp(0.0, 65535.0) as u16;
         }
     });
+}
+
+/// Mean colour around each pixel, relative to brightness (so a bright sky behind leaves does not drown them), over about 28x28 px.
+struct ChromaAround { cells: Vec<[f32; 2]>, cw: usize, ch: usize }
+impl ChromaAround {
+    const CELL: usize = 4;
+    /// Red and blue relative to luma, minus 1 (0,0 = neutral). The floor keeps noise near black from counting as strong colour.
+    #[inline]
+    fn rel(r: f32, b: f32, y: f32) -> [f32; 2] {
+        let k = 1.0 / y.max(0.002);
+        [((r - y) * k).clamp(-1.5, 1.5), ((b - y) * k).clamp(-1.5, 1.5)]
+    }
+    fn new(rgb: &[u16], w: usize, h: usize) -> Self {
+        let (cw, ch) = (w.div_ceil(Self::CELL).max(1), h.div_ceil(Self::CELL).max(1));
+        let mut cells = vec![[0f32; 2]; cw * ch];
+        cells.par_chunks_mut(cw).enumerate().for_each(|(cy, row)| {
+            for (cx, o) in row.iter_mut().enumerate() {
+                let (mut s, mut n) = ([0f32; 2], 0f32);
+                for y in cy * Self::CELL..((cy + 1) * Self::CELL).min(h) {
+                    for x in cx * Self::CELL..((cx + 1) * Self::CELL).min(w) {
+                        let p = &rgb[(y * w + x) * 3..][..3];
+                        let [r, g, b] = [p[0], p[1], p[2]].map(|v| v as f32 / 65535.0);
+                        let c = Self::rel(r, b, 0.299 * r + 0.587 * g + 0.114 * b);
+                        s[0] += c[0];
+                        s[1] += c[1];
+                        n += 1.0;
+                    }
+                }
+                *o = s.map(|v| v / n.max(1.0));
+            }
+        });
+        // Mean over 7x7 cells.
+        let src = &cells;
+        let mut out = vec![[0f32; 2]; cw * ch];
+        out.par_chunks_mut(cw).enumerate().for_each(|(cy, row)| {
+            for (cx, o) in row.iter_mut().enumerate() {
+                let (mut s, mut n) = ([0f32; 2], 0f32);
+                for y in cy.saturating_sub(3)..(cy + 4).min(ch) {
+                    for c in &src[y * cw + cx.saturating_sub(3)..y * cw + (cx + 4).min(cw)] {
+                        s[0] += c[0];
+                        s[1] += c[1];
+                        n += 1.0;
+                    }
+                }
+                *o = s.map(|v| v / n);
+            }
+        });
+        Self { cells: out, cw, ch }
+    }
+    /// Share of the pixel's own colour that its surroundings have too: 0 = none, 1 = all of it.
+    #[inline]
+    fn shared(&self, x: usize, y: usize, r: f32, b: f32, luma: f32) -> f32 {
+        let own = Self::rel(r, b, luma);
+        let c = self.cells[(y / Self::CELL).min(self.ch - 1) * self.cw + (x / Self::CELL).min(self.cw - 1)];
+        (own[0] * c[0] + own[1] * c[1]) / (own[0] * own[0] + own[1] * own[1]).max(1e-6)
+    }
 }
 
 /// Rotate an interleaved u16 RGB buffer per EXIF orientation (1=as-is, 3=180°,
@@ -3063,5 +3127,37 @@ mod wide_decode_tests {
     #[test]
     fn lut_input_is_the_square_root() {
         assert_eq!(sqrt_rgb16(&[0, 65535, 16384]), vec![0, 65535, 32768]);
+    }
+}
+
+#[cfg(test)]
+mod hue_defringe_tests {
+    use super::*;
+
+    const W: usize = 64;
+    fn frame(px: impl Fn(usize, usize) -> [f32; 3]) -> Vec<u16> {
+        (0..W * W).flat_map(|i| px(i % W, i / W)).map(|v| (v * 65535.0) as u16).collect()
+    }
+    /// Green over red at one pixel (1 = grey).
+    fn green(rgb: &[u16], x: usize, y: usize) -> f32 {
+        rgb[(y * W + x) * 3 + 1] as f32 / rgb[(y * W + x) * 3] as f32
+    }
+
+    #[test]
+    fn fine_leaves_against_a_white_sky_keep_their_green() {
+        let leaf = |x: usize, y: usize| (x / 3 + y / 3) % 2 == 0;
+        let mut f = frame(|x, y| if leaf(x, y) { [0.10, 0.16, 0.05] } else { [0.95; 3] });
+        let before = green(&f, 31, 31);
+        assert!(leaf(31, 31) && before > 1.5);
+        hue_defringe_gated(&mut f, W, W, 0.05);
+        assert!((green(&f, 31, 31) - before).abs() < 0.05, "{} -> {}", before, green(&f, 31, 31));
+    }
+
+    #[test]
+    fn green_specks_on_sparkling_water_are_greyed() {
+        let speck = |x: usize, y: usize| x % 12 == 7 && y % 12 == 7;
+        let mut f = frame(|x, y| if speck(x, y) { [0.20, 0.32, 0.10] } else if x % 6 < 2 { [0.9; 3] } else { [0.08; 3] });
+        hue_defringe_gated(&mut f, W, W, 0.05);
+        assert!(green(&f, 31, 31) < 1.08, "{}", green(&f, 31, 31));
     }
 }
