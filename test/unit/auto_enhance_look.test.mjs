@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { load } from './extract.mjs';
 
 const ae = load(['autoEnhanceRules', 'autoEnhanceFeatures', 'AUTO_FEATURE_NAMES', 'AUTO_MODEL', 'autoEnhanceParams',
-  'EXP_RAW_CURVE','expToneTable','expToneApply','autoDevPx', 'autoToneRender', 'autoToneStats', 'autoLocalTone', 'drcSceneTables', 'drcSceneTone', '_drcScene', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcBuildMap', 'autoLikeLightroom', 'autoKeepContrast', 'autoFitLook', 'autoFaceStats', 'autoFaceLit', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array, Float32Array });
+  'EXP_RAW_CURVE','expToneTable','expToneApply','autoDevPx', 'autoToneRender', 'autoToneStats', 'autoLocalTone', 'drcSceneTables', 'drcSceneLight', 'rawAreaMap', 'drcSceneTone', '_drcScene', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcBuildMap', 'autoLikeLightroom', 'autoKeepContrast', 'autoFitLook', 'autoFaceStats', 'autoFaceLit', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array, Float32Array });
 const W = 100, H = 80, N = W * H;
 const img = f => { const d = new Uint8ClampedArray(N * 4); for (let i = 0; i < N; i++) d.set([...f(i % W, (i / W) | 0), 255], i * 4); return d; };
 const map = (d, f) => { const o = Uint8ClampedArray.from(d); for (let i = 0; i < d.length; i += 4) [o[i], o[i + 1], o[i + 2]] = f(d[i], d[i + 1], d[i + 2]); return o; };
@@ -122,7 +122,7 @@ test('RAW: a backlit face is opened with exposure; the older area map (it flatte
   assert.ok(Q.exp > P.exp && Q.exp === Q['exp-dev'] && Q.exp <= 7 && Q.sh <= 24);
   const P2 = { ...P, 'drc-model': 2 }, R = ae.autoLiftFaces(grade(P2), W, H, P2, box, null, grade), p75 = q => ae.autoToneStats(ae.autoToneRender(grade(q), q), p => inBox(p % W, (p / W) | 0)).p75;
   assert.ok(R['drc-sh'] > P2['drc-sh'] && R['drc-sh'] <= 80 && p75(R) > p75({ ...Q, 'drc-model': 2 }), JSON.stringify(R));
-  assert.ok(R['drc-model'] === 3 && R.bl <= -34 && R.con > P.con, 'on the stronger map Blacks and Contrast deepen');
+  assert.ok(R['drc-model'] === 3 && R.bl < P.bl && R.con > P.con && R.vib <= P.vib && R['nr-col'] === 90, 'the lift on the RAW data: a little more contrast, no extra Vibrance');
   const dim = img((x, y) => inBox(x, y) ? [14, 11, 9] : [190, 190, 190]), g3 = q => ae.autoLocalTone(ae.expToneApply(dim, q['exp-dev'] / 20, 2), W, H, q), D = ae.autoLiftFaces(g3(P2), W, H, P2, box, null, g3);
   assert.ok(D['drc-model'] === 2 && D.con === P.con && D['drc-sh'] <= 80, 'the darkest faces get the gentler lift (noise): ' + JSON.stringify(D));
   const mild = img((x, y) => inBox(x, y) ? [75, 60, 50] : [85, 85, 85]), g2 = () => mild;

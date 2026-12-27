@@ -2443,6 +2443,81 @@ pub fn sqrt_rgb16(rgb16: &[u16]) -> Vec<u16> {
     rgb16.par_iter().map(|&v| table[v as usize]).collect()
 }
 
+/// Mean over a (2r+1)^2 window with clamped edges (drcBoxMean in chromasmith-22.html).
+fn box_mean(src: &[f32], w: usize, h: usize, r: usize) -> Vec<f32> {
+    let k = 1.0 / (2 * r + 1) as f32;
+    let at = |v: usize, d: usize, n: usize| (v + d).saturating_sub(r).min(n - 1);
+    let mut tmp = vec![0f32; w * h];
+    for y in 0..h {
+        for x in 0..w {
+            tmp[y * w + x] = (0..=2 * r).map(|d| src[y * w + at(x, d, w)]).sum::<f32>() * k;
+        }
+    }
+    let mut out = vec![0f32; w * h];
+    for y in 0..h {
+        for d in 0..=2 * r {
+            let from = at(y, d, h) * w;
+            for x in 0..w { out[y * w + x] += tmp[from + x]; }
+        }
+    }
+    out.iter_mut().for_each(|v| *v *= k);
+    out
+}
+
+/// Area Shadows/Highlights on the RAW data itself, in place: rawAreaLift in chromasmith-22.html (keep the two alike). `rgb` is the
+/// input of a LUT with Exposure baked in (`sqrt_rgb16`), `area` = [shadows, highlights, stops of Exposure in that LUT]. The light of each
+/// area comes from one self-guided filter, 5% of the long side wide, on a 384 px copy; at most 2.4 stops either way.
+pub fn area_lift(rgb: &mut [u16], w: usize, h: usize, area: [f32; 3]) {
+    if w == 0 || h == 0 || rgb.len() != w * h * 3 { return; }
+    let [sh, hl, ev] = area;
+    let long = w.max(h) as f64;
+    let k = (384.0 / long).min(1.0);
+    let (pw, ph) = (((w as f64 * k).round() as usize).max(1), ((h as f64 * k).round() as usize).max(1));
+    let e = 2f64.powf(ev as f64) * 2.0 / 65535.0 / 65535.0 / 4.0;
+    // Row bands that share a proxy row are summed together, so this can run in parallel.
+    let mut light = vec![0f32; pw * ph];
+    light.par_chunks_mut(pw).enumerate().for_each(|(p, out)| {
+        let (mut sum, mut n) = (vec![0f64; pw], vec![0u32; pw]);
+        for y in (p * h).div_ceil(ph)..((p + 1) * h).div_ceil(ph).min(h) {
+            for (x, px) in rgb[y * w * 3..(y + 1) * w * 3].chunks_exact(3).enumerate() {
+                let (r, g, b) = (px[0] as f64, px[1] as f64, px[2] as f64);
+                let c = x * pw / w;
+                sum[c] += (r * r + 2.0 * g * g + b * b) * e;
+                n[c] += 1;
+            }
+        }
+        for c in 0..pw { out[c] = (sum[c] / n[c].max(1) as f64) as f32; }
+    });
+    let log: Vec<f32> = light.iter().map(|v| (v + 2e-4).ln()).collect();
+    let r = ((0.05 * pw.max(ph) as f64).round() as usize).max(1);
+    let sq: Vec<f32> = log.iter().map(|v| v * v).collect();
+    let (m, m2) = (box_mean(&log, pw, ph, r), box_mean(&sq, pw, ph, r));
+    let a: Vec<f32> = m.iter().zip(&m2).map(|(m, m2)| { let v = (m2 - m * m).max(0.0); v / (v + 0.12) }).collect();
+    let b: Vec<f32> = m.iter().zip(&a).map(|(m, a)| (1.0 - a) * m).collect();
+    let (ma, mb) = (box_mean(&a, pw, ph, r), box_mean(&b, pw, ph, r));
+    const LIM: f32 = 1.663_553_2;
+    let mid = 0.14f32.ln();
+    let gain: Vec<f32> = (0..pw * ph).map(|i| {
+        let d = ma[i] * log[i] + mb[i] - mid;
+        0.5 * (-(if d < 0.0 { sh } else { hl }) * d).clamp(-LIM, LIM) // half: the data is a square root
+    }).collect();
+    let cell = |v: usize, n: usize, p: usize| {
+        let u = ((v as f64 + 0.5) * p as f64 / n as f64 - 0.5).clamp(0.0, (p - 1) as f64);
+        let i = (u as usize).min(p.saturating_sub(2));
+        (i, (u - i as f64) as f32)
+    };
+    let cols: Vec<(usize, f32)> = (0..w).map(|x| cell(x, w, pw)).collect();
+    rgb.par_chunks_mut(w * 3).enumerate().for_each(|(y, line)| {
+        let (a, f) = cell(y, h, ph);
+        let b = (a + 1).min(ph - 1);
+        let row: Vec<f32> = (0..pw).map(|x| gain[a * pw + x] * (1.0 - f) + gain[b * pw + x] * f).collect();
+        for (px, &(i, t)) in line.chunks_exact_mut(3).zip(&cols) {
+            let g = (row[i] * (1.0 - t) + row[(i + 1).min(pw - 1)] * t).exp();
+            for v in px { *v = (*v as f32 * g + 0.5).min(65535.0) as u16; }
+        }
+    });
+}
+
 /// `apply_lut_rgba` writing into a caller-owned buffer (`rgba.len()` must be pixels*4) — lets
 /// decode_raw_v2 develop straight into its IPC response instead of copying a 96MB body into it.
 pub fn apply_lut_rgba_into(rgb16: &[u16], lut: &[f32], n: usize, rgba: &mut [u8]) -> Result<(), String> {

@@ -128,6 +128,21 @@ try {
     } finally { loadRw2 = real; it.ext = ext; delete it.rawFile; delete it._devNo; it.img = fxImg = img; fxResetSection('adjust'); await applyUISnapshot(keep); updateWork(); fxUpdate(); }
     return r;
   });
+  // The area lift of map model 3 is part of the develop too; Auto analyses the photo without it.
+  const lift = await page.evaluate(async () => {
+    const it = curItem(), ext = it.ext, img = it.img, real = loadRw2, asked = [], keep = getUISnapshot(), r = {}, wait = async f => { for (let i = 0; i < 100 && !f(); i++) await new Promise(q => setTimeout(q, 50)); return !!f(); };
+    const copy = d => { const c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height; c.getContext('2d').drawImage(img, 0, 0); if (d) c._devEv = d; return c; };
+    loadRw2 = async (f, o) => { asked.push(o.devEv || 0); return { canvas: copy(o.devEv) }; };
+    const set = (k, v) => { document.getElementById('sl-adj-' + k).value = v; };
+    try {
+      it.ext = 'rw2'; it.rawFile = new File([], 'x.rw2'); it.img = fxImg = copy(); fxResetSection('adjust'); updateWork();
+      set('exp', 10); set('exp-model', 2); set('exp-dev', 10); set('drc-model', 3); set('drc-sh', 40); if (!document.getElementById('tg-adjust').classList.contains('on')) document.getElementById('tg-adjust').click();
+      r.before = fxDrcActive(getFXParams()); fxUpdate(); r.landed = await wait(() => fxDevHave(it) === fxDevPack(0.5, 40, 0) && !it._devBusy); r.after = fxDrcActive(getFXParams());
+      const n = asked.length, P = await autoEnhanceFor(it.img); r.plain = asked[n]; r.exp = P.exp;
+    } finally { loadRw2 = real; it.ext = ext; delete it.rawFile; delete it._devNo; it.img = fxImg = img; fxResetSection('adjust'); await applyUISnapshot(keep); updateWork(); fxUpdate(); }
+    return r;
+  });
+  check(lift.before && lift.landed && !lift.after && lift.plain === 0.5, 'The area lift moves into the RAW develop, and Auto looks at the photo without it', JSON.stringify(lift));
   check(dev.swapped && dev.back && dev.asked[0] === 1 && dev.asked.at(-1) === 0, 'A RAW is developed again with the exposure in it, and back without it', JSON.stringify(dev));
   check(dev.same < 3 && dev.gaveUp && dev.fallback < 0.5, 'It looks the same before that lands, and when it cannot be done');
   check(dev.baked && dev.stable <= 1, 'Auto gives the same answer on either picture');

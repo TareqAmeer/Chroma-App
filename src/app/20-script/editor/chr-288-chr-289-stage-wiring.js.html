@@ -50,7 +50,8 @@ async function fxHlItemFor(it,P){
   const out=await fxHlBuild(it.img,mode);
   return out?{...it,img:out}:it;
 }
-function fxDrcActive(P){const A=P&&P.adjust;return !!(A&&A.enabled&&A.drc&&(A.drc.shadows||A.drc.highlights));}
+const fxDrcLeftP=P=>fxDrcLeft(P&&P.adjust,P&&P.devHave!=null?P.devHave:fxDevHave(curItem()));
+function fxDrcActive(P){const d=fxDrcLeftP(P);return !!(d.sh||d.hl);}
 // Whole-image illumination map of a finished source frame (one per frame, cached on it).
 async function fxDrcMapFor(src,model){
   model=model===2||model===3?model:1;let both=_drcCache.get(src);if(!both){both={1:{},2:{},3:{}};_drcCache.set(src,both);}
@@ -63,7 +64,7 @@ async function fxDrcMapFor(src,model){
     const c=document.createElement('canvas');c.width=pw;c.height=ph;
     const cx=c.getContext('2d',{willReadFrequently:true});cx.imageSmoothingQuality='high';cx.drawImage(src,0,0,pw,ph);
     const id=cx.getImageData(0,0,pw,ph);c.width=c.height=0;
-    const m=await _cpuRun('drcBuildMap',[id.data,pw,ph,model],[id.data.buffer]);
+    const m=await _cpuRun('drcBuildMap',[id.data,pw,ph,model,model===3?drcSceneLight():null],[id.data.buffer]);
     ent.map=m;return m;
   })().finally(()=>{ent.pending=null;});
   return ent.pending;
@@ -71,15 +72,15 @@ async function fxDrcMapFor(src,model){
 function fxDrcPreviewSync(){
   const work=fxWork||fxImg,it=typeof curItem==='function'?curItem():null;
   if(!work||!FX.ok)return;
-  const a=fxAdvState(it);
-  if(!(a.on&&(a.sh||a.hi))){if(FX._drcSnapshot)FX.clearDrcTex();return;}
+  const s=fxAdvState(it),d=fxDrcLeft({enabled:s.on,drc:{shadows:s.sh/100,highlights:s.hi/100,model:s.drcModel}},fxDevHave(it)),a={sh:d.sh,hi:d.hl,drcModel:d.model};
+  if(!(a.sh||a.hi)){if(FX._drcSnapshot)FX.clearDrcTex();return;}
   const both=_drcCache.get(work),ent=both&&both[a.drcModel===2||a.drcModel===3?a.drcModel:1];
   if(ent&&ent.map){if(FX._drcIdentity!==ent.map)FX.setDrcTex(ent.map.data,ent.map.w,ent.map.h,ent.map);return;}
   if(FX._drcSnapshot)FX.clearDrcTex(); // never apply another photo's / geometry's map
   fxDrcMapFor(work,a.drcModel).then(()=>{if((fxWork||fxImg)===work)renderPreview();}).catch(e=>log('Dynamic range map failed: '+errStr(e),'warn'));
 }
 async function fxDrcApplyFor(renderer,P,src){
-  if(fxDrcActive(P)){const m=await fxDrcMapFor(src,P.adjust.drc.model);if(renderer._drcIdentity!==m)renderer.setDrcTex(m.data,m.w,m.h,m);}
+  if(fxDrcActive(P)){const m=await fxDrcMapFor(src,fxDrcLeftP(P).model);if(renderer._drcIdentity!==m)renderer.setDrcTex(m.data,m.w,m.h,m);}
   else if(renderer._drcSnapshot)renderer.clearDrcTex();
 }
 (function(){ // Advanced folds: open state remembered per card (docs/plans/ux-progressive-disclosure.md P1)

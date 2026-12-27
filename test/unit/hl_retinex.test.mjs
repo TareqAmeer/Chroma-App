@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { load } from './extract.mjs';
 
-const app = load(['hlClippedMask', 'hlPushPull', 'hlLabel', 'hlReconstruct', 'drcRetinexHalo', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcRetinex', 'drcBuildMap', 'hlRGBA'],
+const app = load(['hlClippedMask', 'hlPushPull', 'hlLabel', 'hlReconstruct', 'drcRetinexHalo', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcRetinex', 'drcBuildMap', 'rawAreaMap', 'rawAreaLift', 'hlRGBA'],
   { Uint8Array, Error });
 
 const CLIP = [1, 1, 1];
@@ -243,9 +243,11 @@ test('drcBuildMap model 2 leaves the light on a face alone where model 1 follows
   assert.ok(at(m2, 64, 52) < -0.8, 'the face is still seen as dark');
 });
 
-test('drcBuildMap model 3 counts a mostly dark photo as dark; in a bright photo it equals model 2', () => {
-  const w = 96, h = 64, scene = (part, lo, hi) => { const a = new Uint8ClampedArray(w * h * 4); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = y < h * part ? hi : lo; a.set([v, v, v, 255], (y * w + x) * 4); } return a; };
-  const mean = m => m.data.reduce((s, v) => s + v, 0) / m.data.length, dark = scene(0.3, 12, 200), light = scene(0.9, 120, 220);
-  assert.ok(mean(app.drcBuildMap(dark, w, h, 3)) < mean(app.drcBuildMap(dark, w, h, 2)) - 1);
-  assert.deepEqual([...app.drcBuildMap(light, w, h, 3).data], [...app.drcBuildMap(light, w, h, 2).data]);
+test('rawAreaLift brightens a dark area as a whole, keeps its colour and texture, and leaves a mid-grey one alone', () => {
+  const w = 400, h = 240, enc = v => Math.min(65535, Math.sqrt(v / 2) * 65535), dec = v => 2 * (v / 65535) ** 2, d = new Uint16Array(w * h * 3);
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 3) { const L = (x < 200 ? 0.01 : 0.14) * ((x >> 2) + (y >> 2) & 1 ? 1.1 : 0.9); d[i] = enc(L * 1.2); d[i + 1] = enc(L); d[i + 2] = enc(L * 0.6); }
+  const o = app.rawAreaLift(Uint16Array.from(d), w, h, [0.5, 0, 0]), gain = (x, c) => { const i = 3 * (120 * w + x) + c; return dec(o[i]) / dec(d[i]); };
+  assert.ok(gain(40, 1) > 2.5, 'dark side: ' + gain(40, 1)); assert.ok(Math.abs(gain(360, 1) - 1) < 0.15, 'mid grey: ' + gain(360, 1));
+  assert.ok(Math.abs(gain(40, 0) / gain(40, 2) - 1) < 0.02, 'same gain on every channel'); assert.ok(Math.abs(gain(40, 1) / gain(44, 1) - 1) < 0.05, 'same gain on light and dark texture');
+  assert.deepEqual(app.rawAreaLift(Uint16Array.from(d), w, h, [0, 0, 0]), d);
 });
