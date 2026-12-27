@@ -389,9 +389,10 @@ async function _exportFXRun(opts){
         const filmRecipe=_expPs[idx]._nativeFilmRecipe;
         it=await fnNativeExportItem(it,filmRecipe);
         // Auto's exposure on a RAW is taken when it is developed: make sure this photo has it, at full size. Into a copy, so the
-        // editor keeps its own picture. High NR has its own decode, and where this fails the shader makes up the difference.
-        {const dev=!filmRecipe&&_expPs[idx].adjust.expDev||0;
-          if(dev!==fxDevHave(it)&&!(nrOf(sourceItem)==='high'&&!forceFast)){
+        // editor keeps its own picture. High NR takes it in its own decode below, and where this fails the shader makes up the difference.
+        // A Library batch reads the photo's own saved edit: its recipe only goes on the controls further down.
+        const dev=filmRecipe?0:typeof sourceItem._applyRecipe==='function'?(+(sourceItem.adjustOverride||{})['exp-dev']||0)/20:_expPs[idx].adjust.expDev||0;
+        {if(dev!==fxDevHave(it)&&!(nrOf(sourceItem)==='high'&&!forceFast)){
             setExportPhotoStatus(idx,'rendering','developing…');
             setProg(idx,`Developing ${idx+1}/${N}: ${it.name}…`);
             const own={...it};delete own._devBusy;
@@ -424,7 +425,7 @@ async function _exportFXRun(opts){
           try{
             await window.chromasmithDenoiseHigh(it,
               (done,tot)=>{if(tot>0)setProg(idx+done/tot,`Denoising ${idx+1}/${N}: ${it.name} — ${Math.round(done/tot*100)}%…`);},
-              null,{demosaicAlgo:sourceItem._demosaicAlgo,highStrength:sourceItem._rawNrHighStrength});
+              null,{demosaicAlgo:sourceItem._demosaicAlgo,highStrength:sourceItem._rawNrHighStrength,devEv:dev});
             it._nrHighApplied=true;
           }catch(e){
             if(it!==pre){dropExportCopy();it=pre;}

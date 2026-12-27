@@ -2269,8 +2269,14 @@ fn denoise_raw_high(app: tauri::AppHandle, request: tauri::ipc::Request) -> Resu
         let _ = app_for_progress.emit("raw-nr-progress", &serde_json::json!({"token": token_for_progress, "done": done, "total": total}));
     };
 
-    let result = raw_decode::decode_rw2_bytes_film(
-        payload,
+    let film_source = json["filmSource"].as_bool().unwrap_or(false) || json["filmNegative"].is_object();
+    // Same as decode_raw_v2: the LUT has Exposure baked in and wants what the sensor recorded above white. The denoiser is
+    // unaffected by the scale of its input (measured: same noise left, same colours at half scale and above white).
+    let wide = mode == "lut" && !film_source && json["wide"].as_bool().unwrap_or(false);
+    let hash = raw_decode::raw_bytes_hash(payload);
+    let raw_input = raw_decode::RawInput { bytes: payload, shared: None, hash: if wide { raw_decode::wide_hash(hash) } else { hash }, wide };
+    let result = raw_decode::decode_rw2_input(
+        &raw_input,
         auto_lens,
         raw_decode::NrTier::High,
         demosaic_algo,
@@ -2279,7 +2285,7 @@ fn denoise_raw_high(app: tauri::AppHandle, request: tauri::ipc::Request) -> Resu
         high_strength,
         Some(&progress),
         Some(&cancel),
-        json["filmSource"].as_bool().unwrap_or(false) || json["filmNegative"].is_object()
+        film_source
     );
 
     if !token.is_empty() {
@@ -2312,6 +2318,8 @@ fn denoise_raw_high(app: tauri::AppHandle, request: tauri::ipc::Request) -> Resu
             let n = n.cbrt().round() as usize;
             let src = lut_input_rgb16(key, payload, &decoded);
             let src = film_negative_input(&src, &json)?;
+            // Such a LUT is indexed by the square root, so the shadows get enough of its steps.
+            let src = if wide { std::borrow::Cow::Owned(raw_decode::sqrt_rgb16(&src)) } else { src };
             if want_ext {
                 let (rgba, e) = raw_decode::apply_lut_rgba_ext(&src, &lut, n)?;
                 ext = Some(e);

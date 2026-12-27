@@ -252,10 +252,19 @@ async function colorTaggedFile(file){
     return new Blob([file.slice(0,at),seg,file.slice(at)],{type:file.type||'image/jpeg'});
   }catch(e){return file;}
 }
+// WebKit ignores an image's colour profile when it goes straight to WebGL (measured in the Mac app: 200 instead of 231), but converts it
+// when drawing to a 2D canvas. If the canvas stays empty (too large for this browser) the image is used as it is.
+function colorPlainCanvas(i){
+  const w=i.naturalWidth,h=i.naturalHeight,c=document.createElement('canvas');c.width=w;c.height=h;
+  const g=c.getContext('2d');if(!g)return i;
+  try{g.drawImage(i,0,0);if(!g.getImageData(w>>1,h>>1,1,1).data[3])return i;}catch(e){return i;}
+  Object.defineProperty(c,'naturalWidth',{value:w});Object.defineProperty(c,'naturalHeight',{value:h});
+  return c;
+}
 window.chromasmithColorTaggedFile=colorTaggedFile; // library-ui decodes some originals itself (collage)
 async function loadImg(file){const src=await colorTaggedFile(file);return new Promise((res,rej)=>{
   const url=URL.createObjectURL(src);const i=new Image();
-  i.onload=()=>{URL.revokeObjectURL(url);res(i)};
+  i.onload=()=>{URL.revokeObjectURL(url);res(src===file?i:colorPlainCanvas(i))};
   i.onerror=()=>{
     URL.revokeObjectURL(url);
     if(HEIC_RE.test(file.name||'')||/heic|heif/i.test(file.type||'')){

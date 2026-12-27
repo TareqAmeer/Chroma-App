@@ -40,11 +40,13 @@ try {
     const [canvas, opened] = patches(item.img);
     const jpg = new Uint8Array(await (await new Promise(r => canvas.toBlob(r, 'image/jpeg', 1))).arrayBuffer());
     const [, exported] = patches(await createImageBitmap(new Blob([injectMetadata(jpg, item.bytes, 'jpg')], { type: 'image/jpeg' })));
-    return { opened, exported, sameBytes: item.bytes.length === file.size };
+    return { opened, exported, sameBytes: item.bytes.length === file.size, canvas: item.img instanceof HTMLCanvasElement };
   }, b64);
   const off = p => Math.max(...p.flatMap((v, i) => v.map((x, k) => Math.abs(x - want[i][k]))));
   check(off(got.opened) <= 3, 'opens with its Adobe RGB colours', `largest difference ${off(got.opened)} of 255`);
   check(off(got.exported) <= 4, 'the export reopens with the same colours', `largest difference ${off(got.exported)} of 255`);
+  // WebKit drops the profile of an <img> uploaded straight to WebGL; this suite runs in Chromium, so check the route instead.
+  check(got.canvas, 'the renderer gets already converted pixels');
   check(got.sameBytes, 'the original bytes are kept as they were');
   check(!errors.length, 'no page errors', errors.join(' | '));
 } finally { await browser.close(); server.close(); }

@@ -28,7 +28,7 @@ try {
       outs.push(atob(opts.headers['x-filename'])); return { path: '/out/' + outs.length, bytes: 1 };
     } } };
     window.chromasmithApplyFullCleanup = async (it, p, o) => { cleanups.push({ name: it.name, rawNr: o && o.rawNr, dem: o && o.demosaicAlgo }); return { applied: true }; };
-    window.chromasmithDenoiseHigh = async (it, prog, tok, over) => { highs.push({ name: it.name, strength: over && over.highStrength, dem: over && over.demosaicAlgo }); };
+    window.chromasmithDenoiseHigh = async (it, prog, tok, over) => { highs.push({ name: it.name, strength: over && over.highStrength, dem: over && over.demosaicAlgo, dev: over && over.devEv }); };
     window.chromasmithReloadCurrentPhoto = () => { reloads++; return Promise.resolve(); };
     localStorage.setItem('cs-export-dir', '/out');
     document.getElementById('sel-exp-fmt').value = 'png'; document.getElementById('sel-exp-size').value = '1080';
@@ -39,12 +39,15 @@ try {
     const per = [{ nr: 'off', dem: 'ahd' }, { nr: 'fast', dem: '' }, { nr: 'high', dem: 'vng', strength: 40 }];
     const items = per.map((p, i) => {
       const snap = structuredClone(_fxPristineDefault); snap.rawNr = p.nr; snap.demosaicAlgo = p.dem; if (p.strength !== undefined) snap.rawNrHighStrength = p.strength;
+      if (p.nr === 'high') { snap.sliders = { ...snap.sliders, 'adj-exp': 30, 'adj-exp-model': 2, 'adj-exp-dev': 30 }; snap.toggles = { ...snap.toggles, adjust: true }; }
       return { img: src.img, name: 'R' + i, ext: 'png', dpi: 240, bytes: null, _srcPath: '/lib/R' + i + '.rw2', geom: defGeom(),
-        rawFile: new File([new Uint8Array(4)], 'R' + i + '.rw2'), _rawNr: p.nr, _demosaicAlgo: p.dem, _rawNrHighStrength: p.strength,
+        rawFile: new File([new Uint8Array(4)], 'R' + i + '.rw2'), adjustOverride: p.nr === 'high' ? { exp: 30, 'exp-model': 2, 'exp-dev': 30 } : undefined, _rawNr: p.nr, _demosaicAlgo: p.dem, _rawNrHighStrength: p.strength,
         _applyRecipe: async () => { await applyUISnapshot(_fxPristineDefault, { skipRender: true, noRawReload: true }); await applyUISnapshot(snap, { skipRender: true, noRawReload: true }); } };
     });
-    await exportFX({ items });
-    return { outs: outs.length, cleanups, highs, reloads, editorHigh: !!editorItem._nrHighApplied };
+    // The first photo's exposure is on the controls while a batch runs; it must not reach a photo without one.
+    document.getElementById('sl-adj-exp-dev').value = 10; const devs = [], realDevelop = fxDevelop; fxDevelop = async (it, ev) => { devs.push(it.name + ev); return false; };
+    await exportFX({ items }); fxDevelop = realDevelop;
+    return { outs: outs.length, cleanups, highs, reloads, editorHigh: !!editorItem._nrHighApplied, devs };
   });
   console.log(JSON.stringify(r));
   check(r.outs === 3, 'batch wrote 3 files');
@@ -53,6 +56,8 @@ try {
   check(c('R1') && c('R1').rawNr === 'fast', 'Fast photo decoded with Fast');
   check(!c('R2'), 'High photo skips the Fast cleanup pass');
   check(r.highs.length === 1 && r.highs[0].name === 'R2' && r.highs[0].strength === 40 && r.highs[0].dem === 'vng', 'only the High photo gets the High pass, at its own strength/demosaic');
+  check(r.highs[0] && r.highs[0].dev === 1.5, "the High pass takes Auto's exposure along (" + (r.highs[0] && r.highs[0].dev) + ')');
+  check(!r.devs.length, 'photos without a develop exposure are not developed with another photo\'s (' + r.devs + ')');
   check(r.reloads === 0, 'per-photo recipe swaps never re-decode the editor photo (' + r.reloads + ')');
   check(r.editorHigh, "editor photo keeps its finished High pass");
 } finally { await browser.close(); server.close(); }

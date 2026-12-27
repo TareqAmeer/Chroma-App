@@ -50,7 +50,10 @@ function expToneApply(d,ev,model){
 // baked in; until it lands, and wherever it can't be done, the shader makes up the difference.
 const fxDevHave=it=>it&&it.img&&it.img._devEv||0;
 const fxDevWant=()=>(+(document.getElementById('sl-adj-exp-dev')||{}).value||0)/20;
-const _fxDevCan=it=>!!it&&it.kind!=='video'&&expModelFor(it)===2&&!it._devNo&&!it._nrHighApplied&&!window.chromasmithHdrPreview&&!(typeof fnNativeRecipe==='function'&&fnNativeRecipe(it));
+const _fxDevCan=it=>!!it&&it.kind!=='video'&&expModelFor(it)===2&&!it._devNo&&!(it._nrHighApplied&&!fxDevHave(it))&&!window.chromasmithHdrPreview&&!(typeof fnNativeRecipe==='function'&&fnNativeRecipe(it));
+// High noise reduction decodes the RAW itself, so it takes the exposure along. Once it is done, a later Auto leaves its result alone (the
+// shader does the exposure); undoing an Auto it was made with develops the photo again without it, and High has to be run again.
+const fxDevHigh=(it,ev)=>{const v=ev==null?(it===curItem()?fxDevWant():fxDevHave(it)):ev;return v&&_fxDevCan({...it,_nrHighApplied:false})?v:0;};
 let _fxDevT=0;
 function fxDevQueue(){
   const it=curItem();if(!_fxDevCan(it)||it._devBusy||it._rawFullP||fxDevWant()===fxDevHave(it))return;
@@ -73,6 +76,7 @@ async function fxDevelop(it,ev,opts={}){
     if(half)(small||c)._csFullW=c.width*2;else if(it.fullImg)it.fullImg=c;
     if(opts.full)delete it._rawHalf;
     it.img=small||c;
+    if(it._nrHighApplied){it._nrHighApplied=false;if(it===curItem())fxRawNrSyncUI();}
     if(it===curItem()){fxImg=it.img;updateWork();renderPreview();}
     return true;
   })();
