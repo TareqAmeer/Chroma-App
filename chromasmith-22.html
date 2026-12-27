@@ -7707,7 +7707,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1227N';
+const BUILD='1.1227O';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -15675,7 +15675,8 @@ async function fxStillPixels(file,maxEdge){
 }
 // The photo and, when it is larger than the screen needs, its ~2560px working copy (null otherwise).
 async function fxLoadScreenFirst(file,bytes){
-  const d=fxJpegSize(bytes),small=d&&Math.max(d.width,d.height)<=3000;
+  // WebKit draws a large photo small quickly (about 0.15 s for 24 MP on an Intel Mac, against 0.6 s in the worker), so it needs no worker here.
+  const d=fxJpegSize(bytes),small=/Apple/.test(navigator.vendor||'')||d&&Math.max(d.width,d.height)<=3000;
   const[img,px]=await Promise.all([loadImg(file),small?null:fxStillPixels(file,2560)]);
   const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height;
   if(Math.max(W,H)<=3000)return{img,work:null};
