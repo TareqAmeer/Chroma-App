@@ -6244,11 +6244,13 @@
     };
     holdRenders(false); // a superseded open's hold must never swallow this open's renders
     let deferredRecipeApply = null;
+    // A JPG/HEIC shown at screen size: its file, for the full-size pixels, and the entry of a first open.
+    let stillFile = null, freshEntry = null;
+    // A previous photo's full frame that was prepared but never swapped in still holds a ~96MB GPU texture.
+    { const pv = window.__csFullPrepared; if (pv && pv.path !== path) { window.__csFullPrepared = null; try { FX.dropPreupload(pv.img); } catch (_) {} } }
     const startFullPromotion = () => {
-      // A previous photo's full frame that was prepared but never swapped in still holds a ~96MB GPU texture.
-      { const pv = window.__csFullPrepared; if (pv && pv.path !== path) { window.__csFullPrepared = null; try { FX.dropPreupload(pv.img); } catch (_) {} } }
-      const previewEntry = diskCached || (cached && cached.entry);
-      if (fullPromotionStarted || (!fullAssetPath && !fullCachedEntry && !fullPendingDecode) || !previewEntry || previewEntry.img.naturalWidth >= 4000) return;
+      const previewEntry = diskCached || (cached && cached.entry) || freshEntry;
+      if (fullPromotionStarted || (!fullAssetPath && !fullCachedEntry && !fullPendingDecode && !stillFile) || !previewEntry || previewEntry.img.naturalWidth >= 4000) return;
       fullPromotionStarted = true;
       window.chromasmithFullQualityReady = false;
       window.chromasmithSourceRenderUpdate?.({ source: photoSourceMode, render: 'preview' });
@@ -6272,6 +6274,9 @@
           if (fullCachedEntry) {
             fullImg = fullCachedEntry.img;
             promotionSource = 'memory';
+          } else if (stillFile) {
+            fullImg = await loadImg(stillFile);
+            promotionSource = 'original';
           } else if (fullPendingDecode && isRaw && !hdrPreview) {
             // No full cache yet: run the native decode now (it also warms the in-process cache and
             // writes the persistent one), then take the frame from the in-process cache.
@@ -6306,6 +6311,11 @@
           }
           if (!fullImg) fullImg = await loadAssetImage(fullAssetPath);
           if (state.openedPath && state.openedPath !== path) return null;
+          if (stillFile && !fullImg._rgbaSrc) { // decoded in a worker, so that swapping it in does not decode and upload it in one go
+            const px = await fxStillPixels(stillFile, 0);
+            if (px && px.w === (fullImg.naturalWidth || fullImg.width) && px.h === (fullImg.naturalHeight || fullImg.height)) fullImg._rgbaSrc = { data: px.data, w: px.w, h: px.h, temp: true };
+            if (state.openedPath !== path) { fullImg._rgbaSrc = null; return null; }
+          }
           try { await FX.preuploadImage(fullImg); } catch (_) {}
           if (state.openedPath && state.openedPath !== path) { try { FX.dropPreupload(fullImg); } catch (_) {} return null; }
           // Left without being swapped in: the next open frees the GPU copy (see dropPrepared below).
@@ -6329,7 +6339,7 @@
           if (!active2 || active2.img !== fullImg) return;
           try { autoDetectBW(fullImg); } catch (_) {}
           const workT0 = performance.now(); updateWork(); rawPerf('open-full-quality-work', path, { ms: performance.now() - workT0 });
-          const renderT0 = performance.now(); renderPreview(); rawPerf('open-full-quality-render', path, { ms: performance.now() - renderT0 }); fullImg._rgbaSrc = null;
+          const renderT0 = performance.now(); renderPreview(); rawPerf('open-full-quality-render', path, { ms: performance.now() - renderT0 }); fullImg._rgbaSrc = null; FX.dropPreupload(fullImg);
           window.chromasmithFullQualityReady = true;
           window.chromasmithSourceRenderUpdate?.({ source: photoSourceMode, render: 'full' });
           const exportBtn = document.getElementById('btn-fx-export'); if (exportBtn) exportBtn.disabled = false;
@@ -6388,6 +6398,10 @@
     // A decoded-this-session RAW is kept at the display tier with its full frame alongside
     // (displayTierEntry): reopen installs the small one, the full one is the on-demand promotion.
     if (cached && isRaw && (!hdrPreview || hdrFromMemory) && cached.entry.fullImg) fullCachedEntry = { img: cached.entry.fullImg };
+    if (cached && cached.entry._stillType !== undefined) {
+      stillFile = new File([cached.entry.bytes], baseName(path), { type: cached.entry._stillType, lastModified: 0 });
+      if (cached.entry.fullImg) fullCachedEntry = { img: cached.entry.fullImg };
+    }
     if (isRaw && !hdrPreview && (!cached || cached.entry.img.naturalWidth >= 4000)) {
       // The display tier is the first editor source. It is already prepared by batch caching,
       // so the first paint never waits for the 24MP GPU texture/FBO chain. Full quality is
@@ -6586,6 +6600,7 @@
         photoSourceMode = offlinePreview ? 'offlinePreview' : (hqOfflineCacheExt ? 'offlineCache' : 'original');
         rawPerf('open-read-source', path, { ms: 0, bytes: byteLen, offlinePreview, byPath: !!pathSource });
         const file = pathSource ? makePathRawFile(path, new Uint8Array(pathSource, 8), byteLen, fileMime) : new File([buf], baseName(path), { type: fileMime, lastModified: 0 });
+        if (!isRaw && !offlinePreview) file.__csScreenFirst = true;
         window.chromasmithSourcePath = path;
         window.chromasmithDecodeRecipeKey = recipeKey;
         // Persistent decode cache target (desktop-native.js consumes it one-shot): Rust writes
@@ -6619,7 +6634,7 @@
           // A half-resolution first picture is never cached as this photo: the entry is stored once
           // the full-quality frame has been swapped in (below).
           const halfPendingOpen = [fxImages[0].img, fxImages[0].fullImg].some((c) => c && c._csFullPending);
-          if (!offlinePreview && !halfPendingOpen) imgCacheStore(path, isRaw && !hdrPreview ? displayTierEntry(fxImages[0]) : fxImages[0], loadKey);
+          if (!offlinePreview && !halfPendingOpen) imgCacheStore(path, (isRaw && !hdrPreview) || fxImages[0]._stillType !== undefined ? displayTierEntry(fxImages[0]) : fxImages[0], loadKey);
           // First-ever open of a by-path RAW installs a working copy (loadFXImages); the full
           // decoded frame is right there in memory — promote to it only when it's needed.
           const opened = fxImages[0];
@@ -6683,6 +6698,8 @@
               }
               return done;
             };
+          } else if (opened._stillType !== undefined) {
+            stillFile = file; freshEntry = opened; fullCachedEntry = { img: opened.fullImg };
           } else if (opened.fullImg && opened.img !== opened.fullImg) {
             window.chromasmithFullQualityReady = false;
             window.chromasmithSourceRenderUpdate?.({ source: photoSourceMode, render: 'preview' });
@@ -6797,7 +6814,7 @@
         // full-resolution render or pass the export guard as if the original were available.
         window.chromasmithFullQualityReady = false;
         window.chromasmithSourceRenderUpdate?.({ source: photoSourceMode, render: 'unavailable' });
-      } else if (fullAssetPath || fullCachedEntry || fullPendingDecode) {
+      } else if (fullAssetPath || fullCachedEntry || fullPendingDecode || stillFile) {
         window.chromasmithSourceRenderUpdate?.({ source: photoSourceMode, render: 'preview' });
         startFullPromotion();
       } else if (fxImages[0] && ((fxImages[0].fullImg && fxImages[0].img !== fxImages[0].fullImg) || fxImages[0]._halfPending)) {
@@ -6842,7 +6859,7 @@
       // Every non-deferred path has rendered (and restored the recipe) by now; the deferred
       // display path signals from its own rAF above. The reveal ignores this for a stale path.
       if (!deferredDisplayRender) reveal.pixels(path);
-      if (fullAssetPath || fullCachedEntry || fullPendingDecode) startFullPromotion();
+      if (fullAssetPath || fullCachedEntry || fullPendingDecode || stillFile) startFullPromotion();
       rawPerf('open-mark-pre-loaded', path, { ms: performance.now() - openT0 });
       rawPerf('open-fully-loaded', path, { ms: performance.now() - openT0, source: cached ? 'memory' : (diskCached ? 'persistent-cache' : 'decode') });
       if (isRaw && state.openedPath === path) warmNeighbour(path);

@@ -7706,7 +7706,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1227L';
+const BUILD='1.1227M';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -10579,7 +10579,8 @@ void main(){
   // Same bytes + same FLIP_Y orientation as setImage: strip of source rows [y,y+n) lands at texture rows [H-y-n,H-y).
   // Each strip is fenced; the next is sent only after the previous signalled (never a blocking wait).
   // Free a preupload that will never be adopted (photo left before its full frame was swapped in).
-  dropPreupload(img){if(img&&img._preTx){try{this.gl.deleteTexture(img._preTx);}catch(_){}img._preTx=null;img._preSrc=null;}}
+  dropPreupload(img){if(img&&img._preTx){try{this.gl.deleteTexture(img._preTx);}catch(_){}img._preTx=null;img._preSrc=null;}
+    if(img&&img._rgbaSrc&&img._rgbaSrc.temp)img._rgbaSrc=null;}
   preuploadImage(img){
     const gl=this.gl,src=img&&img._rgbaSrc;
     if(!src||src.data.length!==src.w*src.h*4||img._sceneLinearPresent||!gl||gl.isContextLost())return Promise.resolve(false);
@@ -15636,6 +15637,45 @@ function fxProbeDims(file){return new Promise(res=>{
   i.onload=()=>done(i.naturalWidth&&i.naturalHeight?{w:i.naturalWidth,h:i.naturalHeight}:null);
   i.onerror=()=>done(null);i.src=url;
 });}
+// Desktop Library stills: decodes the file in a worker, so opening does not freeze the window. Resolves to
+// {w,h,data,fullW,fullH} with a long side of at most maxEdge (0 = full size), or null (the caller decodes it itself).
+let _stillWorker,_stillSeq=0;const _stillJobs=new Map();
+async function fxStillPixels(file,maxEdge){
+  if(_stillWorker===undefined){
+    _stillWorker=null;
+    try{
+      if(typeof OffscreenCanvas==='function'&&typeof createImageBitmap==='function'){
+        const w=new Worker(URL.createObjectURL(new Blob([`onmessage=async e=>{const {id,file,maxEdge}=e.data;let bm=null;
+          try{
+            bm=await createImageBitmap(file,{imageOrientation:'from-image'});
+            const fullW=bm.width,fullH=bm.height,k=maxEdge?Math.min(1,maxEdge/Math.max(fullW,fullH)):1,w=Math.round(fullW*k),h=Math.round(fullH*k);
+            const x=new OffscreenCanvas(w,h).getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(bm,0,0,w,h);
+            const data=x.getImageData(0,0,w,h).data;postMessage({id,r:{w,h,data,fullW,fullH}},[data.buffer]);
+          }catch(_){postMessage({id,r:null});}finally{if(bm)bm.close();}};`],{type:'text/javascript'})));
+        const settle=(id,r)=>{const done=_stillJobs.get(id);_stillJobs.delete(id);if(done)done(r);};
+        w.onmessage=e=>settle(e.data.id,e.data.r);
+        w.onerror=()=>{_stillWorker=null;for(const id of [..._stillJobs.keys()])settle(id,null);};
+        _stillWorker=w;
+      }
+    }catch(_){}
+  }
+  if(!_stillWorker)return null;
+  const src=await colorTaggedFile(file),id=++_stillSeq;
+  return new Promise(res=>{
+    const t=setTimeout(()=>{_stillJobs.delete(id);res(null);},15000);
+    _stillJobs.set(id,r=>{clearTimeout(t);res(r);});
+    try{_stillWorker.postMessage({id,file:src,maxEdge});}catch(_){clearTimeout(t);_stillJobs.delete(id);res(null);}
+  });
+}
+// The photo and, when it is larger than the screen needs, its ~2560px working copy (null otherwise).
+async function fxLoadScreenFirst(file,bytes){
+  const d=fxJpegSize(bytes),small=d&&Math.max(d.width,d.height)<=3000;
+  const[img,px]=await Promise.all([loadImg(file),small?null:fxStillPixels(file,2560)]);
+  const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height;
+  if(Math.max(W,H)<=3000)return{img,work:null};
+  const ok=px&&px.fullW===W&&px.fullH===H;
+  return{img,work:ok?fxWorkCanvasFromRGBA({width:px.w,height:px.h,data:px.data},W):fxDisplayTierCanvas(img)};
+}
 async function fxWorkCopyFor(file){
   try{
     if(window.__TAURI__||typeof createImageBitmap!=='function'||typeof isMemoryConstrained!=='function'||!isMemoryConstrained())return null;
@@ -15795,10 +15835,12 @@ async function loadFXImages(fileList,opts){
       const dpi=readDPI(bytes,ext==='png'?'png':'jpg');
       const exif=['jpg','jpeg','heic','heif','png','webp','tif','tiff'].includes(ext)?readExifTags(bytes):{};
       const srcWork=file.__csWork||await fxWorkCopyFor(file);delete file.__csWork;
-      const img=srcWork||await loadImg(file);
+      // Opened from the desktop Library: shown and first rendered at screen size, like a RAW; fullImg takes over for zoom, edits and export.
+      const sf=!privateEntries&&!srcWork&&file.__csScreenFirst?await fxLoadScreenFirst(file,bytes):null;
+      const img=srcWork||(sf?sf.work||sf.img:await loadImg(file));
       // fileSize: without this, non-library JPEGs (drag-drop / Google Photos) showed no "Size"
       // row in the metadata panel at all — only photos opened via the desktop Library set it.
-      entries.push({img,name:file.name.replace(/\.[^.]+$/,''),ext,dpi,bytes,exif,fileSize:bytes.byteLength,mtime:file.lastModified||0,...(srcWork?{_srcTier:true,srcFile:file}:{})});
+      entries.push({img,name:file.name.replace(/\.[^.]+$/,''),ext,dpi,bytes,exif,fileSize:bytes.byteLength,mtime:file.lastModified||0,...(srcWork?{_srcTier:true,srcFile:file}:{}),...(sf&&sf.work?{fullImg:sf.img,_stillType:file.type}:{})});
     }catch(e){if(privateEntries)throw e;log(`Failed to load ${file.name}: ${errStr(e)}`,'err');_loadFailCount++;const cur=curItem();if(cur)fxDeskbarTitle(cur.name,fxDimsFmt(cur.name,cur.img,cur.ext),false)} // keep loading the rest of the batch
   }
   if(privateEntries)return entries;
