@@ -1,7 +1,7 @@
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228R';
+const BUILD='1.1228S';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -10,6 +10,7 @@ const APP_VERSION='1.2.12';
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
   {date:'2026-12-28',items:[
+    'Auto on RAW photos keeps detail in bright skies, windows and lamps, opens black areas, and no longer over-brightens lamp-lit rooms.',
     'Spektrafilm looks have Film exposure, Development (push or pull) and Paper under the look\u2019s Strength. Left alone, the look is unchanged.',
     'The Spektra style of Halation has Film sharpness, the crisp edges film gets when it is developed.',
     'Effects has a Diffusion filter: Glimmerglass, Black Pro-Mist, Pro-Mist and CineBloom, from 1/8 to 2.',
