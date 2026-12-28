@@ -265,7 +265,9 @@ async function _exportFXRun(opts){
   // trip per RAW file before rendering even starts) — same fidelity as before, just 3-way now.
   // A Library batch item carries its own saved tier (it._rawNr); anything else uses the open photo's.
   let exportRawNr=window.chromasmithRawNr||'fast';
-  const nrOf=it=>(it&&it._rawNr)||exportRawNr;
+  // High that Auto chose is for the photo it looked at, not for the rest of an editor batch.
+  const autoHigh=exportRawNr==='high'&&_autoEnh&&_autoEnh.nrHigh?_autoEnh.item:null;
+  const nrOf=it=>(it&&it._rawNr)||(autoHigh&&it!==autoHigh?'fast':exportRawNr);
   let forceFast=false;
   if(items.some(it=>nrOf(it)==='high')){
     const highCount=items.filter(it=>it.rawFile&&!it._nrHighApplied&&nrOf(it)==='high').length;

@@ -7782,7 +7782,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228E';
+const BUILD='1.1228F';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -25408,7 +25408,7 @@ window.chromasmithPasteEditSelective=function(recipeB64,onConfirm){
 function applyUISnapshot(s,opts){
   if(s.sliders&&s.sliders['fneg-br']!==undefined&&s.sliders['fneg-domain']===undefined){s.sliders={...s.sliders,'fneg-domain':0,'fneg-source':0};}
   let _inpaintPromise=null;
-  const _decodeBefore={nr:window.chromasmithRawNr||'fast',strength:window.chromasmithRawNrHighStrength,demosaic:window.chromasmithDemosaicAlgo||''};
+  const _decodeBefore={nr:window.chromasmithRawNr||'fast',strength:window.chromasmithRawNrHighStrength,demosaic:window.chromasmithDemosaicAlgo||'',highApplied:!!(curItem()&&curItem()._nrHighApplied)};
   // Pre-v2 recipes (undo history, XMP sidecar, session save) stored the exposure SLIDER value
   // under the old /50 (±2 stop) mapping; getFXParams now divides by /20 (±5 stops), so replaying
   // an old raw slider value unchanged would apply 2.5x the intended exposure shift. Rescale once.
@@ -25490,7 +25490,9 @@ function applyUISnapshot(s,opts){
   // open photo must not be re-decoded (or lose its High pass) each time the swap changes these.
   if(!(opts&&opts.noRawReload)&&(s.rawNr!==undefined||s.rawNrHighStrength!==undefined||s.demosaicAlgo!==undefined)){
     const it=curItem();if(it&&(_decodeBefore.nr!==window.chromasmithRawNr||_decodeBefore.strength!==window.chromasmithRawNrHighStrength||_decodeBefore.demosaic!==window.chromasmithDemosaicAlgo))it._nrHighApplied=false;
-    const needsDecode=(_decodeBefore.nr!==window.chromasmithRawNr&&window.chromasmithRawNr!=='high')||_decodeBefore.demosaic!==window.chromasmithDemosaicAlgo;
+    // High that hasn't run yet shows the same decode as Fast, so moving between those two needs no new one.
+    const _tier=t=>t==='high'&&!_decodeBefore.highApplied?'fast':t;
+    const needsDecode=(window.chromasmithRawNr!=='high'&&_tier(_decodeBefore.nr)!==window.chromasmithRawNr)||_decodeBefore.demosaic!==window.chromasmithDemosaicAlgo;
     // These options are baked into native RAW pixels, so re-open the current source after an
     // applied recipe/undo changes them. High-tier NR remains opt-in; selecting it reveals the
     // existing "Denoise now" action and never launches that expensive pass implicitly.
@@ -27688,12 +27690,13 @@ function autoLookFns(){
   const look=lut&&mix>0?d=>{const o=applyLUTtoPx(d,lut);if(mix<1)for(let i=0;i<o.length;i++)o[i]=d[i]+(o[i]-d[i])*mix;return o;}:null;
   return{look,print};
 }
+const autoIsoOf=it=>+String(it&&it.exif&&it.exif.iso||'').replace(/\D/g,'')||0;
 // Full Auto for a working image: slider values that suit the photo with its current look.
 async function autoEnhanceFor(src,opt={}){
   src=await autoPlainSrc(src);
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
   const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
-  const own=autoOwnPx(src,w,h),it=curItem(),boxes=await autoFaceBoxes(src),iso=+String(it&&it.exif&&it.exif.iso||'').replace(/\D/g,'')||0;
+  const own=autoOwnPx(src,w,h),it=curItem(),boxes=await autoFaceBoxes(src),iso=autoIsoOf(it);
   let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it),iso,boxes);
   const{look,print}=autoLookFns(),grade=q=>{const px=autoLocalTone(autoDevPx(own,q),w,h,q);return look?look(px):px;},graded=grade(P); // the photo as the sliders see it
   if(look||print)P=autoFitLook(autoLocalTone(autoDevPx(own,P),w,h,P),graded,P,print);
@@ -27804,7 +27807,7 @@ async function autoSmart(){
   fxHistoryFlush(); // each click is its own undo step
   if(autoEnhance._busy)return;
   if(_autoSmartIsOn()){ // second click: take back exactly what Smart Auto added
-    const ids=new Set(_autoEnh.masks.map(x=>x.id));_autoNr();_autoEnh=null;
+    const ids=new Set(_autoEnh.masks.map(x=>x.id));_autoNr();_autoNrHigh();_autoEnh=null;
     _autoSetMasks(fxState.masks.filter(m=>!ids.has(m.id)));fxResetSection('adjust');return;
   }
   const btn=document.querySelector('[onclick="autoSmart()"]'),label=btn&&btn.textContent;
@@ -27874,19 +27877,37 @@ function _autoNr(v){
   const to=v||25;if(+el.value!==to){el.value=to;const l=document.getElementById('vl-nr-col');if(l)l.textContent=to;if(typeof fxPaintSlider==='function')fxPaintSlider(el);}
   return to===25?0:to;
 }
+// High noise reduction (runs when the photo is exported, or on Denoise now) for a RAW whose noise will show: brightening by a stop shows
+// about the noise of twice the ISO, so the two count together. 6400 is where AI denoise is generally advised for full frame.
+const _AUTO_NR_HIGH_ISO=6400;
+function autoNoiseIso(iso,P){
+  const area=+P['drc-model']===3?2.4*(P['drc-sh']||0)/100:0; // the deep-shade lift, in stops at its strongest
+  return(iso||0)*Math.pow(2,Math.max(0,(P.exp||0)/20)+area);
+}
+// Only from Fast, the RAW default: Off or High chosen by the user stays. Back to Fast when Auto is switched off or no longer needs it.
+function _autoNrHigh(P){
+  const it=curItem(),own=!!_autoEnh&&_autoEnh.item===it&&_autoEnh.nrHigh,tier=window.chromasmithRawNr||'fast';
+  const want=!!P&&!!it&&!!it.rawFile&&it.kind!=='video'&&typeof window.chromasmithDenoiseHigh==='function'&&autoNoiseIso(autoIsoOf(it),P)>=_AUTO_NR_HIGH_ISO;
+  // Not saved as the app's default, unlike a choice in the panel: it belongs to this photo.
+  const set=t=>{window.chromasmithRawNr=t;fxRawNrSyncUI();};
+  if(want&&tier==='fast'){set('high');toast('High noise reduction will run when you export this photo',true);return true;}
+  if(!want&&own&&tier==='high'&&!it._nrHighApplied)set('fast');
+  return want&&own&&tier==='high';
+}
 function _autoApply(P,masks){
+  const nrHigh=_autoNrHigh(P);
   const nr=P['nr-col']||_autoEnh&&_autoEnh.nr?_autoNr(P['nr-col']):0;
   const full=_AE_KEYS.map(k=>P[k]||0);
   _AE_IDS.forEach((id,i)=>{const el=document.getElementById(id);if(el){el.value=full[i];if(typeof fxPaintSlider==='function')fxPaintSlider(el);}});
   {const m=document.getElementById('sl-adj-exp-model');if(m)m.value=P.exp&&P['exp-model']||0;const d=document.getElementById('sl-adj-exp-dev');if(d)d.value=P.exp&&P['exp-dev']||0;const a=document.getElementById('sl-adj-drc-model');if(a)a.value=P['drc-model']||0;}
   if(!document.getElementById('tg-adjust').classList.contains('on'))toggleFX('adjust');
-  _autoEnh={item:curItem(),amt:100,nr,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
+  _autoEnh={item:curItem(),amt:100,nr,nrHigh,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
   fxUpdate();
 }
 async function autoEnhance(){
   const src=fxWork||fxImg;if(!src){log('Load an image first','warn');return;}
   fxHistoryFlush(); // each click is its own undo step
-  if(_autoIsOn()){_autoNr();_autoEnh=null;fxResetSection('adjust');return;}
+  if(_autoIsOn()){_autoNr();_autoNrHigh();_autoEnh=null;fxResetSection('adjust');return;}
   if(autoEnhance._busy)return;
   const item=curItem();autoEnhance._busy=true;
   try{
@@ -33334,7 +33355,9 @@ async function _exportFXRun(opts){
   // trip per RAW file before rendering even starts) — same fidelity as before, just 3-way now.
   // A Library batch item carries its own saved tier (it._rawNr); anything else uses the open photo's.
   let exportRawNr=window.chromasmithRawNr||'fast';
-  const nrOf=it=>(it&&it._rawNr)||exportRawNr;
+  // High that Auto chose is for the photo it looked at, not for the rest of an editor batch.
+  const autoHigh=exportRawNr==='high'&&_autoEnh&&_autoEnh.nrHigh?_autoEnh.item:null;
+  const nrOf=it=>(it&&it._rawNr)||(autoHigh&&it!==autoHigh?'fast':exportRawNr);
   let forceFast=false;
   if(items.some(it=>nrOf(it)==='high')){
     const highCount=items.filter(it=>it.rawFile&&!it._nrHighApplied&&nrOf(it)==='high').length;
