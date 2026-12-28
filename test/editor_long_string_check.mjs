@@ -72,6 +72,8 @@ for (const c of clip) findings.push({ area: 'filmstrip filename', kind: 'CLIPPED
 // the one-tap Looks gallery), which already declares text-overflow:ellipsis in CSS — this
 // confirms that declaration actually still applies after a real long name, not just that it's
 // present in the stylesheet (a stale/overridden rule elsewhere could silently defeat it).
+// The gallery is filled in an idle moment after the photo opens, which can take a while on a busy machine.
+await page.waitForSelector('.look-nm', { state: 'attached', timeout: 15000 }).catch(() => {});
 const injectedCount = await page.evaluate((name) => {
   const cells = document.querySelectorAll('.look-nm');
   cells.forEach((el, i) => { if (i < 3) el.textContent = name; });

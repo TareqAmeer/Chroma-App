@@ -162,6 +162,9 @@
     return null;
   }
   const _rustLuts = {}; // lutKey -> true once registered with the Rust side this session
+  // A camera without a colour profile resolves to linear16: sensor data for open(), which then decodes again as srgb. The passes
+  // that draw what they get (High NR, export cleanup) ask for srgb at once, or the photo comes out dark and contrasty.
+  const shownMode = (mode) => (mode === 'linear16' ? 'srgb' : mode);
   // CHR-162: one resolver for every native RAW develop (open, refine, High NR, export cleanup,
   // Library cache warm) so they can't disagree about a photo's colour. Order: bundled/Adobe-on-disk
   // DCP for the camera (unchanged), else the profile EMBEDDED in a DNG (iPhone/Pixel/Samsung/
@@ -566,7 +569,7 @@
     if (profile) {
       // docs/ROADMAP.md's F1 — same bundled-then-disk resolution as open() above.
       const res = await resolveRawLut(ident, profile, it.rawFile.__csSourcePath ? { path: it.rawFile.__csSourcePath } : { bytes }, dev); // CHR-162: same resolver as open()
-      mode = res.mode; lutKey = res.lutKey; dev = res.dev || 0;
+      mode = shownMode(res.mode); lutKey = res.lutKey; dev = res.dev || 0;
     } else dev = 0;
     const autoLens = !!window.chromasmithAutoLens;
     // over: a batch export's per-photo demosaic/strength — otherwise the open photo's.
@@ -670,7 +673,7 @@
     const film = typeof fnNativeRecipe === 'function' ? fnNativeRecipe(it) : null;
     let mode = 'srgb', lutKey = '', dev = film ? 0 : c._devEv || 0; // dev: Exposure this picture was developed with
     if (profile) {
-      const res = await resolveRawLut(ident, profile, byPath ? { path: byPath } : { bytes }, dev); mode = res.mode; lutKey = res.lutKey; dev = res.dev || 0; // CHR-162: same resolver as open()
+      const res = await resolveRawLut(ident, profile, byPath ? { path: byPath } : { bytes }, dev); mode = shownMode(res.mode); lutKey = res.lutKey; dev = res.dev || 0; // CHR-162: same resolver as open()
     } else dev = 0;
     const req = {
       // opts.rawNr / opts.demosaicAlgo: a batch export passes each photo's OWN saved values. 'high'
