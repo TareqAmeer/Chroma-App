@@ -364,6 +364,7 @@ function autoLookFns(){
   const look=lut&&mix>0?d=>{const o=applyLUTtoPx(d,lut);if(mix<1)for(let i=0;i<o.length;i++)o[i]=d[i]+(o[i]-d[i])*mix;return o;}:null;
   return{look,print};
 }
+const autoIsoOf=it=>+String(it&&it.exif&&it.exif.iso||'').replace(/\D/g,'')||0;
 // True when a coverage raster holds the faces: the middle half of each is mostly covered. Faces under half the height of the
 // largest are passers-by. A subject mask that misses one (a dog in front of its owner) can't stand in for Auto's own face lift.
 function autoFacesIn(r,boxes){
@@ -381,7 +382,7 @@ async function autoEnhanceFor(src,opt={}){
   src=await autoPlainSrc(src);
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
   const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
-  const own=autoOwnPx(src,w,h),it=curItem(),boxes=await autoFaceBoxes(src),iso=+String(it&&it.exif&&it.exif.iso||'').replace(/\D/g,'')||0;
+  const own=autoOwnPx(src,w,h),it=curItem(),boxes=await autoFaceBoxes(src),iso=autoIsoOf(it);
   let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it),iso,boxes);
   const{look,print}=autoLookFns(),grade=q=>{const px=autoLocalTone(autoDevPx(own,q),w,h,q);return look?look(px):px;},graded=grade(P); // the photo as the sliders see it
   if(look||print)P=autoFitLook(autoLocalTone(autoDevPx(own,P),w,h,P),graded,P,print);

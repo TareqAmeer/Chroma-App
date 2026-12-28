@@ -141,7 +141,7 @@ async function stylePreviewCancel(){
 }
 async function stylePreviewStart(name){
   const s=stylesList().find(x=>x.name===name);if(!s)return;
-  await stylePreviewCancel();const keys=_styleRecipeKeys(s).filter(k=>!['extra:geom','extra:heal','extra:masks','extra:rawNr','extra:rawNrHighStrength','extra:nativeNr','extra:demosaicAlgo'].includes(k));if(!keys.length)return;
+  await stylePreviewCancel();const keys=_styleRecipeKeys(s).filter(k=>!['extra:geom','extra:heal','extra:masks','extra:rawNr','extra:rawNrHighStrength','extra:nativeNr','extra:demosaicAlgo','extra:photoNr'].includes(k));if(!keys.length)return;
   if(_fxHistPushTimer){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=null;fxHistoryPush();}
   const item=curItem(),p={name,base:getUISnapshot(),item,adjustOverride:item&&item.adjustOverride?_clone(item.adjustOverride):null,geom:item&&item.geom?_clone(item.geom):null,heal:item&&item.heal?_clone(item.heal):null,historyLocked:_fxHistLocked,generation:0,pending:null};_stylePreview=p;_fxHistLocked=true;
   const next=pasteEditSelectiveApply(_clone(p.base),s.recipe,keys),gen=++p.generation;
@@ -181,7 +181,7 @@ function _styleBundleInspect(bundle,currentStyles,supportedKeys,expandKeys,known
     if(s.keys!==null&&s.keys!==undefined&&(!Array.isArray(s.keys)||s.keys.length>2048||s.keys.some(k=>typeof k!=='string'||k.length>200)))throw new Error('Style '+s.name+' has an invalid settings manifest');
     const rawKeys=Array.isArray(s.keys)?s.keys:null,expanded=rawKeys?expandKeys(rawKeys):null;
     if(rawKeys){const unknown=rawKeys.filter(k=>!supported.has(k)&&!categories.has(k));if(unknown.length)unsupported.push({name:s.name,keys:[...new Set(unknown)]});}
-    const recipeKeys=new Set(['sliders','toggles','selects','colors','curves','curveMode','curveParam','wheels','hsl','pointColors','artSeed','frameShuffle','dustMode','masks','canvas','ver','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','geom','heal','redeye','adjustIndependent']);
+    const recipeKeys=new Set(['sliders','toggles','selects','colors','curves','curveMode','curveParam','wheels','hsl','pointColors','artSeed','frameShuffle','dustMode','masks','canvas','ver','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','photoNr','geom','heal','redeye','adjustIndependent']);
     const extra=Object.keys(s.recipe).filter(k=>!recipeKeys.has(k));
     if(extra.length)unsupported.push({name:s.name,keys:extra.map(k=>'recipe:'+k)});
     if(s.recipe.selects&&s.recipe.selects['sel-lut'])lutReferences++;

@@ -58,7 +58,7 @@ pub fn set_model_paths(linear_path: PathBuf, bayer_path: PathBuf) {
 /// section for the before/after this was added). Duplicated here rather than added to
 /// sam::create_session_from_path so SAM's own (already-tuned-by-omission, working) session
 /// creation is untouched by this change.
-fn create_session_threaded(path: &std::path::Path, intra_op_threads: i32) -> Result<SamSession, String> {
+pub(crate) fn create_session_threaded(path: &std::path::Path, intra_op_threads: i32) -> Result<SamSession, String> {
     let h = sam::ort_handle()?;
     // Same os_char split as sam::create_session_from_path: c_char/CString on macOS+Linux,
     // NUL-terminated UTF-16 on Windows.
@@ -118,7 +118,7 @@ fn bayer_session() -> Result<&'static Mutex<SamSession>, String> {
 /// count — if the OS query fails). Deliberately physical, not logical/hyperthreaded: intra-op
 /// conv workloads on this kind of net don't benefit from SMT the way I/O-bound work does, and
 /// oversubscribing invites cache thrashing across tiles more than it buys throughput.
-fn num_cpus_physical() -> i32 {
+pub(crate) fn num_cpus_physical() -> i32 {
     std::thread::available_parallelism().map(|n| (n.get() as i32 / 2).max(1)).unwrap_or(4)
 }
 

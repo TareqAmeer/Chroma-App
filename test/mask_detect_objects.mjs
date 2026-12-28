@@ -83,7 +83,7 @@ try{
     out.reCalls={matte:out.calls.matte_run||0};out.canUpdate=[mskAiCanUpdate(f),mskAiCanUpdate(b),mskAiCanUpdate(a)];
     // 9. completeness: every tile in the create grid
     mskCreateGridSync&&mskCreateGridSync();
-    out.tiles=[...document.querySelectorAll('.msk-tile')].map(t=>t.dataset.kind);
+    out.tiles=[...document.querySelectorAll('#msk-create-grid .msk-tile')].map(t=>t.dataset.kind);
     return out;
   });
   console.log(JSON.stringify(r));

@@ -29,6 +29,15 @@ function fxDepthForGeom(map,geom){
   for(let i=0;i<out.length;i++)out[i]=pixels[i*4];
   const source={data:out,w,h,identity:map,fingerprint,geometry:key};map._geomDepthCache={key,fingerprint,source};return source;
 }
+// The models read the ORIGINAL photo, masks live in the frame on screen: carry a model's raster {px,w,h} through the photo's crop,
+// rotation, straighten and flips. An unedited frame returns the raster itself.
+function _mskGeomOf(item){const g=item&&item.geom;return g&&(g.crop||g.rot||g.flipH||g.flipV||g.angle)?g:null;}
+function _mskShown(r,item){
+  const g=r&&r.px&&_mskGeomOf(item);if(!g)return r;
+  const s=fxDepthForGeom({data:r.px,w:r.w,h:r.h},g);return s?{...r,px:Uint8ClampedArray.from(s.data),w:s.w,h:s.h}:r;
+}
+// The photo as shown, for code that compares a mask with the pixels under it.
+function _mskShownImg(){const it=typeof curItem==='function'?curItem():null;return(_mskGeomOf(it)?fxWork:it&&it.img)||fxWork||fxImg;}
 function fxSyncDepthTexture(renderer,item){
   if(!renderer)return null;
   if(!item){if(renderer._depthSnapshot)renderer.clearDepthTex();if(typeof mskDepthPreviewSync==='function')mskDepthPreviewSync(item);return null;}

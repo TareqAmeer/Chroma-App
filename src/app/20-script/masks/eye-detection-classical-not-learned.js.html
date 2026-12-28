@@ -13,9 +13,10 @@
 // Returns {cx,cy,rx,ry} in TOP-DOWN normalised fractions (0,0 = top-left) spanning both eyes, or
 // null. Caller is responsible for flipping cy into the stored bottom-up mask convention.
 function _mskDetectEyes(m){
+  m=_mskUnstretched(m);
   if(!m||!m.px||!m.mtW||!m.mtH)return null;
   const bbox=_mskSubjectBBox(m);if(!bbox)return null;
-  const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;
+  const img=_mskShownImg();
   if(!img)return null;
   const w=m.mtW,h=m.mtH;
   const d=mskSourceData(w,h,img);if(!d)return null;
@@ -253,7 +254,7 @@ function mskSlide(el){
   // Widening/narrowing the colour gate changes WHICH pixels are selected, so the mean value that
   // "preserve modeling" anchors to has to be re-measured (debounced — it reads back the canvas).
   if(el.dataset.k==='crRange'||el.dataset.k==='crRangeC')mskSrcVDebounced();
-  mskAmountSync();
+  mskAmountSync();mskPresetsSync();
   fxUpdate();
 }
 // hue(0-360)+sat(0-1) at a fixed 50% lightness -> #rrggbb, for the native <input type="color"> picker.

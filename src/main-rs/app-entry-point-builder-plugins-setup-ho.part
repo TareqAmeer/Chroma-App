@@ -430,6 +430,8 @@ fn main() {
             landscape_available,
             matte_run,
             matte::matte_models,
+            photo_denoise_available,
+            photo_denoise_run,
             superres_available,
             superres_cancel,
             notify_export_done,
@@ -915,6 +917,7 @@ fn main() {
             depth::set_model_path(resolve_vendor("vendor/depth/model_quantized.onnx"));
             landscape::set_model_path(resolve_vendor("vendor/landscape/model_quantized.onnx"));
             matte::set_model_paths(resolve_vendor("vendor/matte/modnet.onnx"), resolve_vendor("vendor/matte/isnet.onnx"));
+            photodenoise::set_model_path(resolve_vendor("vendor/photodenoise/model.onnx"));
             superres::set_model_path(resolve_vendor("vendor/superres/realesr-general-x4v3.onnx"));
             inpaint::set_root(handle.path().app_data_dir()?.join("inpainting"));
 

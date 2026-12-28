@@ -223,6 +223,40 @@ try {
     fxResetSection('adjust'); await applyUISnapshot(keep); return out;
   });
   check([2, 3].every(m => area[m][0] < 1.5 && area[m][1] > 6), 'Area Shadows on screen match what Auto measures, on both maps', JSON.stringify(area));
+  // Noise in an area Smart Auto brightens is smoothed there, unless the whole photo gets High anyway.
+  const spot = await page.evaluate(() => {
+    const dn = window.chromasmithDenoiseHigh, raw = window.chromasmithRawNr, P = { exp: 0 }, up = { exp: 0.6, sh: 0.1 }, jpg = iso => ({ exif: { iso: 'ISO ' + iso } }), rw = iso => ({ ...jpg(iso), rawFile: 1 });
+    try {
+      window.chromasmithRawNr = 'fast'; window.chromasmithDenoiseHigh = () => {};
+      return { low: autoAreaNr(jpg(200), P, up), high: autoAreaNr(jpg(3200), P, up), higher: autoAreaNr(jpg(25600), P, up), noIso: autoAreaNr({}, P, up), darker: autoAreaNr(jpg(6400), P, { exp: -0.3 }), raw: autoAreaNr(rw(12800), P, up), rawMid: autoAreaNr(rw(3200), P, up) };
+    } finally { window.chromasmithRawNr = raw; if (dn) window.chromasmithDenoiseHigh = dn; else delete window.chromasmithDenoiseHigh; }
+  });
+  check(spot.low === 0 && spot.high > 40 && spot.higher === 80 && !spot.noIso && !spot.darker && !spot.raw && spot.rawMid === spot.high, 'Smart Auto smooths noise only in areas it brightens', JSON.stringify(spot));
+
+  // High noise reduction for noisy or strongly brightened RAWs, chosen for this photo only and run at export.
+  const hi = await page.evaluate(async () => {
+    const it = curItem(), keep = getUISnapshot(), exif = it.exif, dn = window.chromasmithDenoiseHigh, rl = window.chromasmithReloadCurrentPhoto, ls = localStorage.getItem('chromasmithRawNr');
+    let ran = 0, reloads = 0; const out = {}, T = () => window.chromasmithRawNr;
+    window.chromasmithReloadCurrentPhoto = () => { reloads++; };
+    const P = { exp: 0, 'exp-model': 2, 'exp-dev': 0 }, go = (iso, p, from = 'fast') => { _autoEnh = null; window.chromasmithRawNr = from; it.exif = { iso: 'ISO ' + iso }; _autoApply({ ...P, ...p }); return T(); };
+    try {
+      it.rawFile = new File([], 'x.rw2'); delete window.chromasmithDenoiseHigh; out.web = go(25600, {});
+      window.chromasmithDenoiseHigh = async () => { ran++; };
+      out.high = go(12800, {}); _autoNrHigh(); out.off = T();
+      out.low = go(200, { exp: 20 }); out.lifted = go(1600, { exp: 40, 'exp-dev': 40 }); out.shade = go(3200, { 'drc-model': 3, 'drc-sh': 50 });
+      _autoApply({ ...P }); out.less = T();
+      out.mineOff = go(25600, {}, 'off'); out.mineHigh = go(25600, {}, 'high'); _autoNrHigh(); out.mineHighAfter = T();
+      go(25600, {}); const saved = getUISnapshot().rawNr; reloads = 0; await applyUISnapshot({ ...keep, rawNr: 'fast' }); out.undo = [saved, T(), reloads];
+      await applyUISnapshot({ ...keep, rawNr: 'off' }); out.toOff = reloads;
+      delete it.rawFile; out.jpeg = go(25600, {});
+    } finally { delete it.rawFile; it.exif = exif; window.chromasmithDenoiseHigh = dn; if (!dn) delete window.chromasmithDenoiseHigh; window.chromasmithReloadCurrentPhoto = rl; if (!rl) delete window.chromasmithReloadCurrentPhoto; _autoEnh = null; await applyUISnapshot(keep); fxResetSection('adjust'); }
+    return { ...out, ran, ls: localStorage.getItem('chromasmithRawNr') === ls };
+  });
+  check(hi.high === 'high' && hi.lifted === 'high' && hi.shade === 'high' && hi.low === 'fast', 'Auto picks High noise reduction for high ISO and for strongly brightened RAWs', JSON.stringify(hi));
+  check(hi.off === 'fast' && hi.less === 'fast' && hi.mineOff === 'off' && hi.mineHigh === 'high' && hi.mineHighAfter === 'high', 'It goes back to Fast with Auto, and leaves your own choice alone');
+  check(hi.web === 'fast' && hi.jpeg === 'fast' && hi.ran === 0 && hi.ls, 'Desktop RAWs only; nothing runs now and the app default is unchanged');
+  check(hi.undo.join() === 'high,fast,0' && hi.toOff === 1, 'Undo takes it back without opening the photo again', JSON.stringify([hi.undo, hi.toOff]));
+
   const nr = await page.evaluate(() => { const e = document.getElementById('sl-nr-col'), was = e.value, P = { exp: 5, 'exp-model': 2, 'exp-dev': 0, 'drc-sh': 60, 'drc-model': 2, 'nr-col': 75 }, r = []; _autoEnh = null;
     e.value = 25; _autoApply(P); r.push(e.value, document.getElementById('sl-adj-drc-model').value); _autoNr(); r.push(e.value); e.value = 40; _autoEnh = null; _autoApply(P); r.push(e.value); _autoNr(); r.push(e.value); e.value = was; _autoEnh = null; fxResetSection('adjust'); r.push(document.getElementById('sl-adj-drc-model').value); return r.join(); });
   check(nr === '75,2,25,40,40,0', 'Auto raises Color NR only from its default, and puts it back', nr);

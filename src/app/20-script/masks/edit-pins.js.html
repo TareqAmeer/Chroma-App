@@ -294,6 +294,7 @@ function getUISnapshot(opts){
   s.rawNr=window.chromasmithRawNr||'fast'; // 'off'|'fast'|'high' — see NrTier in raw_decode.rs
   s.rawNrHighStrength=window.chromasmithRawNrHighStrength; // 0-100, High-tier blend amount
   s.nativeNr=s.rawNr!=='off'; // kept for one release: an OLDER build reading a NEWER sidecar degrades to Fast rather than Off
+  s.photoNr=!!window.chromasmithPhotoNr; // AI noise reduction of a non-RAW photo; an edit saved before it existed has none
   s.demosaicAlgo=window.chromasmithDemosaicAlgo||''; // same decode-time-baked reasoning as rawNr above
   return s;
 }

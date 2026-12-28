@@ -140,7 +140,7 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
   let am=null;
   if(mskBrushAuto&&!erase){
     if(!m._amData||m._amW!==w||m._amH!==h){
-      const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;
+      const img=_mskShownImg();
       const d=img&&mskSourceData(w,h,img);
       Object.defineProperty(m,'_amData',{value:d&&d.length===w*h*4?d:null,writable:true,enumerable:false,configurable:true});
       Object.defineProperty(m,'_amW',{value:w,writable:true,enumerable:false,configurable:true});
@@ -277,7 +277,7 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
     const box=mskOverlayBox();if(!box){svg.classList.remove('on');return;}
     svg.style.left=box.left+'px';svg.style.top=box.top+'px';svg.style.width=box.width+'px';svg.style.height=box.height+'px';
     svg.classList.add('on');
-    const pts=m.aiPoints||[];
+    const pts=(m.aiPoints||[]).map(q=>({..._healFwd(q.nx,q.ny),positive:q.positive}));
     // One smooth round-capped stroke per run of nearby points (soft edge via blur), not a dot per sample: it reads as paint, like the Brush.
     const r=+mskScribbleDotR(),runs=[];let cur=null,prev=null;
     for(const q of pts){
@@ -307,7 +307,9 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
   const aiBoxEnd=e=>{
     if(!_aiBoxDrag)return;const d=_aiBoxDrag;_aiBoxDrag=null;
     if(e.type==='pointercancel'||curItem()!==d.item||fxState.masks[mskSel]!==d.mask){d.mask.aiBox=d.previous;mskOverlaySync();return;}
-    const box=_samNormalizeBox({x0:d.start.nx,y0:d.start.ny,x1:d.end.nx,y1:d.end.ny});
+    // Prompts are stored in the original photo's frame, which is the one the model sees.
+    const cs=[[d.start.nx,d.start.ny],[d.end.nx,d.start.ny],[d.start.nx,d.end.ny],[d.end.nx,d.end.ny]].map(c=>_uvToSource(...c)),xs=cs.map(c=>c.nx),ys=cs.map(c=>c.ny);
+    const big=Math.abs(d.end.nx-d.start.nx)>=0.004&&Math.abs(d.end.ny-d.start.ny)>=0.004,box=big&&_samNormalizeBox({x0:Math.min(...xs),y0:Math.min(...ys),x1:Math.max(...xs),y1:Math.max(...ys)});
     if(!box){if(typeof toast==='function')toast('Drag a larger rectangle around the object');mskOverlaySync();return;}
     d.mask.aiBox=box;d.mask.aiPoints=[];samRunPoints(d.mask,{expectedItem:d.item});
   };
@@ -321,7 +323,7 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
     const p=_mskPointToUV(e);
     if(p){
       if(!m.aiPoints)m.aiPoints=[];
-      m.aiPoints.push({nx:p.nx,ny:p.ny,positive:!e.altKey});
+      m.aiPoints.push({..._uvToSource(p.nx,p.ny),positive:!e.altKey}); // original-photo frame, the one the model sees
       _aiStrokeLast=p;_aiStrokeAdded=true;
       _aiRenderLiveStroke(m);
     }
@@ -333,7 +335,7 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
     const p=_mskPointToUV(e);if(!p)return;
     if(_aiStrokeLast&&Math.hypot(p.nx-_aiStrokeLast.nx,p.ny-_aiStrokeLast.ny)<AI_MIN_SPACING)return;
     if(!m.aiPoints)m.aiPoints=[];
-    m.aiPoints.push({nx:p.nx,ny:p.ny,positive:!e.altKey});
+    m.aiPoints.push({..._uvToSource(p.nx,p.ny),positive:!e.altKey});
     _aiStrokeLast=p;_aiStrokeAdded=true;
     _aiRenderLiveStroke(m);
   });

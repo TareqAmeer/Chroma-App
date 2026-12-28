@@ -27,7 +27,7 @@ try{
   const a=await page.evaluate(()=>{mskSel=0;mskPhotoClick({target:document.body,clientX:0,clientY:0});return mskSel;});
   assert.equal(a,0);
   await page.setInputFiles('#in-fx-img', path.join(root,'test/fixtures/gradient.png'));
-  await page.waitForFunction(()=>{const c=document.getElementById('fx-canvas');return c&&c.width>0;},null,{timeout:30000});
+  await page.waitForFunction(()=>{const c=document.getElementById('fx-canvas');return c&&c.width>0&&fxImages.length>0&&!!fxWork;},null,{timeout:30000});
   await page.evaluate(()=>{document.querySelector('[data-tour-action="close"]')?.click();document.getElementById('cs-modal-ov')?.remove();
     const make=(id,x)=>({id,name:id,type:'radial',cx:.5,cy:.5,rx:.1,ry:.1,feather:.5,compositionMigrated:true,crSamples:[],invert:false,lumLo:0,lumHi:1,exp:0,con:0,temp:0,tint:0,sat:0,hue:0,hi:0,sh:0,...x});
     fxState.masks=[make('a',{cx:.25,cy:.5}),make('b',{cx:.75,cy:.5})];mskSel=0;fxSection('local',true);toggleFX('local');mskRebuild();});

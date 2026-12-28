@@ -61,7 +61,7 @@ function _mskSceneCache(sc,id,v){
 async function _mskSkyCandidate(item,img){
   let px=null,w=0,h=0;
   if(await mskLandscapeProbe()){try{const lc=await _mskLandscapeResult(item,img),gi=lc.groups.indexOf('sky');if(gi>=0){px=lc.body.subarray(gi*lc.w*lc.h,(gi+1)*lc.w*lc.h);w=lc.w;h=lc.h;}}catch(_){}}
-  if(!px){const t={type:'brush',origin:'sky'};mskGenerateSky(t);if(!t.px)return null;px=t.px;w=t.mtW;h=t.mtH;}
+  if(!px){({w,h}=mskTexDims());const d=mskSourceData(w,h,img);if(!d)return null;px=_skyHeuristic(d,w,h);}
   let n=0;for(let i=0;i<px.length;i++)if(px[i]>128)n++;
   return{cover:n/px.length,mask:{type:'brush',px:Uint8ClampedArray.from(px),mtW:w,mtH:h}};
 }
@@ -117,7 +117,8 @@ async function mskScenePreview(id){
     const t=await _mskSceneMask(c);
     if(!t||_scenePrevId!==id)return; // pointer already left, or the photo changed
     const box=mskOverlayBox();if(!box)return;
-    mskPaintOverlaySync(t,box,false);
+    const r=_mskShown({px:t.px,w:t.mtW,h:t.mtH},curItem());
+    mskPaintOverlaySync({type:'brush',px:r.px,mtW:r.w,mtH:r.h},box,false);
   }catch(e){log('Preview: '+(e&&e.message||e),'warn');}
 }
 async function mskSceneAdd(id){

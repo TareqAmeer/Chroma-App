@@ -1119,8 +1119,8 @@
       // matte.rs matte_models -> [], main.rs landscape_available / superres_available -> false,
       // and the model-backed runs fail (every caller gates on availability or catches).
       case 'matte_models': return Promise.resolve([]);
-      case 'landscape_available': case 'superres_available': case 'native_jpeg_flag': return Promise.resolve(false);
-      case 'matte_run': case 'landscape_run': case 'superres_run': case 'scene_detect': case 'sam2_warm':
+      case 'landscape_available': case 'superres_available': case 'photo_denoise_available': case 'native_jpeg_flag': return Promise.resolve(false);
+      case 'matte_run': case 'landscape_run': case 'superres_run': case 'photo_denoise_run': case 'scene_detect': case 'sam2_warm':
       case 'encode_jpeg_rgba': case 'catalog_raw_face_detail':
         return Promise.reject(new Error('libtest: native-only ' + cmd));
       // sam_box / sam2_box need a prior sam_encode / sam2_encode, which libtest never answers.

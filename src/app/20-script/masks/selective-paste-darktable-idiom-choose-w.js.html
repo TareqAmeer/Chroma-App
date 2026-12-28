@@ -20,7 +20,7 @@ const PASTE_CATEGORIES=[
   {key:'canvas',label:'Canvas / Borders / Vignette',sliders:['b1-t','b2-t','b1-g','b2-g','b1-glow','b2-glow','b1-pos','b2-pos','vig','diffusion-a'],toggles:['tg-vig','tg-borders','tg-canvas'],selects:['sel-b1-type','sel-b2-type','sel-b1-src','sel-b2-src','sel-film-frame','sel-diffusion'],extra:['canvas','frameShuffle'],colors:['cl-b1','cl-b2']},
   {key:'geometry',label:'Crop / Geometry',sliders:[],toggles:[],selects:[],extra:['geom']},
   {key:'retouch',label:'Retouch / Healing',sliders:[],toggles:[],selects:[],extra:['heal']},
-  {key:'decode',label:'RAW Decode',sliders:[],toggles:[],selects:['sel-input','sel-tonemap'],extra:['rawNr','rawNrHighStrength','nativeNr','demosaicAlgo']},
+  {key:'decode',label:'RAW Decode',sliders:[],toggles:[],selects:['sel-input','sel-tonemap'],extra:['rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','photoNr']},
 ];
 const _PASTE_SELECTION_KEY='chromasmith-paste-fields-v1';
 function _pasteFieldEntries(c){return[
@@ -28,7 +28,7 @@ function _pasteFieldEntries(c){return[
   ...(c.toggles||[]).map(id=>({key:'toggle:'+id.replace(/^tg-/,''),label:_fxFieldLabel(id)})),
   ...(c.selects||[]).map(id=>({key:'select:'+id,label:_fxFieldLabel(id)})),
   ...(c.colors||[]).map(id=>({key:'color:'+id,label:_fxFieldLabel(id)})),
-  ...(c.extra||[]).map(id=>({key:'extra:'+id,label:({geom:'Crop / rotate / flip',heal:'Healing spots',curves:'Tone curve',curveMode:'Tone curve mode',curveParam:'Parametric curve',hsl:'Color mixer (HSL)',pointColors:'Point color selections',wheels:'Color wheels',canvas:'Canvas settings',frameShuffle:'Film frame variation',artSeed:'Film artifact seed',dustMode:'Dust color',masks:'Local masks',rawNr:'RAW noise reduction',rawNrHighStrength:'High-quality RAW NR strength',nativeNr:'Legacy RAW NR state',demosaicAlgo:'RAW demosaic algorithm'})[id]||id}))
+  ...(c.extra||[]).map(id=>({key:'extra:'+id,label:({geom:'Crop / rotate / flip',heal:'Healing spots',curves:'Tone curve',curveMode:'Tone curve mode',curveParam:'Parametric curve',hsl:'Color mixer (HSL)',pointColors:'Point color selections',wheels:'Color wheels',canvas:'Canvas settings',frameShuffle:'Film frame variation',artSeed:'Film artifact seed',dustMode:'Dust color',masks:'Local masks',rawNr:'RAW noise reduction',rawNrHighStrength:'High-quality RAW NR strength',nativeNr:'Legacy RAW NR state',demosaicAlgo:'RAW demosaic algorithm',photoNr:'AI noise reduction (JPEG, HEIC)'})[id]||id}))
 ];}
 function _pasteAllFieldKeys(){return PASTE_CATEGORIES.flatMap(_pasteFieldEntries).map(f=>f.key);}
 function _pasteExpandKeys(keys){
@@ -112,7 +112,7 @@ function applyUISnapshot(s,opts){
   if(s.sliders&&s.sliders['fneg-br']!==undefined&&s.sliders['fneg-domain']===undefined){s.sliders={...s.sliders,'fneg-domain':0,'fneg-source':0};}
   s=filmDefaults(s);
   let _inpaintPromise=null;
-  const _decodeBefore={nr:window.chromasmithRawNr||'fast',strength:window.chromasmithRawNrHighStrength,demosaic:window.chromasmithDemosaicAlgo||''};
+  const _decodeBefore={nr:window.chromasmithRawNr||'fast',strength:window.chromasmithRawNrHighStrength,demosaic:window.chromasmithDemosaicAlgo||'',highApplied:!!(curItem()&&curItem()._nrHighApplied)};
   // Pre-v2 recipes (undo history, XMP sidecar, session save) stored the exposure SLIDER value
   // under the old /50 (±2 stop) mapping; getFXParams now divides by /20 (±5 stops), so replaying
   // an old raw slider value unchanged would apply 2.5x the intended exposure shift. Rescale once.
@@ -187,6 +187,11 @@ function applyUISnapshot(s,opts){
     if(s.rawNrHighStrength>=0&&s.rawNrHighStrength<=100)window.chromasmithRawNrHighStrength=s.rawNrHighStrength;
     if(typeof fxRawNrSyncUI==='function')fxRawNrSyncUI();
   }
+  if(s.photoNr!==undefined){
+    window.chromasmithPhotoNr=!!s.photoNr;
+    if(!(opts&&opts.skipRender))fxPhotoNrTidy(curItem()); // skipRender: a batch export has another photo's edit on the controls
+    fxRawNrSyncUI();
+  }
   if(s.demosaicAlgo!==undefined){
     window.chromasmithDemosaicAlgo=s.demosaicAlgo;
     fxDemosaicSyncUI();
@@ -195,7 +200,9 @@ function applyUISnapshot(s,opts){
   // open photo must not be re-decoded (or lose its High pass) each time the swap changes these.
   if(!(opts&&opts.noRawReload)&&(s.rawNr!==undefined||s.rawNrHighStrength!==undefined||s.demosaicAlgo!==undefined)){
     const it=curItem();if(it&&(_decodeBefore.nr!==window.chromasmithRawNr||_decodeBefore.strength!==window.chromasmithRawNrHighStrength||_decodeBefore.demosaic!==window.chromasmithDemosaicAlgo))it._nrHighApplied=false;
-    const needsDecode=(_decodeBefore.nr!==window.chromasmithRawNr&&window.chromasmithRawNr!=='high')||_decodeBefore.demosaic!==window.chromasmithDemosaicAlgo;
+    // High that hasn't run yet shows the same decode as Fast, so moving between those two needs no new one.
+    const _tier=t=>t==='high'&&!_decodeBefore.highApplied?'fast':t;
+    const needsDecode=(window.chromasmithRawNr!=='high'&&_tier(_decodeBefore.nr)!==window.chromasmithRawNr)||_decodeBefore.demosaic!==window.chromasmithDemosaicAlgo;
     // These options are baked into native RAW pixels, so re-open the current source after an
     // applied recipe/undo changes them. High-tier NR remains opt-in; selecting it reveals the
     // existing "Denoise now" action and never launches that expensive pass implicitly.

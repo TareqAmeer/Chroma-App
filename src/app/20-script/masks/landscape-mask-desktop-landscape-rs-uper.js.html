@@ -42,7 +42,8 @@ async function mskLandscapePreview(cat){
     if(gi<0||_lsPrev!==cat||curItem()!==it)return;
     const box=mskOverlayBox();if(!box)return;
     _scenePrevId='ls:'+cat;
-    mskPaintOverlaySync({type:'brush',px:lc.body.subarray(gi*lc.w*lc.h,(gi+1)*lc.w*lc.h),mtW:lc.w,mtH:lc.h},box,false);
+    const r=_mskShown({px:lc.body.subarray(gi*lc.w*lc.h,(gi+1)*lc.w*lc.h),w:lc.w,h:lc.h},it);
+    mskPaintOverlaySync({type:'brush',px:r.px,mtW:r.w,mtH:r.h},box,false);
   }catch(e){log('Landscape preview: '+(e&&e.message||e),'warn');}
 }
 async function mskAddLandscape(cat){
@@ -64,7 +65,7 @@ async function mskAddLandscape(cat){
     // around it, then cleaned and snapped to the full-res photo (24). Sky also drops low isolated blobs.
     const raw=lc.body.subarray(gi*w*h,(gi+1)*w*h),rgba=mskSourceData(w,h,img);
     const matted=rgba?_skyMatte(raw,w,h,rgba,cat==='sky'?0.012:0.008):Uint8ClampedArray.from(raw);
-    const f=_mskFinishAiRaster(matted,w,h,cat==='sky'?{sky:true}:{specks:true});
+    const f=_mskShown(_mskFinishAiRaster(matted,w,h,cat==='sky'?{sky:true}:{specks:true}),it);
     m.px=f.px;m.mtW=f.w;m.mtH=f.h;
     let n=0;for(let i=0;i<m.px.length;i++)if(m.px[i]>127)n++;
     _mskTexDirty=true;_mskRecordAIProvenance(m,it,'landscape:'+cat,false);

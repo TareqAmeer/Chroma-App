@@ -46,8 +46,13 @@ try {
     });
     // The first photo's exposure is on the controls while a batch runs; it must not reach a photo without one.
     document.getElementById('sl-adj-exp-dev').value = 10; const devs = [], realDevelop = fxDevelop; fxDevelop = async (it, ev) => { devs.push(it.name + ev); return false; };
-    await exportFX({ items }); fxDevelop = realDevelop;
-    return { outs: outs.length, cleanups, highs, reloads, editorHigh: !!editorItem._nrHighApplied, devs };
+    await exportFX({ items }); const libOuts = outs.length, libHighs = [...highs], libCleanups = [...cleanups], editorHigh = !!editorItem._nrHighApplied; fxDevelop = realDevelop;
+    // An editor batch (no saved tier of its own per photo) after Auto chose High for the open photo only.
+    highs.length = 0; window.chromasmithRawNr = 'high'; editorItem.rawFile = new File([new Uint8Array(4)], 'E.rw2'); editorItem._nrHighApplied = false; editorItem.name = 'E';
+    const other = { img: src.img, name: 'Other', ext: 'png', dpi: 240, bytes: null, _srcPath: '/lib/Other.rw2', geom: defGeom(), rawFile: new File([new Uint8Array(4)], 'Other.rw2') };
+    const batch = async auto => { highs.length = 0; editorItem._nrHighApplied = false; _autoEnh = auto; await exportFX({ items: [editorItem, other] }); return highs.map(h => h.name).join(); };
+    const autoHighs = await batch({ item: editorItem, nrHigh: true, set: [], full: [] }), ownHighs = await batch(null); _autoEnh = null; delete editorItem.rawFile;
+    return { autoHighs, ownHighs, outs: libOuts, cleanups: libCleanups, highs: libHighs, reloads, editorHigh, devs };
   });
   console.log(JSON.stringify(r));
   check(r.outs === 3, 'batch wrote 3 files');
@@ -58,6 +63,7 @@ try {
   check(r.highs.length === 1 && r.highs[0].name === 'R2' && r.highs[0].strength === 40 && r.highs[0].dem === 'vng', 'only the High photo gets the High pass, at its own strength/demosaic');
   check(r.highs[0] && r.highs[0].dev === 1.5, "the High pass takes Auto's exposure along (" + (r.highs[0] && r.highs[0].dev) + ')');
   check(!r.devs.length, 'photos without a develop exposure are not developed with another photo\'s (' + r.devs + ')');
+  check(r.autoHighs === 'E' && r.ownHighs === 'E,Other', 'High that Auto chose stays with its photo; High you chose covers the batch (' + r.autoHighs + ' / ' + r.ownHighs + ')');
   check(r.reloads === 0, 'per-photo recipe swaps never re-decode the editor photo (' + r.reloads + ')');
   check(r.editorHigh, "editor photo keeps its finished High pass");
 } finally { await browser.close(); server.close(); }

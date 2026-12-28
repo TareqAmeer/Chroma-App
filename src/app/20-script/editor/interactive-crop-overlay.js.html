@@ -179,6 +179,8 @@ function mskRemapRaster(m,kind,crop){
     nw=h;nh=w;out=new Uint8ClampedArray(w*h);
     for(let j=0;j<nh;j++)for(let i=0;i<nw;i++)out[j*nw+i]=kind==='cw'?src[(nw-1-i)*w+j]:src[i*w+(w-1-j)];
   }
+  // The untouched AI result moves too: samRunPoints takes manual brushing as px minus _aiBase.
+  if(m._aiBase&&m._aiBase.length===w*h){const b={px:m._aiBase,mtW:w,mtH:h};mskRemapRaster(b,kind,crop);m._aiBase=b.px;}
   m.px=out;m._pxFrozen=false;m.mtW=nw;m.mtH=nh;_mskTexDirty=true;
 }
 function mskRemapForGeom(kind){

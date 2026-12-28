@@ -225,7 +225,7 @@
 [retouch-panel] [no-photo] font-size 13px: wireframe uses it on 0 text atom(s), app on 15
 [retouch-panel] [no-photo] order@0: wireframe text:"Retouch" vs app icon
 [masks-panel] [no-photo] dynamic-data row count: wireframe 9 vs app 1
-[masks-panel] [no-photo] MISSING 7x  icon   (wireframe has 16, app has 9)
+[masks-panel] [no-photo] MISSING 6x  icon   (wireframe has 16, app has 10)
 [masks-panel] [no-photo] MISSING 1x  text:"Sky"   (wireframe has 2, app has 1)
 [masks-panel] [no-photo] MISSING 1x  text:"Inv"   (wireframe has 1, app has 0)
 [masks-panel] [no-photo] MISSING 1x  text:"Radial 1"   (wireframe has 1, app has 0)
@@ -267,15 +267,16 @@
 [masks-panel] [no-photo] MISSING 1x  button:"Off"   (wireframe has 1, app has 0)
 [masks-panel] [no-photo] MISSING 1x  text:"Overlay opacity"   (wireframe has 1, app has 0)
 [masks-panel] [no-photo] MISSING 1x  text:"Edge only"   (wireframe has 1, app has 0)
-[masks-panel] [no-photo] EXTRA   4x  button   (app has 9, wireframe has 5)
+[masks-panel] [no-photo] EXTRA   5x  button   (app has 10, wireframe has 5)
 [masks-panel] [no-photo] EXTRA   1x  text:"+"   (app has 1, wireframe has 0)
 [masks-panel] [no-photo] EXTRA   1x  text:"Create New Mask"   (app has 1, wireframe has 0)
 [masks-panel] [no-photo] EXTRA   1x  text:"Color"   (app has 1, wireframe has 0)
 [masks-panel] [no-photo] EXTRA   1x  text:"Luminance"   (app has 1, wireframe has 0)
 [masks-panel] [no-photo] EXTRA   1x  text:"Add a mask to begin — Radial for faces/s"   (app has 1, wireframe has 0)
-[masks-panel] [no-photo] atom count: wireframe 77 vs app 28
+[masks-panel] [no-photo] EXTRA   1x  text:"Richer sky"   (app has 1, wireframe has 0)
+[masks-panel] [no-photo] atom count: wireframe 77 vs app 31
 [masks-panel] [no-photo] font-size 10px: wireframe uses it on 5 text atom(s), app on 0
-[masks-panel] [no-photo] font-size 12px: wireframe uses it on 24 text atom(s), app on 7
+[masks-panel] [no-photo] font-size 12px: wireframe uses it on 24 text atom(s), app on 8
 [masks-panel] [no-photo] font-size 9px: wireframe uses it on 6 text atom(s), app on 0
 [masks-panel] [no-photo] font-size 16px: wireframe uses it on 1 text atom(s), app on 0
 [masks-panel] [no-photo] font-size 11px: wireframe uses it on 11 text atom(s), app on 0
@@ -744,7 +745,7 @@
 [masks-panel] [photo] MISSING 1x  button:"Off"   (wireframe has 1, app has 0)
 [masks-panel] [photo] MISSING 1x  text:"Overlay opacity"   (wireframe has 1, app has 0)
 [masks-panel] [photo] MISSING 1x  text:"Edge only"   (wireframe has 1, app has 0)
-[masks-panel] [photo] EXTRA   11x  button   (app has 16, wireframe has 5)
+[masks-panel] [photo] EXTRA   15x  button   (app has 20, wireframe has 5)
 [masks-panel] [photo] EXTRA   1x  text:"+"   (app has 1, wireframe has 0)
 [masks-panel] [photo] EXTRA   1x  text:"Create New Mask"   (app has 1, wireframe has 0)
 [masks-panel] [photo] EXTRA   1x  text:"Detected"   (app has 1, wireframe has 0)
@@ -759,9 +760,14 @@
 [masks-panel] [photo] EXTRA   1x  text:"Luminance"   (app has 1, wireframe has 0)
 [masks-panel] [photo] EXTRA   1x  text:"Depth"   (app has 1, wireframe has 0)
 [masks-panel] [photo] EXTRA   1x  text:"Add a mask to begin — Radial for faces/s"   (app has 1, wireframe has 0)
-[masks-panel] [photo] atom count: wireframe 77 vs app 52
+[masks-panel] [photo] EXTRA   4x  icon   (app has 20, wireframe has 16)
+[masks-panel] [photo] EXTRA   1x  text:"Brighten subject"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Brighten face"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Richer sky"   (app has 1, wireframe has 0)
+[masks-panel] [photo] EXTRA   1x  text:"Calmer background"   (app has 1, wireframe has 0)
+[masks-panel] [photo] atom count: wireframe 77 vs app 64
 [masks-panel] [photo] font-size 10px: wireframe uses it on 5 text atom(s), app on 0
-[masks-panel] [photo] font-size 12px: wireframe uses it on 24 text atom(s), app on 17
+[masks-panel] [photo] font-size 12px: wireframe uses it on 24 text atom(s), app on 21
 [masks-panel] [photo] font-size 9px: wireframe uses it on 6 text atom(s), app on 0
 [masks-panel] [photo] font-size 16px: wireframe uses it on 1 text atom(s), app on 0
 [masks-panel] [photo] font-size 11px: wireframe uses it on 11 text atom(s), app on 0

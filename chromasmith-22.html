@@ -828,6 +828,8 @@ body.mobile-fx .look-cat-hdr{display:none} /* horizontal-scroll rail on mobile �
 .msk-tile:hover:not([disabled]),.msk-tile:focus-visible{border-color:var(--acc);color:var(--acc)}
 .msk-tile[disabled]{opacity:.4;cursor:not-allowed}
 .msk-tile.ai{border-style:dashed}
+#msk-presets{grid-template-columns:repeat(2,minmax(0,1fr))}
+.msk-tile.on{border-color:var(--acc);color:var(--acc);background:var(--tint-2)}
 .msk-compose-row{margin:0 0 var(--sp-2)}
 .msk-li-ctl{font-size:var(--fs-0);line-height:1;min-width:18px;padding:3px 4px;text-align:center;border:1px solid var(--bdr);border-radius:4px;color:var(--mut);cursor:pointer}
 .msk-count{font-size:var(--fs-0);color:var(--mut);margin:0 0 var(--sp-1)}
@@ -4497,12 +4499,15 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
           <select id="sel-raw-nr" onchange="fxRawNrChanged(this.value)" style="display:none"><option value="off">Off</option><option value="fast" selected>Fast</option><option value="high">High</option></select>
           <div class="seg" id="seg-raw-nr" style="flex:1"></div>
         </div>
+        <div class="fx-row" id="row-photo-nr" style="display:none">
+          <div class="fx-label">AI Noise Reduction <button class="fx-info-i" title="Removes noise from JPEG, HEIC and other non-RAW photos with a neural denoiser. It takes about a minute for a full-size photo, so it runs when you export, or now with Denoise now. Runs on this computer.">i</button></div><div class="fx-toggle" id="tg-photo-nr" onclick="fxPhotoNrToggle()"></div>
+        </div>
         <div class="fx-row" id="fx-raw-cleanup-row" style="display:none" title="RAW opens with only the chroma-noise cleanup applied, so it is ready quickly. Turn this on to also apply shadow noise reduction, false-colour suppression and hue defringe while you edit (reloads this photo, a few seconds longer). Export always applies them, whichever way this is set.">
           <div class="fx-label">Full cleanup while editing</div><div class="fx-toggle" id="tg-raw-full-cleanup" onclick="fxRawFullCleanupChanged()"></div>
         </div>
         <div class="fx-cond-block">
           <div class="fx-row" id="row-nr-high-strength" style="display:none">
-            <div class="fx-label">High Strength <button class="fx-info-i" title="Real-photo review (5 ISO 12800 shots vs DxO PureRAW) found full strength can soften fine hair/fur strands more than DxO does, even though flat-area noise removal is comparable or better — lower this if High is smoothing detail you want to keep. Changing it re-arms Denoise now / re-applies at next export.">i</button></div><input class="fx-slider" type="range" min="0" max="100" value="70" id="sl-nr-high-strength" oninput="fxRawNrHighStrengthChanged(this.value)"><div class="fx-val" id="vl-nr-high-strength">70</div>
+            <div class="fx-label">Strength <button class="fx-info-i" title="Real-photo review (5 ISO 12800 shots vs DxO PureRAW) found full strength can soften fine hair/fur strands more than DxO does, even though flat-area noise removal is comparable or better — lower this if High is smoothing detail you want to keep. Changing it re-arms Denoise now / re-applies at next export.">i</button></div><input class="fx-slider" type="range" min="0" max="100" value="70" id="sl-nr-high-strength" oninput="fxRawNrHighStrengthChanged(this.value)"><div class="fx-val" id="vl-nr-high-strength">70</div>
           </div>
           <div class="fx-row" id="row-nr-high" style="display:none">
             <button class="btn bgh" id="btn-denoise-now" onclick="fxDenoiseNowClicked()" style="flex:1">Denoise now</button>
@@ -4675,6 +4680,8 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
             <button class="btn bpri msk-create-btn" id="btn-msk-create" aria-haspopup="menu" aria-expanded="false" onclick="mskAddMenu(event)"><span class="msk-create-plus" aria-hidden="true">+</span><span>Create New Mask</span><span class="msk-create-chev" aria-hidden="true"></span></button>
             <button class="btn bgh" id="btn-msk-hideall" aria-pressed="false" aria-label="Hide all masks" onclick="mskHideAllToggle()"></button>
           </div>
+          <div id="msk-presets" class="msk-create-grid" role="group" aria-label="One-click mask presets"></div>
+          <div class="fx-row" id="row-msk-preset-str" style="display:none" title="How strongly this preset is applied"><div class="fx-label">Strength</div><input class="fx-slider" type="range" min="0" max="100" value="50" id="sl-msk-preset-str" aria-label="Preset strength" oninput="mskPresetStrength(this)"><div class="fx-val" id="vl-msk-preset-str">50</div></div>
           <div id="msk-ai-busy" class="msk-ai-busy" role="status" aria-live="polite"></div>
           <div id="msk-create-wrap" class="msk-create-wrap">
             <div id="msk-scene" class="msk-scene" role="group" aria-label="Detected in this photo"></div>
@@ -7794,7 +7801,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228P';
+const BUILD='1.1228S';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -12541,11 +12548,41 @@ try{window.chromasmithRawNr=localStorage.getItem('chromasmithRawNr')||(localStor
 // 100 — a deliberate compromise chosen after that same review, not the "give the user every
 // knob" default some sliders use.
 try{window.chromasmithRawNrHighStrength=parseInt(localStorage.getItem('chromasmithRawNrHighStrength'),10);if(!(window.chromasmithRawNrHighStrength>=0&&window.chromasmithRawNrHighStrength<=100))window.chromasmithRawNrHighStrength=70;}catch(e){window.chromasmithRawNrHighStrength=70;}
+// ── AI noise reduction for JPEG/HEIC and other developed photos — desktop only (photodenoise.rs). One switch, saved per photo.
+// Like RAW High it takes about a minute, so it runs on export or with "Denoise now", never while editing. The denoised picture keeps
+// the original on it (_nrOf) with the strength used (_nrStrength), so switching off or changing the strength needs no new decode.
+window.chromasmithPhotoNr=false;
+let _photoNrReady=false;
+const fxIsRawItem=it=>!!(it&&(it.rawFile||(it.ext&&RAW_FILE_EXT_RE.test('.'+it.ext))));
+const fxPhotoNrCan=it=>!!(_photoNrReady&&it&&it.img&&it.kind!=='video'&&!fxIsRawItem(it)&&typeof window.chromasmithDenoisePhoto==='function');
+const fxPhotoNrDone=(it,strength)=>!!(it&&it.img&&it.img._nrOf&&it.img._nrStrength===strength);
+function fxPhotoNrShow(it,img){
+  it.img=img;delete it.fullImg;
+  if(it===curItem()){fxImg=img;updateWork();renderPreview();}
+}
+// Puts the original back where the switch is off or the strength is no longer the one used.
+function fxPhotoNrTidy(it){
+  if(it&&it.img&&it.img._nrOf&&!(window.chromasmithPhotoNr&&fxPhotoNrDone(it,window.chromasmithRawNrHighStrength)))fxPhotoNrShow(it,it.img._nrOf);
+}
+function fxPhotoNrToggle(){
+  window.chromasmithPhotoNr=!window.chromasmithPhotoNr;
+  fxPhotoNrTidy(curItem());fxRawNrSyncUI();
+  if(typeof fxHistoryPush==='function')fxHistoryPush();
+}
+async function fxPhotoNrInit(){
+  if(!window.__TAURI__)return;
+  try{_photoNrReady=!!(await window.__TAURI__.core.invoke('photo_denoise_available'));}catch(e){_photoNrReady=false;}
+  fxRawNrSyncUI();
+}
 function fxRawNrSyncUI(){
   const sel=document.getElementById('sel-raw-nr');
   if(sel){sel.value=window.chromasmithRawNr;sel._chipsRender&&sel._chipsRender();}
   const _nrIt=(typeof curItem==='function')?curItem():null;
-  const isHigh=window.chromasmithRawNr==='high'&&!!(_nrIt&&_nrIt.rawFile); // High rows are RAW-only too
+  const photoNr=fxPhotoNrCan(_nrIt);
+  const rowPhoto=document.getElementById('row-photo-nr'),tgPhoto=document.getElementById('tg-photo-nr');
+  if(rowPhoto)rowPhoto.style.display=photoNr?'':'none';
+  if(tgPhoto)tgPhoto.classList.toggle('on',!!window.chromasmithPhotoNr);
+  const isHigh=photoNr?!!window.chromasmithPhotoNr:window.chromasmithRawNr==='high'&&!!(_nrIt&&_nrIt.rawFile);
   const rowHigh=document.getElementById('row-nr-high');
   if(rowHigh)rowHigh.style.display=isHigh?'':'none';
   const rowStrength=document.getElementById('row-nr-high-strength');
@@ -12556,10 +12593,10 @@ function fxRawNrSyncUI(){
   const it=(typeof curItem==='function')?curItem():null;
   const btn=document.getElementById('btn-denoise-now');
   if(btn){
-    const isRaw=!!(it&&it.rawFile);
-    btn.disabled=!isRaw||!!(it&&it._nrHighApplied);
-    btn.textContent=(it&&it._nrHighApplied)?'Denoised ✓':'Denoise now';
-    btn.title=isRaw?'':'High-tier noise reduction only applies to RAW files';
+    const can=photoNr||!!(it&&it.rawFile),done=photoNr?fxPhotoNrDone(it,window.chromasmithRawNrHighStrength):!!(it&&it._nrHighApplied);
+    btn.disabled=!can||done;
+    btn.textContent=done?'Denoised ✓':'Denoise now';
+    btn.title=can?'':'Noise reduction needs the original photo';
   }
 }
 function fxRawNrChanged(val){
@@ -12588,6 +12625,7 @@ function fxRawNrHighStrengthChanged(val){
   try{localStorage.setItem('chromasmithRawNrHighStrength',val);}catch(e){}
   const it=(typeof curItem==='function')?curItem():null;
   if(it)it._nrHighApplied=false; // strength changed — any previous High result used the OLD strength, no longer current
+  fxPhotoNrTidy(it);
   fxRawNrSyncUI();
   if(typeof fxHistoryPush==='function')fxHistoryPush();
 }
@@ -12595,23 +12633,30 @@ let _fxDenoiseToken=null;
 async function fxDenoiseNowClicked(){
   if(typeof window.chromasmithDenoiseHigh!=='function'){toast('Desktop only',false);return;}
   const it=(typeof curItem==='function')?curItem():null;
-  if(!it||!it.rawFile){toast('High-tier noise reduction only applies to RAW files',false);return;}
+  const photoNr=fxPhotoNrCan(it);
+  if(!photoNr&&(!it||!it.rawFile)){toast('High-tier noise reduction only applies to RAW files',false);return;}
   const btn=document.getElementById('btn-denoise-now'),cancelBtn=document.getElementById('btn-denoise-cancel');
   const progRow=document.getElementById('row-nr-high-progress'),bar=document.getElementById('nr-high-progress-bar');
-  const endActivity=fxPhotoActivity(it,'Denoising RAW…');
+  const endActivity=fxPhotoActivity(it,photoNr?'Denoising…':'Denoising RAW…');
   btn.disabled=true;btn.textContent='Denoising…';
   if(cancelBtn)cancelBtn.style.display='';
   if(progRow)progRow.style.display='';
   if(bar)bar.style.width='0%';
   try{
-    const res=await window.chromasmithDenoiseHigh(
-      null, // null = the current photo (interactive path)
-      (done,total)=>{if(bar&&total>0)bar.style.width=Math.round(done/total*100)+'%';},
-      (token)=>{_fxDenoiseToken=token;}
-    );
+    const onProgress=(done,total)=>{if(bar&&total>0)bar.style.width=Math.round(done/total*100)+'%';};
+    const onToken=(token)=>{_fxDenoiseToken=token;};
+    let res;
+    if(photoNr){
+      await fxEnsureFullQuality(); // a photo opens at screen size first
+      const src=it.img,strength=window.chromasmithRawNrHighStrength;
+      const clean=await window.chromasmithDenoisePhoto(src,strength,onProgress,onToken);
+      const same=it===curItem()&&it.img===src&&window.chromasmithPhotoNr&&strength===window.chromasmithRawNrHighStrength;
+      if(same)fxPhotoNrShow(it,clean);
+      res={applied:same};
+    }else res=await window.chromasmithDenoiseHigh(null,onProgress,onToken); // null = the current photo (interactive path)
     if(res&&res.applied){
-      it._nrHighApplied=true;
-      toast('High-tier noise reduction applied',true);
+      if(!photoNr)it._nrHighApplied=true;
+      toast(photoNr?'Noise reduction applied':'High-tier noise reduction applied',true);
     }else{
       toast('Denoise finished, but the photo changed in the meantime — result discarded',false);
     }
@@ -12630,7 +12675,7 @@ async function fxDenoiseNowClicked(){
 function fxDenoiseCancelClicked(){
   if(_fxDenoiseToken&&typeof window.chromasmithCancelDenoiseHigh==='function')window.chromasmithCancelDenoiseHigh(_fxDenoiseToken);
 }
-if(typeof window!=='undefined')window.addEventListener('DOMContentLoaded',fxRawNrSyncUI);
+if(typeof window!=='undefined')window.addEventListener('DOMContentLoaded',()=>{fxRawNrSyncUI();fxPhotoNrInit();});
 
 // ── RAW demosaic algorithm — desktop only, same
 // decode-time-only constraint as native NR above (raw_decode.rs's demosaic step runs before
@@ -19192,7 +19237,7 @@ function _mskRecordAIProvenance(m,item,backend,skySeed){
   if(!m||!['ai','sky'].includes(m.origin))return;
   // The provenance normaliser keeps only SAM backends, so a pasted/synced one-shot mask lost which model and
   // landscape category to re-run ('Unknown landscape category' on paste). Keep that recipe in its own field.
-  if(typeof backend==='string'&&/^(detect|matte|landscape|depth):/.test(backend))m.aiOneShotBackend=backend;
+  if(typeof backend==='string'&&/^(detect|matte|landscape|depth|faces):/.test(backend))m.aiOneShotBackend=backend;
   const sourcePath=item&&typeof item.path==='string'&&item.path?item.path:null;
   m.aiProvenance={schemaVersion:_MSK_AI_PROVENANCE_VERSION,promptSchemaVersion:_MSK_AI_PROMPT_SCHEMA_VERSION,
     backend:backend||null,modelId:['sam_points','sam_box'].includes(backend)?'edge-sam':['sam2_points','sam2_box'].includes(backend)?'sam2-hiera-tiny':backend==='matte:modnet'?'modnet':backend==='matte:isnet'?'isnet':null,
@@ -19462,7 +19507,7 @@ async function mskAddSubjectMatte(opt={}){
     const cover=n/src.length;
     if(cover<0.0005||cover>0.98){toast(cover<0.0005?'No clear subject stands out in this photo':'The whole photo reads as the subject — try Subject or Objects','warn');throw new Error('no distinct subject');}
     if(bg)src=Uint8ClampedArray.from(src,v=>255-v);
-    const f=_mskFinishAiRaster(src,sw,sh,{specks:true});
+    const f=_mskShown(_mskFinishAiRaster(src,sw,sh,{specks:true}),it);
     m.px=f.px;m.mtW=f.w;m.mtH=f.h;
     _mskTexDirty=true;_mskRecordAIProvenance(m,it,backend,false);
     if(typeof hapt==='function')hapt();
@@ -19498,7 +19543,7 @@ async function mskAddForeground(){
     if(!fxState.masks.includes(m))return null;
     const px=mskForegroundFromDepth(dm.data,dm.w,dm.h);
     if(!px){toast('Nothing in front stands out from the background','warn');throw new Error('flat depth');}
-    const f=_mskFinishAiRaster(px,dm.w,dm.h,{specks:true});
+    const f=_mskShown(_mskFinishAiRaster(px,dm.w,dm.h,{specks:true}),it);
     m.px=f.px;m.mtW=f.w;m.mtH=f.h;
     _mskTexDirty=true;_mskRecordAIProvenance(m,it,'depth:foreground',true);
     mskRebuild();fxUpdate();renderPreview();fxHistoryPush();
@@ -19687,6 +19732,109 @@ async function mskEmbeddedMatteFallback(kind,label,item){
   if(typeof toast==='function')toast('Scribble around one person’s head. AI Select will run Face Parse for '+label+' when the selection is ready.',true);
   return true;
 }
+// ── One-click mask presets: Brighten subject, Richer sky, Calmer background, Brighten face ───────────────────────
+// One click finds the area, adds an ordinary editable mask and fills in its sliders; a second click takes it off again.
+// The values are stored at twice the starting strength with Amount at 50, so Strength can go up as well as down.
+const MSK_PRESETS=[
+  {k:'subject',label:'Brighten subject',ic:'mskAuto',desktop:true,none:'No clear subject found in this photo'},
+  {k:'face',label:'Brighten face',ic:'mskSkin',desktop:true,none:'No faces found in this photo'},
+  {k:'sky',label:'Richer sky',ic:'mskSky',none:'No clear sky found in this photo'},
+  {k:'background',label:'Calmer background',ic:'mskBackground',desktop:true,none:'No clear subject to separate from the background'}];
+// d = RGBA photo, cov = coverage 0..255 at the same size, ev = Exposure the user already added, in stops (masks run after its clip).
+// null when the area is too small to be worth a mask. Brightening stops where the area's highlights would clip, and an area that
+// is already blown is not darkened: that only turns white into flat grey (same rule as autoSmartPlan).
+function mskPresetPlan(kind,d,cov,ev){
+  const lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},r2=v=>Math.round(v*100)/100,g=Math.pow(2,ev||0);
+  const N=cov.length,hist=new Uint32Array(256);let n=0,blown=0,warm=0;
+  for(let p=0;p<N;p++){if(cov[p]<=127)continue;const r=d[p*4],G=d[p*4+1],b=d[p*4+2],lo=Math.min(r,G,b);n++;hist[Math.round(0.2126*r+0.7152*G+0.0722*b)]++;if(lo>=244||lin(lo)*g>=0.9)blown++;if(r>b+10)warm++;}
+  if(n<N*(kind==='sky'?0.02:kind==='face'?0.0002:0.0005)||(kind!=='sky'&&n>N*0.98))return null;
+  if(kind==='subject'||kind==='face'){
+    let p95=255,c=0;while(p95>0&&(c+=hist[p95])<n*0.05)p95--;
+    const room=Math.log2(lin(245)/Math.max(1e-4,lin(p95)*g)),max=kind==='face'?0.8:1;
+    return{exp:r2(Math.max(0.2,Math.min(max,room*2))),sh:kind==='face'?0.2:0.3};
+  }
+  const real=Math.max(0,1-blown/n/(kind==='sky'?0.08:0.25));
+  if(kind==='sky')return{exp:-r2(0.6*real),sat:warm/n>0.4?0.2:0.36,dehaze:r2(0.24*real)};
+  return{exp:-r2(0.6*real),sat:-0.36,clarity:-24};
+}
+// Every face in the photo as one soft raster (skin, eyes, brows and lips), in the frame of the ORIGINAL photo, or null.
+async function _mskFacesRaster(item){
+  const img=item.img,faces=(await autoFaceBoxes(img)).slice(0,12);if(!faces.length||curItem()!==item)return null;
+  const{w,h}=mskTexDims(),W=img.naturalWidth||img.width,H=img.naturalHeight||img.height,out=new Uint8ClampedArray(w*h);
+  for(const f of faces){
+    const cx=(f.x0+f.x1)/2*w,cy=(f.y0+f.y1)/2*h,fw=(f.x1-f.x0)*w,fh=(f.y1-f.y0)*h;
+    const size=Math.max(8,Math.min(w,h,Math.round(Math.max(fw,fh)*1.7))),x0=Math.max(0,Math.min(w-size,Math.round(cx-size/2))),y0=Math.max(0,Math.min(h-size,Math.round(cy-size/2)));
+    let hit=0;
+    try{
+      const n=Math.max(size,256),c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d',{willReadFrequently:true});g.imageSmoothingQuality='high';
+      g.drawImage(img,x0/w*W,y0/h*H,size/w*W,size/h*H,0,0,n,n);
+      const d=g.getImageData(0,0,n,n).data,rgb=new Uint8Array(n*n*3);for(let i=0,j=0;i<d.length;i+=4){rgb[j++]=d[i];rgb[j++]=d[i+1];rgb[j++]=d[i+2];}
+      const buf=await _samFramedInvoke('faceparse_run',{width:n,height:n},rgb),hl=new DataView(buf).getUint32(0,true),body=new Uint8Array(buf,4+hl);
+      if(curItem()!==item)return null;
+      if(body.length===n*n*5)for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+        const q=Math.min(n-1,((y+0.5)*n/size)|0)*n+Math.min(n-1,((x+0.5)*n/size)|0),v=Math.max(body[q],body[n*n+q],body[2*n*n+q],body[4*n*n+q]),i=(y0+y)*w+x0+x;
+        // Only this face: the crop can hold part of a neighbour, which gets its own pass.
+        if(Math.abs(x0+x-cx)>fw*0.75||Math.abs(y0+y-cy)>fh*0.75)continue;
+        if(v>127)hit++;if(v>out[i])out[i]=v;
+      }
+    }catch(e){log('Brighten face: face outline unavailable, using a soft oval ('+(e&&e.message||e)+')','warn');}
+    if(hit<fw*fh*0.15)for(let y=Math.max(0,(cy-fh*0.6)|0);y<Math.min(h,cy+fh*0.6);y++)for(let x=Math.max(0,(cx-fw*0.6)|0);x<Math.min(w,cx+fw*0.6);x++){
+      const r=Math.hypot((x-cx)/(fw*0.6),(y-cy)/(fh*0.6)),v=255*Math.max(0,Math.min(1,(1-r)/0.35)),i=y*w+x;if(v>out[i])out[i]=v;}
+  }
+  // Skin tones must not show an edge: soften by a fraction of the face, not of the photo.
+  const big=Math.max(...faces.map(f=>(f.x1-f.x0)*w));
+  return{px:_mskBlurCoverage(out,w,h,Math.max(1,Math.round(big*0.04))),w,h,backend:'faces:scrfd'};
+}
+async function _mskPresetRaster(kind,item){
+  if(kind==='face')return _mskFacesRaster(item);
+  if(kind!=='sky')return _mskOneShotRaster({aiSelectionMode:kind==='background'?'matte-bg':'matte'},item);
+  const r=await _skyBuild(item);if(!r||r.backend)return r;
+  // Without the Landscape model the sky is a colour guess, so it must be clearly blue to count (as in Smart Auto).
+  const d=mskSourceData(r.w,r.h,item.img);let n=0,b=0;for(let i=0;i<r.px.length;i++)if(r.px[i]>127){n++;if(d[i*4+2]>d[i*4]+20)b++;}
+  return n&&b/n>0.6?r:null;
+}
+let _mskPresetBusy=null;
+const _mskPresetOf=k=>fxState.masks.find(m=>m.preset===k);
+async function mskPresetToggle(kind){
+  const P=MSK_PRESETS.find(p=>p.k===kind),item=curItem();if(!P||_mskPresetBusy)return;
+  if(!item||!item.img||item.kind==='video'){toast('Open a photo first','warn');return;}
+  fxHistoryFlush(); // each click is its own undo step
+  const old=_mskPresetOf(kind);
+  if(old){const i=fxState.masks.indexOf(old);mskSel=i;mskDelete();return;}
+  if(fxState.masks.length>=MSK_MAX){toast('Maximum '+MSK_MAX+' masks — delete one first','warn');return;}
+  _mskPresetBusy=kind;mskPresetsSync();const done=fxPhotoActivity(item,P.label+'…');
+  try{
+    const src=await _mskPresetRaster(kind,item);if(curItem()!==item)return;
+    const w=256,h=Math.max(1,Math.round(256*(item.img.naturalHeight||item.img.height)/(item.img.naturalWidth||item.img.width))),val=id=>+(document.getElementById(id)||{}).value||0;
+    const ev=(val('sl-adj-exp')-val('sl-adj-exp-dev'))/20,plan=src&&mskPresetPlan(kind,mskSourceData(w,h,item.img),autoCoverAt(src.px,src.w,src.h,w,h),ev);
+    const shown=plan&&_mskShown(src,item);
+    if(!shown||!shown.px.some(v=>v>127)){toast(P.none,'warn');return;}
+    if(fxState.masks.length>=MSK_MAX)return;
+    const m=_autoMask(item,P.label,shown,plan,
+      kind==='sky'?{origin:'sky',ai:undefined}:{aiSelectionMode:{subject:'matte',background:'matte-bg',face:'faces'}[kind]});
+    delete m.smartAuto;m.preset=kind;m.amount=50;
+    mskPreviewMode='off'; // show the result, not the red selection; Show overlay (O) brings that back
+    _autoSetMasks([...fxState.masks,m],fxState.masks.length);fxHistoryPush();
+  }catch(e){log(P.label+' failed: '+(e&&e.message||e),'error');toast(P.label+' failed: '+_mskFailReason(e),'warn');}
+  finally{_mskPresetBusy=null;done();mskPresetsSync();}
+}
+function mskPresetStrength(el){
+  const m=fxState.masks[mskSel];if(!m||!m.preset)return;
+  m.amount=+el.value;el.nextElementSibling.textContent=el.value;
+  const a=document.querySelector('#local-ctl input[data-k="amount"]');if(a){a.value=el.value;a.nextElementSibling.textContent=el.value;if(typeof fxPaintSlider==='function')fxPaintSlider(a);}
+  fxUpdate();
+}
+function mskPresetsSync(){
+  const g=document.getElementById('msk-presets'),row=document.getElementById('row-msk-preset-str');if(!g||!row)return;
+  const list=MSK_PRESETS.filter(p=>!p.desktop||window.__TAURI__),full=fxState.masks.length>=MSK_MAX;
+  const sig=list.map(p=>p.k+(_mskPresetOf(p.k)?1:0)+(_mskPresetBusy===p.k?'b':'')).join()+full+!!_mskPresetBusy;
+  if(g._sig!==sig){g._sig=sig;
+    g.innerHTML=list.map(p=>{const on=!!_mskPresetOf(p.k),busy=_mskPresetBusy===p.k;
+      return'<button type="button" class="msk-tile'+(on?' on':'')+'" data-preset="'+p.k+'" aria-pressed="'+on+'"'+(_mskPresetBusy||full&&!on?' disabled':'')+' onclick="mskPresetToggle(\''+p.k+'\')" title="'+(on?'Remove this mask':'Finds the area, adds a mask and adjusts it. Click again to remove it')+'">'+icon(p.ic,18)+'<span>'+(busy?'Finding…':p.label)+'</span></button>';}).join('');}
+  const m=fxState.masks[mskSel],sl=document.getElementById('sl-msk-preset-str');
+  row.style.display=m&&m.preset?'':'none';
+  if(m&&m.preset){const v=m.amount==null?100:m.amount;sl.value=v;document.getElementById('vl-msk-preset-str').textContent=Math.round(v);if(typeof fxPaintSlider==='function')fxPaintSlider(sl);}
+}
 
 // ── Landscape mask (desktop, landscape.rs: UperNet-ConvNeXt-T / ADE20K, MIT) ─────────────────────
 // One native pass per photo yields six soft category rasters; the cached result lives non-enumerable
@@ -19732,7 +19880,8 @@ async function mskLandscapePreview(cat){
     if(gi<0||_lsPrev!==cat||curItem()!==it)return;
     const box=mskOverlayBox();if(!box)return;
     _scenePrevId='ls:'+cat;
-    mskPaintOverlaySync({type:'brush',px:lc.body.subarray(gi*lc.w*lc.h,(gi+1)*lc.w*lc.h),mtW:lc.w,mtH:lc.h},box,false);
+    const r=_mskShown({px:lc.body.subarray(gi*lc.w*lc.h,(gi+1)*lc.w*lc.h),w:lc.w,h:lc.h},it);
+    mskPaintOverlaySync({type:'brush',px:r.px,mtW:r.w,mtH:r.h},box,false);
   }catch(e){log('Landscape preview: '+(e&&e.message||e),'warn');}
 }
 async function mskAddLandscape(cat){
@@ -19754,7 +19903,7 @@ async function mskAddLandscape(cat){
     // around it, then cleaned and snapped to the full-res photo (24). Sky also drops low isolated blobs.
     const raw=lc.body.subarray(gi*w*h,(gi+1)*w*h),rgba=mskSourceData(w,h,img);
     const matted=rgba?_skyMatte(raw,w,h,rgba,cat==='sky'?0.012:0.008):Uint8ClampedArray.from(raw);
-    const f=_mskFinishAiRaster(matted,w,h,cat==='sky'?{sky:true}:{specks:true});
+    const f=_mskShown(_mskFinishAiRaster(matted,w,h,cat==='sky'?{sky:true}:{specks:true}),it);
     m.px=f.px;m.mtW=f.w;m.mtH=f.h;
     let n=0;for(let i=0;i<m.px.length;i++)if(m.px[i]>127)n++;
     _mskTexDirty=true;_mskRecordAIProvenance(m,it,'landscape:'+cat,false);
@@ -20152,7 +20301,8 @@ async function samRunPoints(m,opts={}){
     // still holding a model-size raster with manual Paint/Erase on it, whose brush delta must keep matching sizes.
     const T=mskTexDims(),legacy=m.px&&m.px.length&&m.px.length!==T.w*T.h&&m._aiBase;
     if(m.aiUpsample!==false&&!legacy){const f=_mskFinishAiRaster(refined,header.width,header.height,{specks:true});refined=f.px;header={width:f.w,height:f.h};}
-    const resolvedMask=m.aiSelectionMode==='background'?_samComplementSubjectMask(refined):refined;
+    let resolvedMask=m.aiSelectionMode==='background'?_samComplementSubjectMask(refined):refined;
+    if(resolvedMask){const s=_mskShown({px:resolvedMask,w:header.width,h:header.height},item);resolvedMask=_mskResized(s.px,s.w,s.h,header.width,header.height);}
     if(!resolvedMask){
       const msg='AI Background could not be created because the subject mask is empty or covers the entire photo';
       if(!opts.silent){log(msg,'warn');_samLastError=msg;if(typeof toast==='function')toast(msg);mskRebuild();}
@@ -20347,6 +20497,17 @@ function _subjSaveThumb(subjId,refId,m){
     localStorage.setItem(_subjThumbKey(subjId,refId),t.toDataURL('image/jpeg',0.55));
   }catch(e){/* cosmetic only — a failed thumbnail never blocks teaching */}
 }
+// The mask as the model saw the photo: original frame, at the size samEnsureEncoded encoded (subject_learn rejects any other).
+function _mskModelRaster(m){
+  const{w,h}=samInputDims(),geom=_mskGeomOf(curItem());
+  if(!geom&&m.mtW===w&&m.mtH===h)return{px:Uint8Array.from(m.px),w,h};
+  const px=new Uint8Array(w*h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const u=(x+.5)/w,v=(y+.5)/h,p=geom?_healFwd(u,v):{nx:u,ny:v};
+    if(p.nx>=0&&p.nx<1&&p.ny>=0&&p.ny<1)px[y*w+x]=m.px[(p.ny*m.mtH|0)*m.mtW+(p.nx*m.mtW|0)];
+  }
+  return{px,w,h};
+}
 async function subjTeach(idx){
   const m=fxState.masks[mskSel];
   if(!m||!m.px||!m.px.length){toast('Select the subject first — scribble over it');return;}
@@ -20361,10 +20522,7 @@ async function subjTeach(idx){
     if(!name)return;
     id='subj-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);
   }else{const s=_subjects[idx];id=s.id;name=s.name;}
-  // The mask raster is stored at mtW x mtH, which is the SAME working resolution samEnsureEncoded
-  // encoded from — so it can go straight across with no rescale. If that ever stops being true,
-  // subject_learn will reject it on size rather than learn from misaligned pixels.
-  const raster=new Uint8Array(m.px.length);raster.set(m.px);
+  const raster=_mskModelRaster(m).px;
   _subjBusy=true;mskRebuild();
   try{
     const item=(typeof curItem==='function')?curItem():null;
@@ -20424,7 +20582,7 @@ function _subjMaskBBox(px,w,h){
 }
 async function _subjRecordSighting(name,m,confirmed){
   if(!window.__TAURI__||!m||!m.px||!m.mtW||!m.mtH)return;
-  const box=_subjMaskBBox(m.px,m.mtW,m.mtH);
+  const src=_mskModelRaster(m),box=_subjMaskBBox(src.px,src.w,src.h);
   if(!box)return;
   const item=(typeof curItem==='function')?curItem():null;
   const path=item&&item.path;
@@ -20444,9 +20602,10 @@ async function _subjRecordSighting(name,m,confirmed){
 /// and subjApplyLowConf's "use it anyway" path, so the two can't drift on what "applying a Find"
 /// actually does.
 function _subjInstallFindResult(m,s,header,mask){
-  m.px=Uint8ClampedArray.from(mask); // model edge only — see samRunPoints on why no colour matting
+  const r=_mskShown({px:Uint8ClampedArray.from(mask),w:header.width,h:header.height},curItem());
+  m.px=r.px; // model edge only — see samRunPoints on why no colour matting
   if(m._aiBase)m._aiBase=null;
-  m.mtW=header.width;m.mtH=header.height;
+  m.mtW=r.w;m.mtH=r.h;
   // The scribble points that produced any PREVIOUS selection no longer describe this raster —
   // leaving them would make the next stroke resubmit a contradictory point set and appear to
   // undo the find.
@@ -20851,11 +21010,12 @@ function _mskSubjectBBox(m){
 // (ONE group, as a new plain selection) — both need the identical head-crop-and-run plumbing,
 // only what they DO with the 4 returned layers differs.
 async function _faceparseRunLayers(m){
+  m=_mskUnstretched(m);
   const bbox=_mskSubjectBBox(m);
   if(!bbox)throw new Error('No selection yet — scribble over the subject first');
-  const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;
+  const img=_mskShownImg();
   if(!img)throw new Error('no photo loaded');
-  const{w:mtW,h:mtH}=mskTexDims();
+  const{w:mtW,h:mtH}=_mskGeomOf(curItem())?{w:m.mtW,h:m.mtH}:mskTexDims();
   // Head crop: a square anchored at the TOP of the subject's own bounding box, sized as a
   // fraction of the subject's height (self-calibrating regardless of how tightly the person
   // fills the frame) rather than guessing an absolute size.
@@ -20916,6 +21076,15 @@ function fxDepthForGeom(map,geom){
   for(let i=0;i<out.length;i++)out[i]=pixels[i*4];
   const source={data:out,w,h,identity:map,fingerprint,geometry:key};map._geomDepthCache={key,fingerprint,source};return source;
 }
+// The models read the ORIGINAL photo, masks live in the frame on screen: carry a model's raster {px,w,h} through the photo's crop,
+// rotation, straighten and flips. An unedited frame returns the raster itself.
+function _mskGeomOf(item){const g=item&&item.geom;return g&&(g.crop||g.rot||g.flipH||g.flipV||g.angle)?g:null;}
+function _mskShown(r,item){
+  const g=r&&r.px&&_mskGeomOf(item);if(!g)return r;
+  const s=fxDepthForGeom({data:r.px,w:r.w,h:r.h},g);return s?{...r,px:Uint8ClampedArray.from(s.data),w:s.w,h:s.h}:r;
+}
+// The photo as shown, for code that compares a mask with the pixels under it.
+function _mskShownImg(){const it=typeof curItem==='function'?curItem():null;return(_mskGeomOf(it)?fxWork:it&&it.img)||fxWork||fxImg;}
 function fxSyncDepthTexture(renderer,item){
   if(!renderer)return null;
   if(!item){if(renderer._depthSnapshot)renderer.clearDepthTex();if(typeof mskDepthPreviewSync==='function')mskDepthPreviewSync(item);return null;}
@@ -21372,7 +21541,7 @@ async function _mskPersistPortableCurrent(masksToWrite,expectedMasks,targetItem=
 function mskIsPromptedSAM(m){return !!m&&m.origin==='ai'&&(Array.isArray(m.aiPoints)&&m.aiPoints.length>0||!!_samNormalizeBox(m.aiBox));}
 // One-shot AI masks that re-run from scratch on another photo, Lightroom-style (no prompts to replay):
 // Auto Subject, one-click Background, Foreground and the Landscape categories.
-const MSK_REEVAL_MODES=['matte','matte-bg','foreground','landscape'];
+const MSK_REEVAL_MODES=['matte','matte-bg','foreground','landscape','faces'];
 function _mskIsOneShotAI(m){return !!m&&m.origin==='ai'&&MSK_REEVAL_MODES.includes(m.aiSelectionMode);}
 function _mskPortableIsUnsupported(m){
   if(m.origin==='sky'||_mskIsOneShotAI(m))return false;
@@ -21395,6 +21564,10 @@ async function _mskOneShotRaster(m,item){
     const mt=await _mskMatteFor(item,model);if(!mt)throw new Error('Matting unavailable for this photo');
     const src=mode==='matte-bg'?Uint8ClampedArray.from(mt.px,v=>255-v):mt.px;
     return{..._mskFinishAiRaster(src,mt.w,mt.h,{specks:true}),backend:'matte:'+model};
+  }
+  if(mode==='faces'){
+    const r=await _mskFacesRaster(item);if(!r)throw new Error('No faces in this photo');
+    return r;
   }
   if(mode==='foreground'){
     const dm=await fxEnsureDepthMap();if(!dm)throw new Error('Depth estimate unavailable for this photo');
@@ -21432,7 +21605,7 @@ async function _mskPortableReevaluate(m,target){
   if(_mskIsOneShotAI(m)){
     if(target&&target.item&&curItem()!==target.item)return{ok:false,error:'Photo changed before mask recomputation'};
     try{
-      const r=await _mskOneShotRaster(m,target&&target.item||curItem());
+      const it=target&&target.item||curItem(),r=_mskShown(await _mskOneShotRaster(m,it),it);
       if(target&&target.item&&curItem()!==target.item)return{ok:false,error:'Photo changed during mask recomputation'};
       m.px=r.px;m.mtW=r.w;m.mtH=r.h;delete m._refineCache;_mskRecordAIProvenance(m,target&&target.item||curItem(),r.backend,false);
       return{ok:true};
@@ -21721,10 +21894,20 @@ function samInputDims(){
 function mskEnsureDims(m,width,height){
   const{w,h}=mskTexDims(width,height);
   if(m.mtW===w&&m.mtH===h&&m.px&&m.px.length===w*h)return;
-  const nw=new Uint8ClampedArray(w*h);
-  if(m.px&&m.mtW&&m.mtH){for(let y=0;y<h;y++){const sy=Math.min(m.mtH-1,(y/h*m.mtH)|0);
-    for(let x=0;x<w;x++){const sx=Math.min(m.mtW-1,(x/w*m.mtW)|0);nw[y*w+x]=m.px[sy*m.mtW+sx];}}}
-  m.px=nw;m.mtW=w;m.mtH=h;
+  m.px=m.px&&m.mtW&&m.mtH?_mskResized(m.px,m.mtW,m.mtH,w,h):new Uint8ClampedArray(w*h);m.mtW=w;m.mtH=h;
+}
+function _mskResized(px,pw,ph,w,h){
+  if(pw===w&&ph===h)return px;
+  const out=new Uint8ClampedArray(w*h);
+  for(let y=0;y<h;y++){const sy=Math.min(ph-1,(y/h*ph)|0);
+    for(let x=0;x<w;x++){const sx=Math.min(pw-1,(x/w*pw)|0);out[y*w+x]=px[sy*pw+sx];}}
+  return out;
+}
+// Rasters are kept at the ORIGINAL's proportions (mskTexDims), so on a turned or cropped photo they are stretched. Shape-sensitive
+// code (head crop, eye spacing) gets the mask at the proportions of the photo as shown.
+function _mskUnstretched(m){
+  if(!m||!m.px||!m.mtW||!m.mtH||!fxWork||!_mskGeomOf(curItem()))return m;
+  const{w,h}=mskTexDims(fxWork.width,fxWork.height);return{px:_mskResized(m.px,m.mtW,m.mtH,w,h),mtW:w,mtH:h};
 }
 function _mskDepthSmoothstep(a,b,x){const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);}
 // Bake only the depth range into a photo-local coverage raster. Luminance/colour gates and
@@ -21934,7 +22117,7 @@ const _mskRefineJobs=new WeakMap();
 function mskRefineEdges(m){
   if(!m||m.type!=='brush'||!m.px||!m.mtW||!m.mtH)return Promise.resolve(false);
   if(_mskRefineJobs.has(m))return _mskRefineJobs.get(m);
-  const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;if(!img)return Promise.resolve(false);
+  const img=_mskShownImg();if(!img)return Promise.resolve(false);
   mskEnsureDims(m);
   const w=m.mtW,h=m.mtH,d=mskSourceData(w,h,img);if(!d)return Promise.resolve(false);
   const srcPx=m.px,dc=new Uint8ClampedArray(d),pc=new Uint8ClampedArray(srcPx); // copies: the photo cache and the live mask stay readable here
@@ -22041,8 +22224,8 @@ function mskGenerateSky(m){
   if(!img){m.px=new Uint8ClampedArray(0);m.mtW=0;m.mtH=0;return;}
   const{w,h}=mskTexDims();
   const d=mskSourceData(w,h,img);if(!d){m.px=new Uint8ClampedArray(0);m.mtW=0;m.mtH=0;return;}
-  const px=_skyHeuristic(d,w,h);
-  m.px=px;m.mtW=w;m.mtH=h;_mskTexDirty=true;_mskRecordAIProvenance(m,typeof curItem==='function'?curItem():null,null,true);
+  const r=_mskShown({px:_skyHeuristic(d,w,h),w,h},typeof curItem==='function'?curItem():null);
+  m.px=r.px;m.mtW=r.w;m.mtH=r.h;_mskTexDirty=true;_mskRecordAIProvenance(m,typeof curItem==='function'?curItem():null,null,true);
 }
 // One undo step per re-detect: the history entry is recorded once the edge clean-up has landed (or failed),
 // not once for the heuristic and again for the clean-up.
@@ -22095,7 +22278,7 @@ function mskSkyUpgrade(m,opt={}){
   if(!m||m.origin!=='sky')return Promise.resolve(false);
   if(_skyJobs.has(m))return _skyJobs.get(m);
   const it=opt.item||(typeof curItem==='function'?curItem():null),srcPx=m.px;
-  const job=_skyBuild(it).then(r=>{
+  const job=_skyBuild(it).then(r=>_mskShown(r,it)).then(r=>{
     if(!r||m.px!==srcPx||(typeof curItem==='function'&&curItem()!==it))return false;
     if(!opt.detached&&!fxState.masks.includes(m))return false;
     m.px=r.px;m.mtW=r.w;m.mtH=r.h;delete m._refineCache;_mskTexDirty=true;
@@ -22248,7 +22431,7 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
   let am=null;
   if(mskBrushAuto&&!erase){
     if(!m._amData||m._amW!==w||m._amH!==h){
-      const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;
+      const img=_mskShownImg();
       const d=img&&mskSourceData(w,h,img);
       Object.defineProperty(m,'_amData',{value:d&&d.length===w*h*4?d:null,writable:true,enumerable:false,configurable:true});
       Object.defineProperty(m,'_amW',{value:w,writable:true,enumerable:false,configurable:true});
@@ -22385,7 +22568,7 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
     const box=mskOverlayBox();if(!box){svg.classList.remove('on');return;}
     svg.style.left=box.left+'px';svg.style.top=box.top+'px';svg.style.width=box.width+'px';svg.style.height=box.height+'px';
     svg.classList.add('on');
-    const pts=m.aiPoints||[];
+    const pts=(m.aiPoints||[]).map(q=>({..._healFwd(q.nx,q.ny),positive:q.positive}));
     // One smooth round-capped stroke per run of nearby points (soft edge via blur), not a dot per sample: it reads as paint, like the Brush.
     const r=+mskScribbleDotR(),runs=[];let cur=null,prev=null;
     for(const q of pts){
@@ -22415,7 +22598,9 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
   const aiBoxEnd=e=>{
     if(!_aiBoxDrag)return;const d=_aiBoxDrag;_aiBoxDrag=null;
     if(e.type==='pointercancel'||curItem()!==d.item||fxState.masks[mskSel]!==d.mask){d.mask.aiBox=d.previous;mskOverlaySync();return;}
-    const box=_samNormalizeBox({x0:d.start.nx,y0:d.start.ny,x1:d.end.nx,y1:d.end.ny});
+    // Prompts are stored in the original photo's frame, which is the one the model sees.
+    const cs=[[d.start.nx,d.start.ny],[d.end.nx,d.start.ny],[d.start.nx,d.end.ny],[d.end.nx,d.end.ny]].map(c=>_uvToSource(...c)),xs=cs.map(c=>c.nx),ys=cs.map(c=>c.ny);
+    const big=Math.abs(d.end.nx-d.start.nx)>=0.004&&Math.abs(d.end.ny-d.start.ny)>=0.004,box=big&&_samNormalizeBox({x0:Math.min(...xs),y0:Math.min(...ys),x1:Math.max(...xs),y1:Math.max(...ys)});
     if(!box){if(typeof toast==='function')toast('Drag a larger rectangle around the object');mskOverlaySync();return;}
     d.mask.aiBox=box;d.mask.aiPoints=[];samRunPoints(d.mask,{expectedItem:d.item});
   };
@@ -22429,7 +22614,7 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
     const p=_mskPointToUV(e);
     if(p){
       if(!m.aiPoints)m.aiPoints=[];
-      m.aiPoints.push({nx:p.nx,ny:p.ny,positive:!e.altKey});
+      m.aiPoints.push({..._uvToSource(p.nx,p.ny),positive:!e.altKey}); // original-photo frame, the one the model sees
       _aiStrokeLast=p;_aiStrokeAdded=true;
       _aiRenderLiveStroke(m);
     }
@@ -22441,7 +22626,7 @@ function mskPaintAt(m,nx,ny,erase=mskPaintErase){
     const p=_mskPointToUV(e);if(!p)return;
     if(_aiStrokeLast&&Math.hypot(p.nx-_aiStrokeLast.nx,p.ny-_aiStrokeLast.ny)<AI_MIN_SPACING)return;
     if(!m.aiPoints)m.aiPoints=[];
-    m.aiPoints.push({nx:p.nx,ny:p.ny,positive:!e.altKey});
+    m.aiPoints.push({..._uvToSource(p.nx,p.ny),positive:!e.altKey});
     _aiStrokeLast=p;_aiStrokeAdded=true;
     _aiRenderLiveStroke(m);
   });
@@ -22904,9 +23089,10 @@ function mskEyeBright(v){
 // Returns {cx,cy,rx,ry} in TOP-DOWN normalised fractions (0,0 = top-left) spanning both eyes, or
 // null. Caller is responsible for flipping cy into the stored bottom-up mask convention.
 function _mskDetectEyes(m){
+  m=_mskUnstretched(m);
   if(!m||!m.px||!m.mtW||!m.mtH)return null;
   const bbox=_mskSubjectBBox(m);if(!bbox)return null;
-  const img=(typeof curItem==='function'&&curItem()&&curItem().img)||fxWork||fxImg;
+  const img=_mskShownImg();
   if(!img)return null;
   const w=m.mtW,h=m.mtH;
   const d=mskSourceData(w,h,img);if(!d)return null;
@@ -23144,7 +23330,7 @@ function mskSlide(el){
   // Widening/narrowing the colour gate changes WHICH pixels are selected, so the mean value that
   // "preserve modeling" anchors to has to be re-measured (debounced — it reads back the canvas).
   if(el.dataset.k==='crRange'||el.dataset.k==='crRangeC')mskSrcVDebounced();
-  mskAmountSync();
+  mskAmountSync();mskPresetsSync();
   fxUpdate();
 }
 // hue(0-360)+sat(0-1) at a fixed 50% lightness -> #rrggbb, for the native <input type="color"> picker.
@@ -23667,7 +23853,7 @@ function _mskRowSame(o,n){
 }
 function _mskRebuildInner(){
   const list=document.getElementById('local-list'),ctl=document.getElementById('local-ctl');
-  if(!list||!ctl)return;_mskWireReset(ctl);mskCreateGridSync();mskCreateWrapSync();{const ce=document.getElementById('msk-count');if(ce){ce.textContent=fxState.masks.length+' of '+MSK_MAX+' masks';ce.classList.toggle('full',fxState.masks.length>=MSK_MAX);}}{const ua=document.getElementById('msk-update-all');if(ua)ua.style.display=fxState.masks.some(m=>m.aiState&&mskAiCanUpdate(m))?'':'none';}_mskAutoUpdateStale();ctl.classList.toggle('msk-compact',mskCompactLayoutGet());
+  if(!list||!ctl)return;_mskWireReset(ctl);mskCreateGridSync();mskPresetsSync();mskCreateWrapSync();{const ce=document.getElementById('msk-count');if(ce){ce.textContent=fxState.masks.length+' of '+MSK_MAX+' masks';ce.classList.toggle('full',fxState.masks.length>=MSK_MAX);}}{const ua=document.getElementById('msk-update-all');if(ua)ua.style.display=fxState.masks.some(m=>m.aiState&&mskAiCanUpdate(m))?'':'none';}_mskAutoUpdateStale();ctl.classList.toggle('msk-compact',mskCompactLayoutGet());
   mskUpdateSelViewControls();
   if(fxState.masks[mskSel]&&fxState.masks[mskSel].type!=='brush'){const was=mskPaintMode;mskPaintStop();if(was){_mskPaintResume={erase:mskPaintErase};if(typeof log==='function')log('Paint stopped on this mask type — it resumes when you select a brush mask again');}}
   if(mskAiTapMode&&(!fxState.masks[mskSel]||!mskIsAI(fxState.masks[mskSel])))mskAiTapToggle(false);
@@ -25032,7 +25218,7 @@ function _mskSceneCache(sc,id,v){
 async function _mskSkyCandidate(item,img){
   let px=null,w=0,h=0;
   if(await mskLandscapeProbe()){try{const lc=await _mskLandscapeResult(item,img),gi=lc.groups.indexOf('sky');if(gi>=0){px=lc.body.subarray(gi*lc.w*lc.h,(gi+1)*lc.w*lc.h);w=lc.w;h=lc.h;}}catch(_){}}
-  if(!px){const t={type:'brush',origin:'sky'};mskGenerateSky(t);if(!t.px)return null;px=t.px;w=t.mtW;h=t.mtH;}
+  if(!px){({w,h}=mskTexDims());const d=mskSourceData(w,h,img);if(!d)return null;px=_skyHeuristic(d,w,h);}
   let n=0;for(let i=0;i<px.length;i++)if(px[i]>128)n++;
   return{cover:n/px.length,mask:{type:'brush',px:Uint8ClampedArray.from(px),mtW:w,mtH:h}};
 }
@@ -25088,7 +25274,8 @@ async function mskScenePreview(id){
     const t=await _mskSceneMask(c);
     if(!t||_scenePrevId!==id)return; // pointer already left, or the photo changed
     const box=mskOverlayBox();if(!box)return;
-    mskPaintOverlaySync(t,box,false);
+    const r=_mskShown({px:t.px,w:t.mtW,h:t.mtH},curItem());
+    mskPaintOverlaySync({type:'brush',px:r.px,mtW:r.w,mtH:r.h},box,false);
   }catch(e){log('Preview: '+(e&&e.message||e),'warn');}
 }
 async function mskSceneAdd(id){
@@ -25465,6 +25652,7 @@ function getUISnapshot(opts){
   s.rawNr=window.chromasmithRawNr||'fast'; // 'off'|'fast'|'high' — see NrTier in raw_decode.rs
   s.rawNrHighStrength=window.chromasmithRawNrHighStrength; // 0-100, High-tier blend amount
   s.nativeNr=s.rawNr!=='off'; // kept for one release: an OLDER build reading a NEWER sidecar degrades to Fast rather than Off
+  s.photoNr=!!window.chromasmithPhotoNr; // AI noise reduction of a non-RAW photo; an edit saved before it existed has none
   s.demosaicAlgo=window.chromasmithDemosaicAlgo||''; // same decode-time-baked reasoning as rawNr above
   return s;
 }
@@ -25512,7 +25700,7 @@ const PASTE_CATEGORIES=[
   {key:'canvas',label:'Canvas / Borders / Vignette',sliders:['b1-t','b2-t','b1-g','b2-g','b1-glow','b2-glow','b1-pos','b2-pos','vig','diffusion-a'],toggles:['tg-vig','tg-borders','tg-canvas'],selects:['sel-b1-type','sel-b2-type','sel-b1-src','sel-b2-src','sel-film-frame','sel-diffusion'],extra:['canvas','frameShuffle'],colors:['cl-b1','cl-b2']},
   {key:'geometry',label:'Crop / Geometry',sliders:[],toggles:[],selects:[],extra:['geom']},
   {key:'retouch',label:'Retouch / Healing',sliders:[],toggles:[],selects:[],extra:['heal']},
-  {key:'decode',label:'RAW Decode',sliders:[],toggles:[],selects:['sel-input','sel-tonemap'],extra:['rawNr','rawNrHighStrength','nativeNr','demosaicAlgo']},
+  {key:'decode',label:'RAW Decode',sliders:[],toggles:[],selects:['sel-input','sel-tonemap'],extra:['rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','photoNr']},
 ];
 const _PASTE_SELECTION_KEY='chromasmith-paste-fields-v1';
 function _pasteFieldEntries(c){return[
@@ -25520,7 +25708,7 @@ function _pasteFieldEntries(c){return[
   ...(c.toggles||[]).map(id=>({key:'toggle:'+id.replace(/^tg-/,''),label:_fxFieldLabel(id)})),
   ...(c.selects||[]).map(id=>({key:'select:'+id,label:_fxFieldLabel(id)})),
   ...(c.colors||[]).map(id=>({key:'color:'+id,label:_fxFieldLabel(id)})),
-  ...(c.extra||[]).map(id=>({key:'extra:'+id,label:({geom:'Crop / rotate / flip',heal:'Healing spots',curves:'Tone curve',curveMode:'Tone curve mode',curveParam:'Parametric curve',hsl:'Color mixer (HSL)',pointColors:'Point color selections',wheels:'Color wheels',canvas:'Canvas settings',frameShuffle:'Film frame variation',artSeed:'Film artifact seed',dustMode:'Dust color',masks:'Local masks',rawNr:'RAW noise reduction',rawNrHighStrength:'High-quality RAW NR strength',nativeNr:'Legacy RAW NR state',demosaicAlgo:'RAW demosaic algorithm'})[id]||id}))
+  ...(c.extra||[]).map(id=>({key:'extra:'+id,label:({geom:'Crop / rotate / flip',heal:'Healing spots',curves:'Tone curve',curveMode:'Tone curve mode',curveParam:'Parametric curve',hsl:'Color mixer (HSL)',pointColors:'Point color selections',wheels:'Color wheels',canvas:'Canvas settings',frameShuffle:'Film frame variation',artSeed:'Film artifact seed',dustMode:'Dust color',masks:'Local masks',rawNr:'RAW noise reduction',rawNrHighStrength:'High-quality RAW NR strength',nativeNr:'Legacy RAW NR state',demosaicAlgo:'RAW demosaic algorithm',photoNr:'AI noise reduction (JPEG, HEIC)'})[id]||id}))
 ];}
 function _pasteAllFieldKeys(){return PASTE_CATEGORIES.flatMap(_pasteFieldEntries).map(f=>f.key);}
 function _pasteExpandKeys(keys){
@@ -25604,7 +25792,7 @@ function applyUISnapshot(s,opts){
   if(s.sliders&&s.sliders['fneg-br']!==undefined&&s.sliders['fneg-domain']===undefined){s.sliders={...s.sliders,'fneg-domain':0,'fneg-source':0};}
   s=filmDefaults(s);
   let _inpaintPromise=null;
-  const _decodeBefore={nr:window.chromasmithRawNr||'fast',strength:window.chromasmithRawNrHighStrength,demosaic:window.chromasmithDemosaicAlgo||''};
+  const _decodeBefore={nr:window.chromasmithRawNr||'fast',strength:window.chromasmithRawNrHighStrength,demosaic:window.chromasmithDemosaicAlgo||'',highApplied:!!(curItem()&&curItem()._nrHighApplied)};
   // Pre-v2 recipes (undo history, XMP sidecar, session save) stored the exposure SLIDER value
   // under the old /50 (±2 stop) mapping; getFXParams now divides by /20 (±5 stops), so replaying
   // an old raw slider value unchanged would apply 2.5x the intended exposure shift. Rescale once.
@@ -25679,6 +25867,11 @@ function applyUISnapshot(s,opts){
     if(s.rawNrHighStrength>=0&&s.rawNrHighStrength<=100)window.chromasmithRawNrHighStrength=s.rawNrHighStrength;
     if(typeof fxRawNrSyncUI==='function')fxRawNrSyncUI();
   }
+  if(s.photoNr!==undefined){
+    window.chromasmithPhotoNr=!!s.photoNr;
+    if(!(opts&&opts.skipRender))fxPhotoNrTidy(curItem()); // skipRender: a batch export has another photo's edit on the controls
+    fxRawNrSyncUI();
+  }
   if(s.demosaicAlgo!==undefined){
     window.chromasmithDemosaicAlgo=s.demosaicAlgo;
     fxDemosaicSyncUI();
@@ -25687,7 +25880,9 @@ function applyUISnapshot(s,opts){
   // open photo must not be re-decoded (or lose its High pass) each time the swap changes these.
   if(!(opts&&opts.noRawReload)&&(s.rawNr!==undefined||s.rawNrHighStrength!==undefined||s.demosaicAlgo!==undefined)){
     const it=curItem();if(it&&(_decodeBefore.nr!==window.chromasmithRawNr||_decodeBefore.strength!==window.chromasmithRawNrHighStrength||_decodeBefore.demosaic!==window.chromasmithDemosaicAlgo))it._nrHighApplied=false;
-    const needsDecode=(_decodeBefore.nr!==window.chromasmithRawNr&&window.chromasmithRawNr!=='high')||_decodeBefore.demosaic!==window.chromasmithDemosaicAlgo;
+    // High that hasn't run yet shows the same decode as Fast, so moving between those two needs no new one.
+    const _tier=t=>t==='high'&&!_decodeBefore.highApplied?'fast':t;
+    const needsDecode=(window.chromasmithRawNr!=='high'&&_tier(_decodeBefore.nr)!==window.chromasmithRawNr)||_decodeBefore.demosaic!==window.chromasmithDemosaicAlgo;
     // These options are baked into native RAW pixels, so re-open the current source after an
     // applied recipe/undo changes them. High-tier NR remains opt-in; selecting it reveals the
     // existing "Denoise now" action and never launches that expensive pass implicitly.
@@ -27908,6 +28103,7 @@ function autoLookFns(){
   const look=lut&&mix>0?d=>{const o=applyLUTtoPx(d,lut);if(mix<1)for(let i=0;i<o.length;i++)o[i]=d[i]+(o[i]-d[i])*mix;return o;}:null;
   return{look,print};
 }
+const autoIsoOf=it=>+String(it&&it.exif&&it.exif.iso||'').replace(/\D/g,'')||0;
 // True when a coverage raster holds the faces: the middle half of each is mostly covered. Faces under half the height of the
 // largest are passers-by. A subject mask that misses one (a dog in front of its owner) can't stand in for Auto's own face lift.
 function autoFacesIn(r,boxes){
@@ -27925,7 +28121,7 @@ async function autoEnhanceFor(src,opt={}){
   src=await autoPlainSrc(src);
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
   const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
-  const own=autoOwnPx(src,w,h),it=curItem(),boxes=await autoFaceBoxes(src),iso=+String(it&&it.exif&&it.exif.iso||'').replace(/\D/g,'')||0;
+  const own=autoOwnPx(src,w,h),it=curItem(),boxes=await autoFaceBoxes(src),iso=autoIsoOf(it);
   let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it),iso,boxes);
   const{look,print}=autoLookFns(),grade=q=>{const px=autoLocalTone(autoDevPx(own,q),w,h,q);return look?look(px):px;},graded=grade(P); // the photo as the sliders see it
   if(look||print)P=autoFitLook(autoLocalTone(autoDevPx(own,P),w,h,P),graded,P,print);
@@ -28028,16 +28224,17 @@ function _smartFinish(item,P,add,plan,failed){
   _autoApply(P,used);
   _autoSetMasks([...keep,...used],used.length?keep.length:undefined);
   const names=used.map(m=>m.name.replace(/^Auto /,''));
-  toast(names.length?'Smart Auto: Tone + '+names.join(', '):failed?'Smart Auto: Tone only, the masks could not be made. Click it off and on to try again':'Smart Auto: Tone only, no area needed its own mask',true);
-  if(used.length<add.length)toast('Mask limit reached: '+add.slice(room).map(m=>m.name).join(', ')+' not added','warn');
+  if(!autoSmart.quiet)toast(names.length?'Smart Auto: Tone + '+names.join(', '):failed?'Smart Auto: Tone only, the masks could not be made. Click it off and on to try again':'Smart Auto: Tone only, no area needed its own mask',true);
+  if(used.length<add.length&&!autoSmart.quiet)toast('Mask limit reached: '+add.slice(room).map(m=>m.name).join(', ')+' not added','warn');
   log('Smart Auto: '+JSON.stringify(plan),'ok');
 }
+// true once it has been applied in full, masks included. autoSmart.quiet: a Gallery batch reports for all its photos together.
 async function autoSmart(){
   let src=fxWork||fxImg;const item=curItem();if(!src||!item){log('Load an image first','warn');return;}
   fxHistoryFlush(); // each click is its own undo step
   if(autoEnhance._busy)return;
   if(_autoSmartIsOn()){ // second click: take back exactly what Smart Auto added
-    const ids=new Set(_autoEnh.masks.map(x=>x.id));_autoNr();_autoEnh=null;
+    const ids=new Set(_autoEnh.masks.map(x=>x.id));_autoNr();_autoNrHigh();_autoEnh=null;
     _autoSetMasks(fxState.masks.filter(m=>!ids.has(m.id)));fxResetSection('adjust');return;
   }
   const btn=document.querySelector('[onclick="autoSmart()"]'),label=btn&&btn.textContent;
@@ -28045,7 +28242,7 @@ async function autoSmart(){
   const done=fxPhotoActivity(item,'Smart Auto…');
   try{
     const key=_smartKey(item),memo=_smartMemo.get(item);
-    if(memo&&memo.key===key){_smartFinish(item,memo.P,memo.masks.map(m=>({..._smartCopy(m),id:_mskNewId()})),memo.plan);return;}
+    if(memo&&memo.key===key){_smartFinish(item,memo.P,memo.masks.map(m=>({..._smartCopy(m),id:_mskNewId()})),memo.plan);return true;}
     src=await autoPlainSrc(src);if(curItem()!==item)return;
     const still=item.kind!=='video',R=still?await autoSmartRasters(item):{};
     if(curItem()!==item)return;
@@ -28056,6 +28253,7 @@ async function autoSmart(){
       return autoSmartPlan(print?print(drawn):drawn,at(R.subj),at(R.sky),autoBlownFn(own,graded,P));};
     let plan=planFor(P);
     if(R.subj&&!plan.subject){P=await autoEnhanceFor(src);if(curItem()!==item)return;plan=planFor(P);} // the mask lifts nothing, so Auto may lift the face
+    if(plan.subject){const nr=autoAreaNr(item,P,plan.subject);if(nr)plan.subject.nr=nr;}
     const add=[];
     if(plan.subject)add.push(_autoMask(item,'Auto '+(R.subj.label||'Subject'),R.subj,plan.subject,{aiSelectionMode:'matte'}));
     if(plan.sky)add.push(_autoMask(item,'Auto Sky',R.sky,plan.sky,{origin:'sky',ai:undefined}));
@@ -28065,7 +28263,7 @@ async function autoSmart(){
       add.push(_autoMask(item,'Auto Background',{...s,px:b},plan.background,{aiSelectionMode:'matte-bg'}));
     }
     if(!R.failed&&_smartKey(item)===key)_smartMemoSet(item,{key,P,plan,masks:add.map(m=>_smartCopy(m))});
-    _smartFinish(item,P,add,plan,R.failed);
+    _smartFinish(item,P,add,plan,R.failed);return !R.failed;
   }catch(e){log('Smart Auto failed: '+(e&&e.message||e),'error');toast('Smart Auto failed: '+_mskFailReason(e),'warn');}
   finally{autoEnhance._busy=false;if(btn){btn.disabled=false;btn.textContent=label;}done();autoSync();}
 }
@@ -28109,19 +28307,45 @@ function _autoNr(v){
   const to=v||25;if(+el.value!==to){el.value=to;const l=document.getElementById('vl-nr-col');if(l)l.textContent=to;if(typeof fxPaintSlider==='function')fxPaintSlider(el);}
   return to===25?0:to;
 }
+// High noise reduction (runs when the photo is exported, or on Denoise now) for a RAW whose noise will show: brightening by a stop shows
+// about the noise of twice the ISO, so the two count together. 6400 is our own cutoff, from the ISO 3200-6400 range photo guides suggest AI denoise for.
+const _AUTO_NR_HIGH_ISO=6400;
+function autoNoiseIso(iso,P){
+  const area=+P['drc-model']===3?2.4*(P['drc-sh']||0)/100:0; // the deep-shade lift, in stops at its strongest
+  return(iso||0)*Math.pow(2,Math.max(0,(P.exp||0)/20)+area);
+}
+const autoNrHighFits=(it,P)=>!!it&&!!it.rawFile&&it.kind!=='video'&&typeof window.chromasmithDenoiseHigh==='function'&&autoNoiseIso(autoIsoOf(it),P)>=_AUTO_NR_HIGH_ISO;
+// Noise reduction for an area Smart Auto brightens, so the noise it lifts there is smoothed and the rest of the photo keeps its detail.
+// None when the whole photo gets High anyway. From about ISO 1600 as brightened, more with every stop.
+function autoAreaNr(it,P,v){
+  if(!(v.exp>0)||autoNrHighFits(it,P)&&window.chromasmithRawNr!=='off')return 0;
+  const n=autoNoiseIso(autoIsoOf(it),P)*Math.pow(2,v.exp+(v.sh||0));
+  return n>1600?Math.min(80,Math.round(30+20*Math.log2(n/1600))):0;
+}
+// Only from Fast, the RAW default: Off or High chosen by the user stays. Back to Fast when Auto is switched off or no longer needs it.
+function _autoNrHigh(P){
+  const it=curItem(),own=!!_autoEnh&&_autoEnh.item===it&&_autoEnh.nrHigh,tier=window.chromasmithRawNr||'fast';
+  const want=!!P&&autoNrHighFits(it,P);
+  // Not saved as the app's default, unlike a choice in the panel: it belongs to this photo.
+  const set=t=>{window.chromasmithRawNr=t;fxRawNrSyncUI();};
+  if(want&&tier==='fast'){set('high');if(!autoSmart.quiet)toast('High noise reduction will run when you export this photo',true);return true;}
+  if(!want&&own&&tier==='high'&&!it._nrHighApplied)set('fast');
+  return want&&own&&tier==='high';
+}
 function _autoApply(P,masks){
+  const nrHigh=_autoNrHigh(P);
   const nr=P['nr-col']||_autoEnh&&_autoEnh.nr?_autoNr(P['nr-col']):0;
   const full=_AE_KEYS.map(k=>P[k]||0);
   _AE_IDS.forEach((id,i)=>{const el=document.getElementById(id);if(el){el.value=full[i];if(typeof fxPaintSlider==='function')fxPaintSlider(el);}});
   {const m=document.getElementById('sl-adj-exp-model');if(m)m.value=P.exp&&P['exp-model']||0;const d=document.getElementById('sl-adj-exp-dev');if(d)d.value=P.exp&&P['exp-dev']||0;const a=document.getElementById('sl-adj-drc-model');if(a)a.value=P['drc-model']||0;}
   if(!document.getElementById('tg-adjust').classList.contains('on'))toggleFX('adjust');
-  _autoEnh={item:curItem(),amt:100,nr,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
+  _autoEnh={item:curItem(),amt:100,nr,nrHigh,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
   fxUpdate();
 }
 async function autoEnhance(){
   const src=fxWork||fxImg;if(!src){log('Load an image first','warn');return;}
   fxHistoryFlush(); // each click is its own undo step
-  if(_autoIsOn()){_autoNr();_autoEnh=null;fxResetSection('adjust');return;}
+  if(_autoIsOn()){_autoNr();_autoNrHigh();_autoEnh=null;fxResetSection('adjust');return;}
   if(autoEnhance._busy)return;
   const item=curItem();autoEnhance._busy=true;
   try{
@@ -28275,7 +28499,7 @@ async function stylePreviewCancel(){
 }
 async function stylePreviewStart(name){
   const s=stylesList().find(x=>x.name===name);if(!s)return;
-  await stylePreviewCancel();const keys=_styleRecipeKeys(s).filter(k=>!['extra:geom','extra:heal','extra:masks','extra:rawNr','extra:rawNrHighStrength','extra:nativeNr','extra:demosaicAlgo'].includes(k));if(!keys.length)return;
+  await stylePreviewCancel();const keys=_styleRecipeKeys(s).filter(k=>!['extra:geom','extra:heal','extra:masks','extra:rawNr','extra:rawNrHighStrength','extra:nativeNr','extra:demosaicAlgo','extra:photoNr'].includes(k));if(!keys.length)return;
   if(_fxHistPushTimer){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=null;fxHistoryPush();}
   const item=curItem(),p={name,base:getUISnapshot(),item,adjustOverride:item&&item.adjustOverride?_clone(item.adjustOverride):null,geom:item&&item.geom?_clone(item.geom):null,heal:item&&item.heal?_clone(item.heal):null,historyLocked:_fxHistLocked,generation:0,pending:null};_stylePreview=p;_fxHistLocked=true;
   const next=pasteEditSelectiveApply(_clone(p.base),s.recipe,keys),gen=++p.generation;
@@ -28315,7 +28539,7 @@ function _styleBundleInspect(bundle,currentStyles,supportedKeys,expandKeys,known
     if(s.keys!==null&&s.keys!==undefined&&(!Array.isArray(s.keys)||s.keys.length>2048||s.keys.some(k=>typeof k!=='string'||k.length>200)))throw new Error('Style '+s.name+' has an invalid settings manifest');
     const rawKeys=Array.isArray(s.keys)?s.keys:null,expanded=rawKeys?expandKeys(rawKeys):null;
     if(rawKeys){const unknown=rawKeys.filter(k=>!supported.has(k)&&!categories.has(k));if(unknown.length)unsupported.push({name:s.name,keys:[...new Set(unknown)]});}
-    const recipeKeys=new Set(['sliders','toggles','selects','colors','curves','curveMode','curveParam','wheels','hsl','pointColors','artSeed','frameShuffle','dustMode','masks','canvas','ver','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','geom','heal','redeye','adjustIndependent']);
+    const recipeKeys=new Set(['sliders','toggles','selects','colors','curves','curveMode','curveParam','wheels','hsl','pointColors','artSeed','frameShuffle','dustMode','masks','canvas','ver','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','photoNr','geom','heal','redeye','adjustIndependent']);
     const extra=Object.keys(s.recipe).filter(k=>!recipeKeys.has(k));
     if(extra.length)unsupported.push({name:s.name,keys:extra.map(k=>'recipe:'+k)});
     if(s.recipe.selects&&s.recipe.selects['sel-lut'])lutReferences++;
@@ -32337,9 +32561,10 @@ function redeyeClear(){const ops=redeyeOps();if(!ops||!ops.length)return;const i
 // somewhere else the moment the photo was cropped.
 function _healPointToSource(e){
   const uv=(typeof _mskPointToUV==='function')?_mskPointToUV(e):null;
-  if(!uv)return null;
+  return uv&&_uvToSource(uv.nx,uv.ny);
+}
+function _uvToSource(nx,ny){
   const it=curItem(),g=it&&it.geom;
-  let{nx,ny}=uv;
   if(g){
     if(g.crop){nx=g.crop.x+nx*g.crop.w;ny=g.crop.y+ny*g.crop.h;}
     const rot=(((g.rot||0)%360)+360)%360;
@@ -32698,6 +32923,8 @@ function mskRemapRaster(m,kind,crop){
     nw=h;nh=w;out=new Uint8ClampedArray(w*h);
     for(let j=0;j<nh;j++)for(let i=0;i<nw;i++)out[j*nw+i]=kind==='cw'?src[(nw-1-i)*w+j]:src[i*w+(w-1-j)];
   }
+  // The untouched AI result moves too: samRunPoints takes manual brushing as px minus _aiBase.
+  if(m._aiBase&&m._aiBase.length===w*h){const b={px:m._aiBase,mtW:w,mtH:h};mskRemapRaster(b,kind,crop);m._aiBase=b.px;}
   m.px=out;m._pxFrozen=false;m.mtW=nw;m.mtH=nh;_mskTexDirty=true;
 }
 function mskRemapForGeom(kind){
@@ -33589,10 +33816,16 @@ async function _exportFXRun(opts){
   // trip per RAW file before rendering even starts) — same fidelity as before, just 3-way now.
   // A Library batch item carries its own saved tier (it._rawNr); anything else uses the open photo's.
   let exportRawNr=window.chromasmithRawNr||'fast';
-  const nrOf=it=>(it&&it._rawNr)||exportRawNr;
+  // High that Auto chose is for the photo it looked at, not for the rest of an editor batch.
+  const autoHigh=exportRawNr==='high'&&_autoEnh&&_autoEnh.nrHigh?_autoEnh.item:null;
+  const nrOf=it=>(it&&it._rawNr)||(autoHigh&&it!==autoHigh?'fast':exportRawNr);
+  // AI noise reduction of non-RAW photos: the same rule, a Library item's own saved switch or else the open photo's.
+  const exportPhotoNr=!!window.chromasmithPhotoNr,exportNrStrength=window.chromasmithRawNrHighStrength;
+  const photoNrOf=it=>fxPhotoNrCan(it)&&(it._photoNr===undefined?exportPhotoNr:it._photoNr);
+  const nrStrengthOf=it=>it._rawNrHighStrength===undefined?exportNrStrength:it._rawNrHighStrength;
   let forceFast=false;
-  if(items.some(it=>nrOf(it)==='high')){
-    const highCount=items.filter(it=>it.rawFile&&!it._nrHighApplied&&nrOf(it)==='high').length;
+  if(items.some(it=>nrOf(it)==='high'||photoNrOf(it))){
+    const highCount=items.filter(it=>it.rawFile&&!it._nrHighApplied&&nrOf(it)==='high'||photoNrOf(it)&&!fxPhotoNrDone(it,nrStrengthOf(it))).length;
     if(highCount>5){
       const proceed=await confirmModal(`${highCount} of ${items.length} photo(s) use High noise reduction (~30-90s each, several minutes total).`,'Continue with High');
       if(!proceed){
@@ -33758,6 +33991,28 @@ async function _exportFXRun(opts){
             if(it!==pre){dropExportCopy();it=pre;}
             log(`High-tier noise reduction failed for ${it.name} — continuing with Fast: ${(e&&e.message)||e}`,'warn');
           }
+        }
+        // AI noise reduction of a non-RAW photo. The open photo keeps the result, so exporting it again is quick; any other photo
+        // is exported from a copy.
+        if(!it.rawFile&&it.img&&(it.img._nrOf||photoNrOf(sourceItem))){
+          const src=it.img,strength=nrStrengthOf(sourceItem),want=photoNrOf(sourceItem)&&!forceFast;
+          if(want&&!fxPhotoNrDone(it,strength)){
+            setExportPhotoStatus(idx,'rendering','denoising…');
+            setProg(idx,`Denoising ${idx+1}/${N}: ${it.name}…`);
+            let token='';
+            try{
+              const clean=await window.chromasmithDenoisePhoto(src,strength,(done,tot)=>{
+                if(fxExportCancel)window.chromasmithCancelDenoiseHigh(token);
+                else if(tot>0)setProg(idx+done/tot,`Denoising ${idx+1}/${N}: ${it.name} — ${Math.round(done/tot*100)}%…`);
+              },t=>{token=t;});
+              if(it===curItem()&&it.img===src)fxPhotoNrShow(it,clean);
+              else{dropExportCopy();delete clean._nrOf;exportCopy=it={...it,img:clean};delete it.fullImg;}
+            }catch(e){
+              if(fxExportCancel){activityOutcome='cancelled';log(`Export cancelled after ${idx} of ${N} image(s)`,'warn');break;}
+              log(`Noise reduction failed for ${it.name} — exported without it: ${(e&&e.message)||e}`,'warn');
+              if(src._nrOf)it={...it,img:src._nrOf};
+            }
+          }else if(!want)it={...it,img:src._nrOf||src};
         }
         // FX/adjustments are shared across the whole batch by design, but local-adjustment
         // masks are per-photo (fxState.masks normally tracks whichever photo is CURRENTLY
@@ -34671,7 +34926,7 @@ function allFxIsOn(){
 window.chromasmithAllFxApplyTo=function(baseSnap,isVideo){
   const r=allFxRecipe();
   let base=baseSnap?JSON.parse(JSON.stringify(baseSnap)):JSON.parse(JSON.stringify(_fxPristineDefault||getUISnapshot()));
-  if(!baseSnap){['geom','heal','adjustIndependent','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo'].forEach(k=>delete base[k]);base.masks=[];}
+  if(!baseSnap){['geom','heal','adjustIndependent','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','photoNr'].forEach(k=>delete base[k]);base.masks=[];}
   base.sliders=base.sliders||{};base.toggles=base.toggles||{};base.selects=base.selects||{};
   if(r)return pasteEditSelectiveApply(base,r.snap,r.keys);
   _ALLFX.forEach(n=>{base.toggles[n]=true;});Object.assign(base.sliders,allFxPhotoHal(base.sliders,isVideo));return base;

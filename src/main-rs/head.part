@@ -57,6 +57,7 @@ mod petdetect;
 mod depth;
 mod landscape;
 mod matte;
+mod photodenoise;
 mod superres;
 mod inpaint_alpha;
 mod inpaint;

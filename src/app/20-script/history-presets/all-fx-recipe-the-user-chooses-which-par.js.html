@@ -27,7 +27,7 @@ function allFxIsOn(){
 window.chromasmithAllFxApplyTo=function(baseSnap,isVideo){
   const r=allFxRecipe();
   let base=baseSnap?JSON.parse(JSON.stringify(baseSnap)):JSON.parse(JSON.stringify(_fxPristineDefault||getUISnapshot()));
-  if(!baseSnap){['geom','heal','adjustIndependent','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo'].forEach(k=>delete base[k]);base.masks=[];}
+  if(!baseSnap){['geom','heal','adjustIndependent','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','photoNr'].forEach(k=>delete base[k]);base.masks=[];}
   base.sliders=base.sliders||{};base.toggles=base.toggles||{};base.selects=base.selects||{};
   if(r)return pasteEditSelectiveApply(base,r.snap,r.keys);
   _ALLFX.forEach(n=>{base.toggles[n]=true;});Object.assign(base.sliders,allFxPhotoHal(base.sliders,isVideo));return base;

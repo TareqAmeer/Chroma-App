@@ -9,9 +9,11 @@ const packed = JSON.parse(readFileSync(new URL('tauri.conf.json', root), 'utf8')
 const used = new Set([...readFileSync(new URL('src/main.rs', root), 'utf8').matchAll(/resolve_vendor\(\s*"([^"]+)"/g)].map(m => m[1]));
 // Not shipped on purpose: matte.rs treats it as optional.
 const optional = new Set(['vendor/matte/isnet.onnx']);
+// A folder rule ("dir/*": "dir/") packs whatever is there, so the build also works without a model that is optional.
+const isPacked = p => { const dir = p.slice(0, p.lastIndexOf('/') + 1); return packed[p] === p || packed[dir + '*'] === dir; };
 
 test('every model the desktop app loads is packed into it', () => {
   assert.ok(used.size > 10, 'found the resolve_vendor calls');
-  const missing = [...used].filter(p => !optional.has(p) && packed[p] !== p);
+  const missing = [...used].filter(p => !optional.has(p) && !isPacked(p));
   assert.deepEqual(missing, []);
 });

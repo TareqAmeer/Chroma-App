@@ -45,6 +45,7 @@ const KNOWN_EXCLUSIONS = {
     'straighten': 'geometry (crop/rotate/flip/straighten) has its own per-photo it.geom snapshot path, not the graded-effects snapshot',
     'canvas-z': 'canvas zoom is UI framing, not a graded value — intentionally not part of the undo/redo history',
     'canvas-blur': 'tracked via s.canvas.blurAmt (fxState.canvas object), not the flat sliders map',
+    'msk-preset-str': 'mirrors the selected preset mask\'s Amount; saved and undone with that mask (m.amount in s.masks)',
     'preset-str': 'temporary strength control for the most recently applied style; the resulting photo settings are tracked by their own recipe fields',
     'inpaint-size': 'AI-erase brush-tool setting, not persisted photo state (see heal-size)',
     'heal-size': 'Retouch brush-tool setting, not persisted photo state — see healSyncUI\'s own comment on why brush settings are tracked separately from spots',
@@ -81,6 +82,7 @@ const KNOWN_EXCLUSIONS = {
   toggles: {
     'hdr-preview': 'decode-time RAW preference persisted via window.chromasmithHdrPreview + localStorage (like RAW NR tier), not a graded/undoable section switch',
     'raw-full-cleanup': 'decode-tier preference persisted via window.chromasmithRawFullCleanup + localStorage; decides which RAW cleanup tier the editor shows (export always completes it), not graded photo state',
+    'photo-nr': 'AI noise reduction of a non-RAW photo: saved as its own snapshot field photoNr (window.chromasmithPhotoNr), which applyUISnapshot restores',
     'lens-auto': 'a sub-toggle inside the always-on Lens section, not a section on/off switch — no ff-<name> fields block to gate',
     'hal-white': 'a sub-toggle inside the always-on-when-hal-is-on Halation fields, not its own section toggle',
     'hal-noremjet': 'see hal-white',

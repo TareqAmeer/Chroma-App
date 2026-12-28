@@ -14,6 +14,7 @@ are not in git (they are ~1.1 GB); the desktop build fetches them from the sourc
 | **ArcFace `w600k_r50`** (`vendor/arcface`) | Groups photos of the same person | InsightFace, research/OSS terms |
 | **CLIP ViT-B/32** (`vendor/clip`) | Natural-language photo search | MIT (OpenAI) |
 | **RawNIND UtNet2** (`vendor/rawdenoise`) | High-quality RAW noise reduction | **GPL-3.0** |
+| **NIND U-Net** (`vendor/photodenoise`) | AI noise reduction for JPEG and HEIC photos | **GPL-3.0** |
 | **Depth Anything V2 Small** (`vendor/depth`) | Depth Range mask + depth blur/tilt-shift | Apache-2.0 |
 | **MODNet** (`vendor/matte/modnet.onnx`) | Auto Subject mask (hair-accurate subject matte) | Apache-2.0 |
 | **ISNet general-use** (`vendor/matte/isnet.onnx`, optional download) | Higher-quality Auto Subject tier | MIT |
@@ -25,7 +26,7 @@ are not in git (they are ~1.1 GB); the desktop build fetches them from the sourc
 
 Two of these — **EdgeSAM** and the **face-parsing** model — carry non-commercial / research terms.
 They are included so the app is feature-complete for personal use, and this file exists so that is
-stated plainly rather than buried. Chromasmith itself is GPL-3.0 (which the RawNIND weights also
+stated plainly rather than buried. Chromasmith itself is GPL-3.0 (which the RawNIND and NIND weights also
 require); the model files keep their own licences and are not relicensed by being bundled.
 
 If you are redistributing a build, or using it commercially, drop those two model files: SAM 2.1

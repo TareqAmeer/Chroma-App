@@ -1119,8 +1119,8 @@
       // matte.rs matte_models -> [], main.rs landscape_available / superres_available -> false,
       // and the model-backed runs fail (every caller gates on availability or catches).
       case 'matte_models': return Promise.resolve([]);
-      case 'landscape_available': case 'superres_available': case 'native_jpeg_flag': return Promise.resolve(false);
-      case 'matte_run': case 'landscape_run': case 'superres_run': case 'scene_detect': case 'sam2_warm':
+      case 'landscape_available': case 'superres_available': case 'photo_denoise_available': case 'native_jpeg_flag': return Promise.resolve(false);
+      case 'matte_run': case 'landscape_run': case 'superres_run': case 'photo_denoise_run': case 'scene_detect': case 'sam2_warm':
       case 'encode_jpeg_rgba': case 'catalog_raw_face_detail':
         return Promise.reject(new Error('libtest: native-only ' + cmd));
       // sam_box / sam2_box need a prior sam_encode / sam2_encode, which libtest never answers.
@@ -9707,6 +9707,77 @@
     try { await startRecipeBatch('Paste edit', paths, () => recipeWithStaleAiMasks(recipe), true); }
     catch (e) { toast(humanizeErr('paste edits', e), 'err'); }
   }
+  // Smart Auto on every selected photo: each is opened out of sight of the auto-save, analysed on its own and written through the
+  // edit batch, so Batch edit history can take the whole run back. The dialog keeps the shared editor to this run while it works.
+  async function libSmartAuto(paths) {
+    const photos = [...new Set(paths)].filter((p) => !LIB_VID_RE.test(p));
+    if (!photos.length || typeof autoSmart !== 'function' || autoEnhance._busy || openBusy) return;
+    let stop = false;
+    const dlg = document.createElement('dialog');
+    dlg.id = 'lib-smart-auto';
+    dlg.style.cssText = 'border:1px solid var(--bdr);border-radius:10px;background:var(--bg);color:var(--txt);padding:16px;width:360px;max-width:90vw;font:13px/1.4 var(--sans)';
+    dlg.setAttribute('aria-labelledby', 'lib-smart-auto-t');
+    dlg.innerHTML = '<div id="lib-smart-auto-t" role="status" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div>'
+      + `<progress max="${photos.length}" value="0" style="width:100%;margin:10px 0"></progress>`
+      + '<div style="display:flex;justify-content:flex-end"><button type="button" class="btn bgh">Stop</button></div>';
+    const say = dlg.querySelector('[role="status"]'), bar = dlg.querySelector('progress'), btn = dlg.querySelector('button');
+    btn.onclick = () => { stop = true; btn.disabled = true; say.textContent = 'Finishing this photo…'; };
+    dlg.addEventListener('cancel', (e) => { e.preventDefault(); btn.click(); });
+    document.body.appendChild(dlg); dlg.showModal();
+    const previousOpen = state.openedPath, wasGallery = state.expanded_view, recipes = new Map(), failed = [];
+    try {
+      if (typeof fxHistoryFlush === 'function') fxHistoryFlush();
+      await flushPendingSave();
+      state.openedPath = ''; state.openedPaths = []; // nothing done below may auto-save into the photo that was open
+      autoSmart.quiet = true;
+      for (const path of photos) {
+        if (stop) break;
+        say.textContent = `Smart Auto ${recipes.size + failed.length + 1} of ${photos.length}: ${baseName(path)}`;
+        try { recipes.set(path, await smartAutoRecipe(path)); } catch (e) { failed.push(path); console.warn('smart auto', path, e); }
+        bar.value = recipes.size + failed.length;
+      }
+      say.textContent = 'Saving…'; btn.disabled = true;
+      if (recipes.size) await startRecipeBatch('Smart Auto', [...recipes.keys()], (cur, path) => recipes.get(path));
+      const bad = failed.slice(0, 3).map(baseName).join(', ') + (failed.length > 3 ? '…' : '');
+      toast(`Smart Auto applied to ${recipes.size} photo${recipes.size === 1 ? '' : 's'}${failed.length ? `, ${failed.length} failed: ${bad}` : ''}`, failed.length ? 'warn' : true);
+    } catch (e) { toast(humanizeErr('apply Smart Auto', e), 'err'); }
+    finally {
+      autoSmart.quiet = false;
+      dlg.close(); dlg.remove();
+      // The editor still holds the last analysed photo, tied to no file: put back the one that was open.
+      const back = previousOpen || [...recipes.keys()].pop();
+      if (back) {
+        try { await openInEditor(back); } catch (e) { console.error('restore editor after Smart Auto', e); }
+        if (wasGallery && !state.expanded_view) toggleExpandedView(true);
+      }
+    }
+  }
+  async function smartAutoRecipe(path) {
+    const sc = await getSidecar(path), snap = sc.recipe ? snapshotFromB64(sc.recipe) : null, isRaw = RAW_EXT_RE.test(path);
+    const files = await readPathsAsFiles([path], { pathBackedRaw: true });
+    if (!files.length) throw new Error('could not read ' + baseName(path));
+    // Baked into the RAW decode, so set before it: the photo's own, else the user's defaults (as openInEditorInner does).
+    let nr = 'fast', dem = '';
+    try { nr = localStorage.getItem('chromasmithRawNr') || (localStorage.getItem('chromasmithNativeNr') === '0' ? 'off' : 'fast'); dem = localStorage.getItem('chromasmithDemosaicAlgo') || ''; } catch (e) {}
+    if (snap) {
+      if (snap.rawNr !== undefined) nr = snap.rawNr; else if (snap.nativeNr !== undefined) nr = snap.nativeNr ? 'fast' : 'off';
+      if (snap.demosaicAlgo !== undefined) dem = snap.demosaicAlgo;
+    }
+    window.chromasmithRawNr = nr; window.chromasmithDemosaicAlgo = dem;
+    const before = fxImages[0];
+    await libLoadFX([files[0]]);
+    const item = fxImages[0];
+    if (!item || item === before || !item.img) throw new Error('could not decode ' + baseName(path));
+    item.path = path;
+    const m = await getMeta(path).catch(() => ({}));
+    if (m && m.iso) item.exif = { ...(item.exif || {}), iso: `ISO ${m.iso}` };
+    const rawDefaults = () => { if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults(); };
+    await applyUISnapshot(fxPristineForOpen(), { noRawReload: true }); rawDefaults();
+    if (snap) { await applyUISnapshot(snap, { noRawReload: true }); rawDefaults(); }
+    if (!(await autoSmart()) || fxImages[0] !== item) throw new Error('Smart Auto did not finish');
+    fxHistoryFlush();
+    return snapshotToB64(getUISnapshot());
+  }
   // Dust sync is deliberately separate from paste: choose spots, then approve each photo.
   async function libSyncDust(paths) {
     const source = window.__copiedRecipe && snapshotFromB64(window.__copiedRecipe);
@@ -10186,6 +10257,9 @@
           if (snap.rawNrHighStrength >= 0 && snap.rawNrHighStrength <= 100) item._rawNrHighStrength = snap.rawNrHighStrength;
         }
         item._rawNr = nr; item._demosaicAlgo = dem;
+      } else {
+        item._photoNr = !!(snap && snap.photoNr);
+        if (snap && snap.rawNrHighStrength >= 0 && snap.rawNrHighStrength <= 100) item._rawNrHighStrength = snap.rawNrHighStrength;
       }
       if (snap) {
         if (snap.geom !== undefined) item.geom = snap.geom ? JSON.parse(JSON.stringify(snap.geom)) : defGeom();
@@ -10200,7 +10274,7 @@
         if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults();
         if (snap) { await applyUISnapshot(snap, { skipRender: true, noRawReload: true }); if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults(); }
       };
-      const perPhoto = () => ({ geom: item.geom, masks: item.masks, adjustOverride: item.adjustOverride, _srcPath: p, _applyRecipe: item._applyRecipe, _rawNr: item._rawNr, _rawNrHighStrength: item._rawNrHighStrength, _demosaicAlgo: item._demosaicAlgo });
+      const perPhoto = () => ({ geom: item.geom, masks: item.masks, adjustOverride: item.adjustOverride, _srcPath: p, _applyRecipe: item._applyRecipe, _rawNr: item._rawNr, _rawNrHighStrength: item._rawNrHighStrength, _demosaicAlgo: item._demosaicAlgo, _photoNr: item._photoNr });
       const loadPrivate = async () => {
         const files = await readPathsAsFiles([p], { pathBackedRaw: !!window.__TAURI__ });
         if (!files.length) throw new Error('could not read ' + baseName(p));
@@ -10600,6 +10674,7 @@
         } catch (e) { toast(humanizeErr('load selection for Colour Copy', e)); }
       });
     }
+    if ((window.__TAURI__ || LIBTEST) && paths.some((p) => !LIB_VID_RE.test(p))) verMenu.subItem('Smart Auto', () => libSmartAuto(paths));
     const pasteRow = verMenu.subItem('Paste edit', () => libPasteEdit(paths), kbd('shift', 'V'));
     const pasteSelRow = verMenu.subItem('Paste edit (selective)…', async () => {
       if (typeof window.chromasmithPasteEditSelective !== 'function') return;
@@ -12571,7 +12646,7 @@
         // Also kept out: per-photo pixel edits (taken into rit above), adjustIndependent (sets the
         // Editor photo's override) and the RAW decode settings, which re-decode the Editor's current
         // photo when they change (the cell's own source was decoded with this photo's settings).
-        const withoutLook=s=>{const out={...s};['geom','heal','inpaint','redeye','adjustIndependent','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo'].forEach(k=>delete out[k]);if(lookSel===undefined)return out;const selects={...s.selects};['sel-lut','sel-film-dev','sel-film-paper'].forEach(k=>delete selects[k]);const sliders={...s.sliders};delete sliders['film-ev'];return {...out,selects,sliders};};
+        const withoutLook=s=>{const out={...s};['geom','heal','inpaint','redeye','adjustIndependent','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','photoNr'].forEach(k=>delete out[k]);if(lookSel===undefined)return out;const selects={...s.selects};['sel-lut','sel-film-dev','sel-film-paper'].forEach(k=>delete selects[k]);const sliders={...s.sliders};delete sliders['film-ev'];return {...out,selects,sliders};};
         // The Library's Editor open runs applyRawDefaults() after every recipe/pristine restore of a RAW;
         // it also rewrites two sliders' defaultValue, which the live restore below does not.
         const rawDefSl=['sl-nr-col','sl-adj-sharp'].map(id=>document.getElementById(id)).filter(Boolean),rawDefVals=rawDefSl.map(e=>e.defaultValue);
