@@ -199,12 +199,12 @@ try {
     return { same: a === b, fresh: ia !== ib, once, cropped, retried }; });
   check(reuse.same && reuse.fresh && reuse.once === 1 && reuse.cropped === 2 && reuse.retried === 1, 'Smart Auto off and on again reuses its analysis', JSON.stringify(reuse));
   // The face lift stands in for a subject mask that lifts nothing, and a mask model that never ran is reported, not passed off as "nothing to mask".
-  const alone = await page.evaluate(async () => { const plan = autoSmartPlan, auto = autoEnhanceFor, det = _mskSubjectFromDetections, scene = _mskSceneOf, say = toast, runs = [], said = [];
-    autoEnhanceFor = (src, o) => { runs.push(!!(o && o.subject)); return auto(src, o); }; toast = t => { said.push(t); };
+  const alone = await page.evaluate(async () => { const plan = autoSmartPlan, auto = autoFitFor, det = _mskSubjectFromDetections, scene = _mskSceneOf, say = toast, runs = [], said = [];
+    autoFitFor = (src, o) => { runs.push(!!(o && o.subject)); return auto(src, o); }; toast = t => { said.push(t); };
     _smartMemo.clear(); await autoSmart(); await autoSmart(); const withMask = runs.splice(0).join();
     autoSmartPlan = () => ({}); _smartMemo.clear(); await autoSmart(); const nothing = runs.splice(0).join(), quiet = said.at(-1); await autoSmart();
     _mskSubjectFromDetections = async () => null; _mskSceneOf = () => ({ state: 'done', list: [{ group: 'people', box: { x0: .1, y0: .1, x1: .5, y1: .9 } }] }); _smartMemo.clear(); await autoSmart(); const down = said.at(-1); await autoSmart();
-    autoSmartPlan = plan; autoEnhanceFor = auto; _mskSubjectFromDetections = det; _mskSceneOf = scene; toast = say; _smartMemo.clear();
+    autoSmartPlan = plan; autoFitFor = auto; _mskSubjectFromDetections = det; _mskSceneOf = scene; toast = say; _smartMemo.clear();
     return { withMask, nothing, quiet, down }; });
   check(alone.withMask === 'true' && alone.nothing === 'true,false' && /no area needed/.test(alone.quiet), 'Auto lifts the face itself when the subject mask lifts nothing', JSON.stringify(alone));
   check(/could not be made/.test(alone.down), 'Smart Auto says when its masks could not be made', alone.down);
@@ -260,6 +260,36 @@ try {
   const nr = await page.evaluate(() => { const e = document.getElementById('sl-nr-col'), was = e.value, P = { exp: 5, 'exp-model': 2, 'exp-dev': 0, 'drc-sh': 60, 'drc-model': 2, 'nr-col': 75 }, r = []; _autoEnh = null;
     e.value = 25; _autoApply(P); r.push(e.value, document.getElementById('sl-adj-drc-model').value); _autoNr(); r.push(e.value); e.value = 40; _autoEnh = null; _autoApply(P); r.push(e.value); _autoNr(); r.push(e.value); e.value = was; _autoEnh = null; fxResetSection('adjust'); r.push(document.getElementById('sl-adj-drc-model').value); return r.join(); });
   check(nr === '75,2,25,40,40,0', 'Auto raises Color NR only from its default, and puts it back', nr);
+  // Auto and Smart Auto follow the look, so the order of the clicks doesn't matter.
+  const follow = await page.evaluate(async () => {
+    const vals = () => _AE_IDS.map(id => +document.getElementById(id).value).join(), wait = ms => new Promise(r => setTimeout(r, ms)), out = {};
+    const masks = () => fxState.masks.filter(m => m.smartAuto).map(m => m.name + _autoMaskSig(m)).join('|');
+    const off = async () => { _autoEnh = null; _autoSetMasks([]); fxResetSection('adjust'); await selectLUT(''); await selectPrint(''); await wait(500); };
+    const looks = Object.keys(LUT_META), dark = 'p:' + (looks.find(k => /trix_400/.test(k)) || looks[0]), other = 'p:' + looks.find(k => /velvia/.test(k)), pr = Object.keys(PRINT_PRESETS)[0];
+    const pick = async v => { document.getElementById('sel-lut').value = v; await selectLUT(v); };
+    for (const [name, run] of [['auto', autoEnhance], ['smart', autoSmart]]) {
+      await off(); await run(); out[name + 'None'] = vals(); await pick(dark); out[name + 'After'] = vals() + masks();
+      await pick(other); selectPrint(pr); out[name + 'Print'] = vals() + masks(); selectPrint(''); await pick(''); out[name + 'Back'] = vals() === out[name + 'None'];
+      await off(); await pick(dark); await run(); out[name + 'First'] = vals() + masks();
+      await pick(other); selectPrint(pr); await off(); await pick(other); selectPrint(pr); await run(); out[name + 'PrintFirst'] = vals() + masks();
+    }
+    // Your own slider stays, Strength counts, and one Undo takes back the look together with what it changed.
+    await off(); await autoEnhance(); await wait(500); const before = vals(), con = document.getElementById('sl-adj-con'); con.value = 41; fxUpdate(); await wait(500);
+    await pick(dark); await wait(500); out.con = +con.value; out.moved = vals() !== before; out.exp = _aeVal('sl-adj-exp');
+    const mix = document.getElementById('sl-lut-mix'); mix.value = 0; fxUpdate(); await wait(600); out.mix0 = _aeVal('sl-adj-exp'); await fxUndo(); out.mixUndo = _aeVal('sl-adj-exp'); await fxUndo(); await wait(300); out.undo = vals(); con.value = +before.split(',')[7]; out.undone = vals() === before;
+    await pick(dark); out.again = _aeVal('sl-adj-exp'); out.exp0 = +before.split(',')[0];
+    // An edited mask and a deleted one are yours.
+    await off(); await autoSmart(); const n = fxState.masks.length; fxState.masks[0].exp = 1.23; await pick(dark); out.mask = fxState.masks[0].exp;
+    await off(); await autoSmart(); _autoSetMasks([]); await pick(dark); out.gone = fxState.masks.length; out.n = n;
+    // Without Auto, a look moves nothing.
+    await off(); const z = vals(); await pick(dark); out.idle = vals() === z; await off(); mix.value = 100; fxUpdate(); return out;
+  });
+  check(follow.autoAfter === follow.autoFirst && follow.autoPrint === follow.autoPrintFirst && follow.autoAfter !== follow.autoNone && follow.autoBack, 'Auto then look = look then Auto', JSON.stringify([follow.autoNone, follow.autoAfter, follow.autoFirst]));
+  check(follow.smartAfter === follow.smartFirst && follow.smartPrint === follow.smartPrintFirst && follow.smartBack, 'Smart Auto then look = look then Smart Auto, masks included', JSON.stringify([follow.smartAfter, follow.smartFirst]));
+  check(follow.con === 41 && follow.moved, 'A slider you moved stays when the look changes');
+  check(follow.mix0 === follow.exp0 && follow.mixUndo === follow.exp && follow.undone && follow.again === follow.exp, 'Strength counts too, and Undo takes back the look with its values', JSON.stringify([follow.exp0, follow.exp, follow.mix0, follow.mixUndo, follow.undo, follow.again]));
+  check(follow.n > 0 && follow.mask === 1.23 && follow.gone === 0, 'Edited and deleted masks stay yours', JSON.stringify([follow.n, follow.mask, follow.gone]));
+  check(follow.idle, 'Without Auto a look moves no slider');
   // The photo is cropped to its right half: masks must follow the displayed frame.
   const geo = await page.evaluate(async () => { const it = curItem(); it.geom = { ...(it.geom || defGeom()), crop: { x: .5, y: 0, w: .5, h: 1 } }; updateWork(); await autoSmart(); const i = fxState.masks.findIndex(q => q.name === 'Auto Dog'); const r = [__cov(i, [.25, .55, .75, .95]), __cov(i, [0, .55, .15, .95])]; await autoSmart(); it.geom = defGeom(); updateWork(); return r; });
   check(geo[0] > .95 && geo[1] < .05, 'Masks line up on a cropped photo', geo.map(v => v.toFixed(2)).join(' '));
