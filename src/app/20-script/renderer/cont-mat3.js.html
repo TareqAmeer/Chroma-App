@@ -486,10 +486,6 @@ void main(){
     // clamped right back to 8-bit the moment the emission pass writes it — same reasoning as
     // `lut` above, just extended down the rest of the chain the comp shader's tonemapShoulder
     // ultimately reads from.
-    if(resources.glow){
-      this._allocTex('hemitF',w,h,hdrIntermediate);                       // FULL-res halation emit (for a sharp high-pass)
-      ['bsrc','bglow_h','bglow_v','hsrc','hglow_h','hglow_v'].forEach(n=>this._allocTex(n,w2,h2,hdrIntermediate)); // reduced-res glow
-    }
     // Spektra halation and the diffusion filter: linear light, so always half-float (see _spkFloat).
     if((resources.spk||resources.dif)&&this._spkFloat())['spkLin','spkTmp','spkAcc'].forEach(n=>this._allocTex(n,w,h,true));
     if(resources.dif&&this._spkFloat()){
@@ -500,6 +496,16 @@ void main(){
       const sw=Math.max(1,Math.ceil(w/resources.spk)),sh=Math.max(1,Math.ceil(h/resources.spk));
       ['spkQ','spkQT','spkQA'].forEach(n=>this._allocTex(n,sw,sh,true));
       if(resources.spkSharp)this._allocTex('spkB',w,h,true);
+    }
+    if(resources.glow){
+      // hemitF: FULL-res halation emit (for a sharp high-pass). The other three are reduced-res glow: three, not six, because each
+      // blur's second pass writes back over its own input and both share glow_h. At 24 MP half-float each one is 192 MB on
+      // the export's peak. The Spektra/diffusion buffers are done with once the lut pass has read them, before any glow
+      // pass runs, so the glow borrows those of the same size and format.
+      const spare=hdrIntermediate&&gs===1?['spkTmp','spkLin','spkAcc','spkB'].filter(n=>this.txs[n]):[];
+      ['hemitF','bglow','hglow','glow_h'].forEach((n,i)=>{const from=spare[i];
+        if(from){this.txs[n]=this.txs[from];this.fbs[n]=this.fbs[from];}
+        else this._allocTex(n,i?w2:w,i?h2:h,hdrIntermediate);});
     }
     // Quarter-res luminance ping-pong for the skin-tone frequency separation (see progs.lumdown).
     const w4=Math.max(1,Math.ceil(w/4)),h4=Math.max(1,Math.ceil(h/4));
@@ -1279,17 +1285,17 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     if(glowOn){
       this._pass(this.progs.src,this.fbs.hemitF,
         {img:0,thr:bThr,knee:B.knee,power:B.power,bluesupp:0.0,mode:1.0,powL:1.0,kW:0.0,kC:0.0,aG:0.0,bP:0.0,powLg:1.0,gA:0.0,gB:1.0},[[0,'lut',false]]);
-      this._pass(this.progs.blur,this.fbs.bsrc,DS,[[0,'hemitF',false]],RG);
+      this._pass(this.progs.blur,this.fbs.bglow,DS,[[0,'hemitF',false]],RG);
       // The blur kernels are capped (blur r<=48 taps, blur_hal r<=64), so on a wide image (sigma scales with render width) the
       // EXPORT's glow is a truncated Gaussian: that tighter halo is the look. A smaller render must reproduce the same SHAPE, so
       // capK scales the tap cap by (this render's sigma scale / the export's): see opts.truncRefW. capK=0 => the plain cap (export).
-      this._pass(this.progs.blur,this.fbs.bglow_h,{img:0,dir:[iw2,0],sig:bSig2,capScale:capK},[[0,'bsrc',false]],RG);
-      this._pass(this.progs.blur,this.fbs.bglow_v,{img:0,dir:[0,ih2],sig:bSig2,capScale:capK},[[0,'bglow_h',false]],RG);
+      this._pass(this.progs.blur,this.fbs.glow_h,{img:0,dir:[iw2,0],sig:bSig2,capScale:capK},[[0,'bglow',false]],RG);
+      this._pass(this.progs.blur,this.fbs.bglow,{img:0,dir:[0,ih2],sig:bSig2,capScale:capK},[[0,'glow_h',false]],RG);
     }
 
     // HALATION emit (rule-based; powL,kW,kC,aG,bP; bluesupp doubles as bB — see CAL.halation).
     // Full-res into hemitF (kept for the composite's high-pass subtraction, which must be
-    // sharp so flat interiors null exactly), then downsampled into hsrc (the wide-blur input).
+    // sharp so flat interiors null exactly), then downsampled into hglow (the wide-blur input).
     // NOTE: this overwrites the bloom emit in hemitF — bloom is done with it by here.
     // No-remjet lowers the luminance curve (powL/powLg) and threshold so dim greys halate too.
     const emPowL=(NR&&NR.powL!=null)?NR.powL:H.powL, emPowLg=(NR&&NR.powLg!=null)?NR.powLg:H.powLg;
@@ -1297,9 +1303,9 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
       powL:emPowL,kW:H.kW,kC:H.kC,aG:H.aG,bP:H.bP,powLg:emPowLg,gA:H.gA,gB:H.gB};
     if(glowOn){
       this._pass(this.progs.src,this.fbs.hemitF,emitU,[[0,'lut',false]]);   // FULL res
-      this._pass(this.progs.blur,this.fbs.hsrc,DS,[[0,'hemitF',false]],RG); // downsampled blur input
-      this._pass(this.progs.blur_hal,this.fbs.hglow_h,{img:0,dir:[iw2,0],sigR:hSigR2,sigG:hSigG2,sigB:hSigB2,capScale:capK},[[0,'hsrc',false]],RG);
-      this._pass(this.progs.blur_hal,this.fbs.hglow_v,{img:0,dir:[0,ih2],sigR:hSigR2,sigG:hSigG2,sigB:hSigB2,capScale:capK},[[0,'hglow_h',false]],RG);
+      this._pass(this.progs.blur,this.fbs.hglow,DS,[[0,'hemitF',false]],RG); // downsampled blur input
+      this._pass(this.progs.blur_hal,this.fbs.glow_h,{img:0,dir:[iw2,0],sigR:hSigR2,sigG:hSigG2,sigB:hSigB2,capScale:capK},[[0,'hglow',false]],RG);
+      this._pass(this.progs.blur_hal,this.fbs.hglow,{img:0,dir:[0,ih2],sigR:hSigR2,sigG:hSigG2,sigB:hSigB2,capScale:capK},[[0,'glow_h',false]],RG);
     }
 
     // FINAL composite (linear screen) + grain — FULL resolution; samples the reduced glow
@@ -1316,8 +1322,8 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     gl.bindFramebuffer(gl.FRAMEBUFFER,dofOn?this.fbs.dofSrc:outFb);
     gl.viewport(0,0,dofOn?w:ovp[0],dofOn?h:ovp[1]);
     gl.useProgram(this.progs.comp);
-    // hEmit = hsrc (pre-blur scalar emit) — needed for the high-pass glow subtraction.
-    [['base','lut'],['hGlow',glowOn?'hglow_v':'lut'],['bGlow',glowOn?'bglow_v':'lut'],['hEmit',glowOn?'hemitF':'lut']].forEach(([u,n],i)=>{
+    // hEmit = hemitF (pre-blur scalar emit) — needed for the high-pass glow subtraction.
+    [['base','lut'],['hGlow',glowOn?'hglow':'lut'],['bGlow',glowOn?'bglow':'lut'],['hEmit',glowOn?'hemitF':'lut']].forEach(([u,n],i)=>{
       gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,this.txs[n]);
       gl.uniform1i(gl.getUniformLocation(this.progs.comp,u),i);
     });
@@ -1496,14 +1502,17 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
       this._lastReadTimes={gpuRender,readIssue:issue,gpuWait:t1-t0,copyOut:performance.now()-t1};
     }finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.deleteBuffer(pbo);}
   }
-  // Give back everything sized by the last photo (buffers, source texture, canvas); shaders and look textures stay, so
-  // the next export starts as fast. Without this the export renderer held several hundred MB between exports.
-  releaseFrame(){const gl=this.gl;if(!gl)return;
+  // Give back the scratch buffers and the source texture but keep the canvas, which holds the finished picture: the export
+  // reads it back next, and needs room for the read buffer and the output canvas.
+  releaseScratch(){const gl=this.gl;if(!gl)return;
     Object.values(this._bufLive||{}).forEach(e=>{if(this._bufPool)this._bufPool.delete(e.key);gl.deleteFramebuffer(e.f);gl.deleteTexture(e.t);});
     this._bufTrim(0);const keep=this.txs.stockShoulder;this.fbs={};this.txs={};this._bufLive={};if(keep)this.txs.stockShoulder=keep;
     if(this.imgTx&&this.imgTx!==this.vidTx)gl.deleteTexture(this.imgTx);this.imgTx=null;
-    this.w=this.h=0;this._resourceKey=null;this._strip=null;this.cv.width=this.cv.height=1;gl.flush();
+    this.w=this.h=0;this._resourceKey=null;gl.flush();
   }
+  // The canvas too, so nothing sized by the last photo is left; shaders and look textures stay, so the next export starts
+  // as fast. Without this the export renderer held several hundred MB between exports.
+  releaseFrame(){if(!this.gl)return;this.releaseScratch();this._strip=null;this.cv.width=this.cv.height=1;this.gl.flush();}
   // ── Offscreen targets + tile presentation (the Full-res 1:1 tile cache, see fxTiles*) ──
   // RGBA8 texture+framebuffer; NEAREST so a blit or a sample never resamples.
   newTarget(w,h){const gl=this.gl,t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
