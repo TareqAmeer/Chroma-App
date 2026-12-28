@@ -50,8 +50,9 @@ function sk2SubTabs(g,jump){
   // Tail spacer: lets the last card of a stage scroll right up under the header when its tab is picked.
   let tail=document.getElementById('sk2-tail');if(!tail){tail=document.createElement('div');tail.id='sk2-tail';tail.setAttribute('aria-hidden','true');}
   panel.appendChild(tail);tail.style.height='0px';
-  // Strength rides at the bottom of the look grid (sticky), whatever layout the row started in.
-  if(g==='look'){const mix=document.getElementById('row-lut-mix'),lc=document.getElementById('fx-looks-ctrl');if(mix&&lc&&mix.parentElement!==lc)lc.appendChild(mix);}
+  // Strength rides at the bottom of the look grid (sticky), whatever layout the row started in; the film controls stay under it.
+  if(g==='look'&&!document.getElementById('look-foot')){const mix=document.getElementById('row-lut-mix'),film=document.getElementById('film-dev'),lc=document.getElementById('fx-looks-ctrl');
+    if(mix&&film&&lc){const foot=document.createElement('div');foot.id='look-foot';foot.append(mix,film);lc.appendChild(foot);}}
   if(jump)requestAnimationFrame(()=>sk2Jump(jump,false));else sk2Spy();
 }
 // Picking a sub-tab by hand focuses that tool: every other tool in the stage folds, the picked one opens.
