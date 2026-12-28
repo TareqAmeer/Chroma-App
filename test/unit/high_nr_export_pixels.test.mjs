@@ -9,7 +9,7 @@ import { load } from './extract.mjs';
 const dv = load(['fxDevPack', 'fxDevSplit', 'fxDevArea', 'fxDevOf', 'fxDrcLeft']);
 
 const native = readFileSync(new URL('../../desktop/desktop-native.js', import.meta.url), 'utf8');
-const body = native.slice(native.indexOf('  window.chromasmithDenoiseHigh = '), native.indexOf('  // Export JPEG encode in Rust'));
+const body = native.match(/^ {2}const shownMode = .*$/m)[0] + '\n' + native.slice(native.indexOf('  window.chromasmithDenoiseHigh = '), native.indexOf('  // Export JPEG encode in Rust'));
 const FAST = 60, HIGH = 200;
 
 function setup() {

@@ -233,8 +233,16 @@ function mskBoxSharpness(d,w,h,box){
 }
 // Which detected people/animals make up "the subject": the in-focus ones (>=50% of the sharpest box's focus score),
 // then of those everything at least a quarter the size of the biggest. Without focus scores: size only, as before.
-function mskFocusPick(live,sharp){
+// faces (optional, 0..1 boxes in the same frame): a person whose face is at least half the height of the largest one always counts,
+// also when they reach the edge or something behind them is sharper (a selfie taken at arm's length).
+function mskFocusPick(live,sharp,faces){
   const area=c=>(c.box.x1-c.box.x0)*(c.box.y1-c.box.y0);
+  const seen=new Set(),tall=Math.max(0,...(faces||[]).map(f=>f.y1-f.y0));
+  for(const f of faces||[]){
+    if(f.y1-f.y0<tall/2)continue;
+    const x=(f.x0+f.x1)/2,y=(f.y0+f.y1)/2,who=live.filter(c=>c.group==='people'&&x>c.box.x0&&x<c.box.x1&&y>c.box.y0&&y<c.box.y1).sort((a,b)=>area(a)-area(b))[0];
+    if(who)seen.add(who);
+  }
   let pool=live.slice();
   if(Array.isArray(sharp)&&sharp.length===live.length){const mx=Math.max(...sharp);if(mx>0){
     // A second subject beside the sharpest one (similar size, feet on the same line, so the same distance) stays even
@@ -242,16 +250,16 @@ function mskFocusPick(live,sharp){
     // Same kind only: the passer-by at the same distance in 6650 is not part of the subject.
     const top=live[sharp.indexOf(mx)],ta=area(top);
     const beside=c=>{const r=area(c)/ta;return c.kind===top.kind&&r>=0.4&&r<=2.5&&Math.abs(c.box.y1-top.box.y1)<=0.08;};
-    const keep=live.filter((c,i)=>sharp[i]>=mx*0.5||(sharp[i]>=mx*0.3&&beside(c)));if(keep.length)pool=keep;}}
+    const keep=live.filter((c,i)=>seen.has(c)||sharp[i]>=mx*0.5||(sharp[i]>=mx*0.3&&beside(c)));if(keep.length)pool=keep;}}
   // A subject cut off at the top, left or right edge (legs of people out of frame, a dog half outside) is rarely what
   // the photo is about when something else sits fully in frame (October 6712). The bottom edge is not counted:
   // close portraits of people and dogs crop there all the time (6879).
   const cut=c=>c.box.y0<=0.01||c.box.x0<=0.01||c.box.x1>=0.99;
-  if(pool.some(c=>!cut(c)))pool=pool.filter(c=>!cut(c));
+  if(pool.some(c=>!cut(c)))pool=pool.filter(c=>!cut(c)||seen.has(c));
   pool.sort((a,b)=>area(b)-area(a));
   return pool.filter(c=>area(c)>=area(pool[0])*0.25);
 }
-async function _mskSubjectFromDetections(item,list){
+async function _mskSubjectFromDetections(item,list,faces){
   const area=c=>(c.box.x1-c.box.x0)*(c.box.y1-c.box.y0);
   const live=(list||[]).filter(c=>c.box&&(c.group==='people'||c.group==='animals')).sort((a,b)=>area(b)-area(a));
   if(!live.length)return null;
@@ -259,7 +267,7 @@ async function _mskSubjectFromDetections(item,list){
   // weigh each box by how sharp it is (Laplacian energy inside it) and keep the in-focus ones.
   let sharp=null;try{const W=512,H=Math.max(1,Math.round(512*((item.img&&item.img.height)||1)/((item.img&&item.img.width)||1))),d=mskSourceData(W,H,item.img||fxWork||fxImg);
     if(d)sharp=live.map(c=>mskBoxSharpness(d,W,H,c.box));}catch(_){sharp=null;}
-  const main=mskFocusPick(live,sharp).slice(0,6);
+  const main=mskFocusPick(live,sharp,faces).slice(0,6);
   await samEnsureEncoded({silent:true});
   for(let i=0;i<50&&!_sam2Token&&(_sam2Encoding||_samEncoding);i++)await new Promise(r=>setTimeout(r,150));
   if(curItem()!==item)return null;

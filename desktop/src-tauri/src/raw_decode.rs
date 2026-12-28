@@ -2662,32 +2662,22 @@ pub fn srgb_rgba(rgb16: &[u16], xyz_to_cam: rawdenoise::Mat3) -> Vec<u8> {
             1.055 * v.powf(1.0 / 2.4) - 0.055
         }
     };
-    let cam_to_xyz = if xyz_to_cam == [[0.0; 3]; 3] { None } else { Some(rawdenoise::mat3_inv(xyz_to_cam)) };
-    // cam_to_srgb = XYZ_TO_SRGB_D65 * cam_to_xyz, precomputed once so the per-pixel loop below
-    // is a single 3x3 multiply instead of two chained ones.
-    let cam_to_srgb: Option<rawdenoise::Mat3> = cam_to_xyz.map(|c2x| {
+    // The input is already white balanced, so camera (1,1,1) is white. As in dcraw's cam_xyz_coeff: build sRGB->camera, scale each
+    // of its rows to sum to 1 (white stays white), and only then invert. Scaling the rows of the inverse instead also keeps greys
+    // neutral, but turns every other colour: reds went pink and greens too strong (until BUILD 1.1228).
+    let cam_to_srgb: Option<rawdenoise::Mat3> = (xyz_to_cam != [[0.0; 3]; 3]).then(|| {
+        let srgb_to_xyz = rawdenoise::mat3_inv(XYZ_TO_SRGB_D65);
         let mut m = [[0.0f32; 3]; 3];
         for i in 0..3 {
             for j in 0..3 {
-                m[i][j] = (0..3).map(|k| XYZ_TO_SRGB_D65[i][k] * c2x[k][j]).sum();
+                m[i][j] = (0..3).map(|k| xyz_to_cam[i][k] * srgb_to_xyz[k][j]).sum();
             }
-        }
-        // Row-normalize (each row divided by its own sum) — the step dcraw's cam_xyz_coeff also
-        // applies (verified against its real source, not assumed) and which this composition
-        // needs for the same reason: a raw ColorMatrix2 isn't pre-scaled so that a neutral
-        // (equal-channel) camera reading maps to a neutral sRGB one — checked numerically before
-        // writing this (a real Sony matrix's UNNORMALIZED composed matrix sent a neutral grey
-        // patch to RGB(255,119,240), wildly non-neutral). Row-normalizing forces exactly that
-        // property: each row then sums to 1, so a unit vector (1,1,1) maps to (1,1,1).
-        for row in m.iter_mut() {
-            let sum: f32 = row.iter().sum();
+            let sum: f32 = m[i].iter().sum();
             if sum.abs() > 1e-6 {
-                for v in row.iter_mut() {
-                    *v /= sum;
-                }
+                m[i].iter_mut().for_each(|v| *v /= sum);
             }
         }
-        m
+        rawdenoise::mat3_inv(m)
     });
     let px_count = rgb16.len() / 3;
     let mut rgba = vec![0u8; px_count * 4];
@@ -2775,6 +2765,29 @@ mod srgb_rgba_tests {
         let with_matrix = srgb_rgba(&rgb16, xyz_to_cam_a7m3);
         let without = srgb_rgba(&rgb16, [[0.0; 3]; 3]);
         assert_ne!(&with_matrix[0..3], &without[0..3], "a real per-camera matrix must change a saturated colour's rendering");
+    }
+
+    /// Colours whose sRGB values are known: photographed (sRGB -> XYZ -> camera, then white balanced) and developed, they come back.
+    #[test]
+    fn known_colours_come_back_through_the_camera_matrix() {
+        for xyz_to_cam in [
+            [[0.6596f32, -0.2079, -0.0562], [-0.4782, 1.3016, 0.1933], [-0.097, 0.1581, 0.5181]], // Sony a7 III
+            [[0.8607, -0.2822, -0.0808], [-0.3755, 1.193, 0.2049], [-0.082, 0.206, 0.5224]],      // Panasonic TZ60
+        ] {
+            let to_xyz = rawdenoise::mat3_inv(XYZ_TO_SRGB_D65);
+            let mul = |m: &rawdenoise::Mat3, v: [f32; 3]| [0, 1, 2].map(|i| (0..3).map(|k| m[i][k] * v[k]).sum::<f32>());
+            let cam = |rgb: [f32; 3]| mul(&xyz_to_cam, mul(&to_xyz, rgb));
+            let white = cam([1.0; 3]);
+            for rgb in [[0.5f32, 0.1, 0.12], [0.1, 0.4, 0.08], [0.1, 0.15, 0.5], [0.45, 0.3, 0.22], [0.2, 0.2, 0.2]] {
+                let c = cam(rgb);
+                let px = [0, 1, 2].map(|i| (c[i] / white[i] * 65535.0).round() as u16);
+                let out = srgb_rgba(&px, xyz_to_cam);
+                for i in 0..3 {
+                    let want = (1.055 * rgb[i].powf(1.0 / 2.4) - 0.055) * 255.0;
+                    assert!((out[i] as f32 - want).abs() < 1.5, "{rgb:?}: channel {i} is {}, expected {want}", out[i]);
+                }
+            }
+        }
     }
 }
 

@@ -40,7 +40,9 @@ function fxLiveFit(ms){
       // tile inside it. Re-fit the FOOTPRINT (and scale the tile with it until its re-render), then
       // re-anchor the pan so the same part of the photo stays in view.
       const fw=parseFloat(zw.style.width),fh=parseFloat(zw.style.height);
-      const k=Math.min(aw/fw,ah/fh);
+      // Never past the photo's own size, like renderPreview: a small photo was enlarged here, and stayed so when the settle render was skipped.
+      const iw=fxWork&&(fxWork.naturalWidth||fxWork.width)||0;
+      const k=Math.min(aw/fw,ah/fh,iw?iw/fw:Infinity);
       if(fw>0&&fh>0&&Math.abs(k-1)>0.002){
         zw.style.width=(fw*k)+'px';zw.style.height=(fh*k)+'px';
         ['width','height','left','top'].forEach(p=>{const v=parseFloat(cv.style[p]);if(!isNaN(v))cv.style[p]=(v*k)+'px';});

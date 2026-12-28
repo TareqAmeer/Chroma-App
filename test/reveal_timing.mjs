@@ -86,9 +86,9 @@ try {
   const seek = (frac) => page.evaluate((f) => document.getAnimations().forEach((a) => { if (a.playState === 'paused' && a.effect?.target?.closest && (a.effect.target.closest('#fx-reveal') || a.effect.target.id === 'fx-zoom-wrap')) a.currentTime = a.effect.getComputedTiming().duration * f; }), frac);
   const finishPaused = () => page.evaluate(() => document.getAnimations().forEach((a) => { if (a.playState === 'paused' && a.effect?.target?.closest && (a.effect.target.closest('#fx-reveal') || a.effect.target.id === 'fx-zoom-wrap')) a.finish(); }));
   await page.waitForTimeout(1600); // library-ui.js treats an open within 1.5s of the previous one as a "flip" and skips the transition on purpose
-  // On a slow machine the first photo can still grow to its fitted size after it was found on screen, and the frame starts from the
-  // size it has when it is left.
+  // The panels have stopped by now. Measured here, not above: they still move the photo while it opens.
   g1 = await geom();
+  if (g1.zoom.w <= 600 && g1.zoom.h <= 400) ok(`a photo smaller than the window is not enlarged when the panels move (${fmt(g1.zoom)})`); else fail(`the 600x400 photo was enlarged to ${fmt(g1.zoom)}`);
   await card(2).dblclick();
   await waitPhase('exiting', 5000);
   let names = await paused();
