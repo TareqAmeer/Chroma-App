@@ -132,7 +132,7 @@ function applyUISnapshot(s,opts){
   // autoDetectBW from flipping it back (the pristine default and offscreen renders don't count).
   if(!(opts&&opts.skipRender)&&(typeof _fxPristineDefault==='undefined'||s!==_fxPristineDefault))_bwDetectDone=true;
   let _lutPromise;
-  _FX_SNAP_SELECTS.forEach(id=>{const el=document.getElementById(id);if(el&&s.selects[id]!==undefined){const next=String(s.selects[id]??''),changed=el.value!==next;el.value=next;el._chipsRender&&el._chipsRender();if(id==='sel-lut'&&changed)_lutPromise=selectLUT(el.value,true);if(id==='sel-print'&&changed)selectPrint(el.value,true);}});
+  _FX_SNAP_SELECTS.forEach(id=>{const el=document.getElementById(id);if(el&&s.selects[id]!==undefined){const next=String(s.selects[id]??''),changed=el.value!==next||(id==='sel-lut'&&_lutWanted!==next)||(id==='sel-print'&&(fxState.print||'')!==next);el.value=next;el._chipsRender&&el._chipsRender();if(id==='sel-lut'&&changed)_lutPromise=selectLUT(el.value,true);if(id==='sel-print'&&changed)selectPrint(el.value,true);}});
   _FX_SNAP_COLORS.forEach(id=>{const el=document.getElementById(id);if(el&&s.colors[id]!==undefined)el.value=s.colors[id];});
   if(s.curves){fxState.curves=JSON.parse(JSON.stringify(s.curves));bakeCurves();drawCurveEditor();}
   if(s.curveParam)fxState.curveParam=JSON.parse(JSON.stringify(s.curveParam));

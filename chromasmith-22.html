@@ -3702,13 +3702,14 @@ ready(function(){
   // restores the chosen one, a click or Enter commits. Only the renderer's LUT is swapped
   // (FX.setLUT + fxState.lut) — no history entry, no film defaults, nothing saved.
   var host=document.getElementById('fx-looks');if(!host)return;
-  var timer=0,peek=null,saved,seq=0;
+  var timer=0,peek=null,saved,savedFor=0,seq=0;
   function end(commit){clearTimeout(timer);seq++;if(!peek)return;peek.classList.remove('sk2-peek');peek=null;
-    if(commit)return;try{fxState.lut=saved;if(saved)FX.setLUT(saved);renderPreview();}catch(e){}}
+    if(commit||savedFor!==_lutSeq)return; // another photo or look came in meanwhile and brought its own
+    try{fxState.lut=saved;if(saved)FX.setLUT(saved);renderPreview();}catch(e){}}
   async function show(c){var v=c._lookJob&&c._lookJob.val;if(c.classList.contains('sel')){end();return;}
     var my=++seq,lut=null;
     try{if(v&&v.startsWith('p:')&&typeof presetLut==='function')lut=await presetLut(v.slice(2));else if(v!=='')return;}catch(e){return}
-    if(my!==seq)return;if(!peek)saved=fxState.lut;else peek.classList.remove('sk2-peek');
+    if(my!==seq)return;if(!peek){saved=fxState.lut;savedFor=_lutSeq;}else peek.classList.remove('sk2-peek');
     peek=c;c.classList.add('sk2-peek');try{fxState.lut=lut;if(lut)FX.setLUT(lut);renderPreview();}catch(e){}}
   window.sk2PeekLook=function(c){clearTimeout(timer);show(c)};
   window.sk2PeekEnd=end;
@@ -7777,7 +7778,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1227Q';
+const BUILD='1.1228C';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -13294,7 +13295,7 @@ async function lookLutFor(val){
   const rec=await lutLibGet(val.slice(2));if(!rec)throw new Error('Look not found');
   return lutFromBytes(rec.data);
 }
-async function refreshLUTSelect(keep){
+async function refreshLUTSelect(keep){ // without `keep`: the look in use
   const sel=document.getElementById('sel-lut');if(!sel)return;
   let lib=[];try{lib=await lutLibList()}catch(e){}
   sel.innerHTML='<option value="">None</option>'
@@ -13304,7 +13305,7 @@ async function refreshLUTSelect(keep){
     // Not offered, but a saved edit can still select them.
     +[...LUT_LEGACY].map(k=>`<option value="p:${k}" hidden>${prettyLUT(k)}</option>`).join('')
     +(lib.length?'<optgroup label="My library">'+lib.map(k=>`<option value="l:${k}">${k}</option>`).join('')+'</optgroup>':'');
-  sel.value=keep||'';
+  sel.value=keep===undefined?_lutWanted:keep;if(sel.selectedIndex<0)sel.value='';
   // Saved, renamed, deleted or overwritten under the same name: redraw the gallery, never from an old thumbnail.
   if(lib.length||_lutLibNames.length){
     _lutLibNames=lib;
@@ -13314,6 +13315,9 @@ async function refreshLUTSelect(keep){
 // A look/print pick changes the recipe but (unlike a slider) never went through fxUpdate(), so no history
 // push -> chromasmithOnEdit -> sidecar write ever happened and the look was lost on Editor close.
 function _fxLookPersist(){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=setTimeout(fxHistoryPush,400);}
+// The look asked for last. Loading one takes a moment: one that arrives after another was chosen must not replace it.
+// The menu alone can't tell, it is empty until its list has loaded (a restored look then stayed on every photo opened).
+let _lutWanted='',_lutSeq=0;
 // Grain and Halation each have two styles: Classic (this app's own, calibrated against Dehancer) and
 // Spektra (spektrafilm's film model). The styles keep separate values: switching stores one set and
 // brings back the other, so trying Spektra never loses the Classic settings of this photo.
@@ -13349,6 +13353,7 @@ function fxStyleForLook(v){
   if(typeof syncAllFxBtn==='function')syncAllFxBtn();
 }
 async function selectLUT(v,skipFxDefaults){
+  const seq=++_lutSeq;_lutWanted=v;
   setTimeout(()=>{if(typeof fxMobileCaption==='function')fxMobileCaption();},0);
   const del=document.getElementById('btn-lut-del');del.disabled=!v.startsWith('l:');
   if(typeof syncSectionEnabled==='function')syncSectionEnabled();
@@ -13361,6 +13366,7 @@ async function selectLUT(v,skipFxDefaults){
     // decoded this look already, and re-decoding it here paid for that twice.
     if(v.startsWith('p:'))lut=await presetLut(v.slice(2));
     else{const rec=await lutLibGet(v.slice(2));if(!rec){log('LUT not found in library','err');return}lut=lutFromBytes(rec.data)}
+    if(seq!==_lutSeq)return;
     FX.setLUT(lut);fxState.lut=lut;
     // A Spektrafilm look brings its own grain and halation; any other look goes back to Classic.
     if(!skipFxDefaults)fxStyleForLook(v);_fxCurLook=v;
@@ -13412,7 +13418,7 @@ async function saveLUTToLibrary(){
 async function deleteLUTFromLibrary(){
   const sel=document.getElementById('sel-lut');const v=sel.value;
   if(!v.startsWith('l:'))return;
-  try{await lutLibDel(v.slice(2));await refreshLUTSelect();fxState.lut=null;renderPreview();log(`Deleted "${v.slice(2)}" from library`,'ok')}
+  try{await lutLibDel(v.slice(2));await refreshLUTSelect('');_lutSeq++;_lutWanted='';fxState.lut=null;renderPreview();log(`Deleted "${v.slice(2)}" from library`,'ok')}
   catch(e){log('Could not delete LUT: '+e.message,'err')}
 }
 // TIFF: browsers can't decode TIFF natively — use the embedded UTIF (incl. 16-bit and
@@ -15947,7 +15953,8 @@ async function fxStillPixels(file,maxEdge){
 }
 // The photo and, when it is larger than the screen needs, its ~2560px working copy (null otherwise).
 async function fxLoadScreenFirst(file,bytes){
-  const d=fxJpegSize(bytes),small=d&&Math.max(d.width,d.height)<=3000;
+  // WebKit draws a large photo small quickly (about 0.15 s for 24 MP on an Intel Mac, against 0.6 s in the worker), so it needs no worker here.
+  const d=fxJpegSize(bytes),small=/Apple/.test(navigator.vendor||'')||d&&Math.max(d.width,d.height)<=3000;
   const[img,px]=await Promise.all([loadImg(file),small?null:fxStillPixels(file,2560)]);
   const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height;
   if(Math.max(W,H)<=3000)return{img,work:null};
@@ -25233,7 +25240,7 @@ function applyUISnapshot(s,opts){
   // autoDetectBW from flipping it back (the pristine default and offscreen renders don't count).
   if(!(opts&&opts.skipRender)&&(typeof _fxPristineDefault==='undefined'||s!==_fxPristineDefault))_bwDetectDone=true;
   let _lutPromise;
-  _FX_SNAP_SELECTS.forEach(id=>{const el=document.getElementById(id);if(el&&s.selects[id]!==undefined){const next=String(s.selects[id]??''),changed=el.value!==next;el.value=next;el._chipsRender&&el._chipsRender();if(id==='sel-lut'&&changed)_lutPromise=selectLUT(el.value,true);if(id==='sel-print'&&changed)selectPrint(el.value,true);}});
+  _FX_SNAP_SELECTS.forEach(id=>{const el=document.getElementById(id);if(el&&s.selects[id]!==undefined){const next=String(s.selects[id]??''),changed=el.value!==next||(id==='sel-lut'&&_lutWanted!==next)||(id==='sel-print'&&(fxState.print||'')!==next);el.value=next;el._chipsRender&&el._chipsRender();if(id==='sel-lut'&&changed)_lutPromise=selectLUT(el.value,true);if(id==='sel-print'&&changed)selectPrint(el.value,true);}});
   _FX_SNAP_COLORS.forEach(id=>{const el=document.getElementById(id);if(el&&s.colors[id]!==undefined)el.value=s.colors[id];});
   if(s.curves){fxState.curves=JSON.parse(JSON.stringify(s.curves));bakeCurves();drawCurveEditor();}
   if(s.curveParam)fxState.curveParam=JSON.parse(JSON.stringify(s.curveParam));
@@ -35731,6 +35738,7 @@ async function hf(file,type){
       lut=chartToLUT(cv);name=file.name.replace(/\.[^.]+$/,'');
       log('LUT chart read — preset captured as a 33³ LUT (global color/tone only; re-add grain via FX)','ok');
     }
+    _lutSeq++;_lutWanted=''; // a look still loading must not replace it
     FX.setLUT(lut);fxState.lut=lut;setDZ('dz-fx-lut','fn-fx-lut',file.name);
     lastUploadedLUT={name,lut};
     const sv=document.getElementById('btn-lut-save');if(sv)sv.disabled=false;
