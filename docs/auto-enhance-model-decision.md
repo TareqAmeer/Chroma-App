@@ -216,3 +216,10 @@ faces found (faces under half the height of the largest don't count). If it miss
 The same lift is used when the mask covers the face but the subject as a whole isn't dark enough to need one.
 Smart Auto also passes the faces to `mskFocusPick`, so a person with a large face counts as the subject even at the edge of the photo: a selfie
 used to be dropped for the smaller people behind.
+
+## Auto follows the look (2026-12-28)
+
+Auto allowed for a look only when the look was picked first. Now `autoMeasure` (the photo, its faces and masks) and `autoFitFor` (values for
+the current look) are separate, and `autoFollowLook` runs the second again whenever the look, Strength, a film setting or the print profile
+changes while Auto or Smart Auto is on. Tareq chose this over an Auto that ignores the look. It never runs for a saved edit, for Undo, or
+after Auto is switched off or the photo is reopened. Sliders and masks changed by hand stay, and a deleted mask stays deleted.

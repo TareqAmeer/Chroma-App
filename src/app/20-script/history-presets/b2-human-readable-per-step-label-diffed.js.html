@@ -70,6 +70,7 @@ function snapDiffLabel(prevSnap,nextSnap){
 function fxHistoryPush(opts){
   opts=opts||{};
   if(_fxHistLocked)return;
+  if(!opts.restored&&typeof autoFollowLook==='function')autoFollowLook(); // Strength, film settings, All FX: same undo step as the look
   const snap=getUISnapshot({skipRaster:true});
   const j=JSON.stringify(snap);
   const rasters=fxState.masks.map(m=>(m.px&&m.px.length)?m.px:null);
@@ -183,6 +184,7 @@ function _fxFinishGeometryBatchTargets(captured,epoch){
 }
 async function _fxHistoryTransition(from,to){
   await _fxHistoryRestore(to);
+  if(typeof autoAfterUndo==='function')autoAfterUndo();
   if(from===to)return;
   // Undo/redo/jump restore under _fxHistLocked, and the debounced push that follows dedupes against the (already current) head, so nothing ever reached
   // the sidecar: undo then close the Editor reopened the pre-undo state. Persist the restored state explicitly.
