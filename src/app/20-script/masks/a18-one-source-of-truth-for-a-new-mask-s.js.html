@@ -408,7 +408,7 @@ function mskPresetPlan(kind,d,cov,ev){
   const lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},r2=v=>Math.round(v*100)/100,g=Math.pow(2,ev||0);
   const N=cov.length,hist=new Uint32Array(256);let n=0,blown=0,warm=0;
   for(let p=0;p<N;p++){if(cov[p]<=127)continue;const r=d[p*4],G=d[p*4+1],b=d[p*4+2],lo=Math.min(r,G,b);n++;hist[Math.round(0.2126*r+0.7152*G+0.0722*b)]++;if(lo>=244||lin(lo)*g>=0.9)blown++;if(r>b+10)warm++;}
-  if(n<N*(kind==='sky'?0.02:kind==='face'?0.0002:0.0005)||(kind!=='sky'&&n>N*0.98))return null;
+  if(n<N*(kind==='sky'?0.02:kind==='face'?0.0002:0.0005)||(kind!=='sky'&&n>N*(kind==='background'?0.995:0.98)))return null; // a small subject still has a background
   if(kind==='subject'||kind==='face'){
     let p95=255,c=0;while(p95>0&&(c+=hist[p95])<n*0.05)p95--;
     const room=Math.log2(lin(245)/Math.max(1e-4,lin(p95)*g)),max=kind==='face'?0.8:1;
