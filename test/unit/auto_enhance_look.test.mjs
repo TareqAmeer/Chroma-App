@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { load } from './extract.mjs';
 
 const ae = load(['autoEnhanceRules', 'autoEnhanceFeatures', 'AUTO_FEATURE_NAMES', 'AUTO_MODEL', 'autoEnhanceParams',
-  'EXP_RAW_CURVE','expToneTable','expToneApply','autoDevPx', 'autoToneRender', 'autoToneStats', 'autoLocalTone', 'drcSceneTables', 'drcSceneLight', 'rawAreaMap', 'drcSceneTone', '_drcScene', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcBuildMap', 'autoLikeLightroom', 'autoFacesIn', 'autoKeepContrast', 'autoFitLook', 'autoFaceStats', 'autoFaceLit', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array, Float32Array });
+  'EXP_RAW_CURVE','expToneTable','expToneApply','autoDevPx', 'autoToneRender', 'autoToneStats', 'autoLocalTone', 'drcSceneTables', 'drcSceneLight', 'rawAreaMap', 'drcSceneTone', '_drcScene', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcBuildMap', 'autoLikeLightroom', 'autoFacesIn', 'AUTO_HL', 'autoKeepContrast', 'autoFitLook', 'autoFaceStats', 'autoFaceLit', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array, Float32Array });
 const W = 100, H = 80, N = W * H;
 const img = f => { const d = new Uint8ClampedArray(N * 4); for (let i = 0; i < N; i++) d.set([...f(i % W, (i / W) | 0), 255], i * 4); return d; };
 const map = (d, f) => { const o = Uint8ClampedArray.from(d); for (let i = 0; i < d.length; i += 4) [o[i], o[i + 1], o[i + 2]] = f(d[i], d[i + 1], d[i + 2]); return o; };
@@ -165,6 +165,20 @@ const top = (x, y) => y < 30, mid = (x, y) => x >= 40 && x < 60 && y >= 40 && y 
 const shot = (sky, subj, rest) => img((x, y) => top(x, y) ? sky : mid(x, y) ? subj : rest);
 const plan = (d, s = cover(mid), k = cover(top)) => ae.autoSmartPlan(d, s, k, ae.autoBlownFn(d, d, zero));
 
+test('RAW: a clipped sky over a black street is recovered on the RAW data; the same photo without one is not', () => {
+  // a tenth sky, the rest nearly black
+  const w = 60, h = 40, make = sky => { const d = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < w * h; i++) { const y = i / w | 0, v = y < 4 ? sky : 3 + (i * 7) % 6; d.set([v, v, v, 255], i * 4); } return d; };
+  const Q = ae.autoKeepContrast(make(250), w, h, null, true, 2);
+  assert.equal(Q['drc-model'], 3); assert.ok(Q['drc-hl'] >= 45); assert.ok(Q.exp < 10); assert.equal(Q['exp-dev'], Q.exp);
+  const noisy = ae.autoKeepContrast(make(250), w, h, null, true, 2, 51200);
+  assert.ok(!(noisy['drc-hl'] >= 45));
+  const flat = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < w * h; i++) { const v = 70 + (i * 7) % 60; flat.set([v, v, v, 255], i * 4); }
+  assert.ok(!(ae.autoKeepContrast(flat, w, h, null, true, 2)['drc-hl'] >= 45));
+});
+test('JPEG: a street at sunset keeps its sky instead of being brightened', () => {
+  const w = 60, h = 40, d = new Uint8ClampedArray(w * h * 4); for (let i = 0; i < w * h; i++) { const y = i / w | 0, v = y < 6 ? 235 : 6 + (i * 7) % 12; d.set([v, v, v, 255], i * 4); }
+  const Q = ae.autoKeepContrast(d, w, h, null); assert.ok(Q.hi <= -40); assert.ok(Q.exp <= 4);
+});
 test('Smart Auto lifts a shaded subject, by no more than one stop', () => {
   const p = plan(shot([90, 130, 190], [30, 25, 20], [150, 150, 140]));
   assert.ok(p.subject.exp > 0.3 && p.subject.exp + p.subject.sh <= 1.01);

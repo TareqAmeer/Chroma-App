@@ -7794,7 +7794,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228O';
+const BUILD='1.1228P';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -7803,6 +7803,7 @@ const APP_VERSION='1.2.12';
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
   {date:'2026-12-28',items:[
+    'Auto on RAW photos keeps detail in bright skies, windows and lamps, opens black areas, and no longer over-brightens lamp-lit rooms.',
     'Spektrafilm looks have Film exposure, Development (push or pull) and Paper under the look\u2019s Strength. Left alone, the look is unchanged.',
     'The Spektra style of Halation has Film sharpness, the crisp edges film gets when it is developed.',
     'Effects has a Diffusion filter: Glimmerglass, Black Pro-Mist, Pro-Mist and CineBloom, from 1/8 to 2.',
@@ -27789,6 +27790,7 @@ async function autoPlainSrc(src){
   await fxDevelop(it,d.ev);return it===curItem()?fxWork||fxImg:src;
 }
 // local=false (video, which has no per-frame area map): the older model's result with small Shadows/Highlights on the tone curve.
+const AUTO_HL=45,AUTO_DEEP_FACE=50; // model 3's Highlights from here up mean the recovery below; a face's 75th percentile (0-255) that is deep shade
 function autoKeepContrast(px,w,h,P,local=true,model=1,iso=0,boxes=[]){
   const cl=(v,hi)=>Math.round(Math.max(0,Math.min(hi,v))),own=autoToneStats(px);
   if(local){
@@ -27803,6 +27805,28 @@ function autoKeepContrast(px,w,h,P,local=true,model=1,iso=0,boxes=[]){
       const from=f=>{let c=0,v=255;while(v>0&&(c+=H[v])<n*f)v--;return v;},top=from(0.05),wide=part((from(0.15)-110)/30);
       const deep=H.subarray(0,33).reduce((a,b)=>a+b,0)/n,ok=part((top/255-0.76)/0.1)*wide*(1-hiIso)*(1-faceLit),up=part((deep-0.2)/0.15)*ok,most=part((deep-0.4)/0.15)*ok;
       Q['drc-sh']=Math.min(80,Math.round(Q['drc-sh']+35*up));if(most>0.3)Object.assign(Q,{'drc-model':3,'drc-sh':Math.round(38+12*most),'drc-hl':20,bl:Math.round(Q.bl-6*most),vib:Math.round(Q.vib*0.4),'nr-col':60,exp:Math.max(0,Math.round(Q.exp-12*most))});
+    }
+    // RAW whose lights or sky burn out once Auto brightens it (or did already), or with an eighth of it black: map model 3 on the RAW data brings back both, with
+    // Highlights 45 and Shadows 30, both higher when much of it is black, but less so at night with only a few lights, where that shows noise.
+    // Exposure then follows from how much shade Auto found (its area Shadows). Faces come out as in Lightroom, so they get no further lift
+    // (autoLiftFaces); one in very deep shade needs that lift, and keeps the ordinary way.
+    // Blacks opens until the darkest 5% is no longer solid black. Fitted on 29 photos with their Lightroom exports: docs/auto-enhance-model-decision.md.
+    if(raw&&iso<25000&&Q.exp>-10){
+      const lum=d=>{const a=new Float32Array(d.length>>2);for(let i=0;i<a.length;i++)a[i]=0.2126*d[4*i]+0.7152*d[4*i+1]+0.0722*d[4*i+2];return a.sort();},at=(a,f)=>a[Math.min(a.length-1,f*a.length|0)],p=lum(px),d=lum(draw());
+      let black=0;while(black<d.length&&d[black]<10)black++;black/=d.length;
+      const f=autoFaceStats(draw(),w,h,boxes),shaded=f&&f.face.p75<120&&f.face.p75<f.rest.med*0.6; // the face lift would brighten the whole photo
+      if((at(p,0.98)>=220&&(Q.exp>=8||Q.exp<0||shaded)||black>=0.12)&&at(p,0.25)<100){
+        const some=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a))),most=some(black,0.1,0.4)*(0.3+0.7*some(at(p,0.9),60,110)),was={...Q};
+        Object.assign(Q,{exp:Math.max(-16,Math.round(0.4*Q['drc-sh']-12.5+3*Math.min(0,Q.exp)-5*most)),'drc-model':3,'drc-sh':Math.round(30+15*most),'drc-hl':Math.round(AUTO_HL+20*most),hi:0,sh:6,con:14,bl:-20});
+        while(Q.bl<0&&at(lum(draw()),0.05)<12)Q.bl+=2;
+        if(autoFaceStats(draw(),w,h,boxes)?.face.p75<AUTO_DEEP_FACE)Object.assign(Q,was);
+      }
+    }
+    // The same scene as a finished picture (a street at sunset): nothing above white to bring back, so hold the sky instead of brightening.
+    if(!raw){
+      let dark=0,top=0,n=px.length>>2;for(let i=0;i<px.length;i+=4){const v=0.2126*px[i]+0.7152*px[i+1]+0.0722*px[i+2];if(v<26)dark++;if(v>=225)top++;}
+      const t=Math.max(0,Math.min(1,(dark/n-0.4)/0.15))*Math.max(0,Math.min(1,(top/n-0.01)/0.02));
+      if(t&&Q.exp>0){Q.exp=Math.round(Q.exp*(1-0.8*t));Q.hi=Math.round(Q.hi-40*t);}
     }
     // A lit subject in a dark scene must not burn out: near-white areas may grow by 2% of the photo at most.
     const white=d=>{let c=0;for(let i=0;i<d.length;i+=4)if(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]>=235)c++;return c/(d.length>>2);};
@@ -27852,7 +27876,7 @@ function autoFitLook(px,graded,P,print){
 // regrade (RAW only) = the graded photo again for other slider values: there Exposure does most of it. The
 // first area map (drc-model 0) must not: above about 35 it evens out the light on the face, which looks flat.
 function autoLiftFaces(graded,w,h,P,boxes,print,regrade){
-  if(!boxes||!boxes.length)return P;
+  if(!boxes||!boxes.length||P['drc-model']===3&&P['drc-hl']>=AUTO_HL)return P;
   const draw=q=>{const o=autoToneRender(regrade?regrade(q):graded,q);return print?print(o):o;},stats=autoFaceStats(draw(P),w,h,boxes);if(!stats)return P;
   const face=q=>autoFaceStats(draw(q),w,h,boxes).face,f0=stats.face,rest=stats.rest;
   if(f0.p75>=120||f0.p75>=rest.med*(regrade?0.6:1))return P;
