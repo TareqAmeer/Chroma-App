@@ -42,7 +42,7 @@ function _cpCommands(){
   // Looks/LUTs and Print profiles are read live from their <select>s so a palette entry can never
   // point at a preset that doesn't actually exist in this build.
   const lutSel=document.getElementById('sel-lut');
-  if(lutSel)Array.from(lutSel.options).forEach(o=>{if(o.value)add('Look','Apply look: '+o.textContent,()=>{lutSel.value=o.value;selectLUT(o.value);});});
+  if(lutSel)Array.from(lutSel.options).forEach(o=>{if(o.value&&!o.hidden)add('Look','Apply look: '+o.textContent,()=>{lutSel.value=o.value;selectLUT(o.value);});});
   const printSel=document.getElementById('sel-print');
   if(printSel)Array.from(printSel.options).forEach(o=>{if(o.value)add('Print profile','Apply print: '+o.textContent,()=>{printSel.value=o.value;selectPrint(o.value);});});
   if(typeof mskAdd==='function'){

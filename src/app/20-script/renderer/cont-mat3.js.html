@@ -44,6 +44,21 @@ float vlat(vec2 P){vec2 i=floor(P),f=fract(P);f=f*f*f*(f*(f*6.-15.)+10.);
   return mix(mix(a,b,f.x),mix(c,d,f.x),f.y)-0.5;}
 float vnoise(vec2 P){mat2 R=mat2(0.80,-0.60,0.60,0.80);vec2 P1=R*P,P2=R*P1;
   return 0.6*vlat(P1+10.0)+0.3*vlat(P2*2.04+50.0)+0.18*vlat(P*8.33+90.0);}
+// SPEKTRA GRAIN noise. pcg3d (Jarzynski & Olano 2020) -> three independent normal values per cell, then
+// the 3x3 dye-cloud blur spektrafilm applies, scaled back to unit variance (sigma is measured blurred).
+uvec3 pcg3d(uvec3 v){v=v*1664525u+1013904223u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;v^=v>>16u;v.x+=v.y*v.z;v.y+=v.z*v.x;v.z+=v.x*v.y;return v;}
+vec3 spkNoise(vec2 P,float sg){
+  vec2 c=floor(P),f=P-c-0.5;vec3 n=vec3(0.);float w2=0.;uint sd=uint(abs(seed)*977.);
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+    vec2 d=vec2(float(i),float(j));vec2 e=d-f;
+    float w=exp(-dot(e,e)/(2.*sg*sg));
+    uvec2 q=uvec2(c+d+8.);
+    vec3 a=vec3(pcg3d(uvec3(q,sd)))*2.3283064e-10,b=vec3(pcg3d(uvec3(q,sd+7919u)))*2.3283064e-10;
+    n+=w*sqrt(-2.*log(max(a,vec3(1e-7))))*cos(6.2831853*b);w2+=w*w;
+  }
+  n/=sqrt(w2);
+  return vec3(0.984*n.r+0.18*n.g,n.g,0.933*n.b+0.36*n.g); // the stocks' measured channel correlation
+}
 void main(){
   vec3 base_s=texture(base,uv).rgb;
   vec3 rawH=texture(hGlow,uv).rgb;
@@ -104,6 +119,11 @@ void main(){
     vec3 gate=1.0-smoothstep(vec3(grHi.x),vec3(grHi.y),v);       // grain rolls off in highlights
     vec3 sig=grA*grK*pow(v,vec3(grPowG))*gate;
     res+=(grWi*nC+grWs*nS)*sig;          // mix preserves unit variance, gives the measured ~0.4 corr
+  }
+  if(spkG.x>0.){
+    vec3 v=clamp(res,0.,1.)*16.;ivec3 k=ivec3(min(floor(v),vec3(15.)));vec3 f=v-vec3(k);
+    vec3 sig=mix(vec3(spkS[k.r].r,spkS[k.g].g,spkS[k.b].b),vec3(spkS[k.r+1].r,spkS[k.g+1].g,spkS[k.b+1].b),f);
+    res+=spkNoise((uvOff+uv*uvScale)*spkG.yz,spkG.w)*sig*spkG.x;
   }
   // ---- FILM ARTIFACTS — negative defects, applied BEFORE the print (like grain). All coords are
   //      IMAGE-RELATIVE (q = fraction of image height, aspect-corrected) so the preview, the 1:1
@@ -299,6 +319,49 @@ void main(){
     if(this._hdrSupportedCache==null)this._hdrSupportedCache=!!this.gl.getExtension('EXT_color_buffer_float');
     return this._hdrSupportedCache;
   }
+  // iOS can render to half-float without EXT_color_buffer_float.
+  _spkFloat(){
+    if(this._spkFloatCache==null)this._spkFloatCache=this._hdrSupported()||!!this.gl.getExtension('EXT_color_buffer_half_float');
+    return this._spkFloatCache;
+  }
+  // SPEKTRA HALATION: spektrafilm's apply_halation_um (Andrea Volpato, GPL-3.0). Scatter in the emulsion
+  // (a Gaussian core plus an exponential tail, itself three Gaussians), then three reflections off the film
+  // base at sigma*sqrt(k), added and renormalised. Lengths are micrometres on the film, so the halo keeps
+  // its size on the picture at every render size. Returns the buffer the lut pass should read.
+  _spektraHalation(P,src,w,h,opts){
+    if(!this._spkFloat())return src;
+    const gl=this.gl,pr=this.progs,fb=this.fbs,S=FXR.SPK,G=spkGeom(P,w,h,opts),st=spkStock(P),a=P.halation.amount||0;
+    if(!(a>0))return src;
+    const scat=Math.min(1,a/50),gain=a<=50?a/50:1+(a-50)*0.08; // 50 = the film itself, 100 = 5x
+    const spkIn=P.hlg&&P.hlg.enabled?2:P.input==='vlog'?1:0,mono=v=>{const y=0.2126*v[0]+0.7152*v[1]+0.0722*v[2];return[y,y,y];};
+    const strength=(P.halation.white?mono(st.h):st.h).map(v=>v*gain); // White glow (B&W photos): same weight, no colour
+    const same=v=>P.halation.white?[v[1],v[1],v[1]]:v,px=v=>same(v).map(x=>x/G.um),one=[1,1,1];
+    // A clip filmed sideways is stored unrotated and turned in the lut pass: step in its own axes, or the halo is an oval.
+    const side=P.video&&((P.video.rotation||0)/90)%2,ux=1/(side?h:w),uy=1/(side?w:h);
+    this._pass(pr.spkLin,fb.spkLin,{img:0,spkIn},[[0,src,false]]);
+    const parts=[{s:[0,0,0],w:[1-scat,1-scat,1-scat]}],tw=same(S.tailWeight);
+    const add=(s,wt)=>{wt=wt.map(v=>v*scat);if(Math.max(...s)<0.25)parts[0].w=parts[0].w.map((v,i)=>v+wt[i]);else parts.push({s,w:wt});};
+    add(px(S.core),tw.map(v=>1-v));
+    S.tailFit.forEach(([amp,r])=>add(px(S.tail).map(v=>v*r),tw.map(v=>v*amp)));
+    const accum=(prog,f,u,b,vp)=>{gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);this._pass(prog,f,u,b,vp);gl.disable(gl.BLEND);};
+    const clear=f=>{gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);};
+    clear(fb.spkAcc);
+    parts.forEach((p,i)=>{
+      if(!i){if(p.w.some(v=>v>0))accum(pr.spkBlur,fb.spkAcc,{img:0,dir:[0,0],sg:one,wt:p.w},[[0,'spkLin',false]]);return;}
+      this._pass(pr.spkBlur,fb.spkTmp,{img:0,dir:[ux,0],sg:p.s,wt:one},[[0,'spkLin',false]]);
+      accum(pr.spkBlur,fb.spkAcc,{img:0,dir:[0,uy],sg:p.s,wt:p.w},[[0,'spkTmp',false]]);
+    });
+    const qw=Math.max(1,Math.ceil(w/G.df)),qh=Math.max(1,Math.ceil(h/G.df)),vp=[qw,qh],o=G.df===4?1:0;
+    this._pass(pr.spkDown,fb.spkQ,{img:0,offs:[o/w,o/h]},[[0,'spkAcc',false]],vp);
+    clear(fb.spkQA);
+    S.bounce.forEach((wk,k)=>{
+      const s=st.u*Math.sqrt(k+1)/G.um/G.df,sg=[s,s,s];
+      this._pass(pr.spkBlur,fb.spkQT,{img:0,dir:[ux*G.df,0],sg,wt:one},[[0,'spkQ',false]],vp);
+      accum(pr.spkBlur,fb.spkQA,{img:0,dir:[0,uy*G.df],sg,wt:[wk,wk,wk]},[[0,'spkQT',false]],vp);
+    });
+    this._pass(pr.spkMix,fb.spkTmp,{img:0,hGlow:1,wt:strength,spkIn},[[0,'spkAcc',false],[1,'spkQA',false]]);
+    return'spkTmp';
+  }
   // glowScale (gs) downsamples ONLY the halation/bloom blur buffers. The blur is
   // low-frequency, so computing it at 1/gs resolution and bilinearly upsampling in the
   // composite is visually identical — but cuts the 6 scratch buffers to 1/gs² of their
@@ -306,7 +369,7 @@ void main(){
   // EXPORTED IMAGE stays at native resolution. This is what lets a 24MP photo export on
   // iOS (≈860MB → ≈430MB of GPU memory at gs=2) without the tab being killed.
   _initBufs(w,h,gs,hdrIntermediate,resources){gs=gs||1;hdrIntermediate=!!hdrIntermediate&&this._hdrSupported();resources=resources||{};
-    const resourceKey=[resources.lens?1:0,resources.nr?1:0,resources.deconv?1:0,resources.dof?1:0,resources.glow?1:0].join('');
+    const resourceKey=[resources.lens?1:0,resources.nr?1:0,resources.deconv?1:0,resources.dof?1:0,resources.glow?1:0,resources.spk||0].join('');
     // The canvas follows the render size even when the buffers are reused (presentTiles may have
     // resized it for a composite since the last render at this size). An offscreen render
     // (opts.outFb) leaves the on-screen canvas alone.
@@ -351,6 +414,12 @@ void main(){
     if(resources.glow){
       this._allocTex('hemitF',w,h,hdrIntermediate);                       // FULL-res halation emit (for a sharp high-pass)
       ['bsrc','bglow_h','bglow_v','hsrc','hglow_h','hglow_v'].forEach(n=>this._allocTex(n,w2,h2,hdrIntermediate)); // reduced-res glow
+    }
+    // Spektra halation: linear light, so always half-float (see _spkFloat).
+    if(resources.spk&&this._spkFloat()){
+      ['spkLin','spkTmp','spkAcc'].forEach(n=>this._allocTex(n,w,h,true));
+      const sw=Math.max(1,Math.ceil(w/resources.spk)),sh=Math.max(1,Math.ceil(h/resources.spk));
+      ['spkQ','spkQT','spkQA'].forEach(n=>this._allocTex(n,sw,sh,true));
     }
     // Quarter-res luminance ping-pong for the skin-tone frequency separation (see progs.lumdown).
     const w4=Math.max(1,Math.ceil(w/4)),h4=Math.max(1,Math.ceil(h/4));
@@ -818,7 +887,8 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
       nr:!!(nr0.luma>0||nr0.color>0||nr0.hlDesat>0),
       deconv:!!(dc0.amount>0),
       dof:!!((db0&&db0.enabled)||(ts0&&ts0.enabled)),
-      glow:!!((P.halation&&P.halation.enabled)||(P.bloom&&P.bloom.enabled)||P.debug),
+      spk:P.halation&&P.halation.enabled&&P.halation.spektra?spkGeom(P,w,h,opts).df:0,
+      glow:!!((P.halation&&P.halation.enabled&&!P.halation.spektra)||(P.bloom&&P.bloom.enabled)||P.debug),
       offscreen:!!(opts&&opts.outFb),
       skinGate:anyGate0,
       skinLum:anyGate0&&masks0.some(m=>m.crOn&&m.uL),
@@ -836,7 +906,7 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     const H=C.halation, B=C.bloom;
     // sliders: Amount scales gain; Radius scales sigma; (bloom) Threshold sets thr.
     const dbg=P.debug||0;
-    const hOn=P.halation.enabled||dbg>0, bOn=P.bloom.enabled||dbg>0;
+    const hOn=(P.halation.enabled&&!P.halation.spektra)||dbg>0, bOn=P.bloom.enabled||dbg>0;
     // No-remjet film (no anti-halation backing) halates much more strongly AND shows a bright
     // yellow edge band (boosted green) fading to orange/red — PER-CHANNEL calibration in
     // FXR.CAL.halation.noRemjet (see tools/calib/optimize_noremjet.py). "Extreme" multiplies the
@@ -1057,6 +1127,8 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
       }).catch(()=>{if(this._shoulderPending===shoulderRawKey)this._shoulderPending=null;});
     }
     const devHave=P.devHave!=null?P.devHave:typeof fxDevHave==='function'?fxDevHave(curItem()):0,drcL=fxDrcLeft(A,devHave);
+    // After the skin/colour gates, so masks still select on the photo's own colours.
+    if(P.halation.enabled&&P.halation.spektra)lutSrc=this._spektraHalation(P,lutSrc,w,h,opts);
     const lutU={img:0,lut3:1,useLut:P.lut?1:0,lutMix:(P.lutMix!=null?P.lutMix:1),useVlog:P.input==='vlog'?1:0,useTonemap:tonemapOn?1:0,
       useHlg:P.hlg&&P.hlg.enabled?1:0,
       hlgLw:(P.hlg&&P.hlg.lw!=null)?P.hlg.lw:400.0,
@@ -1182,7 +1254,7 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     gl.uniform1f(ul('halG'),(halWhite?gW:gainG)*amtH);
     gl.uniform1f(ul('halB'),(halWhite?gW:gainB)*amtH);
     gl.uniform1f(ul('halWhite'),halWhite?1:0);   // neutral glow: drive all 3 channels from rawH.r
-    gl.uniform1f(ul('halProt'),(P.halation.enabled&&P.halation.protect)?P.halation.protect:0);
+    gl.uniform1f(ul('halProt'),(P.halation.enabled&&!P.halation.spektra&&P.halation.protect)?P.halation.protect:0);
     gl.uniform1f(ul('halHP'),(NR&&NR.hp!=null)?NR.hp:1.0);   // high-pass strength (no-remjet floods → <1)
     // saturation/vibrance applied here (post-print) instead of in the lut pass — see comp shader.
     gl.uniform1f(ul('adjSat2'),(A.enabled?A.saturation:0)||0);
@@ -1192,9 +1264,10 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     // (8/16/35/65mm) sets clump cell size + strength; Amount = intensity (with headroom past
     // Dehancer's max); Size = fine multiplier on the format's clump size.
     {const G=C.grain,fmt=G.formats[P.grain.format]||G.formats['35mm'];
-     const amtNorm=(P.grain.enabled?P.grain.amount/100:0)*G.amountSpan;   // 0..~1.5 (headroom)
+     const spkGr=P.grain.enabled&&P.grain.spektra,clOn=P.grain.enabled&&!spkGr;
+     const amtNorm=(clOn?P.grain.amount/100:0)*G.amountSpan;   // 0..~1.5 (headroom)
      const amtScale=amtNorm>0?Math.pow(amtNorm,G.powA):0;
-     const grA=P.grain.enabled?amtScale*fmt.scale:0;
+     const grA=clOn?amtScale*fmt.scale:0;
      const sizeMul=(P.grain.size||5)/5;                                   // slider 5 = format-accurate
      // Clump cell = a fixed PIXEL size in the OUTPUT (so it's visible in the preview AND matches
      // Dehancer at export). grFreq = cells across the FULL image = fullOutputW / cellPx. Divide by
@@ -1212,7 +1285,17 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
      gl.uniform1f(ul('grFreq'),grFreq);
      gl.uniform3f(ul('grK'),G.kR,G.kG,G.kB);
      gl.uniform1f(ul('grPowG'),G.powG);
-     gl.uniform2f(ul('grHi'),G.hiLo,G.hiHi);
+     // The highlight gate assumes white is 1.0. The corrected Spektrafilm looks end at paper white (about
+     // 0.82), where the gate never closed and left grain in blank paper, so it follows their white.
+     const pw=/^p:spektra_.*_v2$/.test(P.lutKey||'')?Math.max(...spkStock(P).w):1;
+     gl.uniform2f(ul('grHi'),G.hiLo*pw,G.hiHi*pw);
+     // SPEKTRA GRAIN: per-stock sigma against output level, measured at S.grainUm per pixel. Sigma falls as
+     // 1/pixel size, so a render coarser than the export shows what the export shows once scaled down to it.
+     {const S=FXR.SPK,g=spkGeom(P,w,h,opts),cell=Math.max(g.um,g.expUm),sg=Math.max(0.2,S.dye*g.expUm/cell);
+      // The dye-cloud blur leaves 0.444 of the noise at 1:1; averaging n export pixels into one undoes most of that.
+      const n=cell/g.expUm,keep=Math.max(1,(1-2*S.dye/Math.sqrt(Math.PI)/n)/0.444);
+      gl.uniform4f(ul('spkG'),spkGr?P.grain.amount/50/255*S.grainUm/cell*keep:0,g.fullW*g.um/cell,g.fullH*g.um/cell,sg);
+      if(spkGr)gl.uniform3fv(ul('spkS[0]'),spkStock(P).g);}
      gl.uniform1f(ul('grWi'),G.wi);gl.uniform1f(ul('grWs'),G.ws);}
     // FILM ARTIFACTS (dust/scratches/light leak) — image-relative coords + a stable per-image
     // seed (fxState.artSeed via P.artifacts.seed) so preview, loupe, tiles and export all match.

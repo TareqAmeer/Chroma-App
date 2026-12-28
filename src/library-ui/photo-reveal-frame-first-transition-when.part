@@ -206,7 +206,11 @@
       const real = relRect(zoomEl());
       if (!real) { doFill(); return; }
       if (!rect) { setFrame(real); doFill(); return; }
-      if (same(rect, real) || standOn()) { setFrame(real); placeStand(real); doFill(); return; }
+      if (same(rect, real) || standOn()) {
+        // The finished reshape still holds the lines at the predicted size and would override the photo's own.
+        anims.forEach((a) => { if (lines.includes(a.effect.target)) a.cancel(); });
+        setFrame(real); placeStand(real); doFill(); return;
+      }
       // Framing/borders or a small image made the real canvas differ from the predicted shape:
       // glide the frame onto it before filling, never fill outside the frame.
       const from = lineTf(rect), to = lineTf(real);

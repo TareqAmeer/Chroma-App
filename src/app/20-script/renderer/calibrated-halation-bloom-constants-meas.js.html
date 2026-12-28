@@ -43,7 +43,7 @@ FXR.GEO_IDENT=[1,0,0,0,1,0,0,0,1];
 // Same conditions render() uses to enable the stages.
 FXR.srcStagesOn=function(P){
   const l=P&&P.lens,n=P&&P.nr;
-  return !!(l&&(l.dist||l.vig||l.ca||l.defringe||l.pv||l.ph||l.rot||l.asp||l.ox||l.oy||(l.scale!=null&&l.scale!==1)))||!!(n&&(n.luma>0||n.color>0||n.hlDesat>0))||!!(P&&P.deconv&&P.deconv.amount>0);
+  return !!(l&&(l.dist||l.vig||l.ca||l.defringe||l.pv||l.ph||l.rot||l.asp||l.ox||l.oy||(l.scale!=null&&l.scale!==1)))||!!(n&&(n.luma>0||n.color>0||n.hlDesat>0))||!!(P&&P.deconv&&P.deconv.amount>0)||!!(P&&P.halation&&P.halation.enabled&&P.halation.spektra);
 };
 FXR.geomUvXf=function(g,sw,sh){
   if(!g||!(g.rot||g.flipH||g.flipV||g.angle||g.crop))return null;
@@ -121,6 +121,29 @@ FXR.CAL={
          formats:{ '8mm':{cellPx:5.0,scale:0.83}, '16mm':{cellPx:4.0,scale:1.00},
                    '35mm':{cellPx:3.0,scale:1.00}, '65mm':{cellPx:3.0,scale:0.52} }}
 };
+// SPEKTRA grain and halation: constants of spektrafilm's film model (github.com/andreavolpato/spektrafilm,
+// Andrea Volpato, GPL-3.0). Per-stock values are in SPEKTRA_STOCKS. Lengths in micrometres on the film.
+FXR.SPK={
+  width:{'8mm':5.8,'16mm':10.3,'35mm':35,'65mm':52.5}, // film gate, long edge in mm (35 is spektrafilm's own)
+  core:[2.2,2.0,1.6],tail:[9.3,9.7,9.1],tailWeight:[0.78,0.65,0.67],
+  tailFit:[[0.1633,0.5360],[0.6496,1.5236],[0.1870,2.7684]], // exponential tail as three Gaussians: weight, sigma/lambda
+  bounce:[4/7,2/7,1/7],                                      // three reflections, each half the last
+  grainUm:6,minGrainUm:2.5,dye:0.65                          // dye-cloud blur, in export pixels
+};
+function spkStock(P){return SPEKTRA_STOCKS[(P.lutKey||'').replace(/^p:/,'').replace(/_v2$/,'')]||SPEKTRA_STOCKS.spektra_kodak_portra_400_endura;}
+// um = film micrometres per rendered pixel, expUm = per grain cell in the export (small formats scanned finer
+// than a grain would otherwise get noise finer than any film has), df = halation downsample.
+function spkGeom(P,w,h,opts){
+  const us=opts&&opts.uvScale||[1,1],fullW=w/us[0],fullH=h/us[1],S=FXR.SPK;
+  const um=(S.width[P.grain&&P.grain.format]||35)*1000/Math.max(fullW,fullH);
+  const ref=opts&&(opts.truncRefW||opts.expRefW);
+  return{fullW,fullH,um,expUm:Math.max(S.minGrainUm,ref>0?um*fullW/ref:um),df:um<10?4:um<20?2:1};
+}
+// Widest Spektra halation sigma in output px for an image iw x ih: tiles must overlap by it.
+function spkReach(P,iw,ih){
+  if(!(P.halation&&P.halation.enabled&&P.halation.spektra))return 0;
+  return spkStock(P).u*Math.sqrt(3)*Math.max(iw,ih||iw)/((FXR.SPK.width[P.grain&&P.grain.format]||35)*1000);
+}
 const FX=new FXR();
 FX._previewPool=true; // the on-screen preview renderer: parks its big settle buffers (see _bufPoolBudget)
 FX.onRestored=()=>{try{if(typeof fxInvalidateTiles==='function')fxInvalidateTiles();const w=fxWork||fxImg;if(w)FX.setImage(w);renderPreview();}catch(e){console.error(e);}};

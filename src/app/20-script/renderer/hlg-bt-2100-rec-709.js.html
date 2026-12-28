@@ -996,6 +996,57 @@ void main(){
   o=vec4(s/max(t,vec3(1e-6)),1.);
 }`);
 
+    // SPEKTRA HALATION — spektrafilm's film model (Andrea Volpato, GPL-3.0): in-emulsion scatter, then light
+    // reflected off the film base, both in linear light and BEFORE the look. See the spektra stage in render().
+    // spkLin: source encoding -> linear (spkIn 0 = sRGB, 1 = V-Log, 2 = HLG).
+    this.progs.spkLin=this._prog(VS,`#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 uv;out vec4 o;
+uniform sampler2D img;uniform float spkIn;
+vec3 dec(vec3 c){
+  if(spkIn>1.5){c=clamp(c,0.,1.);return mix(c*c/3.,(exp((c-0.55991073)/0.17883277)+0.28466892)/12.,step(vec3(0.5),c));}
+  if(spkIn>0.5)return mix((c-0.125)/5.6,pow(vec3(10.),(c-0.598206)/0.241514)-0.00873,step(vec3(0.181),c));
+  c=max(c,0.);return mix(c/12.92,pow((c+0.055)/1.055,vec3(2.4)),step(vec3(0.04045),c));
+}
+void main(){o=vec4(dec(texture(img,uv).rgb),1.);}`);
+    // One separable Gaussian pass, sigma per channel; wt scales the result (added up by blending).
+    this.progs.spkBlur=this._prog(VS,`#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 uv;out vec4 o;
+uniform sampler2D img;uniform vec2 dir;uniform vec3 sg,wt;
+void main(){
+  vec3 s=vec3(0.),t=vec3(0.),k=-0.5/max(sg*sg,vec3(1e-4));
+  int r=min(int(max(max(sg.r,sg.g),sg.b)*3.)+1,64);
+  if(dir.x+dir.y==0.)r=0;
+  for(int i=-r;i<=r;i++){
+    float fi=float(i);vec3 w=exp(k*fi*fi);
+    s+=texture(img,uv+dir*fi).rgb*w;t+=w;
+  }
+  o=vec4(s/t*wt,1.);
+}`);
+    // Box downsample by 4 (offs = one source texel) or 2 / 1 (offs = 0, the bilinear tap already averages).
+    this.progs.spkDown=this._prog(VS,`#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 uv;out vec4 o;
+uniform sampler2D img;uniform vec2 offs;
+void main(){o=0.25*(texture(img,uv+offs)+texture(img,uv-offs)+texture(img,uv+vec2(offs.x,-offs.y))+texture(img,uv+vec2(-offs.x,offs.y)));}`);
+    // Scattered light + halation, renormalised, back to the source encoding.
+    this.progs.spkMix=this._prog(VS,`#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 uv;out vec4 o;
+uniform sampler2D img,hGlow;uniform vec3 wt;uniform float spkIn;
+void main(){
+  vec3 c=max((texture(img,uv).rgb+texture(hGlow,uv).rgb*wt)/(1.+wt),0.);
+  if(spkIn>1.5)c=mix(sqrt(3.*c),0.17883277*log(max(12.*c-0.28466892,1e-6))+0.55991073,step(vec3(1./12.),c));
+  else if(spkIn>0.5)c=mix(5.6*c+0.125,0.241514*log(c+0.00873)/2.302585093+0.598206,step(vec3(0.01),c));
+  else c=mix(c*12.92,1.055*pow(max(c,1e-6),vec3(1./2.4))-0.055,step(vec3(0.0031308),c));
+  o=vec4(c,1.);
+}`);
+
     // LENS CORRECTION — manual distortion / vignette / chromatic-aberration, run FIRST (on
     // the raw decoded source, before NR/sharpen/LUT) so downstream crop/masks/export tiling
     // see the corrected geometry. No camera/lens profile database — the RW2s this app reads
@@ -1178,6 +1229,8 @@ uniform float useDither,ditherSeed; // TPDF dither at final quantization — see
 uniform float dustA,scrA,leakA,fxSeed,artAsp,dustMode; // film artifacts (dust/scratches/light leak) + stable seed + image aspect; dustMode: 0=both,1=black,2=white
 uniform vec3 grK;     // per-channel grain gain (R,G,B)
 uniform vec2 grHi;    // highlight rolloff gate (lo,hi)
+uniform vec3 spkS[17]; // Spektra grain: sigma per channel at 17 even output levels
+uniform vec4 spkG;     // Spektra grain: strength (0 = off), cells across, cells down, dye-cloud sigma in cells
 uniform vec2 uvOff,uvScale; // map local uv → GLOBAL image uv so grain is continuous across tiles
 float s2l(float c){return c<=0.04045?c/12.92:pow((c+0.055)/1.055,2.4);}
 float l2s(float c){return c<=0.0031308?c*12.92:1.055*pow(c,1.0/2.4)-0.055;}
