@@ -303,6 +303,7 @@
   // `offlineQueuePromptOpen` guards against re-opening the modal on the next poll tick while the
   // user hasn't answered the current one yet.
   let offlineQueuePromptOpen = false;
+  const replayFailLogged = new Set(); // queue ids: the poll retries every 4 s, the log needs one line
   async function confirmOriginalSourceAvailable(path) {
     try { await invoke('read_file_head', { path, len: 0 }); }
     catch (error) {
@@ -343,19 +344,29 @@
     if (offlineQueuePromptOpen) return;
     let queued;
     try { queued = await invoke('list_offline_queue'); } catch (e) { console.error('list_offline_queue', e); return; }
+    state.heldRecipes = new Map((queued || []).map((q) => [q.path, q.recipe]));
+    // An edit still being typed in is saved by its own timer; replaying the older one now could land after it.
+    if (queued && pendingSave) queued = queued.filter((q) => !pendingSave.paths.includes(q.path));
     if (!queued || !queued.length) return;
     const noConflict = queued.filter((q) => !q.conflict);
     const conflicted = queued.filter((q) => q.conflict);
     // Non-conflicted entries replay silently and automatically — no prompt for the common case.
+    // A drive that is still full refuses them again: they stay queued, and only real writes are announced.
+    const wasFailed = failedSaves.size;
+    let applied = 0;
+    const replayed = (q) => { applied++; state.heldRecipes.delete(q.path); failedSaves.delete(q.path); };
+    const replayError = (q, e) => { if (!replayFailLogged.has(q.id)) { replayFailLogged.add(q.id); console.error('apply_queued_edit', e); } };
     for (const q of noConflict) {
       try {
         await invoke('apply_queued_edit', { id: q.id });
+        replayed(q);
         await confirmOriginalSourceAvailable(q.path);
-      } catch (e) { console.error('apply_queued_edit', e); }
+      } catch (e) { replayError(q, e); }
     }
-    if (noConflict.length && typeof toast === 'function') {
-      toast(`${noConflict.length} offline edit${noConflict.length > 1 ? 's' : ''} applied now that the drive is reconnected.`, true);
+    if (applied && typeof toast === 'function') {
+      toast(`${applied} waiting edit${applied > 1 ? 's' : ''} saved to the drive.`, true);
     }
+    if (wasFailed && !failedSaves.size && !pendingSave && window.chromasmithSaveState) window.chromasmithSaveState('saved');
     if (!conflicted.length) return;
     // Genuinely conflicted entries — batched into ONE prompt for the whole set, never one per
     // photo (see this section's header comment).
@@ -363,14 +374,16 @@
     try {
       const choice = await offlineQueueConflictModal(conflicted.length);
       if (choice === 'apply') {
+        applied = 0;
         for (const q of conflicted) {
-          try { await invoke('apply_queued_edit', { id: q.id }); await confirmOriginalSourceAvailable(q.path); }
-          catch (e) { console.error('apply_queued_edit', e); }
+          try { await invoke('apply_queued_edit', { id: q.id }); replayed(q); await confirmOriginalSourceAvailable(q.path); }
+          catch (e) { replayError(q, e); }
         }
-        if (typeof toast === 'function') toast(`Applied ${conflicted.length} queued edit${conflicted.length > 1 ? 's' : ''} despite the change${conflicted.length > 1 ? 's' : ''}.`, true);
+        const left = conflicted.length - applied;
+        if (typeof toast === 'function') toast(left ? `${left} queued edit${left > 1 ? 's' : ''} could not be saved to the drive.` : `Applied ${applied} queued edit${applied > 1 ? 's' : ''} despite the change${applied > 1 ? 's' : ''}.`, !left);
       } else if (choice === 'ignore') {
         for (const q of conflicted) {
-          try { await invoke('discard_queued_edit', { id: q.id }); }
+          try { await invoke('discard_queued_edit', { id: q.id }); state.heldRecipes.delete(q.path); failedSaves.delete(q.path); }
           catch (e) { console.error('discard_queued_edit', e); }
         }
         if (typeof toast === 'function') toast(`Discarded ${conflicted.length} queued edit${conflicted.length > 1 ? 's' : ''}.`, false);
@@ -399,3 +412,5 @@
   // Exposed for the harness (?liboffq=1) — driving a real 4s wait per test run is wasteful, so
   // test/library_perf.mjs-style probes can call this directly instead of racing the timer.
   window.chromasmithCheckOfflineQueue = checkOfflineQueueOnReconnect;
+  // Known before any photo is opened, so a photo with a waiting edit opens with that edit.
+  invoke('list_offline_queue').then((qs) => { (qs || []).forEach((q) => { if (!state.heldRecipes.has(q.path)) state.heldRecipes.set(q.path, q.recipe); }); }).catch(() => {});

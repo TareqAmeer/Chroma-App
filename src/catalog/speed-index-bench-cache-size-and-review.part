@@ -392,6 +392,18 @@
     }
 
     #[test]
+    fn a_queued_edit_is_found_by_path_and_only_for_its_own_photo() {
+        let (conn, path, _db) = setup_one_photo("queue_by_path");
+        assert_eq!(queued_edit_for(&conn, &path), None);
+        queue_offline_edit_run(&conn, &path, "RECIPE_OLD").unwrap();
+        assert_eq!(queued_edit_for(&conn, "/elsewhere/a.jpg"), None);
+        let id = queued_edit_for(&conn, &path).expect("queued edit");
+        discard_queued_edit_run(&conn, id).unwrap();
+        assert!(list_offline_queue_run(&conn).unwrap().is_empty());
+        std::fs::remove_dir_all(Path::new(&path).parent().unwrap()).ok();
+    }
+
+    #[test]
     fn a_changed_original_is_flagged_as_a_conflict_and_not_auto_replayed() {
         let (conn, path, _db) = setup_one_photo("queue_conflict");
         queue_offline_edit_run(&conn, &path, "RECIPE_B").unwrap();

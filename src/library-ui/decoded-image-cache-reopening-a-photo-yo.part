@@ -133,6 +133,7 @@
     dupeClusterSizes: new Map(), // clusterId -> size
     _expandedStacks: new Set(), // leader ids the user has clicked open — catalog views only
     syncedPaths: new NavigationMembershipSet(), // paths known-synced to Google Photos
+    heldRecipes: new Map(), // path -> recipe still waiting in the edit queue; newer than the photo's sidecar
     originalUnavailableEditPaths: new Set(), // paths whose edits must queue until the original volume returns, regardless of render tier
     photoSourceModes: new Map(), // path -> original | offlineCache | offlinePreview for the Editor's persistent source/render status
     typeFilter: 'all',     // 'all' | 'raw' | 'jpeg' | 'png' | 'tiff' | 'heic' | 'webp' | 'hdr' | 'other' | 'video'

@@ -2391,7 +2391,14 @@ pub fn sidecar_delete_version(path: String, index: usize) -> Result<Sidecar, Str
 /// would leave a window where a crash/interrupt loses one half or the other (an undo buffer with
 /// no matching reset, or a reset with the undo buffer never written).
 #[tauri::command(async)]
-pub fn reset_edit(path: String) -> Result<Sidecar, String> {
+pub fn reset_edit(path: String, catalog_state: tauri::State<crate::catalog::CatalogState>) -> Result<Sidecar, String> {
+    let sc = reset_edit_run(path.clone())?;
+    // A queued edit from before the reset must not come back.
+    crate::catalog::forget_queued_edit(&catalog_state, &path);
+    Ok(sc)
+}
+
+fn reset_edit_run(path: String) -> Result<Sidecar, String> {
     let sc = edit_sidecar(&path, |sc| {
         sc.last_reset_recipe = Some(sc.recipe.clone());
         sc.last_reset_edited = sc.edited;
@@ -2448,7 +2455,16 @@ pub fn set_sidecar(
     // duration of a running catalog scan, which holds this same connection for a full walk —
     // this write is a nice-to-have freshness sync, not something worth making the UI wait on.
     let catalog_conn = catalog_try_lock(&catalog_state);
-    set_sidecar_run(path, rating, label, edited, recipe, favorite, catalog_conn.as_deref())
+    let new_recipe = recipe.is_some();
+    let result = set_sidecar_run(path.clone(), rating, label, edited, recipe, favorite, catalog_conn.as_deref());
+    drop(catalog_conn);
+    match &result {
+        // The reason belongs in the log file: the webview console is gone after a restart.
+        Err(e) => log::error!("set_sidecar {path}: {e}"),
+        Ok(()) if new_recipe => crate::catalog::forget_queued_edit(&catalog_state, &path),
+        Ok(()) => {}
+    }
+    result
 }
 
 /// try_lock on the catalog connection with ONE short retry. A single miss used to silently skip
@@ -4298,7 +4314,7 @@ mod version_tests {
         // Nothing to undo before any reset has happened.
         assert!(undo_reset_edit(path.clone()).is_err(), "undo with an empty buffer must error, not no-op silently");
 
-        let after_reset = reset_edit(path.clone()).unwrap();
+        let after_reset = reset_edit_run(path.clone()).unwrap();
         assert_eq!(after_reset.recipe, "", "reset must clear the active recipe");
         assert!(!after_reset.edited, "reset must clear the edited flag");
         assert_eq!(after_reset.last_reset_recipe.as_deref(), Some("ORIGRECIPE"));
@@ -4333,7 +4349,7 @@ mod version_tests {
         let path = scratch("reset_then_edit");
         let _iso = isolate_cache_dir("reset_then_edit");
         set_sidecar_run(path.clone(), 0, String::new(), true, Some("A".into()), None, None).unwrap();
-        reset_edit(path.clone()).unwrap();
+        reset_edit_run(path.clone()).unwrap();
         assert!(get_sidecar(path.clone()).last_reset_recipe.is_some());
 
         // A genuine new edit (non-empty recipe, edited:true) supersedes the discarded recipe —
