@@ -263,6 +263,8 @@ async function _mskSubjectFromDetections(item,list,faces){
   const area=c=>(c.box.x1-c.box.x0)*(c.box.y1-c.box.y0);
   const live=(list||[]).filter(c=>c.box&&(c.group==='people'||c.group==='animals')).sort((a,b)=>area(b)-area(a));
   if(!live.length)return null;
+  if(!faces)faces=live.some(c=>c.group==='people')?await autoFaceBoxes(item.img):[]; // else the sharpest passer-by can win over the person in front
+  if(curItem()!==item)return null;
   // Size alone picked the big out-of-focus dog brushing past the lens over the small sharp one the photo is about:
   // weigh each box by how sharp it is (Laplacian energy inside it) and keep the in-focus ones.
   let sharp=null;try{const W=512,H=Math.max(1,Math.round(512*((item.img&&item.img.height)||1)/((item.img&&item.img.width)||1))),d=mskSourceData(W,H,item.img||fxWork||fxImg);
