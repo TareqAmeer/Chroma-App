@@ -7801,7 +7801,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228U';
+const BUILD='1.1228V';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -21056,7 +21056,7 @@ async function _faceparseRunLayers(m){
 // to this working size, not the photo's full resolution, then bilinearly upscaled again by the
 // GPU sampler at render time (same "resolution-independent" convention mskTexDims already uses
 // for raster masks).
-let _depthRunning=false;
+let _depthRunning=false,_depthDone=null;   // _depthDone settles when the running estimate ends
 function fxHasDepthMap(){
   const it=(typeof curItem==='function')?curItem():null;
   return !!(it&&it.img&&it.img._depthMap);
@@ -21177,9 +21177,17 @@ async function fxEnsureDepthMap(){
   const img=it&&it.img;
   if(!img)return null;
   if(img._depthMap){if(curItem()===it&&typeof FX!=='undefined')fxSyncDepthTexture(FX,it);return img._depthMap;}
+  // An estimate is still running, for this picture or another one: wait for it, then look again.
+  // Returning null here froze the app: a RAW's full-size picture replaces its quick preview while
+  // the preview's estimate runs, the new picture isn't marked as attempted, and the mask panel's
+  // rebuild-then-ask-again chain became an endless microtask loop, so the estimate could never land.
+  if(_depthRunning){
+    await _depthDone;
+    return curItem()===it?fxEnsureDepthMap():null;
+  }
   if(img._depthMapAttempted)return null;   // already tried (and failed) for this photo — see caller
-  if(_depthRunning)return null;
   _depthRunning=true;
+  let depthSettled;_depthDone=new Promise(res=>{depthSettled=res;});
   img._depthMapAttempted=true;
   const endActivity=fxPhotoActivity(it,'Estimating depth…');
   try{
@@ -21207,7 +21215,7 @@ async function fxEnsureDepthMap(){
   }catch(e){
     log('Depth estimate failed: '+(e&&e.message||e),'error');
     return null;
-  }finally{_depthRunning=false;endActivity();}
+  }finally{_depthRunning=false;depthSettled();endActivity();}
 }
 /// Places one or more of the 4 face-parse layers (union, max not sum) into a full mtW*mtH raster.
 function _facePlace(r,groupIdxs){
@@ -24149,7 +24157,11 @@ function _mskRebuildInner(){
     // any photo loads) fxEnsureDepthMap() resolves null at once and nothing marks an attempt, so
     // this chained mskRebuild() as an endless microtask loop that starved the page parser — the
     // splash froze at 1-2% for a minute+ (test/probe_boot_splash_progress.mjs).
-    if(!hasMap&&attemptedImg&&!alreadyAttempted)fxEnsureDepthMap().then(()=>{if(typeof mskRebuild==='function')mskRebuild();});
+    // One waiting rebuild per picture, however often the panel rebuilds in the meantime.
+    if(!hasMap&&attemptedImg&&!alreadyAttempted&&mskRebuild._depthWait!==attemptedImg){
+      mskRebuild._depthWait=attemptedImg;
+      fxEnsureDepthMap().finally(()=>{if(mskRebuild._depthWait===attemptedImg)mskRebuild._depthWait=null;mskRebuild();});
+    }
   }
   {
     const gate=m.origin==='color'?'cr':m.origin==='lum'?'lum':m.origin==='depth'?'dep':'';
