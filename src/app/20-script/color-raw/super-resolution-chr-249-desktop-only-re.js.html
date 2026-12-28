@@ -57,6 +57,7 @@ async function processToCanvas(P,src,iw,ih,onTile,renderer=FX){
     // keeps the plain read — its ANGLE pixel-pack path measured ~20% slower per photo there.
     const c=document.createElement('canvas');
     if(typeof renderer.drawPixelsTo==='function'&&/Apple/.test(navigator.vendor||'')){
+      if(renderer!==FX)renderer.releaseScratch();
       c.width=renderer.cv.width;c.height=renderer.cv.height;
       try{await renderer.drawPixelsTo(c.getContext('2d'));}catch(e){c.width=c.height=0;throw e;}
       T.readback=now()-t;if(renderer._lastReadTimes)Object.assign(T,renderer._lastReadTimes);t=now();
