@@ -7,7 +7,7 @@
 // to this working size, not the photo's full resolution, then bilinearly upscaled again by the
 // GPU sampler at render time (same "resolution-independent" convention mskTexDims already uses
 // for raster masks).
-let _depthRunning=false;
+let _depthRunning=false,_depthDone=null;   // _depthDone settles when the running estimate ends
 function fxHasDepthMap(){
   const it=(typeof curItem==='function')?curItem():null;
   return !!(it&&it.img&&it.img._depthMap);
@@ -128,9 +128,17 @@ async function fxEnsureDepthMap(){
   const img=it&&it.img;
   if(!img)return null;
   if(img._depthMap){if(curItem()===it&&typeof FX!=='undefined')fxSyncDepthTexture(FX,it);return img._depthMap;}
+  // An estimate is still running, for this picture or another one: wait for it, then look again.
+  // Returning null here froze the app: a RAW's full-size picture replaces its quick preview while
+  // the preview's estimate runs, the new picture isn't marked as attempted, and the mask panel's
+  // rebuild-then-ask-again chain became an endless microtask loop, so the estimate could never land.
+  if(_depthRunning){
+    await _depthDone;
+    return curItem()===it?fxEnsureDepthMap():null;
+  }
   if(img._depthMapAttempted)return null;   // already tried (and failed) for this photo — see caller
-  if(_depthRunning)return null;
   _depthRunning=true;
+  let depthSettled;_depthDone=new Promise(res=>{depthSettled=res;});
   img._depthMapAttempted=true;
   const endActivity=fxPhotoActivity(it,'Estimating depth…');
   try{
@@ -158,7 +166,7 @@ async function fxEnsureDepthMap(){
   }catch(e){
     log('Depth estimate failed: '+(e&&e.message||e),'error');
     return null;
-  }finally{_depthRunning=false;endActivity();}
+  }finally{_depthRunning=false;depthSettled();endActivity();}
 }
 /// Places one or more of the 4 face-parse layers (union, max not sum) into a full mtW*mtH raster.
 function _facePlace(r,groupIdxs){
