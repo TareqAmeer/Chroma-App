@@ -37,7 +37,7 @@ Deep-dive on RAW decoding and the DCP colour pipeline. Load this when touching `
   The browser/wasm path undoes libraw-wasm's BT.709 output curve exactly (`rec709Linear`) before
   the DCP LUT; until 2026-12-26 a fitted power law stood there and was wrong at both ends.
 - Auto's exposure on a RAW is baked into the LUT over a `wide` decode: see "RAW: Auto's exposure at
-  develop time" in `auto-enhance-model-decision.md`.
+  develop time" in `auto-enhance-model-decision.md`. The same develop can lift dark areas first (`rawAreaLift` / `area_lift`; keep the two alike).
 - ⚠️ DNG/DCP gotchas: LookTable layout is `[val][hue][sat]`; V axis is sRGB-encoded when
   `LookTableEncoding=1`; rawpy 0.21 mis-decodes the DC-S9 (wrong white level) — the Python
   harness reads dumps from `desktop/src-tauri/examples/dump_rw2.rs` (native pipeline,

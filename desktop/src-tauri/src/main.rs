@@ -171,6 +171,17 @@ static DCP_LUTS: Mutex<Option<HashMap<String, std::sync::Arc<Vec<f32>>>>> = Mute
 // map's input weights need. Presence means "apply the file's gain map before this LUT".
 static DNG_GAIN_M: Mutex<Option<HashMap<String, [f32; 9]>>> = Mutex::new(None);
 
+/// Input of a LUT that has Exposure baked in: the square root of the light, with Auto's area lift when the request has one
+/// (`area`: [shadows, highlights, stops], from fxDevArea in chromasmith-22.html).
+fn lut_wide_input(rgb16: &[u16], decoded: &raw_decode::DecodedRaw, json: &serde_json::Value) -> Vec<u16> {
+    let mut v = raw_decode::sqrt_rgb16(rgb16);
+    if let Some([sh, hl, ev]) = json["area"].as_array().map(Vec::as_slice) {
+        let f = |x: &serde_json::Value| x.as_f64().unwrap_or(0.0) as f32;
+        raw_decode::area_lift(&mut v, decoded.width as usize, decoded.height as usize, [f(sh), f(hl), f(ev)]);
+    }
+    v
+}
+
 /// The RGB16 a LUT should be applied to: the decode itself, or — for an embedded-DNG-profile key
 /// registered with a gain matrix — the decode with the file's ProfileGainTableMap applied.
 fn lut_input_rgb16<'a>(lut_key: &str, file: &[u8], decoded: &'a raw_decode::DecodedRaw) -> std::borrow::Cow<'a, [u16]> {
@@ -1581,7 +1592,7 @@ fn decode_raw_v2_vec(json: &serde_json::Value, payload: &[u8], pre_shared: Optio
             let plain = matches!(src, std::borrow::Cow::Borrowed(_)) && json["filmNegative"].is_null();
             let src = film_negative_input(&src, &json)?;
             // Such a LUT is indexed by the square root, so the shadows get enough of its steps.
-            let src = if wide { std::borrow::Cow::Owned(on_interactive_pool(|| raw_decode::sqrt_rgb16(&src))) } else { src };
+            let src = if wide { std::borrow::Cow::Owned(on_interactive_pool(|| lut_wide_input(&src, &decoded, &json))) } else { src };
             if want_ext {
                 let (rgba, e) = on_interactive_pool(|| raw_decode::apply_lut_rgba_ext(&src, &lut, n))?;
                 ext = Some(e);
@@ -2319,7 +2330,7 @@ fn denoise_raw_high(app: tauri::AppHandle, request: tauri::ipc::Request) -> Resu
             let src = lut_input_rgb16(key, payload, &decoded);
             let src = film_negative_input(&src, &json)?;
             // Such a LUT is indexed by the square root, so the shadows get enough of its steps.
-            let src = if wide { std::borrow::Cow::Owned(raw_decode::sqrt_rgb16(&src)) } else { src };
+            let src = if wide { std::borrow::Cow::Owned(lut_wide_input(&src, &decoded, &json)) } else { src };
             if want_ext {
                 let (rgba, e) = raw_decode::apply_lut_rgba_ext(&src, &lut, n)?;
                 ext = Some(e);

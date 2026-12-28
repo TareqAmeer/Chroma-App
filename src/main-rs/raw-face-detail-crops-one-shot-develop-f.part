@@ -355,7 +355,7 @@ fn denoise_raw_high(app: tauri::AppHandle, request: tauri::ipc::Request) -> Resu
             let src = lut_input_rgb16(key, payload, &decoded);
             let src = film_negative_input(&src, &json)?;
             // Such a LUT is indexed by the square root, so the shadows get enough of its steps.
-            let src = if wide { std::borrow::Cow::Owned(raw_decode::sqrt_rgb16(&src)) } else { src };
+            let src = if wide { std::borrow::Cow::Owned(lut_wide_input(&src, &decoded, &json)) } else { src };
             if want_ext {
                 let (rgba, e) = raw_decode::apply_lut_rgba_ext(&src, &lut, n)?;
                 ext = Some(e);

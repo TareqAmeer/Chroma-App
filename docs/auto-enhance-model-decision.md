@@ -155,7 +155,31 @@ all 26 and compared with Lightroom. Two changes helped broadly:
 Tried and dropped: warmer/cooler, tint (no gain); lower Contrast and lighter Blacks (closer on paper, but Tareq asked for blacker blacks);
 Highlights down everywhere (as many worse as better). A dark silhouette against the sun (12) comes out a little brighter than Lightroom's.
 
+Third round (2026-12-27): Tareq preferred Lightroom's brighter faces in 21 and 22 and its brighter dogs in 31 and in a new photo, 41, "without
+getting the photo to be too noisy". The area map behind Shadows used three scales, the finest 0.25% of the photo's width, so it followed the
+light on a face and flattened it above about 35. RAW Auto now sets the hidden `adj-drc-model` to 2: one wide scale (5% of the long side, the
+default of darktable's tone equalizer mask), which lifts a face as a unit. Saved edits have no such value and keep the old map. With it:
+- a face still in deep shade after the exposure step gets more area Shadows, up to 80, or 95 on model 3;
+- 20-35% of the photo near black beside a large bright area lifts area Shadows by up to 35. Not at night (34 went flat), at high ISO or
+  around a lit face;
+- Model 3 is for the strongest lifts, and happens when the RAW is developed (`rawAreaLift`, `area_lift` in raw_decode.rs): the camera data is
+  multiplied in front of the profile, up to 2.4 stops, by one wide map measured against mid grey. Order as in Adobe's DNG SDK (dng_render.cpp:
+  exposure, look table, tone curve). It travels with the develop exposure as one number (`fxDevPack`); the shader fills in only while the new
+  develop is running, with edits off, or where a RAW can't be developed again. Used when over 45% is near black (41) and for shaded faces,
+  except the darkest (75th percentile under 32 of 255 before the lift, as in 21), where it brought out coloured noise.
+  Tried first and dropped, both on the finished picture: multiplying after the curve (closed eyes) and undoing the curve around it (eyes open, but
+  skin and hair red and purple, face dull: Tareq, "still looks way worse zoomed out and zoomed in"). The profile has bent and clipped those
+  colours already. Skin on 22 in Lab a: 19 and 15 with those, 15 now, Lightroom 14, at the same brightness and with a third of the Contrast;
+- Color NR goes from 25 up to 75 with the lift, 90 for a face and 60 for the rest on model 3 (100 bleeds colour round beard and teeth) (coloured noise in 21's face: 2.3 -> 1.2, Lightroom 1.7). Only when it is at its default, and
+  switching Auto off restores it.
+Face brightness, median / 75th percentile: 21 28/48 -> 35/70 (Lightroom 31/57). 22 at full size, 10/25/50/75/90th percentile: 16/29/63/92/104
+(Lightroom 15/29/66/96/109). Dogs in 41, median: 21 and 84 (Lightroom 21 and 75). Compare fine detail on full-size renders only: the web
+app's quick RAW preview is half size and looks softer than an export.
+Tuned while looking at these 27 photos.
+
 ## Smart Auto (2026-12-25)
+Turning it off and on reuses the first analysis while the photo, crop, retouching and look are unchanged (last four photos, in memory only).
+An analysis in which a model failed is not kept.
 `autoSmart()` = overall Auto plus up to three ordinary, editable masks (`smartAuto:true`): the detected person or
 animal, the sky, and the background. `autoSmartPlan()` decides from the photo as rendered; an area that looks right
 gets no mask. Subject and Background need the desktop models; elsewhere only a clearly blue sky is used.

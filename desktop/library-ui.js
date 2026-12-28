@@ -10223,7 +10223,7 @@
         // decode exportFX's cleanup pass ran on top of the editor's earlier one.
         item._exportLoad = async (opts) => {
           const it = { ...item, img: document.createElement('canvas') }; delete it._exportLoad;
-          it.img._devEv = (+(item.adjustOverride && item.adjustOverride['exp-dev']) || 0) / 20; // Auto's exposure, taken in this decode
+          it.img._devEv = fxDevOf(item.adjustOverride); // Auto's exposure and area lift, taken in this decode
           const r = await window.chromasmithApplyFullCleanup(it, p, { ...(opts || {}), uploadSrc: true, rawNr: item._rawNr, demosaicAlgo: item._demosaicAlgo });
           if (!r || !r.applied) { it.img.width = it.img.height = 0; return loadPrivate(); }
           it._fullCleanupApplied = true;

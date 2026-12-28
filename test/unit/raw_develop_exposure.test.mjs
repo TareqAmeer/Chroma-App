@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { load } from './extract.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const a = load(['rec709Linear', 'rawWideInput', 'XYZ2PP', 'PP2SRGB', 'srgbG', 'dcpFit', 'bakeDcpLUT', 'hrByteForHeadroom', 'applyDcpLUT', 'parseDCP', 'EXP_RAW_CURVE', 'expToneTable', 'expToneUniforms'],
+const a = load(['rec709Linear', 'rawWideInput', 'XYZ2PP', 'PP2SRGB', 'srgbG', 'dcpFit', 'bakeDcpLUT', 'hrByteForHeadroom', 'applyDcpLUT', 'parseDCP', 'EXP_RAW_CURVE', 'expToneTable', 'expToneUniforms', 'fxDevSplit'],
   { Uint8ClampedArray, Uint16Array, Uint8Array, DataView, TextDecoder });
 const raw = fs.readFileSync(path.join(root, 'vendor/dcp/Panasonic DC-S9 Camera Standard.dcp'));
 const dcp = a.parseDCP(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), fit = a.dcpFit(200, 'Panasonic DC-S9');
