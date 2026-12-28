@@ -95,19 +95,29 @@ async function fetchRawdenoise() {
   console.log(`  -> ${linear}, ${bayer}`);
 }
 
+function verify(path, expected) {
+  const got = sha256(path);
+  if (got !== expected) throw new Error(`${path}: sha256 ${got}, expected ${expected}. Delete it and run this again.`);
+}
+
 async function fetchPhotodenoise() {
   const dir = join(vendor, 'photodenoise');
   const model = join(dir, 'model.onnx');
+  const MODEL_SHA = '5d615c5026a3c579455b9082f72b91e109adb54f4125b5b5cde45983bd6776b2';
   if (existsSync(model)) {
-    console.log('photodenoise: already present, skipping');
+    verify(model, MODEL_SHA);
+    console.log('photodenoise: already present and verified, skipping');
     return;
   }
   console.log('photodenoise: fetching (darktable-ai release-5.6.0, GPL-3.0)');
   const tmpZip = join(os.tmpdir(), `denoise-nind-${Date.now()}.dtmodel`);
   await fetchToFile('https://github.com/darktable-org/darktable-ai/releases/download/release-5.6.0/denoise-nind.dtmodel', tmpZip);
+  try { verify(tmpZip, '825b3657cbb5193a67432a2f0b44ab86531cc7337f89e8e6c17d93db9665708a'); } catch (e) { rmSync(tmpZip, { force: true }); throw e; }
   const extractDir = join(os.tmpdir(), `denoise-nind-${Date.now()}-extracted`);
   extractZip(tmpZip, extractDir);
-  moveFile(join(extractDir, 'denoise-nind', 'model.onnx'), model);
+  const extracted = join(extractDir, 'denoise-nind', 'model.onnx');
+  verify(extracted, MODEL_SHA);
+  moveFile(extracted, model);
   rmSync(tmpZip, { force: true });
   rmSync(extractDir, { recursive: true, force: true });
   console.log(`  -> ${model}`);

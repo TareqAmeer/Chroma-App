@@ -8,7 +8,9 @@
 - Model: U-Net trained on the Natural Image Noise Dataset, real photo pairs from Wikimedia Commons. Benoit Brummer (UCLouvain),
   https://github.com/trougnouf/nind-denoise, paper https://arxiv.org/abs/1906.00270.
 - **License: GPL-3.0** (weights), training data CC BY 4.0 / CC0. Same terms as `vendor/rawdenoise`.
-- Not in git. `node tools/scripts/fetch-models.mjs` downloads it.
+- Not in git. `node tools/scripts/fetch-models.mjs` downloads it and stops if either checksum differs.
+- Optional: a build without it works, and the app then hides the switch and exports without this step (`tauri.conf.json` bundles
+  the folder, so a missing file does not stop the build).
 - Contract: input `input` and output `output`, float32 `[1, 3, 768, 768]`, displayed (gamma-encoded) RGB in 0..1.
 
 ## Why this one (2026-12-28)
