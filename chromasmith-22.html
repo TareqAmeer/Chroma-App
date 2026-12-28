@@ -7794,7 +7794,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228M';
+const BUILD='1.1228N';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -11900,13 +11900,15 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     for(let y=0;y<H>>1;y++){const y2=H-1-y;tmp.set(px.subarray(y*row,y*row+row));px.copyWithin(y*row,y2*row,y2*row+row);px.set(tmp,y2*row)}
     return{px,w:W,h:H};
   }
-  // Same pixels as getPixels(), but the main thread doesn't sit inside readPixels while the GPU
-  // finishes a full-resolution export render (2-3 s for 24MP on this Mac — the export's longest
-  // "not responding" stretch): read into a pixel-pack buffer behind a fence, poll the fence from
-  // timers, then copy out. Falls back to the synchronous read where fences aren't available.
-  async getPixelsAsync(){const gl=this.gl;
-    if(typeof gl.fenceSync!=='function'||typeof gl.getBufferSubData!=='function')return this.getPixels();
-    const W=this.cv.width,H=this.cv.height;
+  // Copies the finished render (or its sx,sy,w,h part, top-left origin) onto a 2D canvas at dx,dy. Same pixels as
+  // getPixels() + putImageData, but the main thread doesn't sit inside readPixels while the GPU finishes a
+  // full-resolution export render (2-3 s for 24MP on this Mac): read into a pixel-pack buffer behind a fence, poll the
+  // fence from timers, then copy out. The copy goes through ONE small buffer, a strip of rows at a time: a fresh
+  // full-size array per photo (96 MB at 24MP) is garbage WebKit frees late, and it piled up over repeated exports.
+  // Falls back to the synchronous read where fences aren't available.
+  async drawPixelsTo(ctx,dx=0,dy=0,sx=0,sy=0,w=this.cv.width,h=this.cv.height){const gl=this.gl,W=this.cv.width,H=this.cv.height;
+    if(typeof gl.fenceSync!=='function'||typeof gl.getBufferSubData!=='function'){
+      const{px}=this.getPixels();ctx.putImageData(new ImageData(new Uint8ClampedArray(px.buffer),W,H),dx-sx,dy-sy,sx,sy,w,h);return;}
     // Wait (without blocking) for the render itself to finish BEFORE issuing the read: WebKit's
     // readPixels-into-buffer call blocks the main thread until every earlier GPU command is done,
     // so issued straight after the render it sat 2-4 s inside one call (the "readback" time that
@@ -11919,26 +11921,31 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     const tR=performance.now();await pollFence();const gpuRender=performance.now()-tR;
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     const tI=performance.now();
-    const pbo=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo);gl.bufferData(gl.PIXEL_PACK_BUFFER,W*H*4,gl.STREAM_READ);
-    let sync=null;
+    const pbo=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo);gl.bufferData(gl.PIXEL_PACK_BUFFER,w*h*4,gl.STREAM_READ);
     try{
-      gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,0);
-      sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
+      gl.readPixels(sx,H-sy-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,0);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
       const t0=performance.now(),issue=t0-tI;
-      for(;;){const s=gl.clientWaitSync(sync,0,0);
-        if(s===gl.ALREADY_SIGNALED||s===gl.CONDITION_SATISFIED)break;
-        if(s===gl.WAIT_FAILED||gl.isContextLost())throw new Error('GPU readback failed');
-        await new Promise(r=>setTimeout(r,8));}
-      const t1=performance.now();
-      const px=new Uint8Array(W*H*4);
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,px);
-      const t2=performance.now();
-      const row=W*4,tmp=new Uint8Array(row);
-      for(let y=0;y<H>>1;y++){const y2=H-1-y;tmp.set(px.subarray(y*row,y*row+row));px.copyWithin(y*row,y2*row,y2*row+row);px.set(tmp,y2*row)}
-      this._lastReadTimes={gpuRender,readIssue:issue,gpuWait:t1-t0,copyOut:t2-t1,flip:performance.now()-t2};
-      return{px,w:W,h:H};
-    }finally{if(sync)gl.deleteSync(sync);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.deleteBuffer(pbo);}
+      await pollFence();
+      const t1=performance.now(),row=w*4,rows=Math.max(1,Math.min(h,Math.floor(8e6/row)));
+      if(!this._strip||this._strip.width!==w||this._strip.height!==rows)this._strip=new ImageData(w,rows);
+      const id=this._strip,px=new Uint8Array(id.data.buffer),tmp=new Uint8Array(row);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo);
+      for(let y=0;y<h;y+=rows){const n=Math.min(rows,h-y);
+        // GL rows run bottom-up: image rows y..y+n-1 are buffer rows h-y-n..h-y-1, reversed
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,(h-y-n)*row,px,0,n*row);
+        for(let a=0;a<n>>1;a++){const b=n-1-a;tmp.set(px.subarray(a*row,a*row+row));px.copyWithin(a*row,b*row,b*row+row);px.set(tmp,b*row);}
+        ctx.putImageData(id,dx,dy+y,0,0,w,n);}
+      this._lastReadTimes={gpuRender,readIssue:issue,gpuWait:t1-t0,copyOut:performance.now()-t1};
+    }finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.deleteBuffer(pbo);}
+  }
+  // Give back everything sized by the last photo (buffers, source texture, canvas); shaders and look textures stay, so
+  // the next export starts as fast. Without this the export renderer held several hundred MB between exports.
+  releaseFrame(){const gl=this.gl;if(!gl)return;
+    Object.values(this._bufLive||{}).forEach(e=>{if(this._bufPool)this._bufPool.delete(e.key);gl.deleteFramebuffer(e.f);gl.deleteTexture(e.t);});
+    this._bufTrim(0);const keep=this.txs.stockShoulder;this.fbs={};this.txs={};this._bufLive={};if(keep)this.txs.stockShoulder=keep;
+    if(this.imgTx&&this.imgTx!==this.vidTx)gl.deleteTexture(this.imgTx);this.imgTx=null;
+    this.w=this.h=0;this._resourceKey=null;this._strip=null;this.cv.width=this.cv.height=1;gl.flush();
   }
   // ── Offscreen targets + tile presentation (the Full-res 1:1 tile cache, see fxTiles*) ──
   // RGBA8 texture+framebuffer; NEAREST so a blit or a sample never resamples.
@@ -12159,6 +12166,7 @@ let FXExport=null;
 function fxPrepareExportRenderer(){
   if(!FXExport){FXExport=new FXR(document.createElement('canvas'));if(!FXExport.ok)throw new Error('Could not create the export WebGL renderer');}
   FXExport.resetTextureSnapshotFrom(FX);
+  FX.releaseBufferPool(); // the preview's parked buffers (up to 768 MB) make room for the export; they rebuild on demand
   return FXExport;
 }
 // CHR-181: a third, private renderer feeds the read-only second-display window. It owns an
@@ -31240,22 +31248,24 @@ function straightenCanvas(src,deg){
 // Extracted from geomCanvas so video export can apply the SAME rotate/flip/straighten/crop
 // pipeline to a freshly-decoded frame canvas each frame (geomCanvas itself only ever reads
 // item.img, which is a still photo's static source — video has no single source image).
+// The canvases made on the way are emptied at once: WebKit keeps an unreferenced full-size canvas (96 MB at 24MP) until a late cleanup.
 function applyGeomTo(cv,g){
   if(!g)return cv;
+  const src=cv,next=c=>{if(cv!==src)cv.width=cv.height=0;cv=c;};
   if(g.rot||g.flipH||g.flipV){
     const sw=cv.naturalWidth||cv.width,sh=cv.naturalHeight||cv.height;
     const rot=((g.rot%360)+360)%360,swap=rot===90||rot===270;
     const a=document.createElement('canvas');a.width=swap?sh:sw;a.height=swap?sw:sh;
     const x=a.getContext('2d');x.save();x.translate(a.width/2,a.height/2);x.rotate(rot*Math.PI/180);
-    x.scale(g.flipH?-1:1,g.flipV?-1:1);x.drawImage(cv,-sw/2,-sh/2);x.restore();cv=a;
+    x.scale(g.flipH?-1:1,g.flipV?-1:1);x.drawImage(cv,-sw/2,-sh/2);x.restore();next(a);
   }
-  if(g.angle)cv=straightenCanvas(cv,g.angle);
+  if(g.angle)next(straightenCanvas(cv,g.angle));
   if(g.crop){
     const cw=cv.naturalWidth||cv.width,chh=cv.naturalHeight||cv.height;
     const cx=Math.max(0,Math.round(g.crop.x*cw)),cy=Math.max(0,Math.round(g.crop.y*chh));
     const cwp=Math.max(1,Math.round(g.crop.w*cw)),chp=Math.max(1,Math.round(g.crop.h*chh));
     const c=document.createElement('canvas');c.width=cwp;c.height=chp;
-    c.getContext('2d').drawImage(cv,cx,cy,cwp,chp,0,0,cwp,chp);cv=c;
+    c.getContext('2d').drawImage(cv,cx,cy,cwp,chp,0,0,cwp,chp);next(c);
   }
   return cv;
 }
@@ -31442,8 +31452,13 @@ function geomCanvas(item){
   const healed=healApply(item.img,item.heal);
   const source=patches?window.chromasmithInpaintApply(healed,item):healed;
   const identity=!item.heal&&!patches&&!g.crop&&!g.rot&&!g.flipH&&!g.flipV&&!g.angle;
-  return identity?item.img:applyGeomTo(source,g);
+  if(identity)return item.img;
+  const out=applyGeomTo(source,g);
+  if(!patches&&out!==healed&&healed!==item.img)healed.width=healed.height=0;
+  return out;
 }
+// Did geomCanvas(item) make `out` just for this call (so its user may empty it afterwards)?
+function geomCanvasOwned(item,out){return out!==item.img&&!!out.getContext&&!(item.inpaint||[]).some(p=>p.enabled!==false);}
 // ── CHR-288 / CHR-289 stage wiring ───────────────────────────────────────────────────────────────
 // Stage order (declared): decode -> geometry -> [highlight reconstruction: a CPU pass that replaces the
 // SOURCE frame, so preview, 1:1 loupe tiles and tiled export all read the same pixels] -> shader chain:
@@ -33064,11 +33079,16 @@ async function processToCanvas(P,src,iw,ih,onTile,renderer=FX){
     renderer.render(P,iw,ih,{glowScale:fxGlowScale(),...fxStillQualityOpts(iw,ih,false)});T.submit=now()-t;t=now();
     // WebKit (the Mac app): fence-polled readback so the UI stays live while the GPU finishes. Chromium
     // keeps the plain read — its ANGLE pixel-pack path measured ~20% slower per photo there.
-    const{px,w,h}=typeof renderer.getPixelsAsync==='function'&&/Apple/.test(navigator.vendor||'')?await renderer.getPixelsAsync():renderer.getPixels();
-    T.readback=now()-t;if(renderer._lastReadTimes)Object.assign(T,renderer._lastReadTimes);t=now();
-    const c=document.createElement('canvas');c.width=w;c.height=h;
-    // view over the SAME buffer (no full-size copy — getPixels already returns a fresh array)
-    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer),w,h),0,0);T.put=now()-t;t=now();
+    const c=document.createElement('canvas');
+    if(typeof renderer.drawPixelsTo==='function'&&/Apple/.test(navigator.vendor||'')){
+      c.width=renderer.cv.width;c.height=renderer.cv.height;
+      try{await renderer.drawPixelsTo(c.getContext('2d'));}catch(e){c.width=c.height=0;throw e;}
+      T.readback=now()-t;if(renderer._lastReadTimes)Object.assign(T,renderer._lastReadTimes);t=now();
+    }else{
+      const{px,w,h}=renderer.getPixels();T.readback=now()-t;t=now();c.width=w;c.height=h;
+      // view over the SAME buffer (no full-size copy — getPixels already returns a fresh array)
+      c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer),w,h),0,0);T.put=now()-t;t=now();
+    }
     const out=applyRedEyeCorrections(c,P.redEyeOps);T.redeye=now()-t;
     return out;
   }finally{renderer._maskReferenceSize=previousMaskSize;}
@@ -33207,10 +33227,10 @@ async function renderTiled(P,src,iw,ih,onTile,renderer=FX){
   // Reuse backing stores for equal-sized tiles, rather than creating and destroying two
   // canvases per tile. Resize only at the image edges; always clear transparent source pixels.
   // WebKit: fence-polled whole-tile readback (same pattern as processToCanvas) keeps the UI live instead of
-  // stalling in a synchronous readPixels per tile; the centre is cropped by drawImage below.
-  const asyncRead=typeof renderer.getPixelsAsync==='function'&&/Apple/.test(navigator.vendor||'');
+  // stalling in a synchronous readPixels per tile.
+  const asyncRead=typeof renderer.drawPixelsTo==='function'&&/Apple/.test(navigator.vendor||'');
   const centerReadback=!asyncRead&&fxCanReadExportTile(renderer);
-  const tileSrc=document.createElement('canvas'),rc=centerReadback?null:document.createElement('canvas');
+  const tileSrc=document.createElement('canvas'),rc=centerReadback||asyncRead?null:document.createElement('canvas');
   const tileCtx=tileSrc.getContext('2d',software?{willReadFrequently:true}:undefined),rcCtx=rc?.getContext('2d');
   const seed=Math.random()*100; // ONE seed for every tile → continuous grain across seams
   let complete=false;
@@ -33231,8 +33251,9 @@ async function renderTiled(P,src,iw,ih,onTile,renderer=FX){
     renderer.render(P,rw,rh,{glowScale:1,scOverride:sc,seed,...fxStillQualityOpts(iw,ih,true),
       uvOff:[sx/iw,(ih-ey)/ih],uvScale:[rw/iw,rh/ih]});
     if(centerReadback)octx.putImageData(fxReadExportTile(renderer,tx-sx,ty-sy,tw,th),tx,ty);
+    else if(asyncRead)await renderer.drawPixelsTo(octx,tx,ty,tx-sx,ty-sy,tw,th);
     else{
-      const{px}=asyncRead?await renderer.getPixelsAsync():renderer.getPixels();
+      const{px}=renderer.getPixels();
       if(rc.width!==rw)rc.width=rw;if(rc.height!==rh)rc.height=rh;
       rcCtx.putImageData(new ImageData(new Uint8ClampedArray(px.buffer),rw,rh),0,0);
       octx.drawImage(rc,tx-sx,ty-sy,tw,th,tx,ty,tw,th);
@@ -33468,8 +33489,11 @@ async function exportFX(...a){
   const P=capNative()&&window.Capacitor.Plugins||{},t0=Date.now();
   try{if(window.__TAURI__&&typeof window.chromasmithPrepareExportNotification==='function')await window.chromasmithPrepareExportNotification();}catch(e){}
   try{P.KeepAwake&&await P.KeepAwake.keepAwake();}catch(e){}
+  // An export is the app's biggest memory use: have the last edit on disk before it starts.
+  try{if(window.chromasmithFlushPendingSave)await window.chromasmithFlushPendingSave();}catch(e){}
   try{return await _exportFXRun(...a);}
   finally{if(--_fxExportRuns<=0){_fxExportRuns=0;document.body.classList.remove('fx-exporting');
+      try{if(FXExport)FXExport.releaseFrame();}catch(e){console.warn('export renderer release',e);}
       try{P.KeepAwake&&P.KeepAwake.allowSleep();}catch(e){}
       void fxNotifyExportFinished(P,t0);}}
 }
@@ -33589,7 +33613,7 @@ async function _exportFXRun(opts){
       photoListEl.innerHTML=items.map(it=>`<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 0">· ${it.name}</div>`).join('');
     }else{photoListEl.style.display='none';photoListEl.innerHTML='';}
   }
-  let failed=0;
+  let failed=0,srcTouched=false; // srcTouched: this export rewrote an open photo's own pixels
   // Lazy batch: the next photo's decode, started while this one renders/encodes (one at most).
   let prefetch=null;
   let activityOutcome='completed';
@@ -33653,6 +33677,7 @@ async function _exportFXRun(opts){
         // encode and write. Bounded: one decoded frame ahead, never more.
         {const nx=items[idx+1];
           if(nx&&typeof nx._exportLoad==='function'&&!prefetch&&!fxExportCancel){const p=nx._exportLoad({background:true});p.catch(()=>{});prefetch={idx:idx+1,p};}}
+        if(it._srcTier||it._rawHalf)srcTouched=true;
         if(it._srcTier)await fxPromoteSrcTier(it); // phone working copy → full-resolution original for export
         if(it._rawHalf){ // browser RAW proxy → full-resolution decode for export
           setExportPhotoStatus(idx,'rendering','decoding…');
@@ -33680,7 +33705,7 @@ async function _exportFXRun(opts){
         if(!window.chromasmithRawFullCleanup&&itNr!=='high'&&!it._nrHighApplied&&!it._fullCleanupApplied&&!(window.__chromasmithFullCleanupPaths&&window.__chromasmithFullCleanupPaths.has(srcPathOf(sourceItem)))&&(it.rawFile||srcPathOf(sourceItem))&&typeof window.chromasmithApplyFullCleanup==='function'){
           setExportPhotoStatus(idx,'rendering','cleaning…');
           setProg(idx,`Cleaning ${idx+1}/${N}: ${it.name}…`);
-          const pre=it;useExportCopy();
+          const pre=it;useExportCopy();if(it===sourceItem)srcTouched=true;
           try{
             const r=await window.chromasmithApplyFullCleanup(it,srcPathOf(sourceItem),sourceItem._rawNr?{rawNr:itNr,demosaicAlgo:sourceItem._demosaicAlgo}:undefined);
             if(r&&r.applied)it._fullCleanupApplied=true;
@@ -33699,7 +33724,7 @@ async function _exportFXRun(opts){
         if(itNr==='high'&&it.rawFile&&!it._nrHighApplied&&typeof window.chromasmithDenoiseHigh==='function'){
           setExportPhotoStatus(idx,'rendering','denoising…');
           setProg(idx,`Denoising ${idx+1}/${N}: ${it.name}…`);
-          const pre=it;useExportCopy();
+          const pre=it;useExportCopy();if(it===sourceItem)srcTouched=true;
           try{
             await window.chromasmithDenoiseHigh(it,
               (done,tot)=>{if(tot>0)setProg(idx+done/tot,`Denoising ${idx+1}/${N}: ${it.name} — ${Math.round(done/tot*100)}%…`);},
@@ -33727,7 +33752,7 @@ async function _exportFXRun(opts){
         const P=_expPs[idx];P.devHave=fxDevHave(it);
         if(fxNeedsFullAndroidJpeg(it)){setExportPhotoStatus(idx,'rendering','preparing…');setProg(idx,`Preparing ${idx+1}/${N}: ${it.name}…`);decodedJpeg=await fxDecodeFullAndroidJpeg(it);}
         tm.geom0=performance.now();
-        const src=geomCanvas(await fxHlItemFor(decodedJpeg?{...it,img:decodedJpeg}:it,P));
+        const srcItem=await fxHlItemFor(decodedJpeg?{...it,img:decodedJpeg}:it,P),src=geomCanvas(srcItem);
         tm.geom1=performance.now();   // apply this image's rotate/flip/straighten/crop first
         if(decodedJpeg){decodedGeometry=src;src._nativeJpegFull=true;}
         const iw=src.naturalWidth||src.width,ih=src.naturalHeight||src.height;
@@ -33741,7 +33766,7 @@ async function _exportFXRun(opts){
         let proc;
         try{proc=await processToCanvas(P,src,iw,ih,
           (t,tot)=>setProg(idx+t/tot,`Rendering ${idx+1}/${N}: ${it.name} — tile ${t}/${tot}…`),exportRenderer);}
-        finally{if(decodedJpeg){if(decodedGeometry!==decodedJpeg)decodedGeometry.width=decodedGeometry.height=0;decodedJpeg.width=decodedJpeg.height=0;}}
+        finally{if(!decodedJpeg&&geomCanvasOwned(srcItem,src))src.width=src.height=0;if(decodedJpeg){if(decodedGeometry!==decodedJpeg)decodedGeometry.width=decodedGeometry.height=0;decodedJpeg.width=decodedJpeg.height=0;}}
         const _srScale=parseInt((document.getElementById('sel-exp-sr')||{}).value||'0',10);
         if(_srScale&&window.__TAURI__){
           setProg(idx,`Super Resolution ${_srScale}x ${idx+1}/${N}: ${it.name}…`);
@@ -34039,7 +34064,8 @@ async function _exportFXRun(opts){
     // Restore the preview's working image after per-image GL churn. Guarded on its own: if this
     // throws (e.g. the currently-previewed photo is the one that just failed above), the files
     // already saved above must NOT be reported as an export error — only the refresh failed.
-    try{updateWork();renderPreview();}catch(e){log('Preview refresh after export failed (exported files are unaffected): '+(e&&e.message||e),'warn');}
+    // The working image is rebuilt only when it changed: for a cropped photo each rebuild is another full-size canvas.
+    try{if(srcTouched||!fxWorkUnchanged())updateWork();renderPreview();}catch(e){log('Preview refresh after export failed (exported files are unaffected): '+(e&&e.message||e),'warn');}
     if(results.length&&!window._expOnlyItems)fxVersion+=.1;document.getElementById('fx-ver').textContent=`v${fxVersion.toFixed(1)}`;
     if(failed&&results.length){activityOutcome='partial';log(`Export finished: ${results.length} saved, ${failed} failed (see log above)`,'warn');}
     if(failed&&results.length)toast(`Exported ${results.length}/${N} — ${failed} failed, see log`,false);
