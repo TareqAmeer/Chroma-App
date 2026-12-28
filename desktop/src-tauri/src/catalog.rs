@@ -9953,6 +9953,26 @@ pub fn queue_offline_edit(path: String, recipe: String, state: tauri::State<Cata
     queue_offline_edit_run(&conn, &path, &recipe)
 }
 
+/// Drops the queued edit for `path` once a newer recipe has reached its sidecar, so a later replay
+/// can't put the old one back. Looks on the read connection first: the write connection may be held
+/// by a scan, and nearly every save has nothing queued.
+pub fn forget_queued_edit(state: &CatalogState, path: &str) {
+    let queued = state.read_conn.lock().map(|c| queued_edit_for(&c, path)).unwrap_or(None);
+    let Some(id) = queued else { return };
+    if let Ok(conn) = state.conn.lock() {
+        let _ = discard_queued_edit_run(&conn, id);
+    }
+}
+
+fn queued_edit_for(conn: &Connection, path: &str) -> Option<i64> {
+    let any: bool = conn.query_row("SELECT EXISTS(SELECT 1 FROM offline_edit_queue)", [], |r| r.get(0)).ok()?;
+    if !any {
+        return None;
+    }
+    let photo = find_photo_by_abs_path(conn, path)?;
+    conn.query_row("SELECT id FROM offline_edit_queue WHERE photo_id = ?1", params![photo], |r| r.get(0)).ok()
+}
+
 /// True when `path`'s CURRENT on-disk state doesn't match the recorded baseline, or can't be
 /// determined at all. See this section's header comment for why "can't tell" must never resolve
 /// to "no conflict".
@@ -15035,6 +15055,18 @@ mod tests {
         assert!(sc.edited);
         assert!(list_offline_queue_run(&conn).unwrap().is_empty(), "a replayed entry must be removed from the queue");
 
+        std::fs::remove_dir_all(Path::new(&path).parent().unwrap()).ok();
+    }
+
+    #[test]
+    fn a_queued_edit_is_found_by_path_and_only_for_its_own_photo() {
+        let (conn, path, _db) = setup_one_photo("queue_by_path");
+        assert_eq!(queued_edit_for(&conn, &path), None);
+        queue_offline_edit_run(&conn, &path, "RECIPE_OLD").unwrap();
+        assert_eq!(queued_edit_for(&conn, "/elsewhere/a.jpg"), None);
+        let id = queued_edit_for(&conn, &path).expect("queued edit");
+        discard_queued_edit_run(&conn, id).unwrap();
+        assert!(list_offline_queue_run(&conn).unwrap().is_empty());
         std::fs::remove_dir_all(Path::new(&path).parent().unwrap()).ok();
     }
 

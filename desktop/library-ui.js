@@ -415,7 +415,8 @@
           window.__libtestSidecarWriteStarted = true;
           return new Promise(resolve => { window.__libtestSidecarWriteRelease = () => { persist(); resolve(); }; });
         }
-        persist(); return Promise.resolve();
+        persist(); if (A.recipe != null) ltOfflineQueue = ltOfflineQueue.filter((q) => q.path !== A.path);
+        return Promise.resolve();
       }
       case 'set_sidecar_batch': {
         if (ltFailNextSidecarWrite) { ltFailNextSidecarWrite = false; return Promise.reject(new Error('Simulated sidecar write failure')); }
@@ -1330,6 +1331,7 @@
     dupeClusterSizes: new Map(), // clusterId -> size
     _expandedStacks: new Set(), // leader ids the user has clicked open — catalog views only
     syncedPaths: new NavigationMembershipSet(), // paths known-synced to Google Photos
+    heldRecipes: new Map(), // path -> recipe still waiting in the edit queue; newer than the photo's sidecar
     originalUnavailableEditPaths: new Set(), // paths whose edits must queue until the original volume returns, regardless of render tier
     photoSourceModes: new Map(), // path -> original | offlineCache | offlinePreview for the Editor's persistent source/render status
     typeFilter: 'all',     // 'all' | 'raw' | 'jpeg' | 'png' | 'tiff' | 'heic' | 'webp' | 'hdr' | 'other' | 'video'
@@ -6083,7 +6085,8 @@
     const probeT0 = performance.now();
     const sourceProbe = invoke('read_file_head', { path, len: 0 }).then(() => true, () => false)
       .then((ok) => { rawPerf('open-source-probe', path, { ms: performance.now() - probeT0, ok }); return ok; });
-    const flushT0 = performance.now(); if (typeof fxHistoryFlush === 'function') fxHistoryFlush(); await flushPendingSave(); rawPerf('open-flush-save', path, { ms: performance.now() - flushT0 }); if (window.chromasmithSaveState) window.chromasmithSaveState('');
+    const flushT0 = performance.now(); if (typeof fxHistoryFlush === 'function') fxHistoryFlush(); await flushPendingSave(); rawPerf('open-flush-save', path, { ms: performance.now() - flushT0 }); if (window.chromasmithSaveState) window.chromasmithSaveState(''); if ([...failedSaves.values()].some((f) => !f.held)) showFailedSave(); // the last photo's edit is stored nowhere yet: keep its Retry
+   
     // Selecting a photo from the full-window home screen transitions into the editor — the
     // library collapses to the docked filmstrip (stays open, just narrow), it doesn't close.
     if (state.expanded_view) toggleExpandedView(false);
@@ -6935,14 +6938,66 @@
   }
 
   let saveTimer, pendingSave = null;
+  // path -> { recipe, reason, held }: edits whose sidecar could not be written. The finished recipe is kept, not the job:
+  // a retry after another photo was opened must not pick up that photo's crop and masks. `held` = it is safe in the queue.
+  const failedSaves = new Map();
+  let saveFailTold = '';
+  function saveFailReason(e) {
+    const raw = String((e && e.message) || e || '');
+    if (/os error (28|112)\b|no space left|not enough space/i.test(raw)) return 'Drive full';
+    if (/os error 30\b|read-only file system/i.test(raw)) return 'Drive read-only';
+    if (/os error (1|5|13)\b|permission denied|not permitted|access is denied/i.test(raw)) return 'No write access';
+    return '';
+  }
+  // Every edit goes through here. When the photo's own drive refuses the sidecar (full, read-only, just unplugged) the recipe
+  // goes into the catalog's edit queue on the computer's own disk, so quitting can't lose it; the queue is replayed by
+  // checkOfflineQueueOnReconnect. Returns 'saved' | 'queued' | 'held'; throws only when neither place took it.
+  async function persistRecipe(path, cur, recipe) {
+    if (state.originalUnavailableEditPaths.has(path)) {
+      await invoke('queue_offline_edit', { path, recipe });
+      failedSaves.delete(path);
+      return 'queued';
+    }
+    try { await invoke('set_sidecar', { path, rating: cur.rating, label: cur.label, edited: true, recipe }); }
+    catch (e) {
+      console.error('auto-save recipe', e);
+      const failure = { recipe, reason: saveFailReason(e), held: false };
+      failedSaves.set(path, failure);
+      try { await invoke('queue_offline_edit', { path, recipe }); }
+      catch (e2) { console.error('queue_offline_edit', e2); throw e; }
+      failure.held = true;
+      state.heldRecipes.set(path, recipe);
+      return 'held';
+    }
+    failedSaves.delete(path); state.heldRecipes.delete(path); if (!failedSaves.size) saveFailTold = '';
+    return 'saved';
+  }
+  function showFailedSave() {
+    const all = [...failedSaves.values()], ss = window.chromasmithSaveState;
+    if (!all.length || !ss) return;
+    const held = all.every((f) => f.held), reason = (all.find((f) => f.reason) || {}).reason || '';
+    ss(held ? 'held' : 'error', retryFailedSaves, reason);
+    // The title bar has room for a word or two, so the whole story is told once per kind of failure.
+    const told = held + reason;
+    if (told === saveFailTold || typeof toast !== 'function') return;
+    saveFailTold = told;
+    toast(`${reason || "Couldn't write to the photo's drive"}. ` + (held ? 'Your edit is kept on this computer and saved next to the photo once the drive can be written to.' : 'Your edit is not saved. Keep the app open, then press Retry.'), 'warn');
+  }
+  async function retryFailedSaves() {
+    if (window.chromasmithSaveState) window.chromasmithSaveState('saving');
+    for (const [path, f] of [...failedSaves]) {
+      try { await persistRecipe(path, await getSidecar(path), f.recipe); } catch (e) { /* still in failedSaves */ }
+    }
+    if (pendingSave) return; // a newer edit owns the state line now
+    if (failedSaves.size) showFailedSave(); else if (window.chromasmithSaveState) window.chromasmithSaveState('saved');
+  }
   async function flushPendingSave() {
     if (!pendingSave) return { ok: true, queued: false };
     clearTimeout(saveTimer);
     const { paths, snap, thumbPath } = pendingSave;
-    const job = pendingSave;
     pendingSave = null;
     // CHR-194: track the real outcome so the title-bar state never claims "Saved" early.
-    let failed = false, queued = false;
+    let failed = false, queued = false, held = false;
     const ss = window.chromasmithSaveState || (() => {});
     ss('saving');
     await Promise.all(paths.map(async (path, i) => {
@@ -6980,20 +7035,20 @@
         // or the full-quality hq-offline cache. Queue in the catalog DB for replay on reconnect;
         // do not imply that the original sidecar has already been saved.
         queued = true;
-        await invoke('queue_offline_edit', { path, recipe }).catch((e) => { failed = true; console.error('queue_offline_edit', e); });
-      } else {
-        await invoke('set_sidecar', { path, rating: cur.rating, label: cur.label, edited: true, recipe }).catch((e) => { failed = true; console.error('auto-save recipe', e); });
       }
+      try { if (await persistRecipe(path, cur, recipe) === 'held') held = true; }
+      catch (e) { failed = true; if (!failedSaves.has(path)) failedSaves.set(path, { recipe, reason: '', held: false }); }
     }));
     // A newer edit can arrive while this sidecar write is in flight. Keep its visible pending
     // state until its own snapshot has persisted; the older write must not announce "Saved" or
     // replace the newer job with an error/retry for stale data.
-    if (failed && !pendingSave) ss('error', () => { if (!pendingSave) pendingSave = job; flushPendingSave(); });
-    else if (!failed && !pendingSave) ss(queued ? 'queued' : 'saved');
+    // An earlier photo's edit that is stored nowhere stays on screen: this photo's "Saved" must not hide its Retry.
+    if ((failed || held || [...failedSaves.values()].some((f) => !f.held)) && !pendingSave) showFailedSave();
+    else if (!pendingSave) ss(queued ? 'queued' : 'saved');
     // The live canvas only ever shows ONE photo (the currently previewed one) — refreshing
     // every batch photo's thumbnail from it would overwrite the rest with the wrong image.
     if (thumbPath) refreshCardThumbFromCanvas(thumbPath);
-    return { ok: !failed, queued };
+    return { ok: !failed, queued: queued || held };
   }
   window.chromasmithOnEdit = (snap) => {
     // FX/adjustments apply to the whole batch automatically, so a batch edit persists against
@@ -7039,12 +7094,8 @@
       ? window.chromasmithMaskToSnapshot(m) : m);
     Object.assign(snap, mergePhotoMaskRecipeSnapshot(snap, encodedMasks));
     const recipe = snapshotToB64(snap);
-    const queued = state.originalUnavailableEditPaths.has(path);
-    if (queued) {
-      await invoke('queue_offline_edit', { path, recipe });
-    } else {
-      await invoke('set_sidecar', { path, rating: cur.rating, label: cur.label, edited: true, recipe });
-    }
+    const outcome = await persistRecipe(path, cur, recipe), queued = outcome !== 'saved';
+    if (outcome === 'held') showFailedSave();
     state.sidecars.set(path, { ...cur, edited: true, recipe });
     markCardEdited(path);
     return { ok: true, path, queued, durable: !queued };
@@ -7118,6 +7169,8 @@
   }
 
   // ── grid ────────────────────────────────────────────────────────────────────
+  // An edit whose sidecar could not be written waits in the queue: show that one, not the older sidecar.
+  const withHeldRecipe = (path, sc) => state.heldRecipes.has(path) ? { ...sc, edited: true, recipe: state.heldRecipes.get(path) } : sc;
   async function getSidecar(path) {
     const cached = state.sidecars.get(path);
     if (cached && !cached._light) return cached; // a catalog-seeded "_light" entry (rating/label/favorite/edited only) is upgraded to the full sidecar here
@@ -7126,7 +7179,7 @@
     // flight — keep those user-visible fields from the cache, take everything else from disk.
     const now = state.sidecars.get(path);
     if (now && !now._light && now !== cached) return now; // another caller already loaded/wrote the full entry
-    const merged = now && now._light ? { ...sc, rating: now.rating, label: now.label, favorite: now.favorite } : sc;
+    const merged = withHeldRecipe(path, now && now._light ? { ...sc, rating: now.rating, label: now.label, favorite: now.favorite } : sc);
     state.sidecars.set(path, merged);
     return merged;
   }
@@ -7175,7 +7228,7 @@
         const old = state.sidecars.get(p);
         const sc = scs[i] || { rating: 0, label: '', edited: false, recipe: '' };
         if (old && !old._light) return; // upgraded meanwhile
-        state.sidecars.set(p, old ? { ...sc, rating: old.rating, label: old.label, favorite: old.favorite } : sc);
+        state.sidecars.set(p, withHeldRecipe(p, old ? { ...sc, rating: old.rating, label: old.label, favorite: old.favorite } : sc));
       });
     } catch (e) {
       console.warn('get_sidecar_batch failed, falling back to per-file', e);
@@ -20025,6 +20078,7 @@
   // `offlineQueuePromptOpen` guards against re-opening the modal on the next poll tick while the
   // user hasn't answered the current one yet.
   let offlineQueuePromptOpen = false;
+  const replayFailLogged = new Set(); // queue ids: the poll retries every 4 s, the log needs one line
   async function confirmOriginalSourceAvailable(path) {
     try { await invoke('read_file_head', { path, len: 0 }); }
     catch (error) {
@@ -20065,19 +20119,29 @@
     if (offlineQueuePromptOpen) return;
     let queued;
     try { queued = await invoke('list_offline_queue'); } catch (e) { console.error('list_offline_queue', e); return; }
+    state.heldRecipes = new Map((queued || []).map((q) => [q.path, q.recipe]));
+    // An edit still being typed in is saved by its own timer; replaying the older one now could land after it.
+    if (queued && pendingSave) queued = queued.filter((q) => !pendingSave.paths.includes(q.path));
     if (!queued || !queued.length) return;
     const noConflict = queued.filter((q) => !q.conflict);
     const conflicted = queued.filter((q) => q.conflict);
     // Non-conflicted entries replay silently and automatically — no prompt for the common case.
+    // A drive that is still full refuses them again: they stay queued, and only real writes are announced.
+    const wasFailed = failedSaves.size;
+    let applied = 0;
+    const replayed = (q) => { applied++; state.heldRecipes.delete(q.path); failedSaves.delete(q.path); };
+    const replayError = (q, e) => { if (!replayFailLogged.has(q.id)) { replayFailLogged.add(q.id); console.error('apply_queued_edit', e); } };
     for (const q of noConflict) {
       try {
         await invoke('apply_queued_edit', { id: q.id });
+        replayed(q);
         await confirmOriginalSourceAvailable(q.path);
-      } catch (e) { console.error('apply_queued_edit', e); }
+      } catch (e) { replayError(q, e); }
     }
-    if (noConflict.length && typeof toast === 'function') {
-      toast(`${noConflict.length} offline edit${noConflict.length > 1 ? 's' : ''} applied now that the drive is reconnected.`, true);
+    if (applied && typeof toast === 'function') {
+      toast(`${applied} waiting edit${applied > 1 ? 's' : ''} saved to the drive.`, true);
     }
+    if (wasFailed && !failedSaves.size && !pendingSave && window.chromasmithSaveState) window.chromasmithSaveState('saved');
     if (!conflicted.length) return;
     // Genuinely conflicted entries — batched into ONE prompt for the whole set, never one per
     // photo (see this section's header comment).
@@ -20085,14 +20149,16 @@
     try {
       const choice = await offlineQueueConflictModal(conflicted.length);
       if (choice === 'apply') {
+        applied = 0;
         for (const q of conflicted) {
-          try { await invoke('apply_queued_edit', { id: q.id }); await confirmOriginalSourceAvailable(q.path); }
-          catch (e) { console.error('apply_queued_edit', e); }
+          try { await invoke('apply_queued_edit', { id: q.id }); replayed(q); await confirmOriginalSourceAvailable(q.path); }
+          catch (e) { replayError(q, e); }
         }
-        if (typeof toast === 'function') toast(`Applied ${conflicted.length} queued edit${conflicted.length > 1 ? 's' : ''} despite the change${conflicted.length > 1 ? 's' : ''}.`, true);
+        const left = conflicted.length - applied;
+        if (typeof toast === 'function') toast(left ? `${left} queued edit${left > 1 ? 's' : ''} could not be saved to the drive.` : `Applied ${applied} queued edit${applied > 1 ? 's' : ''} despite the change${applied > 1 ? 's' : ''}.`, !left);
       } else if (choice === 'ignore') {
         for (const q of conflicted) {
-          try { await invoke('discard_queued_edit', { id: q.id }); }
+          try { await invoke('discard_queued_edit', { id: q.id }); state.heldRecipes.delete(q.path); failedSaves.delete(q.path); }
           catch (e) { console.error('discard_queued_edit', e); }
         }
         if (typeof toast === 'function') toast(`Discarded ${conflicted.length} queued edit${conflicted.length > 1 ? 's' : ''}.`, false);
@@ -20121,6 +20187,8 @@
   // Exposed for the harness (?liboffq=1) — driving a real 4s wait per test run is wasteful, so
   // test/library_perf.mjs-style probes can call this directly instead of racing the timer.
   window.chromasmithCheckOfflineQueue = checkOfflineQueueOnReconnect;
+  // Known before any photo is opened, so a photo with a waiting edit opens with that edit.
+  invoke('list_offline_queue').then((qs) => { (qs || []).forEach((q) => { if (!state.heldRecipes.has(q.path)) state.heldRecipes.set(q.path, q.recipe); }); }).catch(() => {});
 
   // ── deskx home screen: the app opens to the full-window Library, not the editor (matches
   // the approved DRK-style wireframe). desktop-native.js sets body.deskx synchronously

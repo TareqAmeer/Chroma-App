@@ -1,4 +1,6 @@
   // ── grid ────────────────────────────────────────────────────────────────────
+  // An edit whose sidecar could not be written waits in the queue: show that one, not the older sidecar.
+  const withHeldRecipe = (path, sc) => state.heldRecipes.has(path) ? { ...sc, edited: true, recipe: state.heldRecipes.get(path) } : sc;
   async function getSidecar(path) {
     const cached = state.sidecars.get(path);
     if (cached && !cached._light) return cached; // a catalog-seeded "_light" entry (rating/label/favorite/edited only) is upgraded to the full sidecar here
@@ -7,7 +9,7 @@
     // flight — keep those user-visible fields from the cache, take everything else from disk.
     const now = state.sidecars.get(path);
     if (now && !now._light && now !== cached) return now; // another caller already loaded/wrote the full entry
-    const merged = now && now._light ? { ...sc, rating: now.rating, label: now.label, favorite: now.favorite } : sc;
+    const merged = withHeldRecipe(path, now && now._light ? { ...sc, rating: now.rating, label: now.label, favorite: now.favorite } : sc);
     state.sidecars.set(path, merged);
     return merged;
   }
@@ -56,7 +58,7 @@
         const old = state.sidecars.get(p);
         const sc = scs[i] || { rating: 0, label: '', edited: false, recipe: '' };
         if (old && !old._light) return; // upgraded meanwhile
-        state.sidecars.set(p, old ? { ...sc, rating: old.rating, label: old.label, favorite: old.favorite } : sc);
+        state.sidecars.set(p, withHeldRecipe(p, old ? { ...sc, rating: old.rating, label: old.label, favorite: old.favorite } : sc));
       });
     } catch (e) {
       console.warn('get_sidecar_batch failed, falling back to per-file', e);

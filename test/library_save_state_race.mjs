@@ -49,7 +49,59 @@ try {
   await page.evaluate(async () => await window.chromasmithFlushPendingSave());
   assert.match(await page.locator('#cs-save-state').innerText(), /Saved locally/, 'only the newest completed sidecar write may report Saved locally');
 
+  // The photo's drive is full: the reason is shown, the edit waits in the catalog queue, and reopening shows it.
+  const FULL = 'write sidecar: No space left on device (os error 28)';
+  await page.evaluate(full => {
+    window.__driveFull = true; window.__queueBroken = false; window.__applies = 0;
+    window.__libtestCatalogInvoke = cmd => {
+      if (cmd === 'apply_queued_edit') window.__applies++;
+      if (window.__driveFull && (cmd === 'set_sidecar' || cmd === 'apply_queued_edit')) return { __libtestHandled: true, result: Promise.reject(full) };
+      if (window.__queueBroken && cmd === 'queue_offline_edit') return { __libtestHandled: true, result: Promise.reject('not in the catalog') };
+    };
+  }, FULL);
+  const edit = () => page.evaluate(async () => { window.chromasmithOnEdit(getUISnapshot()); return window.chromasmithFlushPendingSave(); });
+  const stateText = () => page.locator('#cs-save-state').innerText();
+  assert.deepEqual(await edit(), { ok: true, queued: true });
+  assert.match(await stateText(), /Drive full/);
+  assert.match(await page.evaluate(() => document.body.innerText), /Your edit is kept on this computer/, 'the full explanation is shown once');
+  assert.equal(await page.locator('#cs-save-state button').count(), 1, 'a held edit can be retried');
+  await page.evaluate(() => window.chromasmithCheckOfflineQueue());
+  assert.ok(await page.evaluate(() => window.__applies) >= 1, 'the queue is replayed');
+  assert.match(await stateText(), /Drive full/, 'a replay the drive refused is not reported as saved');
+  await page.evaluate(() => { window.__driveFull = false; return window.chromasmithCheckOfflineQueue(); });
+  assert.match(await stateText(), /Saved locally/, 'once there is room the queued edit is written');
+
+  // A direct save after a held one leaves nothing behind to replay over it.
+  await page.evaluate(() => { window.__driveFull = true; });
+  await edit();
+  await page.evaluate(() => { window.__driveFull = false; });
+  await edit();
+  await page.evaluate(() => { window.__applies = 0; return window.chromasmithCheckOfflineQueue(); });
+  assert.equal(await page.evaluate(() => window.__applies), 0, 'a newer save removes the older queued edit');
+
+  // Neither place takes it, then another photo is opened: Retry writes the first photo's own edit to the first photo.
+  await page.evaluate(() => { window.__driveFull = window.__queueBroken = true; });
+  const first = await page.evaluate(() => window.chromasmithGetOpenedPaths()[0]);
+  assert.equal((await edit()).ok, false);
+  assert.match(await stateText(), /Not saved: drive full/);
+  const second = await page.evaluate(() => [...document.querySelectorAll('#lib-grid .lib-card')].map(c => c.dataset.path).find(p => p !== window.chromasmithGetOpenedPaths()[0]));
+  await page.evaluate(p => window.chromasmithOpenInEditor(p), second);
+  await page.evaluate(() => window.chromasmithFlushPendingSave());
+  await page.waitForFunction(() => /Not saved/.test(document.getElementById('cs-save-state').innerText), null, { timeout: 10000 });
+  const lost = await page.evaluate(p => window.__libtestPersistenceCalls.filter(c => c.args.path === p).at(-1).args.recipe, first);
   await page.evaluate(() => {
+    window.__driveFull = window.__queueBroken = false;
+    window.__libtestPersistenceCalls = [];
+    document.querySelector('#cs-save-state button').click();
+  });
+  await page.waitForFunction(() => /Saved locally/.test(document.getElementById('cs-save-state').innerText));
+  const retried = await page.evaluate(p => window.__libtestPersistenceCalls.filter(c => c.args.path === p), first);
+  assert.deepEqual(retried.map(c => c.command), ['set_sidecar']);
+  assert.equal(retried[0].args.recipe, lost, 'Retry writes the first photo\'s own edit, not the open photo\'s');
+  await page.evaluate(p => { window.__libtestCatalogInvoke = null; return window.chromasmithOpenInEditor(p); }, first);
+
+  await page.evaluate(() => {
+    window.__libtestCatalogInvoke = cmd => cmd === 'queue_offline_edit' ? { __libtestHandled: true, result: Promise.reject('no') } : undefined;
     window.__libtestFailNextSidecarWrite();
     window.chromasmithOnEdit(getUISnapshot());
     window.__failedSaveFlush = window.chromasmithFlushPendingSave();

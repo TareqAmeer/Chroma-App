@@ -415,7 +415,8 @@
           window.__libtestSidecarWriteStarted = true;
           return new Promise(resolve => { window.__libtestSidecarWriteRelease = () => { persist(); resolve(); }; });
         }
-        persist(); return Promise.resolve();
+        persist(); if (A.recipe != null) ltOfflineQueue = ltOfflineQueue.filter((q) => q.path !== A.path);
+        return Promise.resolve();
       }
       case 'set_sidecar_batch': {
         if (ltFailNextSidecarWrite) { ltFailNextSidecarWrite = false; return Promise.reject(new Error('Simulated sidecar write failure')); }

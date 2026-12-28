@@ -718,7 +718,7 @@ mod version_tests {
         // Nothing to undo before any reset has happened.
         assert!(undo_reset_edit(path.clone()).is_err(), "undo with an empty buffer must error, not no-op silently");
 
-        let after_reset = reset_edit(path.clone()).unwrap();
+        let after_reset = reset_edit_run(path.clone()).unwrap();
         assert_eq!(after_reset.recipe, "", "reset must clear the active recipe");
         assert!(!after_reset.edited, "reset must clear the edited flag");
         assert_eq!(after_reset.last_reset_recipe.as_deref(), Some("ORIGRECIPE"));
@@ -753,7 +753,7 @@ mod version_tests {
         let path = scratch("reset_then_edit");
         let _iso = isolate_cache_dir("reset_then_edit");
         set_sidecar_run(path.clone(), 0, String::new(), true, Some("A".into()), None, None).unwrap();
-        reset_edit(path.clone()).unwrap();
+        reset_edit_run(path.clone()).unwrap();
         assert!(get_sidecar(path.clone()).last_reset_recipe.is_some());
 
         // A genuine new edit (non-empty recipe, edited:true) supersedes the discarded recipe —

@@ -29407,13 +29407,14 @@ function fxFullDimsText(it){
 // the table's Dimensions row is always the full size. Both are re-synced on every preview render
 // so a background full-quality promotion updates them instead of leaving stale numbers behind.
 // CHR-194: called by library-ui.js's autosave. "saved" is only ever set after the sidecar write
-// resolved — never optimistically. st: pending | saving | saved | queued | error | ''.
-window.chromasmithSaveState=function(st,onRetry){
+// resolved — never optimistically. st: pending | saving | saved | queued | held | error | ''.
+// held = the photo's drive refused the write, the edit is in the catalog's queue instead; reason says why.
+window.chromasmithSaveState=function(st,onRetry,reason){
   const el=document.getElementById('cs-save-state');if(!el)return;
-  clearTimeout(el._t);el.className=st==='error'?'err':'';el.hidden=!st;el.textContent='';
-  const T={pending:'Edited',saving:'Saving…',saved:'Saved locally',queued:'Saved offline — applies when the drive reconnects',error:'Couldn\'t save edit'};
-  el.textContent=T[st]||'';el.title=st==='saved'?'Edit written to the photo\'s sidecar — safe to close':'';
-  if(st==='error'&&onRetry){const b=document.createElement('button');b.type='button';b.textContent='Retry';b.onclick=onRetry;el.appendChild(b);}
+  clearTimeout(el._t);const bad=st==='error'||st==='held',why=reason||'';el.className=bad?'err':'';el.hidden=!st;el.textContent='';
+  const T={pending:'Edited',saving:'Saving…',saved:'Saved locally',queued:'Saved offline — applies when the drive reconnects',held:why||'Not on drive',error:why?'Not saved: '+why.toLowerCase():'Couldn\'t save edit'};
+  el.textContent=T[st]||'';el.title=st==='saved'?'Edit written to the photo\'s sidecar — safe to close':st==='held'?'Edit kept on this computer, safe to close. It is saved next to the photo once the drive can be written to.':'';
+  if(bad&&onRetry){const b=document.createElement('button');b.type='button';b.textContent='Retry';b.onclick=onRetry;el.appendChild(b);}
 };
 let _csPhotoSourceMode='',_csPhotoRenderMode='';
 window.chromasmithSourceRenderUpdate=function(update={}){
