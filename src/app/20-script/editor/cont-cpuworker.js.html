@@ -263,3 +263,49 @@ async function getDcpLUT(cameraPrefix,name,iso,source,dev){
 // already thrown away: CLAUDE.md §7 records the DCP LookTable as "TABLE-INDEX clamps only, values
 // extended-range" — the trilinear-sampled c00..c11 below can genuinely exceed 1.0 before the
 // `+0.5` write clamps it to 255. HR_MAX_STOPS caps how much of that gets carried into the export.
+const HR_MAX_STOPS=2; // 4x — beyond this a photo's own highlights are noise, not real detail
+// sRGB OETF (gamma ENCODE). Needed because Core Image gamma-DECODES an untagged 8-bit PNG on
+// load before any filter sees it — measured directly (desktop's gainmap_from_map_probe.rs): a
+// raw linear byte of 128/255 (intended 2.506x at 2 stops) wrote back reading only 1.647x, which
+// matches the sRGB EOTF almost exactly. Encoding here cancels that decode out on the Rust side.
+function _srgbEncode(v){return v<=0.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-0.055;}
+function hrByteForHeadroom(maxV){
+  if(maxV<=1)return 0;
+  const norm=Math.min(1,Math.log2(maxV)/HR_MAX_STOPS);
+  return Math.round(255*_srgbEncode(norm));
+}
+function applyDcpLUT(u16,w,h,lut,hrOut,extOut){ // u16: interleaved RGB Uint16, linear camera space
+  // extOut (ROADMAP.md R1, optional Float32Array(w*h*3)): the SAME per-pixel `v` this loop
+  // already computes, before `rgba`'s *255+quantize-and-clamp throws away anything above 1.0.
+  // This is the actual fix for "scene-referred only pays when the source has headroom" — RAW
+  // yes, an 8-bit JPEG mostly not: `v` genuinely exceeds 1.0 for a real blown sky/window once
+  // bakeDcpLUT's own upper clamp was removed (see that function's comment), and until this
+  // point in the pipeline that headroom was being computed and then unconditionally discarded.
+  const N=lut.n,L=lut.data,NM=N-1,rgba=new Uint8ClampedArray(w*h*4);
+  const sc=NM/65535;
+  for(let i=0,j=0;i<w*h;i++){
+    const fr=u16[3*i]*sc,fg=u16[3*i+1]*sc,fb=u16[3*i+2]*sc;
+    const r0=Math.min(fr|0,NM-1),g0=Math.min(fg|0,NM-1),b0=Math.min(fb|0,NM-1);
+    const rf=fr-r0,gf=fg-g0,bf=fb-b0;
+    let maxV=0;
+    for(let k=0;k<3;k++){
+      const q=(rr,gg,bb)=>L[3*((bb*N+gg)*N+rr)+k]; // baked order: b outer, g, r inner
+      const c00=q(r0,g0,b0)*(1-rf)+q(r0+1,g0,b0)*rf, c10=q(r0,g0+1,b0)*(1-rf)+q(r0+1,g0+1,b0)*rf,
+            c01=q(r0,g0,b0+1)*(1-rf)+q(r0+1,g0,b0+1)*rf, c11=q(r0,g0+1,b0+1)*(1-rf)+q(r0+1,g0+1,b0+1)*rf;
+      const v=(c00*(1-gf)+c10*gf)*(1-bf)+(c01*(1-gf)+c11*gf)*bf;
+      if(hrOut&&v>maxV)maxV=v;
+      if(extOut)extOut[3*i+k]=v;
+      rgba[j+k]=255*v+0.5;
+    }
+    // ⚠️ Computed for free in the SAME loop that already runs for every RAW load, never a
+    // second pass — the headroom map costs nothing extra unless hrOut is actually supplied.
+    if(hrOut)hrOut[i]=hrByteForHeadroom(maxV);
+    rgba[j+3]=255;j+=4;
+  }
+  return rgba;
+}
+
+// Camera profile carried INSIDE a DNG (iPhone/Pixel/Samsung/converted files): a DCP-shaped object
+// for bakeDcpLUT built from the file's own tags — ForwardMatrix, else ColorMatrix inverted and
+// adapted D65→D50 — plus its ProfileToneCurve and Look/HueSatMap table when present. Returns null
+// for anything that isn't a DNG carrying a usable matrix (caller falls back to LibRaw sRGB).
