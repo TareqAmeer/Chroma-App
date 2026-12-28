@@ -173,7 +173,7 @@ function _autoNr(v){
   return to===25?0:to;
 }
 // High noise reduction (runs when the photo is exported, or on Denoise now) for a RAW whose noise will show: brightening by a stop shows
-// about the noise of twice the ISO, so the two count together. 6400 is where AI denoise is generally advised for full frame.
+// about the noise of twice the ISO, so the two count together. 6400 is our own cutoff, from the ISO 3200-6400 range photo guides suggest AI denoise for.
 const _AUTO_NR_HIGH_ISO=6400;
 function autoNoiseIso(iso,P){
   const area=+P['drc-model']===3?2.4*(P['drc-sh']||0)/100:0; // the deep-shade lift, in stops at its strongest
