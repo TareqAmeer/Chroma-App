@@ -153,8 +153,16 @@ try {
     r.pixels = (path) => { const t = setInterval(() => { if (!window.__rawPerfLog.some((x) => x.event === 'reveal-standin')) return; clearInterval(t); r.pixels = pixels; r.pixels(path); }, 50); };
   });
   await page.waitForTimeout(1600);
+  // Finish the steps from inside the page. The preview's image is released 0.4 s after the open ends, and stepping from out here
+  // could take longer than that on a slow machine (in the app the photo itself is up by then).
+  await page.evaluate(() => {
+    const t = setInterval(() => {
+      if (window.__rawPerfLog.some((x) => x.event === 'reveal-fill')) { clearInterval(t); return; }
+      document.getAnimations().forEach((a) => { if (a.playState === 'paused' && a.effect?.target?.closest?.('#fx-reveal')) a.finish(); });
+    }, 20);
+  });
   await card(3).dblclick();
-  await toFill();
+  await page.waitForFunction(() => window.__rawPerfLog.some((x) => x.event === 'reveal-fill'), null, { timeout: 15000 }).catch(() => {});
   await seek(0.5);
   g = await geom();
   if (await page.evaluate(() => window.__rawPerfLog.some((x) => x.event === 'reveal-standin'))) ok('the preview was shown first'); else fail('the preview was never shown');
