@@ -352,7 +352,7 @@
             fullImg = fullCachedEntry.img;
             promotionSource = 'memory';
           } else if (stillFile) {
-            fullImg = await loadImg(stillFile);
+            fullImg = await loadImg(stillFile, true);
             promotionSource = 'original';
           } else if (fullPendingDecode && isRaw && !hdrPreview) {
             // No full cache yet: run the native decode now (it also warms the in-process cache and

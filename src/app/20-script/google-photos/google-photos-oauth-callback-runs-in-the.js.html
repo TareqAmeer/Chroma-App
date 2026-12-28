@@ -301,9 +301,10 @@ function colorPlainCanvas(i){
   return c;
 }
 window.chromasmithColorTaggedFile=colorTaggedFile; // library-ui decodes some originals itself (collage)
-async function loadImg(file){const src=await colorTaggedFile(file),plain=src!==file||await imageNeedsPlainCanvas(file);return new Promise((res,rej)=>{
+// later: hand out the image itself and convert only if it goes straight to WebGL (FXR.setImage); converting 24 MP takes half a second.
+async function loadImg(file,later){const src=await colorTaggedFile(file),plain=src!==file||await imageNeedsPlainCanvas(file);return new Promise((res,rej)=>{
   const url=URL.createObjectURL(src);const i=new Image();
-  i.onload=()=>{URL.revokeObjectURL(url);res(plain?colorPlainCanvas(i):i)};
+  i.onload=()=>{URL.revokeObjectURL(url);if(plain&&later)i._csToPlain=true;res(plain&&!later?colorPlainCanvas(i):i)};
   i.onerror=()=>{
     URL.revokeObjectURL(url);
     if(HEIC_RE.test(file.name||'')||/heic|heif/i.test(file.type||'')){

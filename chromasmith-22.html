@@ -7801,7 +7801,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228S';
+const BUILD='1.1228T';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -8251,9 +8251,10 @@ function colorPlainCanvas(i){
   return c;
 }
 window.chromasmithColorTaggedFile=colorTaggedFile; // library-ui decodes some originals itself (collage)
-async function loadImg(file){const src=await colorTaggedFile(file),plain=src!==file||await imageNeedsPlainCanvas(file);return new Promise((res,rej)=>{
+// later: hand out the image itself and convert only if it goes straight to WebGL (FXR.setImage); converting 24 MP takes half a second.
+async function loadImg(file,later){const src=await colorTaggedFile(file),plain=src!==file||await imageNeedsPlainCanvas(file);return new Promise((res,rej)=>{
   const url=URL.createObjectURL(src);const i=new Image();
-  i.onload=()=>{URL.revokeObjectURL(url);res(plain?colorPlainCanvas(i):i)};
+  i.onload=()=>{URL.revokeObjectURL(url);if(plain&&later)i._csToPlain=true;res(plain&&!later?colorPlainCanvas(i):i)};
   i.onerror=()=>{
     URL.revokeObjectURL(url);
     if(HEIC_RE.test(file.name||'')||/heic|heif/i.test(file.type||'')){
@@ -11076,8 +11077,9 @@ void main(){
         img._rgbaSrc=null; // one-shot: don't pin ~96MB beside the canvas' own copy
         this.imgW=src.w;this.imgH=src.h;
       }else{
-        if(reuse)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,img);
-        else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+        const from=img._csToPlain?(img._csPlain||(img._csPlain=colorPlainCanvas(img))):img; // see loadImg's `later`
+        if(reuse)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,from);
+        else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,from);
         this.imgW=img.naturalWidth||img.width;this.imgH=img.naturalHeight||img.height;
       }
       this.imgTx._csDims=this.imgW+'x'+this.imgH;
@@ -16366,9 +16368,9 @@ async function fxStillPixels(file,maxEdge,size){
 // The photo and, when it is larger than the screen needs, its ~2560px working copy (null otherwise).
 async function fxLoadScreenFirst(file,bytes){
   const d=fxJpegSize(bytes),small=FX_WEBKIT||d&&Math.max(d.width,d.height)<=3000;
-  const[img,px]=await Promise.all([loadImg(file),small?null:fxStillPixels(file,2560)]);
+  const[img,px]=await Promise.all([loadImg(file,true),small?null:fxStillPixels(file,2560)]);
   const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height;
-  if(Math.max(W,H)<=3000)return{img,work:null};
+  if(Math.max(W,H)<=3000)return{img:img._csToPlain?colorPlainCanvas(img):img,work:null};
   if(px&&px.fullW===W&&px.fullH===H)return{img,work:fxWorkCanvasFromRGBA({width:px.w,height:px.h,data:px.data},W)};
   if(FX_WEBKIT&&img instanceof HTMLImageElement){ // not yet decoded here, and decoding it on the page would freeze the window
     const k=2560/Math.max(W,H),r=await fxStillPixels(file,0,{w:Math.round(W*k),h:Math.round(H*k)});

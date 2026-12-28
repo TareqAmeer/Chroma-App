@@ -624,8 +624,9 @@ void main(){
         img._rgbaSrc=null; // one-shot: don't pin ~96MB beside the canvas' own copy
         this.imgW=src.w;this.imgH=src.h;
       }else{
-        if(reuse)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,img);
-        else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+        const from=img._csToPlain?(img._csPlain||(img._csPlain=colorPlainCanvas(img))):img; // see loadImg's `later`
+        if(reuse)gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,gl.RGBA,gl.UNSIGNED_BYTE,from);
+        else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,from);
         this.imgW=img.naturalWidth||img.width;this.imgH=img.naturalHeight||img.height;
       }
       this.imgTx._csDims=this.imgW+'x'+this.imgH;
