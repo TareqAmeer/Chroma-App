@@ -104,6 +104,9 @@ async function refreshLUTSelect(keep){ // without `keep`: the look in use
 // A look/print pick changes the recipe but (unlike a slider) never went through fxUpdate(), so no history
 // push -> chromasmithOnEdit -> sidecar write ever happened and the look was lost on Editor close.
 function _fxLookPersist(){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=setTimeout(fxHistoryPush,400);}
+// The look asked for last. Loading one takes a moment: one that arrives after another was chosen must not replace it.
+// The menu alone can't tell, it is empty until its list has loaded (a restored look then stayed on every photo opened).
+let _lutWanted='',_lutSeq=0,_lutLoaded='';
 // Grain and Halation each have two styles: Classic (this app's own, calibrated against Dehancer) and
 // Spektra (spektrafilm's film model). The styles keep separate values: switching stores one set and
 // brings back the other, so trying Spektra never loses the Classic settings of this photo.
@@ -243,9 +246,6 @@ function filmSync(){
     }}catch(e){log('Film error: '+e.message,'err');}finally{_filmBusy=null;}
   })();
 }
-// The look asked for last. Loading one takes a moment: one that arrives after another was chosen must not replace it.
-// The menu alone can't tell, it is empty until its list has loaded (a restored look then stayed on every photo opened).
-let _lutWanted='',_lutSeq=0,_lutLoaded='';
 async function selectLUT(v,skipFxDefaults){
   const seq=++_lutSeq;_lutWanted=v;filmRows(v);
   setTimeout(()=>{if(typeof fxMobileCaption==='function')fxMobileCaption();},0);

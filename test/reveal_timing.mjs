@@ -133,6 +133,12 @@ try {
   await page.evaluate(() => { window.__rawPerfLog = []; });
   for (const n of [3, 4, 5, 1, 2]) { await card(n).dblclick({ delay: 0 }); await page.waitForTimeout(120); }
   await page.waitForFunction(() => window.__chromasmithReveal.phase() === 'idle' && document.querySelector('.lib-card.sel')?.dataset.path.endsWith('IMG_1002.RW2'), null, { timeout: 30000 });
+  // Quick browsing skips the animation, so "idle" says nothing about the photo itself: wait until its own pixels are in and the
+  // preview over them has faded out (0.12 s; the preview is a dark 1 px picture here, so a shot during the fade is too dark).
+  await page.waitForFunction(() => {
+    const cv = document.getElementById('fx-canvas'), pv = document.getElementById('lib-provisional');
+    return cv.height > cv.width && (!pv || (!pv.classList.contains('on') && getComputedStyle(pv).visibility === 'hidden'));
+  }, null, { timeout: 30000 });
   img = await shot(); g = await geom();
   const stale = await page.evaluate(() => {
     const l = window.__rawPerfLog, lastBegin = l.map((e) => e.event === 'reveal-begin' && e.path.endsWith('IMG_1002.RW2')).lastIndexOf(true);

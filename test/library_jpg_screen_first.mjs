@@ -45,7 +45,9 @@ try {
   const open = (p) => page.evaluate((path) => window.chromasmithOpenInEditor(path), p);
   const state = () => page.evaluate(() => { const it = curItem(); return { shown: it.img.naturalWidth || it.img.width, gpu: FX.imgW, full: it.fullImg && it.fullImg.naturalWidth, dims: fxFullDimsText(it), ready: window.chromasmithFullQualityReady }; });
   const light = { shown: 2560, gpu: 2560, full: 4200, dims: '4200×2800', ready: false };
-  const fullSize = (why) => page.waitForFunction(() => window.chromasmithFullQualityReady && curItem().img.naturalWidth === 4200 && FX.imgW === 4200, null, { timeout: 30000 }).catch(() => { throw new Error(`no full-size photo after ${why}`); });
+  // Long wait: the first zoom also compiles the shader for the coarse panning copy, which blocks a machine without a GPU for
+  // 13-17 s here and longer on a CI Mac. The full size arrives after that.
+  const fullSize = (why) => page.waitForFunction(() => window.chromasmithFullQualityReady && curItem().img.naturalWidth === 4200 && FX.imgW === 4200, null, { timeout: 90000 }).catch(() => { throw new Error(`no full-size photo after ${why}`); });
   // What the graphics chip holds, compared with sending the original there directly.
   const sameAsOriginal = () => page.evaluate(async () => {
     const read = () => { const gl = FX.gl, fb = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, FX.imgTx, 0);
