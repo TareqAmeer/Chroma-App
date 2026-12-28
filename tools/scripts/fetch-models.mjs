@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Fetch the desktop shell's gitignored binary vendor assets: the SAM2 encoder/decoder, the
-// RawNIND raw-denoise weights, and (Windows only) the ONNX Runtime win-x64 DLL. See
+// RawNIND raw-denoise weights, the photo denoiser, and (Windows only) the ONNX Runtime win-x64 DLL. See
 // docs/windows-port.md ground rule 4 ("Cross-platform scripts in Node") — CI and local dev both
 // call this instead of each having their own curl/python steps.
 //
@@ -95,6 +95,24 @@ async function fetchRawdenoise() {
   console.log(`  -> ${linear}, ${bayer}`);
 }
 
+async function fetchPhotodenoise() {
+  const dir = join(vendor, 'photodenoise');
+  const model = join(dir, 'model.onnx');
+  if (existsSync(model)) {
+    console.log('photodenoise: already present, skipping');
+    return;
+  }
+  console.log('photodenoise: fetching (darktable-ai release-5.6.0, GPL-3.0)');
+  const tmpZip = join(os.tmpdir(), `denoise-nind-${Date.now()}.dtmodel`);
+  await fetchToFile('https://github.com/darktable-org/darktable-ai/releases/download/release-5.6.0/denoise-nind.dtmodel', tmpZip);
+  const extractDir = join(os.tmpdir(), `denoise-nind-${Date.now()}-extracted`);
+  extractZip(tmpZip, extractDir);
+  moveFile(join(extractDir, 'denoise-nind', 'model.onnx'), model);
+  rmSync(tmpZip, { force: true });
+  rmSync(extractDir, { recursive: true, force: true });
+  console.log(`  -> ${model}`);
+}
+
 async function fetchWindowsOrt() {
   const dir = join(vendor, 'onnxruntime', 'win-x64');
   const dll = join(dir, 'onnxruntime.dll');
@@ -130,6 +148,7 @@ async function fetchWindowsOrt() {
 
 await fetchSam2();
 await fetchRawdenoise();
+await fetchPhotodenoise();
 if (forceWinOrt || process.platform === 'win32') {
   await fetchWindowsOrt();
 } else {

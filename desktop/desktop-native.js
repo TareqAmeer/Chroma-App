@@ -753,6 +753,30 @@
       throw e;
     }
   };
+  // AI noise reduction of a developed photo (photodenoise.rs). Returns a NEW canvas that keeps the original on it (_nrOf), so it can
+  // be put back; an already denoised picture starts from that original again.
+  window.chromasmithDenoisePhoto = async function (img, strength, onProgress, onToken) {
+    const src = img._nrOf || img, w = src.naturalWidth || src.width, h = src.naturalHeight || src.height;
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true }); ctx.drawImage(src, 0, 0);
+    const frame = ctx.getImageData(0, 0, w, h), d = frame.data, rgb = new Uint8Array(w * h * 3);
+    for (let i = 0, j = 0; i < d.length; i += 4) { rgb[j++] = d[i]; rgb[j++] = d[i + 1]; rgb[j++] = d[i + 2]; }
+    const token = 'nrp-' + Date.now() + '-' + Math.random().toString(36).slice(2);
+    if (typeof onToken === 'function') onToken(token);
+    let unlisten = null;
+    if (typeof onProgress === 'function' && window.__TAURI__.event) {
+      try { unlisten = await window.__TAURI__.event.listen('raw-nr-progress', (e) => { const p = e.payload || {}; if (p.token === token) onProgress(p.done, p.total); }); }
+      catch (e) { console.error('raw-nr-progress listen failed', e); }
+    }
+    let out;
+    try { out = new Uint8Array(await framedInvoke('photo_denoise_run', { width: w, height: h, strength, token }, rgb)); }
+    finally { if (unlisten) unlisten(); }
+    if (out.length !== rgb.length) throw new Error('unexpected result size');
+    for (let i = 0, j = 0; i < d.length; i += 4) { d[i] = out[j++]; d[i + 1] = out[j++]; d[i + 2] = out[j++]; }
+    ctx.putImageData(frame, 0, 0);
+    c._nrOf = src; c._nrStrength = strength;
+    return c;
+  };
   window.chromasmithCancelDenoiseHigh = function (token) {
     if (token) invoke('cancel_denoise_high', { token }).catch((e) => console.error('cancel_denoise_high', e));
   };

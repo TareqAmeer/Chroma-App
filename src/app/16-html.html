@@ -399,12 +399,15 @@
           <select id="sel-raw-nr" onchange="fxRawNrChanged(this.value)" style="display:none"><option value="off">Off</option><option value="fast" selected>Fast</option><option value="high">High</option></select>
           <div class="seg" id="seg-raw-nr" style="flex:1"></div>
         </div>
+        <div class="fx-row" id="row-photo-nr" style="display:none">
+          <div class="fx-label">AI Noise Reduction <button class="fx-info-i" title="Removes noise from JPEG, HEIC and other non-RAW photos with a neural denoiser. It takes about a minute for a full-size photo, so it runs when you export, or now with Denoise now. Runs on this computer.">i</button></div><div class="fx-toggle" id="tg-photo-nr" onclick="fxPhotoNrToggle()"></div>
+        </div>
         <div class="fx-row" id="fx-raw-cleanup-row" style="display:none" title="RAW opens with only the chroma-noise cleanup applied, so it is ready quickly. Turn this on to also apply shadow noise reduction, false-colour suppression and hue defringe while you edit (reloads this photo, a few seconds longer). Export always applies them, whichever way this is set.">
           <div class="fx-label">Full cleanup while editing</div><div class="fx-toggle" id="tg-raw-full-cleanup" onclick="fxRawFullCleanupChanged()"></div>
         </div>
         <div class="fx-cond-block">
           <div class="fx-row" id="row-nr-high-strength" style="display:none">
-            <div class="fx-label">High Strength <button class="fx-info-i" title="Real-photo review (5 ISO 12800 shots vs DxO PureRAW) found full strength can soften fine hair/fur strands more than DxO does, even though flat-area noise removal is comparable or better — lower this if High is smoothing detail you want to keep. Changing it re-arms Denoise now / re-applies at next export.">i</button></div><input class="fx-slider" type="range" min="0" max="100" value="70" id="sl-nr-high-strength" oninput="fxRawNrHighStrengthChanged(this.value)"><div class="fx-val" id="vl-nr-high-strength">70</div>
+            <div class="fx-label">Strength <button class="fx-info-i" title="Real-photo review (5 ISO 12800 shots vs DxO PureRAW) found full strength can soften fine hair/fur strands more than DxO does, even though flat-area noise removal is comparable or better — lower this if High is smoothing detail you want to keep. Changing it re-arms Denoise now / re-applies at next export.">i</button></div><input class="fx-slider" type="range" min="0" max="100" value="70" id="sl-nr-high-strength" oninput="fxRawNrHighStrengthChanged(this.value)"><div class="fx-val" id="vl-nr-high-strength">70</div>
           </div>
           <div class="fx-row" id="row-nr-high" style="display:none">
             <button class="btn bgh" id="btn-denoise-now" onclick="fxDenoiseNowClicked()" style="flex:1">Denoise now</button>

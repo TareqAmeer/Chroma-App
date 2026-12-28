@@ -82,6 +82,7 @@ const KNOWN_EXCLUSIONS = {
   toggles: {
     'hdr-preview': 'decode-time RAW preference persisted via window.chromasmithHdrPreview + localStorage (like RAW NR tier), not a graded/undoable section switch',
     'raw-full-cleanup': 'decode-tier preference persisted via window.chromasmithRawFullCleanup + localStorage; decides which RAW cleanup tier the editor shows (export always completes it), not graded photo state',
+    'photo-nr': 'AI noise reduction of a non-RAW photo: saved as its own snapshot field photoNr (window.chromasmithPhotoNr), which applyUISnapshot restores',
     'lens-auto': 'a sub-toggle inside the always-on Lens section, not a section on/off switch — no ff-<name> fields block to gate',
     'hal-white': 'a sub-toggle inside the always-on-when-hal-is-on Halation fields, not its own section toggle',
     'hal-noremjet': 'see hal-white',

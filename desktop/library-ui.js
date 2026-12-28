@@ -1119,8 +1119,8 @@
       // matte.rs matte_models -> [], main.rs landscape_available / superres_available -> false,
       // and the model-backed runs fail (every caller gates on availability or catches).
       case 'matte_models': return Promise.resolve([]);
-      case 'landscape_available': case 'superres_available': case 'native_jpeg_flag': return Promise.resolve(false);
-      case 'matte_run': case 'landscape_run': case 'superres_run': case 'scene_detect': case 'sam2_warm':
+      case 'landscape_available': case 'superres_available': case 'photo_denoise_available': case 'native_jpeg_flag': return Promise.resolve(false);
+      case 'matte_run': case 'landscape_run': case 'superres_run': case 'photo_denoise_run': case 'scene_detect': case 'sam2_warm':
       case 'encode_jpeg_rgba': case 'catalog_raw_face_detail':
         return Promise.reject(new Error('libtest: native-only ' + cmd));
       // sam_box / sam2_box need a prior sam_encode / sam2_encode, which libtest never answers.
@@ -10257,6 +10257,9 @@
           if (snap.rawNrHighStrength >= 0 && snap.rawNrHighStrength <= 100) item._rawNrHighStrength = snap.rawNrHighStrength;
         }
         item._rawNr = nr; item._demosaicAlgo = dem;
+      } else {
+        item._photoNr = !!(snap && snap.photoNr);
+        if (snap && snap.rawNrHighStrength >= 0 && snap.rawNrHighStrength <= 100) item._rawNrHighStrength = snap.rawNrHighStrength;
       }
       if (snap) {
         if (snap.geom !== undefined) item.geom = snap.geom ? JSON.parse(JSON.stringify(snap.geom)) : defGeom();
@@ -10271,7 +10274,7 @@
         if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults();
         if (snap) { await applyUISnapshot(snap, { skipRender: true, noRawReload: true }); if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults(); }
       };
-      const perPhoto = () => ({ geom: item.geom, masks: item.masks, adjustOverride: item.adjustOverride, _srcPath: p, _applyRecipe: item._applyRecipe, _rawNr: item._rawNr, _rawNrHighStrength: item._rawNrHighStrength, _demosaicAlgo: item._demosaicAlgo });
+      const perPhoto = () => ({ geom: item.geom, masks: item.masks, adjustOverride: item.adjustOverride, _srcPath: p, _applyRecipe: item._applyRecipe, _rawNr: item._rawNr, _rawNrHighStrength: item._rawNrHighStrength, _demosaicAlgo: item._demosaicAlgo, _photoNr: item._photoNr });
       const loadPrivate = async () => {
         const files = await readPathsAsFiles([p], { pathBackedRaw: !!window.__TAURI__ });
         if (!files.length) throw new Error('could not read ' + baseName(p));
@@ -12643,7 +12646,7 @@
         // Also kept out: per-photo pixel edits (taken into rit above), adjustIndependent (sets the
         // Editor photo's override) and the RAW decode settings, which re-decode the Editor's current
         // photo when they change (the cell's own source was decoded with this photo's settings).
-        const withoutLook=s=>{const out={...s};['geom','heal','inpaint','redeye','adjustIndependent','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo'].forEach(k=>delete out[k]);if(lookSel===undefined)return out;const selects={...s.selects};delete selects['sel-lut'];return {...out,selects};};
+        const withoutLook=s=>{const out={...s};['geom','heal','inpaint','redeye','adjustIndependent','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','photoNr'].forEach(k=>delete out[k]);if(lookSel===undefined)return out;const selects={...s.selects};delete selects['sel-lut'];return {...out,selects};};
         // The Library's Editor open runs applyRawDefaults() after every recipe/pristine restore of a RAW;
         // it also rewrites two sliders' defaultValue, which the live restore below does not.
         const rawDefSl=['sl-nr-col','sl-adj-sharp'].map(id=>document.getElementById(id)).filter(Boolean),rawDefVals=rawDefSl.map(e=>e.defaultValue);

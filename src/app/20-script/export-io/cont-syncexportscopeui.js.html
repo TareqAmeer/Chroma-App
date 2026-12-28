@@ -268,9 +268,13 @@ async function _exportFXRun(opts){
   // High that Auto chose is for the photo it looked at, not for the rest of an editor batch.
   const autoHigh=exportRawNr==='high'&&_autoEnh&&_autoEnh.nrHigh?_autoEnh.item:null;
   const nrOf=it=>(it&&it._rawNr)||(autoHigh&&it!==autoHigh?'fast':exportRawNr);
+  // AI noise reduction of non-RAW photos: the same rule, a Library item's own saved switch or else the open photo's.
+  const exportPhotoNr=!!window.chromasmithPhotoNr,exportNrStrength=window.chromasmithRawNrHighStrength;
+  const photoNrOf=it=>fxPhotoNrCan(it)&&(it._photoNr===undefined?exportPhotoNr:it._photoNr);
+  const nrStrengthOf=it=>it._rawNrHighStrength===undefined?exportNrStrength:it._rawNrHighStrength;
   let forceFast=false;
-  if(items.some(it=>nrOf(it)==='high')){
-    const highCount=items.filter(it=>it.rawFile&&!it._nrHighApplied&&nrOf(it)==='high').length;
+  if(items.some(it=>nrOf(it)==='high'||photoNrOf(it))){
+    const highCount=items.filter(it=>it.rawFile&&!it._nrHighApplied&&nrOf(it)==='high'||photoNrOf(it)&&!fxPhotoNrDone(it,nrStrengthOf(it))).length;
     if(highCount>5){
       const proceed=await confirmModal(`${highCount} of ${items.length} photo(s) use High noise reduction (~30-90s each, several minutes total).`,'Continue with High');
       if(!proceed){
@@ -435,6 +439,28 @@ async function _exportFXRun(opts){
             if(it!==pre){dropExportCopy();it=pre;}
             log(`High-tier noise reduction failed for ${it.name} — continuing with Fast: ${(e&&e.message)||e}`,'warn');
           }
+        }
+        // AI noise reduction of a non-RAW photo. The open photo keeps the result, so exporting it again is quick; any other photo
+        // is exported from a copy.
+        if(!it.rawFile&&it.img&&(it.img._nrOf||photoNrOf(sourceItem))){
+          const src=it.img,strength=nrStrengthOf(sourceItem),want=photoNrOf(sourceItem)&&!forceFast;
+          if(want&&!fxPhotoNrDone(it,strength)){
+            setExportPhotoStatus(idx,'rendering','denoising…');
+            setProg(idx,`Denoising ${idx+1}/${N}: ${it.name}…`);
+            let token='';
+            try{
+              const clean=await window.chromasmithDenoisePhoto(src,strength,(done,tot)=>{
+                if(fxExportCancel)window.chromasmithCancelDenoiseHigh(token);
+                else if(tot>0)setProg(idx+done/tot,`Denoising ${idx+1}/${N}: ${it.name} — ${Math.round(done/tot*100)}%…`);
+              },t=>{token=t;});
+              if(it===curItem()&&it.img===src)fxPhotoNrShow(it,clean);
+              else{dropExportCopy();delete clean._nrOf;exportCopy=it={...it,img:clean};delete it.fullImg;}
+            }catch(e){
+              if(fxExportCancel){activityOutcome='cancelled';log(`Export cancelled after ${idx} of ${N} image(s)`,'warn');break;}
+              log(`Noise reduction failed for ${it.name} — exported without it: ${(e&&e.message)||e}`,'warn');
+              if(src._nrOf)it={...it,img:src._nrOf};
+            }
+          }else if(!want)it={...it,img:src._nrOf||src};
         }
         // FX/adjustments are shared across the whole batch by design, but local-adjustment
         // masks are per-photo (fxState.masks normally tracks whichever photo is CURRENTLY

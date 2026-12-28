@@ -4489,12 +4489,15 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
           <select id="sel-raw-nr" onchange="fxRawNrChanged(this.value)" style="display:none"><option value="off">Off</option><option value="fast" selected>Fast</option><option value="high">High</option></select>
           <div class="seg" id="seg-raw-nr" style="flex:1"></div>
         </div>
+        <div class="fx-row" id="row-photo-nr" style="display:none">
+          <div class="fx-label">AI Noise Reduction <button class="fx-info-i" title="Removes noise from JPEG, HEIC and other non-RAW photos with a neural denoiser. It takes about a minute for a full-size photo, so it runs when you export, or now with Denoise now. Runs on this computer.">i</button></div><div class="fx-toggle" id="tg-photo-nr" onclick="fxPhotoNrToggle()"></div>
+        </div>
         <div class="fx-row" id="fx-raw-cleanup-row" style="display:none" title="RAW opens with only the chroma-noise cleanup applied, so it is ready quickly. Turn this on to also apply shadow noise reduction, false-colour suppression and hue defringe while you edit (reloads this photo, a few seconds longer). Export always applies them, whichever way this is set.">
           <div class="fx-label">Full cleanup while editing</div><div class="fx-toggle" id="tg-raw-full-cleanup" onclick="fxRawFullCleanupChanged()"></div>
         </div>
         <div class="fx-cond-block">
           <div class="fx-row" id="row-nr-high-strength" style="display:none">
-            <div class="fx-label">High Strength <button class="fx-info-i" title="Real-photo review (5 ISO 12800 shots vs DxO PureRAW) found full strength can soften fine hair/fur strands more than DxO does, even though flat-area noise removal is comparable or better — lower this if High is smoothing detail you want to keep. Changing it re-arms Denoise now / re-applies at next export.">i</button></div><input class="fx-slider" type="range" min="0" max="100" value="70" id="sl-nr-high-strength" oninput="fxRawNrHighStrengthChanged(this.value)"><div class="fx-val" id="vl-nr-high-strength">70</div>
+            <div class="fx-label">Strength <button class="fx-info-i" title="Real-photo review (5 ISO 12800 shots vs DxO PureRAW) found full strength can soften fine hair/fur strands more than DxO does, even though flat-area noise removal is comparable or better — lower this if High is smoothing detail you want to keep. Changing it re-arms Denoise now / re-applies at next export.">i</button></div><input class="fx-slider" type="range" min="0" max="100" value="70" id="sl-nr-high-strength" oninput="fxRawNrHighStrengthChanged(this.value)"><div class="fx-val" id="vl-nr-high-strength">70</div>
           </div>
           <div class="fx-row" id="row-nr-high" style="display:none">
             <button class="btn bgh" id="btn-denoise-now" onclick="fxDenoiseNowClicked()" style="flex:1">Denoise now</button>
@@ -7782,7 +7785,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228H';
+const BUILD='1.1228I';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -12342,11 +12345,41 @@ try{window.chromasmithRawNr=localStorage.getItem('chromasmithRawNr')||(localStor
 // 100 — a deliberate compromise chosen after that same review, not the "give the user every
 // knob" default some sliders use.
 try{window.chromasmithRawNrHighStrength=parseInt(localStorage.getItem('chromasmithRawNrHighStrength'),10);if(!(window.chromasmithRawNrHighStrength>=0&&window.chromasmithRawNrHighStrength<=100))window.chromasmithRawNrHighStrength=70;}catch(e){window.chromasmithRawNrHighStrength=70;}
+// ── AI noise reduction for JPEG/HEIC and other developed photos — desktop only (photodenoise.rs). One switch, saved per photo.
+// Like RAW High it takes about a minute, so it runs on export or with "Denoise now", never while editing. The denoised picture keeps
+// the original on it (_nrOf) with the strength used (_nrStrength), so switching off or changing the strength needs no new decode.
+window.chromasmithPhotoNr=false;
+let _photoNrReady=false;
+const fxIsRawItem=it=>!!(it&&(it.rawFile||(it.ext&&RAW_FILE_EXT_RE.test('.'+it.ext))));
+const fxPhotoNrCan=it=>!!(_photoNrReady&&it&&it.img&&it.kind!=='video'&&!fxIsRawItem(it)&&typeof window.chromasmithDenoisePhoto==='function');
+const fxPhotoNrDone=(it,strength)=>!!(it&&it.img&&it.img._nrOf&&it.img._nrStrength===strength);
+function fxPhotoNrShow(it,img){
+  it.img=img;delete it.fullImg;
+  if(it===curItem()){fxImg=img;updateWork();renderPreview();}
+}
+// Puts the original back where the switch is off or the strength is no longer the one used.
+function fxPhotoNrTidy(it){
+  if(it&&it.img&&it.img._nrOf&&!(window.chromasmithPhotoNr&&fxPhotoNrDone(it,window.chromasmithRawNrHighStrength)))fxPhotoNrShow(it,it.img._nrOf);
+}
+function fxPhotoNrToggle(){
+  window.chromasmithPhotoNr=!window.chromasmithPhotoNr;
+  fxPhotoNrTidy(curItem());fxRawNrSyncUI();
+  if(typeof fxHistoryPush==='function')fxHistoryPush();
+}
+async function fxPhotoNrInit(){
+  if(!window.__TAURI__)return;
+  try{_photoNrReady=!!(await window.__TAURI__.core.invoke('photo_denoise_available'));}catch(e){_photoNrReady=false;}
+  fxRawNrSyncUI();
+}
 function fxRawNrSyncUI(){
   const sel=document.getElementById('sel-raw-nr');
   if(sel){sel.value=window.chromasmithRawNr;sel._chipsRender&&sel._chipsRender();}
   const _nrIt=(typeof curItem==='function')?curItem():null;
-  const isHigh=window.chromasmithRawNr==='high'&&!!(_nrIt&&_nrIt.rawFile); // High rows are RAW-only too
+  const photoNr=fxPhotoNrCan(_nrIt);
+  const rowPhoto=document.getElementById('row-photo-nr'),tgPhoto=document.getElementById('tg-photo-nr');
+  if(rowPhoto)rowPhoto.style.display=photoNr?'':'none';
+  if(tgPhoto)tgPhoto.classList.toggle('on',!!window.chromasmithPhotoNr);
+  const isHigh=photoNr?!!window.chromasmithPhotoNr:window.chromasmithRawNr==='high'&&!!(_nrIt&&_nrIt.rawFile);
   const rowHigh=document.getElementById('row-nr-high');
   if(rowHigh)rowHigh.style.display=isHigh?'':'none';
   const rowStrength=document.getElementById('row-nr-high-strength');
@@ -12357,10 +12390,10 @@ function fxRawNrSyncUI(){
   const it=(typeof curItem==='function')?curItem():null;
   const btn=document.getElementById('btn-denoise-now');
   if(btn){
-    const isRaw=!!(it&&it.rawFile);
-    btn.disabled=!isRaw||!!(it&&it._nrHighApplied);
-    btn.textContent=(it&&it._nrHighApplied)?'Denoised ✓':'Denoise now';
-    btn.title=isRaw?'':'High-tier noise reduction only applies to RAW files';
+    const can=photoNr||!!(it&&it.rawFile),done=photoNr?fxPhotoNrDone(it,window.chromasmithRawNrHighStrength):!!(it&&it._nrHighApplied);
+    btn.disabled=!can||done;
+    btn.textContent=done?'Denoised ✓':'Denoise now';
+    btn.title=can?'':'Noise reduction needs the original photo';
   }
 }
 function fxRawNrChanged(val){
@@ -12389,6 +12422,7 @@ function fxRawNrHighStrengthChanged(val){
   try{localStorage.setItem('chromasmithRawNrHighStrength',val);}catch(e){}
   const it=(typeof curItem==='function')?curItem():null;
   if(it)it._nrHighApplied=false; // strength changed — any previous High result used the OLD strength, no longer current
+  fxPhotoNrTidy(it);
   fxRawNrSyncUI();
   if(typeof fxHistoryPush==='function')fxHistoryPush();
 }
@@ -12396,23 +12430,30 @@ let _fxDenoiseToken=null;
 async function fxDenoiseNowClicked(){
   if(typeof window.chromasmithDenoiseHigh!=='function'){toast('Desktop only',false);return;}
   const it=(typeof curItem==='function')?curItem():null;
-  if(!it||!it.rawFile){toast('High-tier noise reduction only applies to RAW files',false);return;}
+  const photoNr=fxPhotoNrCan(it);
+  if(!photoNr&&(!it||!it.rawFile)){toast('High-tier noise reduction only applies to RAW files',false);return;}
   const btn=document.getElementById('btn-denoise-now'),cancelBtn=document.getElementById('btn-denoise-cancel');
   const progRow=document.getElementById('row-nr-high-progress'),bar=document.getElementById('nr-high-progress-bar');
-  const endActivity=fxPhotoActivity(it,'Denoising RAW…');
+  const endActivity=fxPhotoActivity(it,photoNr?'Denoising…':'Denoising RAW…');
   btn.disabled=true;btn.textContent='Denoising…';
   if(cancelBtn)cancelBtn.style.display='';
   if(progRow)progRow.style.display='';
   if(bar)bar.style.width='0%';
   try{
-    const res=await window.chromasmithDenoiseHigh(
-      null, // null = the current photo (interactive path)
-      (done,total)=>{if(bar&&total>0)bar.style.width=Math.round(done/total*100)+'%';},
-      (token)=>{_fxDenoiseToken=token;}
-    );
+    const onProgress=(done,total)=>{if(bar&&total>0)bar.style.width=Math.round(done/total*100)+'%';};
+    const onToken=(token)=>{_fxDenoiseToken=token;};
+    let res;
+    if(photoNr){
+      await fxEnsureFullQuality(); // a photo opens at screen size first
+      const src=it.img,strength=window.chromasmithRawNrHighStrength;
+      const clean=await window.chromasmithDenoisePhoto(src,strength,onProgress,onToken);
+      const same=it===curItem()&&it.img===src&&window.chromasmithPhotoNr&&strength===window.chromasmithRawNrHighStrength;
+      if(same)fxPhotoNrShow(it,clean);
+      res={applied:same};
+    }else res=await window.chromasmithDenoiseHigh(null,onProgress,onToken); // null = the current photo (interactive path)
     if(res&&res.applied){
-      it._nrHighApplied=true;
-      toast('High-tier noise reduction applied',true);
+      if(!photoNr)it._nrHighApplied=true;
+      toast(photoNr?'Noise reduction applied':'High-tier noise reduction applied',true);
     }else{
       toast('Denoise finished, but the photo changed in the meantime — result discarded',false);
     }
@@ -12431,7 +12472,7 @@ async function fxDenoiseNowClicked(){
 function fxDenoiseCancelClicked(){
   if(_fxDenoiseToken&&typeof window.chromasmithCancelDenoiseHigh==='function')window.chromasmithCancelDenoiseHigh(_fxDenoiseToken);
 }
-if(typeof window!=='undefined')window.addEventListener('DOMContentLoaded',fxRawNrSyncUI);
+if(typeof window!=='undefined')window.addEventListener('DOMContentLoaded',()=>{fxRawNrSyncUI();fxPhotoNrInit();});
 
 // ── RAW demosaic algorithm — desktop only, same
 // decode-time-only constraint as native NR above (raw_decode.rs's demosaic step runs before
@@ -25276,6 +25317,7 @@ function getUISnapshot(opts){
   s.rawNr=window.chromasmithRawNr||'fast'; // 'off'|'fast'|'high' — see NrTier in raw_decode.rs
   s.rawNrHighStrength=window.chromasmithRawNrHighStrength; // 0-100, High-tier blend amount
   s.nativeNr=s.rawNr!=='off'; // kept for one release: an OLDER build reading a NEWER sidecar degrades to Fast rather than Off
+  s.photoNr=!!window.chromasmithPhotoNr; // AI noise reduction of a non-RAW photo; an edit saved before it existed has none
   s.demosaicAlgo=window.chromasmithDemosaicAlgo||''; // same decode-time-baked reasoning as rawNr above
   return s;
 }
@@ -25323,7 +25365,7 @@ const PASTE_CATEGORIES=[
   {key:'canvas',label:'Canvas / Borders / Vignette',sliders:['b1-t','b2-t','b1-g','b2-g','b1-glow','b2-glow','b1-pos','b2-pos','vig'],toggles:['tg-vig','tg-borders','tg-canvas'],selects:['sel-b1-type','sel-b2-type','sel-b1-src','sel-b2-src','sel-film-frame'],extra:['canvas','frameShuffle'],colors:['cl-b1','cl-b2']},
   {key:'geometry',label:'Crop / Geometry',sliders:[],toggles:[],selects:[],extra:['geom']},
   {key:'retouch',label:'Retouch / Healing',sliders:[],toggles:[],selects:[],extra:['heal']},
-  {key:'decode',label:'RAW Decode',sliders:[],toggles:[],selects:['sel-input','sel-tonemap'],extra:['rawNr','rawNrHighStrength','nativeNr','demosaicAlgo']},
+  {key:'decode',label:'RAW Decode',sliders:[],toggles:[],selects:['sel-input','sel-tonemap'],extra:['rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','photoNr']},
 ];
 const _PASTE_SELECTION_KEY='chromasmith-paste-fields-v1';
 function _pasteFieldEntries(c){return[
@@ -25331,7 +25373,7 @@ function _pasteFieldEntries(c){return[
   ...(c.toggles||[]).map(id=>({key:'toggle:'+id.replace(/^tg-/,''),label:_fxFieldLabel(id)})),
   ...(c.selects||[]).map(id=>({key:'select:'+id,label:_fxFieldLabel(id)})),
   ...(c.colors||[]).map(id=>({key:'color:'+id,label:_fxFieldLabel(id)})),
-  ...(c.extra||[]).map(id=>({key:'extra:'+id,label:({geom:'Crop / rotate / flip',heal:'Healing spots',curves:'Tone curve',curveMode:'Tone curve mode',curveParam:'Parametric curve',hsl:'Color mixer (HSL)',pointColors:'Point color selections',wheels:'Color wheels',canvas:'Canvas settings',frameShuffle:'Film frame variation',artSeed:'Film artifact seed',dustMode:'Dust color',masks:'Local masks',rawNr:'RAW noise reduction',rawNrHighStrength:'High-quality RAW NR strength',nativeNr:'Legacy RAW NR state',demosaicAlgo:'RAW demosaic algorithm'})[id]||id}))
+  ...(c.extra||[]).map(id=>({key:'extra:'+id,label:({geom:'Crop / rotate / flip',heal:'Healing spots',curves:'Tone curve',curveMode:'Tone curve mode',curveParam:'Parametric curve',hsl:'Color mixer (HSL)',pointColors:'Point color selections',wheels:'Color wheels',canvas:'Canvas settings',frameShuffle:'Film frame variation',artSeed:'Film artifact seed',dustMode:'Dust color',masks:'Local masks',rawNr:'RAW noise reduction',rawNrHighStrength:'High-quality RAW NR strength',nativeNr:'Legacy RAW NR state',demosaicAlgo:'RAW demosaic algorithm',photoNr:'AI noise reduction (JPEG, HEIC)'})[id]||id}))
 ];}
 function _pasteAllFieldKeys(){return PASTE_CATEGORIES.flatMap(_pasteFieldEntries).map(f=>f.key);}
 function _pasteExpandKeys(keys){
@@ -25481,6 +25523,11 @@ function applyUISnapshot(s,opts){
     window.chromasmithRawNr=s.rawNr||(s.nativeNr===false?'off':'fast');
     if(s.rawNrHighStrength>=0&&s.rawNrHighStrength<=100)window.chromasmithRawNrHighStrength=s.rawNrHighStrength;
     if(typeof fxRawNrSyncUI==='function')fxRawNrSyncUI();
+  }
+  if(s.photoNr!==undefined){
+    window.chromasmithPhotoNr=!!s.photoNr;
+    if(!(opts&&opts.skipRender))fxPhotoNrTidy(curItem()); // skipRender: a batch export has another photo's edit on the controls
+    fxRawNrSyncUI();
   }
   if(s.demosaicAlgo!==undefined){
     window.chromasmithDemosaicAlgo=s.demosaicAlgo;
@@ -28071,7 +28118,7 @@ async function stylePreviewCancel(){
 }
 async function stylePreviewStart(name){
   const s=stylesList().find(x=>x.name===name);if(!s)return;
-  await stylePreviewCancel();const keys=_styleRecipeKeys(s).filter(k=>!['extra:geom','extra:heal','extra:masks','extra:rawNr','extra:rawNrHighStrength','extra:nativeNr','extra:demosaicAlgo'].includes(k));if(!keys.length)return;
+  await stylePreviewCancel();const keys=_styleRecipeKeys(s).filter(k=>!['extra:geom','extra:heal','extra:masks','extra:rawNr','extra:rawNrHighStrength','extra:nativeNr','extra:demosaicAlgo','extra:photoNr'].includes(k));if(!keys.length)return;
   if(_fxHistPushTimer){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=null;fxHistoryPush();}
   const item=curItem(),p={name,base:getUISnapshot(),item,adjustOverride:item&&item.adjustOverride?_clone(item.adjustOverride):null,geom:item&&item.geom?_clone(item.geom):null,heal:item&&item.heal?_clone(item.heal):null,historyLocked:_fxHistLocked,generation:0,pending:null};_stylePreview=p;_fxHistLocked=true;
   const next=pasteEditSelectiveApply(_clone(p.base),s.recipe,keys),gen=++p.generation;
@@ -28111,7 +28158,7 @@ function _styleBundleInspect(bundle,currentStyles,supportedKeys,expandKeys,known
     if(s.keys!==null&&s.keys!==undefined&&(!Array.isArray(s.keys)||s.keys.length>2048||s.keys.some(k=>typeof k!=='string'||k.length>200)))throw new Error('Style '+s.name+' has an invalid settings manifest');
     const rawKeys=Array.isArray(s.keys)?s.keys:null,expanded=rawKeys?expandKeys(rawKeys):null;
     if(rawKeys){const unknown=rawKeys.filter(k=>!supported.has(k)&&!categories.has(k));if(unknown.length)unsupported.push({name:s.name,keys:[...new Set(unknown)]});}
-    const recipeKeys=new Set(['sliders','toggles','selects','colors','curves','curveMode','curveParam','wheels','hsl','pointColors','artSeed','frameShuffle','dustMode','masks','canvas','ver','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','geom','heal','redeye','adjustIndependent']);
+    const recipeKeys=new Set(['sliders','toggles','selects','colors','curves','curveMode','curveParam','wheels','hsl','pointColors','artSeed','frameShuffle','dustMode','masks','canvas','ver','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','photoNr','geom','heal','redeye','adjustIndependent']);
     const extra=Object.keys(s.recipe).filter(k=>!recipeKeys.has(k));
     if(extra.length)unsupported.push({name:s.name,keys:extra.map(k=>'recipe:'+k)});
     if(s.recipe.selects&&s.recipe.selects['sel-lut'])lutReferences++;
@@ -33368,9 +33415,13 @@ async function _exportFXRun(opts){
   // High that Auto chose is for the photo it looked at, not for the rest of an editor batch.
   const autoHigh=exportRawNr==='high'&&_autoEnh&&_autoEnh.nrHigh?_autoEnh.item:null;
   const nrOf=it=>(it&&it._rawNr)||(autoHigh&&it!==autoHigh?'fast':exportRawNr);
+  // AI noise reduction of non-RAW photos: the same rule, a Library item's own saved switch or else the open photo's.
+  const exportPhotoNr=!!window.chromasmithPhotoNr,exportNrStrength=window.chromasmithRawNrHighStrength;
+  const photoNrOf=it=>fxPhotoNrCan(it)&&(it._photoNr===undefined?exportPhotoNr:it._photoNr);
+  const nrStrengthOf=it=>it._rawNrHighStrength===undefined?exportNrStrength:it._rawNrHighStrength;
   let forceFast=false;
-  if(items.some(it=>nrOf(it)==='high')){
-    const highCount=items.filter(it=>it.rawFile&&!it._nrHighApplied&&nrOf(it)==='high').length;
+  if(items.some(it=>nrOf(it)==='high'||photoNrOf(it))){
+    const highCount=items.filter(it=>it.rawFile&&!it._nrHighApplied&&nrOf(it)==='high'||photoNrOf(it)&&!fxPhotoNrDone(it,nrStrengthOf(it))).length;
     if(highCount>5){
       const proceed=await confirmModal(`${highCount} of ${items.length} photo(s) use High noise reduction (~30-90s each, several minutes total).`,'Continue with High');
       if(!proceed){
@@ -33535,6 +33586,28 @@ async function _exportFXRun(opts){
             if(it!==pre){dropExportCopy();it=pre;}
             log(`High-tier noise reduction failed for ${it.name} — continuing with Fast: ${(e&&e.message)||e}`,'warn');
           }
+        }
+        // AI noise reduction of a non-RAW photo. The open photo keeps the result, so exporting it again is quick; any other photo
+        // is exported from a copy.
+        if(!it.rawFile&&it.img&&(it.img._nrOf||photoNrOf(sourceItem))){
+          const src=it.img,strength=nrStrengthOf(sourceItem),want=photoNrOf(sourceItem)&&!forceFast;
+          if(want&&!fxPhotoNrDone(it,strength)){
+            setExportPhotoStatus(idx,'rendering','denoising…');
+            setProg(idx,`Denoising ${idx+1}/${N}: ${it.name}…`);
+            let token='';
+            try{
+              const clean=await window.chromasmithDenoisePhoto(src,strength,(done,tot)=>{
+                if(fxExportCancel)window.chromasmithCancelDenoiseHigh(token);
+                else if(tot>0)setProg(idx+done/tot,`Denoising ${idx+1}/${N}: ${it.name} — ${Math.round(done/tot*100)}%…`);
+              },t=>{token=t;});
+              if(it===curItem()&&it.img===src)fxPhotoNrShow(it,clean);
+              else{dropExportCopy();delete clean._nrOf;exportCopy=it={...it,img:clean};delete it.fullImg;}
+            }catch(e){
+              if(fxExportCancel){activityOutcome='cancelled';log(`Export cancelled after ${idx} of ${N} image(s)`,'warn');break;}
+              log(`Noise reduction failed for ${it.name} — exported without it: ${(e&&e.message)||e}`,'warn');
+              if(src._nrOf)it={...it,img:src._nrOf};
+            }
+          }else if(!want)it={...it,img:src._nrOf||src};
         }
         // FX/adjustments are shared across the whole batch by design, but local-adjustment
         // masks are per-photo (fxState.masks normally tracks whichever photo is CURRENTLY
@@ -34447,7 +34520,7 @@ function allFxIsOn(){
 window.chromasmithAllFxApplyTo=function(baseSnap,isVideo){
   const r=allFxRecipe();
   let base=baseSnap?JSON.parse(JSON.stringify(baseSnap)):JSON.parse(JSON.stringify(_fxPristineDefault||getUISnapshot()));
-  if(!baseSnap){['geom','heal','adjustIndependent','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo'].forEach(k=>delete base[k]);base.masks=[];}
+  if(!baseSnap){['geom','heal','adjustIndependent','rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','photoNr'].forEach(k=>delete base[k]);base.masks=[];}
   base.sliders=base.sliders||{};base.toggles=base.toggles||{};base.selects=base.selects||{};
   if(r)return pasteEditSelectiveApply(base,r.snap,r.keys);
   _ALLFX.forEach(n=>{base.toggles[n]=true;});Object.assign(base.sliders,allFxPhotoHal(base.sliders,isVideo));return base;

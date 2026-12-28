@@ -68,12 +68,13 @@ jobs:
         id: models
         uses: actions/cache@v4
         with:
-          key: models-sam2-2.1-tiny-rawnind-5.6.0
+          key: models-sam2-2.1-tiny-rawnind-nind-5.6.0
           path: |
             desktop/src-tauri/vendor/sam2/encoder.onnx
             desktop/src-tauri/vendor/sam2/decoder.onnx
             desktop/src-tauri/vendor/rawdenoise/model_linear.onnx
             desktop/src-tauri/vendor/rawdenoise/model_bayer.onnx
+            desktop/src-tauri/vendor/photodenoise/model.onnx
 
       - name: Fetch models
         run: node tools/scripts/fetch-models.mjs
@@ -211,12 +212,13 @@ jobs:
         id: models
         uses: actions/cache@v4
         with:
-          key: models-sam2-2.1-tiny-rawnind-5.6.0-ort-win-x64
+          key: models-sam2-2.1-tiny-rawnind-nind-5.6.0-ort-win-x64
           path: |
             desktop/src-tauri/vendor/sam2/encoder.onnx
             desktop/src-tauri/vendor/sam2/decoder.onnx
             desktop/src-tauri/vendor/rawdenoise/model_linear.onnx
             desktop/src-tauri/vendor/rawdenoise/model_bayer.onnx
+            desktop/src-tauri/vendor/photodenoise/model.onnx
             desktop/src-tauri/vendor/onnxruntime/win-x64/onnxruntime.dll
 
       - name: Fetch models

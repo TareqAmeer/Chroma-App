@@ -172,6 +172,9 @@
           if (snap.rawNrHighStrength >= 0 && snap.rawNrHighStrength <= 100) item._rawNrHighStrength = snap.rawNrHighStrength;
         }
         item._rawNr = nr; item._demosaicAlgo = dem;
+      } else {
+        item._photoNr = !!(snap && snap.photoNr);
+        if (snap && snap.rawNrHighStrength >= 0 && snap.rawNrHighStrength <= 100) item._rawNrHighStrength = snap.rawNrHighStrength;
       }
       if (snap) {
         if (snap.geom !== undefined) item.geom = snap.geom ? JSON.parse(JSON.stringify(snap.geom)) : defGeom();
@@ -186,7 +189,7 @@
         if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults();
         if (snap) { await applyUISnapshot(snap, { skipRender: true, noRawReload: true }); if (isRaw && typeof applyRawDefaults === 'function') applyRawDefaults(); }
       };
-      const perPhoto = () => ({ geom: item.geom, masks: item.masks, adjustOverride: item.adjustOverride, _srcPath: p, _applyRecipe: item._applyRecipe, _rawNr: item._rawNr, _rawNrHighStrength: item._rawNrHighStrength, _demosaicAlgo: item._demosaicAlgo });
+      const perPhoto = () => ({ geom: item.geom, masks: item.masks, adjustOverride: item.adjustOverride, _srcPath: p, _applyRecipe: item._applyRecipe, _rawNr: item._rawNr, _rawNrHighStrength: item._rawNrHighStrength, _demosaicAlgo: item._demosaicAlgo, _photoNr: item._photoNr });
       const loadPrivate = async () => {
         const files = await readPathsAsFiles([p], { pathBackedRaw: !!window.__TAURI__ });
         if (!files.length) throw new Error('could not read ' + baseName(p));

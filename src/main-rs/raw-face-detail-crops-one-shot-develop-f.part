@@ -262,6 +262,38 @@ fn wait_for_heavy_nr_idle(max: std::time::Duration) -> bool {
 /// (a token for a call that already finished is a harmless no-op, not an error).
 static NR_CANCEL_FLAGS: Mutex<Option<HashMap<String, std::sync::Arc<std::sync::atomic::AtomicBool>>>> = Mutex::new(None);
 
+/// AI noise reduction for JPEG/HEIC and other developed photos — see photodenoise.rs. Framed request: JSON {width,height,strength
+/// (0-100),token} + RGB8; the response is the RGB8 result. Progress and cancelling work like denoise_raw_high's.
+#[tauri::command(async)]
+fn photo_denoise_available() -> bool {
+    photodenoise::model_available()
+}
+
+#[tauri::command(async)]
+fn photo_denoise_run(app: tauri::AppHandle, request: tauri::ipc::Request) -> Result<tauri::ipc::Response, String> {
+    let (json, payload) = parse_framed(request.body())?;
+    let _heavy_nr = HeavyNrGuard::new();
+    let side = |k: &str| json[k].as_u64().map(|v| v as usize).ok_or_else(|| format!("missing {k}"));
+    let (w, h) = (side("width")?, side("height")?);
+    let strength = (json["strength"].as_f64().unwrap_or(100.0) as f32 / 100.0).clamp(0.0, 1.0);
+    let token = json["token"].as_str().unwrap_or("").to_string();
+    let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    if !token.is_empty() {
+        let mut guard = NR_CANCEL_FLAGS.lock().map_err(|_| "NR cancel-flag lock poisoned".to_string())?;
+        guard.get_or_insert_with(HashMap::new).insert(token.clone(), cancel.clone());
+    }
+    let progress = |done: usize, total: usize| {
+        let _ = app.emit("raw-nr-progress", &serde_json::json!({"token": token, "done": done, "total": total}));
+    };
+    let result = photodenoise::denoise(payload, w, h, strength, &progress, &cancel);
+    if let Ok(mut guard) = NR_CANCEL_FLAGS.lock() {
+        if let Some(map) = guard.as_mut() {
+            map.remove(&token);
+        }
+    }
+    Ok(tauri::ipc::Response::new(result?))
+}
+
 /// The High-tier neural RAW denoiser (RawNIND UtNet2 — see rawdenoise.rs), deliberately a
 /// SEPARATE command from decode_raw_v2 so the Library's thumbnail-decode path is structurally
 /// unable to trigger it (decode_raw_v2 only ever accepts "off"/"fast" — see its own comment).
