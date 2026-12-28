@@ -36,6 +36,7 @@ NEGATIVES = (
     'kodak_vision3_250d_2383', 'kodak_vision3_500t_2383', 'kodak_vision3_50d_2383')
 GRAIN_UM = 6
 KNOTS = 17
+DEV_LOG = np.linspace(-3.5, .75, 10)
 
 
 def spec(name):
@@ -98,6 +99,21 @@ def grain_table(name, n=112):
     return np.array(out).T
 
 
+def coupler_table(name):
+    """Developer inhibitors: silver density at 10 even log exposures (DEV_LOG, 0 = mid-grey) per channel, and the
+    donor x receiver matrix. The shader diffuses their product to sharpen edges as development does."""
+    from spektrafilm.model.couplers import compute_dir_couplers_matrix
+    from spektrafilm.runtime.params_builder import digest_params
+    p = digest_params(params(name, False))
+    d = np.array(p.film.data.density_curves)
+    if p.film.is_positive:
+        d = np.nanmax(d, 0) - d
+    le = np.array(p.film.data.log_exposure)
+    c = np.stack([np.interp(DEV_LOG, le, np.nan_to_num(d[:, k])) for k in range(3)], 1)
+    m = compute_dir_couplers_matrix(p.film_render.dir_couplers) * p.film_render.dir_couplers.amount
+    return {'c': [round(float(v), 2) for v in c.ravel()], 'm': [round(float(v), 3) for v in m.ravel()]}
+
+
 def main():
     checkout, names = sys.argv[1], [k.replace('spektra_', '') for k in sys.argv[2:]] or list(NEGATIVES + SLIDES)
     sys.path.insert(0, os.path.join(checkout, 'src'))
@@ -107,7 +123,7 @@ def main():
         h = digest_params(params(name, False)).film_render.halation  # the stock's own antihalation class
         rec = {'w': [round(float(v), 3) for v in white],
                'h': [round(float(v), 4) for v in h.halation_strength], 'u': float(h.halation_first_sigma_um[0]),
-               'g': [round(float(v), 2) for v in grain_table(name).ravel()]}
+               'g': [round(float(v), 2) for v in grain_table(name).ravel()], **coupler_table(name)}
         print(json.dumps({f'spektra_{name}': rec}), flush=True)
 
 

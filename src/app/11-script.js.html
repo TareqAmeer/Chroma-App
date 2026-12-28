@@ -33,13 +33,14 @@ ready(function(){
   // restores the chosen one, a click or Enter commits. Only the renderer's LUT is swapped
   // (FX.setLUT + fxState.lut) — no history entry, no film defaults, nothing saved.
   var host=document.getElementById('fx-looks');if(!host)return;
-  var timer=0,peek=null,saved,seq=0;
+  var timer=0,peek=null,saved,savedFor=0,seq=0;
   function end(commit){clearTimeout(timer);seq++;if(!peek)return;peek.classList.remove('sk2-peek');peek=null;
-    if(commit)return;try{fxState.lut=saved;if(saved)FX.setLUT(saved);renderPreview();}catch(e){}}
+    if(commit||savedFor!==_lutSeq)return; // another photo or look came in meanwhile and brought its own
+    try{fxState.lut=saved;if(saved)FX.setLUT(saved);renderPreview();}catch(e){}}
   async function show(c){var v=c._lookJob&&c._lookJob.val;if(c.classList.contains('sel')){end();return;}
     var my=++seq,lut=null;
-    try{if(v&&v.startsWith('p:')&&typeof presetLut==='function')lut=await presetLut(v.slice(2));else if(v!=='')return;}catch(e){return}
-    if(my!==seq)return;if(!peek)saved=fxState.lut;else peek.classList.remove('sk2-peek');
+    try{if(v&&v.startsWith('p:')&&typeof presetLut==='function')lut=await lookLutNow(v,getUISnapshot());else if(v!=='')return;}catch(e){return}
+    if(my!==seq)return;if(!peek){saved=fxState.lut;savedFor=_lutSeq;}else peek.classList.remove('sk2-peek');
     peek=c;c.classList.add('sk2-peek');try{fxState.lut=lut;if(lut)FX.setLUT(lut);renderPreview();}catch(e){}}
   window.sk2PeekLook=function(c){clearTimeout(timer);show(c)};
   window.sk2PeekEnd=end;

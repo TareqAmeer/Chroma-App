@@ -302,7 +302,8 @@ void main(){
     if(float16)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,tw,th,0,gl.RGBA,gl.HALF_FLOAT,null);
     else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,tw,th,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    const wrap=/^dif[ABC]/.test(n)?gl.MIRRORED_REPEAT:gl.CLAMP_TO_EDGE; // the wide scatter reaches past the frame: mirror it, as spektrafilm does
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap);
     this.txs[n]=t;const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);this.fbs[n]=f;
     // WebGL must hand out zeroed textures; left to itself ANGLE (WKWebView) zero-fills a new render target
@@ -338,7 +339,7 @@ void main(){
     const same=v=>P.halation.white?[v[1],v[1],v[1]]:v,px=v=>same(v).map(x=>x/G.um),one=[1,1,1];
     // A clip filmed sideways is stored unrotated and turned in the lut pass: step in its own axes, or the halo is an oval.
     const side=P.video&&((P.video.rotation||0)/90)%2,ux=1/(side?h:w),uy=1/(side?w:h);
-    this._pass(pr.spkLin,fb.spkLin,{img:0,spkIn},[[0,src,false]]);
+    this._pass(pr.spkLin,fb.spkLin,{img:0,spkIn,boost:0},[[0,src,false]]);
     const parts=[{s:[0,0,0],w:[1-scat,1-scat,1-scat]}],tw=same(S.tailWeight);
     const add=(s,wt)=>{wt=wt.map(v=>v*scat);if(Math.max(...s)<0.25)parts[0].w=parts[0].w.map((v,i)=>v+wt[i]);else parts.push({s,w:wt});};
     add(px(S.core),tw.map(v=>1-v));
@@ -362,6 +363,80 @@ void main(){
     this._pass(pr.spkMix,fb.spkTmp,{img:0,hGlow:1,wt:strength,spkIn},[[0,'spkAcc',false],[1,'spkQA',false]]);
     return'spkTmp';
   }
+  // FILM SHARPNESS: see progs.spkInh. 20 um Gaussian plus 6% of an exponential tail (200 um, as two Gaussians).
+  _spektraSharp(P,src,w,h,opts){
+    const amt=(P.halation.sharp||0)/50;if(!(amt>0)||!this._spkFloat())return src; // 50 = the film itself
+    const gl=this.gl,pr=this.progs,fb=this.fbs,G=spkGeom(P,w,h,opts),st=spkStock(P),one=[1,1,1];
+    const spkIn=P.hlg&&P.hlg.enabled?2:P.input==='vlog'?1:0,side=P.video&&((P.video.rotation||0)/90)%2,ux=1/(side?h:w),uy=1/(side?w:h);
+    [pr.spkInh,pr.spkDev].forEach(p=>{gl.useProgram(p);gl.uniform3fv(gl.getUniformLocation(p,'devC[0]'),st.c);gl.uniformMatrix3fv(gl.getUniformLocation(p,'devM'),false,st.m);});
+    this._pass(pr.spkLin,fb.spkLin,{img:0,spkIn,boost:0},[[0,src,false]]);
+    this._pass(pr.spkInh,fb.spkAcc,{img:0},[[0,'spkLin',false]]);
+    const s=20/G.um,sg=[s,s,s],vp=[Math.max(1,Math.ceil(w/G.df)),Math.max(1,Math.ceil(h/G.df))],o=G.df===4?1:0;
+    this._pass(pr.spkBlur,fb.spkTmp,{img:0,dir:[ux,0],sg,wt:one},[[0,'spkAcc',false]]);
+    this._pass(pr.spkBlur,fb.spkB,{img:0,dir:[0,uy],sg,wt:one},[[0,'spkTmp',false]]);
+    this._pass(pr.spkDown,fb.spkQ,{img:0,offs:[o/w,o/h]},[[0,'spkAcc',false]],vp);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb.spkQA);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    [[107,0.1633],[305,0.8367]].forEach(([u,a])=>{const t=u/G.um/G.df,sq=[t,t,t];
+      this._pass(pr.spkBlur,fb.spkQT,{img:0,dir:[ux*G.df,0],sg:sq,wt:one},[[0,'spkQ',false]],vp);
+      gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);this._pass(pr.spkBlur,fb.spkQA,{img:0,dir:[0,uy*G.df],sg:sq,wt:[a,a,a]},[[0,'spkQT',false]],vp);gl.disable(gl.BLEND);});
+    this._pass(pr.spkDev,fb.spkTmp,{img:0,hGlow:1,bGlow:2,amt,spkIn},[[0,'spkLin',false],[1,'spkB',false],[2,'spkQA',false]]);
+    return'spkTmp';
+  }
+  // DIFFUSION FILTER (see FXR.DIF): out = (1-p)*light + p*(kernel * light), in linear light, before the Spektra halation as on a
+  // camera. Near scatter is blurred here; wide scatter (up to a quarter of the frame) comes from a 512px copy of the whole photo:
+  // built from this frame, or for a crop or tile by prepDiffusion beforehand. opts.wideOnly = just build that copy.
+  _diffusion(P,src,w,h,opts){
+    const p=difShare(P);if(!p||!this._spkFloat())return src;
+    const gl=this.gl,pr=this.progs,fb=this.fbs,D=FXR.DIF,W=D.kinds[P.diffusion.type].w.map(v=>v.length?v:[v,v,v]),one=[1,1,1];
+    const spkIn=P.hlg&&P.hlg.enabled?2:P.input==='vlog'?1:0,us=opts&&opts.uvScale||[1,1],part=us[0]<0.999||us[1]<0.999;
+    const side=P.video&&((P.video.rotation||0)/90)%2,step=(a,b)=>side?[1/b,1/a]:[1/a,1/b]; // see _spektraHalation
+    const G=difGeom(w,h,opts),z=(n,d)=>Math.max(1,Math.ceil(n/d)),vq=[z(w,G.df),z(h,G.df)];
+    const clear=f=>{gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);};
+    const add=(f,u,b,vp)=>{gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);this._pass(pr.spkBlur,f,u,b,vp);gl.disable(gl.BLEND);};
+    const blur=(from,tmp,to,s,wt,vp)=>{const[ux,uy]=step(...vp),sg=[s,s,s];
+      this._pass(pr.spkBlur,fb[tmp],{img:0,dir:[ux,0],sg,wt:one},[[0,from,false]],vp);
+      add(fb[to],{img:0,dir:[0,uy],sg,wt},[[0,tmp,false]],vp);};
+    const down=(from,to,a,b)=>this._pass(pr.spkDown,fb[to],{img:0,offs:[b[0]>=a[0]?0:0.25/b[0],b[1]>=a[1]?0:0.25/b[1]]},[[0,from,false]],b);
+    this._pass(pr.spkLin,fb.spkLin,{img:0,spkIn,boost:D.boost-1},[[0,src,false]]);
+    down('spkLin','difQ',[w,h],vq);
+    const kept=part&&this._difKeep&&this._difKeep.type===P.diffusion.type;
+    if(!kept){
+      const full=Math.max(w,h),grid=n=>{const k=Math.min(1,n/full);return[Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k))];};
+      const g=[grid(512),grid(256),grid(128)],um=G.um*full;
+      ['A','B','C'].forEach((n,i)=>{
+        down(i?'dif'+'AB'[i-1]:'difQ','dif'+n,i?g[i-1]:vq,g[i]);clear(fb['dif'+n+'A']);
+        [0,1].forEach(j=>{const k=D.local+i*2+j;if(k<D.sig.length)blur('dif'+n,'dif'+n+'T','dif'+n+'A',D.sig[k]*Math.max(...g[i])/um,W[k],g[i]);});
+      });
+      ['C','B'].forEach((n,i)=>add(fb['dif'+'BA'[i]+'A'],{img:0,dir:[0,0],sg:one,wt:one},[[0,'dif'+n+'A',false]],g[1-i]));
+      if(opts&&opts.wideOnly){
+        if(this._difKeep){gl.deleteFramebuffer(this._difKeep.f);gl.deleteTexture(this._difKeep.t);}
+        this._newTex('difKeep',g[0][0],g[0][1],true);
+        this._pass(pr.spkDown,fb.difKeep,{img:0,offs:[0,0]},[[0,'difAA',false]],g[0]);
+        this._difKeep={t:this.txs.difKeep,f:fb.difKeep,type:P.diffusion.type};delete this.txs.difKeep;delete fb.difKeep;
+        return src;
+      }
+    }
+    const sharp=[1-p,1-p,1-p],near=[];clear(fb.spkAcc);clear(fb.difQA);
+    for(let k=0;k<D.local;k++){const s=D.sig[k]/G.um,wt=W[k].map(v=>v*p);
+      if(s<0.25)wt.forEach((v,c)=>{sharp[c]+=v;});else near.push([s,wt]);}
+    add(fb.spkAcc,{img:0,dir:[0,0],sg:one,wt:sharp},[[0,'spkLin',false]]);
+    near.forEach(([s,wt])=>{if(G.df>1&&s>=6)blur('difQ','difQT','difQA',s/G.df,wt,vq);else blur('spkLin','spkTmp','spkAcc',s,wt,[w,h]);});
+    if(kept)this.txs.difWide=this._difKeep.t;
+    this._pass(pr.difMix,fb.spkTmp,{img:0,hGlow:1,bGlow:2,difP:p,spkIn,uvOffL:kept&&opts.uvOff||[0,0],uvScaleL:kept?us:[1,1]},
+      [[0,'spkAcc',false],[1,'difQA',false],[2,kept?'difWide':'difAA',false]]);
+    delete this.txs.difWide;
+    return'spkTmp';
+  }
+  // Call with the whole photo (iw x ih) as the current image, before rendering crops or tiles of it.
+  prepDiffusion(P,iw,ih){
+    if(!difShare(P)||!this._spkFloat())return;
+    const t=this.imgTx||{};if(!t.__id)t.__id=(FXR._tid=(FXR._tid||0)+1);
+    const key=JSON.stringify([P.diffusion.type,P.input,P.hlg&&P.hlg.enabled,P.lens,t.__id,t.__v||0]);
+    if(this._difKeep&&this._difKeep.key===key)return;
+    const k=Math.min(1,2048/Math.max(iw,ih));
+    this.render({...P,nr:null,deconv:null,masks:[]},Math.max(1,Math.round(iw*k)),Math.max(1,Math.round(ih*k)),{wideOnly:true});
+    if(this._difKeep)this._difKeep.key=key;
+  }
   // glowScale (gs) downsamples ONLY the halation/bloom blur buffers. The blur is
   // low-frequency, so computing it at 1/gs resolution and bilinearly upsampling in the
   // composite is visually identical — but cuts the 6 scratch buffers to 1/gs² of their
@@ -369,7 +444,7 @@ void main(){
   // EXPORTED IMAGE stays at native resolution. This is what lets a 24MP photo export on
   // iOS (≈860MB → ≈430MB of GPU memory at gs=2) without the tab being killed.
   _initBufs(w,h,gs,hdrIntermediate,resources){gs=gs||1;hdrIntermediate=!!hdrIntermediate&&this._hdrSupported();resources=resources||{};
-    const resourceKey=[resources.lens?1:0,resources.nr?1:0,resources.deconv?1:0,resources.dof?1:0,resources.glow?1:0,resources.spk||0].join('');
+    const resourceKey=[resources.lens?1:0,resources.nr?1:0,resources.deconv?1:0,resources.dof?1:0,resources.glow?1:0,resources.spk||0,resources.dif||0,resources.spkSharp?1:0].join('');
     // The canvas follows the render size even when the buffers are reused (presentTiles may have
     // resized it for a composite since the last render at this size). An offscreen render
     // (opts.outFb) leaves the on-screen canvas alone.
@@ -415,11 +490,16 @@ void main(){
       this._allocTex('hemitF',w,h,hdrIntermediate);                       // FULL-res halation emit (for a sharp high-pass)
       ['bsrc','bglow_h','bglow_v','hsrc','hglow_h','hglow_v'].forEach(n=>this._allocTex(n,w2,h2,hdrIntermediate)); // reduced-res glow
     }
-    // Spektra halation: linear light, so always half-float (see _spkFloat).
+    // Spektra halation and the diffusion filter: linear light, so always half-float (see _spkFloat).
+    if((resources.spk||resources.dif)&&this._spkFloat())['spkLin','spkTmp','spkAcc'].forEach(n=>this._allocTex(n,w,h,true));
+    if(resources.dif&&this._spkFloat()){
+      ['difQ','difQT','difQA'].forEach(n=>this._allocTex(n,Math.max(1,Math.ceil(w/resources.dif)),Math.max(1,Math.ceil(h/resources.dif)),true));
+      [['A',512],['B',256],['C',128]].forEach(([c,n])=>{const k=Math.min(1,n/Math.max(w,h));['','T','A'].forEach(x=>this._allocTex('dif'+c+x,Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)),true));});
+    }
     if(resources.spk&&this._spkFloat()){
-      ['spkLin','spkTmp','spkAcc'].forEach(n=>this._allocTex(n,w,h,true));
       const sw=Math.max(1,Math.ceil(w/resources.spk)),sh=Math.max(1,Math.ceil(h/resources.spk));
       ['spkQ','spkQT','spkQA'].forEach(n=>this._allocTex(n,sw,sh,true));
+      if(resources.spkSharp)this._allocTex('spkB',w,h,true);
     }
     // Quarter-res luminance ping-pong for the skin-tone frequency separation (see progs.lumdown).
     const w4=Math.max(1,Math.ceil(w/4)),h4=Math.max(1,Math.ceil(h/4));
@@ -888,8 +968,10 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
       deconv:!!(dc0.amount>0),
       dof:!!((db0&&db0.enabled)||(ts0&&ts0.enabled)),
       spk:P.halation&&P.halation.enabled&&P.halation.spektra?spkGeom(P,w,h,opts).df:0,
+      spkSharp:!!(P.halation&&P.halation.enabled&&P.halation.spektra&&P.halation.sharp>0),
+      dif:difShare(P)?difGeom(w,h,opts).df:0,
       glow:!!((P.halation&&P.halation.enabled&&!P.halation.spektra)||(P.bloom&&P.bloom.enabled)||P.debug),
-      offscreen:!!(opts&&opts.outFb),
+      offscreen:!!(opts&&(opts.outFb||opts.wideOnly)),
       skinGate:anyGate0,
       skinLum:anyGate0&&masks0.some(m=>m.crOn&&m.uL),
     });
@@ -1127,7 +1209,9 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
       }).catch(()=>{if(this._shoulderPending===shoulderRawKey)this._shoulderPending=null;});
     }
     // After the skin/colour gates, so masks still select on the photo's own colours.
-    if(P.halation.enabled&&P.halation.spektra)lutSrc=this._spektraHalation(P,lutSrc,w,h,opts);
+    if(difShare(P))lutSrc=this._diffusion(P,lutSrc,w,h,opts);
+    if(opts&&opts.wideOnly)return;
+    if(P.halation.enabled&&P.halation.spektra)lutSrc=this._spektraSharp(P,this._spektraHalation(P,lutSrc,w,h,opts),w,h,opts);
     const lutU={img:0,lut3:1,useLut:P.lut?1:0,lutMix:(P.lutMix!=null?P.lutMix:1),useVlog:P.input==='vlog'?1:0,useTonemap:tonemapOn?1:0,
       useHlg:P.hlg&&P.hlg.enabled?1:0,
       hlgLw:(P.hlg&&P.hlg.lw!=null)?P.hlg.lw:400.0,
