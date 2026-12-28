@@ -130,6 +130,29 @@ FXR.SPK={
   bounce:[4/7,2/7,1/7],                                      // three reflections, each half the last
   grainUm:6,minGrainUm:2.5,dye:0.65                          // dye-cloud blur, in export pixels
 };
+// DIFFUSION FILTER in front of the lens: spektrafilm's apply_diffusion_filter_um (same author and licence). Its kernels
+// (core, halo and bloom, nine exponentials) fitted as Gaussians at the sigmas in sig, micrometres on a 35mm frame;
+// weights per sigma, [R,G,B] where the halo is coloured. test/unit/diffusion.test.mjs checks they conserve light.
+FXR.DIF={sig:[8,16,32,64,128,256,512,1024,2048,4096,8192],local:5, // the first five are blurred in place, the rest on a small copy of the whole photo
+  boost:4, // a clipped light was brighter than white: count it as 2 stops over (spektrafilm's highlight boost, only in the top tenth), or lamps turn grey
+  stops:[0,.10,.20,.35,.55,.75],                                    // light scattered at strength 0, 1/8, 1/4, 1/2, 1, 2
+  kinds:{
+    glimmer:{gain:0.65,w:[0.2003,0.2473,0.2191,0.1093,0.1204,0.0736,0.015,0.0089,0.0023,0.0005,0.0033]},
+    blackmist:{gain:0.75,w:[[0.0466,0.0469,0.0472],[0.1397,0.1424,0.1461],[0.1648,0.1795,0.2],[0.1016,0.1636,0.2499],[0.1484,0.1711,0.2026],[0.2691,0.2,0.1038],[0.1205,0.0851,0.0358],[0.003,0.0062,0.0106],[0.0059,0.0049,0.0035],0,[0.0004,0.0005,0.0006]]},
+    mist:{gain:1.05,w:[[0.046,0.046,0.0459],[0.1069,0.1074,0.1081],[0.1042,0.1063,0.1091],[0.0526,0.0688,0.0912],[0.087,0.123,0.173],[0.2046,0.1961,0.1843],[0.2578,0.2186,0.164],[0.0974,0.0897,0.079],[0.0323,0.0333,0.0348],[0.0111,0.0108,0.0103],[0,0,0.0001]]},
+    cine:{gain:1,w:[[0.0133,0.0134,0.0135],0.0594,[0.0928,0.0947,0.0973],[0.0543,0.0636,0.0761],[0.0218,0.0663,0.1265],[0.095,0.119,0.1468],[0.2597,0.2099,0.1435],[0.2301,0.1985,0.1596],[0.1012,0.1036,0.1064],[0.0646,0.0636,0.0624],[0.0077,0.008,0.0084]]}
+  }};
+// 0 = off, else the share of light the filter scatters. Amount 20 = 1/8, 40 = 1/4, 60 = 1/2, 80 = 1, 100 = 2.
+function difShare(P){
+  const d=P&&P.diffusion,k=d&&FXR.DIF.kinds[d.type];if(!k||!(d.amount>0))return 0;
+  const S=FXR.DIF.stops,x=Math.min(100,d.amount)/20,i=Math.min(4,Math.floor(x));
+  return(S[i]+(S[i+1]-S[i])*(x-i))*k.gain;
+}
+// um = micrometres per rendered pixel on a 35mm frame, df = downsample of the wider local blurs.
+function difGeom(w,h,opts){
+  const us=opts&&opts.uvScale||[1,1],um=35000/Math.max(w/us[0],h/us[1]);
+  return{um,df:um<10?4:um<20?2:1};
+}
 function spkStock(P){return SPEKTRA_STOCKS[(P.lutKey||'').replace(/^p:/,'').replace(/_v2$/,'')]||SPEKTRA_STOCKS.spektra_kodak_portra_400_endura;}
 // um = film micrometres per rendered pixel, expUm = per grain cell in the export (small formats scanned finer
 // than a grain would otherwise get noise finer than any film has), df = halation downsample.
@@ -139,10 +162,11 @@ function spkGeom(P,w,h,opts){
   const ref=opts&&(opts.truncRefW||opts.expRefW);
   return{fullW,fullH,um,expUm:Math.max(S.minGrainUm,ref>0?um*fullW/ref:um),df:um<10?4:um<20?2:1};
 }
-// Widest Spektra halation sigma in output px for an image iw x ih: tiles must overlap by it.
+// Widest local sigma of the Spektra halation and the diffusion filter in output px for an image iw x ih: tiles must overlap by it.
 function spkReach(P,iw,ih){
-  if(!(P.halation&&P.halation.enabled&&P.halation.spektra))return 0;
-  return spkStock(P).u*Math.sqrt(3)*Math.max(iw,ih||iw)/((FXR.SPK.width[P.grain&&P.grain.format]||35)*1000);
+  const dif=difShare(P)?FXR.DIF.sig[FXR.DIF.local-1]*Math.max(iw,ih||iw)/35000:0;
+  if(!(P.halation&&P.halation.enabled&&P.halation.spektra))return dif;
+  return dif+(spkStock(P).u*Math.sqrt(3)+(P.halation.sharp>0?150:0))*Math.max(iw,ih||iw)/((FXR.SPK.width[P.grain&&P.grain.format]||35)*1000);
 }
 const FX=new FXR();
 FX._previewPool=true; // the on-screen preview renderer: parks its big settle buffers (see _bufPoolBudget)
