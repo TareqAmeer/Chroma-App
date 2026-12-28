@@ -39,7 +39,7 @@ ready(function(){
     try{fxState.lut=saved;if(saved)FX.setLUT(saved);renderPreview();}catch(e){}}
   async function show(c){var v=c._lookJob&&c._lookJob.val;if(c.classList.contains('sel')){end();return;}
     var my=++seq,lut=null;
-    try{if(v&&v.startsWith('p:')&&typeof presetLut==='function')lut=await presetLut(v.slice(2));else if(v!=='')return;}catch(e){return}
+    try{if(v&&v.startsWith('p:')&&typeof presetLut==='function')lut=await lookLutNow(v,getUISnapshot());else if(v!=='')return;}catch(e){return}
     if(my!==seq)return;if(!peek){saved=fxState.lut;savedFor=_lutSeq;}else peek.classList.remove('sk2-peek');
     peek=c;c.classList.add('sk2-peek');try{fxState.lut=lut;if(lut)FX.setLUT(lut);renderPreview();}catch(e){}}
   window.sk2PeekLook=function(c){clearTimeout(timer);show(c)};
