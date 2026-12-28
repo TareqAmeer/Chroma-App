@@ -59,6 +59,7 @@ async function autoSmartRasters(item){
   if(window.__TAURI__)try{
     await mskSceneEnsure();
     const sc=_mskSceneOf(item),det=await _mskSubjectFromDetections(item,sc?sc.list:[]);
+    if(!det&&sc&&sc.list.some(c=>c.box&&(c.group==='people'||c.group==='animals')))throw new Error('the mask model was not ready');
     if(det)subj=shown({..._mskFinishAiRaster(det.px,det.w,det.h,{specks:true}),backend:'detect:'+det.backend,label:det.label});
   }catch(e){failed=true;log('Smart Auto: no subject mask — '+(e&&e.message||e),'warn');}
   if(curItem()!==item)return{};
@@ -85,13 +86,13 @@ const _smartLutId=l=>{if(!_smartLuts.has(l))_smartLuts.set(l,++_smartLutN);retur
 function _smartKey(it){return JSON.stringify([_fxWorkKey(it),fxState.lut?_smartLutId(fxState.lut):0,fxState.lutMix,fxState.print,localStorage.getItem('rawProfile'),!!window.__TAURI__]);}
 function _smartMemoSet(it,v){_smartMemo.delete(it);_smartMemo.set(it,v);while(_smartMemo.size>4)_smartMemo.delete(_smartMemo.keys().next().value);}
 const _smartCopy=m=>({...m,px:m.px.slice()});
-function _smartFinish(item,P,add,plan){
+function _smartFinish(item,P,add,plan,failed){
   // Keep the user's own masks; replace only what an earlier Smart Auto left behind.
   const keep=fxState.masks.filter(m=>!m.smartAuto),room=Math.max(0,MSK_MAX-keep.length),used=add.slice(0,room);
   _autoApply(P,used);
   _autoSetMasks([...keep,...used],used.length?keep.length:undefined);
   const names=used.map(m=>m.name.replace(/^Auto /,''));
-  toast(names.length?'Smart Auto: Tone + '+names.join(', '):'Smart Auto: Tone only, no area needed its own mask',true);
+  toast(names.length?'Smart Auto: Tone + '+names.join(', '):failed?'Smart Auto: Tone only, the masks could not be made. Click it off and on to try again':'Smart Auto: Tone only, no area needed its own mask',true);
   if(used.length<add.length)toast('Mask limit reached: '+add.slice(room).map(m=>m.name).join(', ')+' not added','warn');
   log('Smart Auto: '+JSON.stringify(plan),'ok');
 }
@@ -112,11 +113,13 @@ async function autoSmart(){
     src=await autoPlainSrc(src);if(curItem()!==item)return;
     const still=item.kind!=='video',R=still?await autoSmartRasters(item):{};
     if(curItem()!==item)return;
-    const P=await autoEnhanceFor(src,{subject:R.subj}); // a subject mask does the lifting better than a global change
+    let P=await autoEnhanceFor(src,{subject:R.subj}); // a subject mask does the lifting better than a global change
     if(curItem()!==item)return;
-    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),own=autoOwnPx(src,w,h),px=autoLocalTone(autoDevPx(own,P),w,h,P);
-    const{look,print}=autoLookFns(),graded=look?look(px):px,drawn=autoToneRender(graded,P),o=print?print(drawn):drawn;
-    const at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,plan=autoSmartPlan(o,at(R.subj),at(R.sky),autoBlownFn(own,graded,P));
+    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),own=autoOwnPx(src,w,h),{look,print}=autoLookFns(),at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null;
+    const planFor=P=>{const px=autoLocalTone(autoDevPx(own,P),w,h,P),graded=look?look(px):px,drawn=autoToneRender(graded,P);
+      return autoSmartPlan(print?print(drawn):drawn,at(R.subj),at(R.sky),autoBlownFn(own,graded,P));};
+    let plan=planFor(P);
+    if(R.subj&&!plan.subject){P=await autoEnhanceFor(src);if(curItem()!==item)return;plan=planFor(P);} // the mask lifts nothing, so Auto may lift the face
     const add=[];
     if(plan.subject)add.push(_autoMask(item,'Auto '+(R.subj.label||'Subject'),R.subj,plan.subject,{aiSelectionMode:'matte'}));
     if(plan.sky)add.push(_autoMask(item,'Auto Sky',R.sky,plan.sky,{origin:'sky',ai:undefined}));
@@ -126,7 +129,7 @@ async function autoSmart(){
       add.push(_autoMask(item,'Auto Background',{...s,px:b},plan.background,{aiSelectionMode:'matte-bg'}));
     }
     if(!R.failed&&_smartKey(item)===key)_smartMemoSet(item,{key,P,plan,masks:add.map(m=>_smartCopy(m))});
-    _smartFinish(item,P,add,plan);
+    _smartFinish(item,P,add,plan,R.failed);
   }catch(e){log('Smart Auto failed: '+(e&&e.message||e),'error');toast('Smart Auto failed: '+_mskFailReason(e),'warn');}
   finally{autoEnhance._busy=false;if(btn){btn.disabled=false;btn.textContent=label;}done();autoSync();}
 }

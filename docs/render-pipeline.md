@@ -83,4 +83,22 @@ Grain and Halation each have a **Spektra** switch (`tg-grain-spk`, `tg-hal-spk`;
 - Tiles must overlap by `spkReach` (used by `renderTiled` and `_fxTileHaloOut`).
 - `fxStyleForLook` switches both on with a `spektra_*` look and restores the Classic values afterwards.
 - Checked by `test/spektra_style.mjs` and the `spektra` export recipe.
-- Not modelled: spektrafilm's spatial coupler diffusion (local edge contrast) and its scanner unsharp mask.
+- **Film sharpness** (`_spektraSharp`, `sl-hal-sh`, 50 = the film) follows the halation: the inhibitors development releases
+  diffuse 20 um, so edges gain contrast. Tables `c`/`m` in `SPEKTRA_STOCKS`. Default 0, so edits saved earlier are unchanged.
+- Not modelled: spektrafilm's scanner unsharp mask.
+
+## Film exposure, development and paper
+
+`sl-film-ev`, `sel-film-dev`, `sel-film-paper` (Looks, only with a `spektra_*_v2` look) rebuild the 33³ look table, so nothing in the
+shader changes: `filmDevelop` runs spektrafilm's film and print model over the grid (tables `vendor/film`, 15 to 25 ms). `filmKey` is
+`''` at the default settings and the baked look is then used byte for byte. Two choices of ours: the print is always corrected so
+mid-grey stays neutral and equally bright (as a lab does), and slides are pushed around mid-grey. Pull is assumed to be the
+inverse of the measured push. Grain does not change with push. Checked by `test/unit/film_dev.test.mjs` against spektrafilm
+(`test/fixtures/film_check.json`) and by `test/film_development.mjs`.
+
+## Diffusion filter
+
+`sel-diffusion` / `sl-diffusion-a` in Effects (`P.diffusion`, `_diffusion`, tables `FXR.DIF`): spektrafilm's four filters as sums of
+Gaussians, in linear light, before the Spektra halation. Scatter wider than 128 um comes from a 512px copy of the whole photo. A crop
+or tile can't make that copy itself, so its caller runs `prepDiffusion` on the whole photo first. Clipped light counts as 2 stops
+brighter, or lamps would turn grey. Checked by `test/diffusion_filter.mjs`.

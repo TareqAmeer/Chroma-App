@@ -3395,6 +3395,7 @@ body.sk2 .look-fav{min-width:var(--bs-hit);min-height:var(--bs-hit)}
 /* BUTTON-SYSTEM:END */
 /* Grain/Halation in Spektra style: the film model has no use for these Classic controls */
 .fx-fields:has(.fx-toggle[id$="-spk"].on) .fx-classic-only{display:none!important}
+.fx-fields:not(:has(.fx-toggle[id$="-spk"].on)) .fx-spk-only{display:none!important}
 </style>
 </head>
 <body>
@@ -3708,7 +3709,7 @@ ready(function(){
     try{fxState.lut=saved;if(saved)FX.setLUT(saved);renderPreview();}catch(e){}}
   async function show(c){var v=c._lookJob&&c._lookJob.val;if(c.classList.contains('sel')){end();return;}
     var my=++seq,lut=null;
-    try{if(v&&v.startsWith('p:')&&typeof presetLut==='function')lut=await presetLut(v.slice(2));else if(v!=='')return;}catch(e){return}
+    try{if(v&&v.startsWith('p:')&&typeof presetLut==='function')lut=await lookLutNow(v,getUISnapshot());else if(v!=='')return;}catch(e){return}
     if(my!==seq)return;if(!peek){saved=fxState.lut;savedFor=_lutSeq;}else peek.classList.remove('sk2-peek');
     peek=c;c.classList.add('sk2-peek');try{fxState.lut=lut;if(lut)FX.setLUT(lut);renderPreview();}catch(e){}}
   window.sk2PeekLook=function(c){clearTimeout(timer);show(c)};
@@ -4379,6 +4380,11 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
         <div class="btn-row chip-tap" id="chips-print" title="Dehancer-style print profile applied AFTER the film look (Kodak or Fuji print)."></div>
         <select class="fx-select" id="sel-lut" onchange="selectLUT(this.value)" style="display:none"><option value="">None</option></select>
         <div class="fx-row" id="row-lut-mix" style="display:none;margin-top:8px"><div class="fx-label">Strength</div><input class="fx-slider" type="range" min="0" max="100" value="100" id="sl-lut-mix" oninput="fxUpdate()" title="Blends the look LUT with the unfiltered image — 100 is the full look, lower values fade it toward the original."><div class="fx-val" id="vl-lut-mix">100</div></div>
+        <div id="film-dev" style="display:none">
+          <div class="fx-row" title="Light the film got, in stops. A print is corrected back to normal brightness, so on negative film this changes shadows, highlights and colour. Slide film gets darker or lighter."><div class="fx-label">Film exposure</div><input class="fx-slider" type="range" min="-20" max="30" step="5" value="0" id="sl-film-ev" oninput="fxUpdate()"><div class="fx-val" id="vl-film-ev">0</div></div>
+          <div class="fx-row" title="Developing the film longer (push) gives more contrast and stronger colour, shorter (pull) gives less. Brightness stays the same."><div class="fx-label">Development</div><select class="fx-select" id="sel-film-dev" onchange="fxUpdate()" style="flex:1"><option value="-1">Pull 1 stop</option><option value="0" selected>Normal</option><option value="1">Push 1 stop</option><option value="2">Push 2 stops</option></select></div>
+          <div class="fx-row" id="row-film-paper" title="The paper or print film the negative is printed on."><div class="fx-label">Paper</div><select class="fx-select" id="sel-film-paper" onchange="fxUpdate()" style="flex:1"><option value="" selected>Standard</option><option value="endura">Kodak Endura</option><option value="ca">Fuji Crystal Archive</option><option value="2383">Kodak 2383 cinema</option></select></div>
+        </div>
       </div>
       <!-- FILM NEGATIVE (CHR-262): converts a scanned / camera-copied negative to a positive BEFORE
            looks, grain and crop. Same operator as desktop/src-tauri/src/film_negative.rs, run in the
@@ -4630,6 +4636,7 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
             <div class="fx-row"><div class="fx-label">Hue</div><input class="fx-slider fx-slider-grad" type="range" min="-100" max="100" value="0" id="sl-pc-h" oninput="pcSlider('hue',this.value)"><div class="fx-val" id="vl-pc-h">0</div></div>
             <div class="fx-row"><div class="fx-label">Saturation</div><input class="fx-slider fx-slider-grad" type="range" min="-100" max="100" value="0" id="sl-pc-s" oninput="pcSlider('sat',this.value)"><div class="fx-val" id="vl-pc-s">0</div></div>
             <div class="fx-row"><div class="fx-label">Luminance</div><input class="fx-slider fx-slider-grad" type="range" min="-100" max="100" value="0" id="sl-pc-l" oninput="pcSlider('lum',this.value)"><div class="fx-val" id="vl-pc-l">0</div></div>
+            <div class="fx-row" title="Left makes the selected colours more alike, such as patchy skin or a blotchy sky. Right makes them more varied."><div class="fx-label">Variance</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-pc-var" oninput="pcSlider('variance',this.value)"><div class="fx-val" id="vl-pc-var">0</div></div>
             <div class="fx-row" title="How wide a neighborhood of similar colors around the picked point is affected — low = only close matches, high = a broad spread of nearby hues/saturations"><div class="fx-label">Range</div><input class="fx-slider" type="range" min="0" max="100" value="35" id="sl-pc-r" oninput="pcSlider('range',this.value)"><div class="fx-val" id="vl-pc-r">35</div></div>
             <div class="fx-row" title="How gradually the adjustment fades toward the edge of the selected color range"><div class="fx-label">Smoothness</div><input class="fx-slider" type="range" min="0" max="100" value="50" id="sl-pc-sm" oninput="pcSlider('smoothness',this.value)"><div class="fx-val" id="vl-pc-sm">50</div></div>
             <div class="fx-row" title="Only colours at least this bright are selected (0 = no lower limit)"><div class="fx-label">Lightness from</div><input class="fx-slider" type="range" min="0" max="100" value="0" id="sl-pc-llo" oninput="pcSlider('lumLo',this.value)"><div class="fx-val" id="vl-pc-llo">0</div></div>
@@ -4878,6 +4885,7 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
         <div class="fx-fields ff-off" id="ff-hal">
           <div class="fx-row"><div class="fx-label">Spektra <button class="fx-info-i" title="Halation from the spektrafilm film model: light scattering in the film and bouncing off its base, before the look is applied. Strength follows the film stock, size follows the Film format under Grain. Amount 50 is the real film, 100 is five times that. Switches on by itself with a Spektrafilm look; your Classic settings are kept.">i</button></div><div class="fx-toggle" id="tg-hal-spk" onclick="fxStyleToggle('hal')"></div></div>
           <div class="fx-row"><div class="fx-label">Amount</div><input class="fx-slider" type="range" min="0" max="100" value="70" id="sl-hal-a" oninput="fxUpdate();_fxAmtTouched=true"><div class="fx-val" id="vl-hal-a">70</div></div>
+          <div class="fx-row fx-spk-only" title="Edges gain contrast the way they do when film is developed, so fine detail looks crisp without halos. 0 is off, 50 is the real film, 100 is twice that."><div class="fx-label">Film sharpness</div><input class="fx-slider" type="range" min="0" max="100" value="0" id="sl-hal-sh" oninput="fxUpdate()"><div class="fx-val" id="vl-hal-sh">0</div></div>
           <div class="fx-row fx-classic-only"><div class="fx-label">Radius</div><input class="fx-slider" type="range" min="2" max="40" value="6" id="sl-hal-r" oninput="fxUpdate()"><div class="fx-val" id="vl-hal-r">8</div></div>
           <div class="fx-row fx-classic-only"><div class="fx-label">Shadow protect <button class="fx-info-i" title="Keeps dark areas (eyes, nostrils, deep shadows) from flooding red. 0 = full film behavior.">i</button></div><input class="fx-slider" type="range" min="0" max="100" value="0" id="sl-hal-p" oninput="fxUpdate()"><div class="fx-val" id="vl-hal-p">0</div></div>
           <div class="fx-row"><div class="fx-label">White glow <button class="fx-info-i" title="Neutral white halation instead of the warm film glow — best for black-and-white photos (auto-enabled when a B&amp;W photo is loaded).">i</button></div><div class="fx-toggle" id="tg-hal-white" onclick="this.classList.toggle('on');fxUpdate()"></div></div>
@@ -4899,6 +4907,10 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
         <div class="fx-ctrl-title">Effects <div class="fx-toggle" id="tg-vig" onclick="toggleFX('vig')"></div></div>
         <div class="fx-fields ff-off" id="ff-vig">
           <div class="fx-row"><div class="fx-label">Vignette</div><input class="fx-slider" type="range" min="0" max="100" value="0" id="sl-vig" oninput="fxUpdate()"><div class="fx-val" id="vl-vig">0</div></div>
+          <div class="fx-row" title="A diffusion filter in front of the lens: lights glow and contrast softens. Black Pro-Mist keeps deep shadows, CineBloom spreads widest. Works on its own, next to Bloom."><div class="fx-label">Diffusion</div>
+            <select class="fx-select" id="sel-diffusion" onchange="fxUpdate()" style="flex:1"><option value="off">Off</option><option value="glimmer">Glimmerglass</option><option value="blackmist">Black Pro-Mist</option><option value="mist">Pro-Mist</option><option value="cine">CineBloom</option></select>
+          </div>
+          <div class="fx-row" title="Filter strength: 20 is 1/8, 40 is 1/4, 60 is 1/2, 80 is 1 and 100 is 2."><div class="fx-label">Diffusion strength</div><input class="fx-slider" type="range" min="0" max="100" value="40" id="sl-diffusion-a" oninput="fxUpdate()"><div class="fx-val" id="vl-diffusion-a">40</div></div>
           <div class="fx-row"><div class="fx-label">Clarity</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-clarity" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-clarity">0</div></div>
           <div class="fx-row" title="Adds or removes fine surface detail (radius-1 high-pass) — positive adds crunchy texture/grain-like detail, negative softens it. Distinct from Clarity's wider midtone-structure move."><div class="fx-label">Texture</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-texture" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-texture">0</div></div>
           <div class="fx-row" title="Cuts atmospheric haze in the distance — extra contrast/black-point/saturation, but only where the image reads BRIGHT and DESATURATED (a hazy sky or ridge), so foreground color is left alone. Negative values add haze back in."><div class="fx-label">Dehaze</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-dehaze" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-dehaze">0</div></div>
@@ -7651,26 +7663,26 @@ const isSpektraLook=v=>/^p:spektra_/.test(v||'');
 // u = halation sigma in um, g = grain sigma (8-bit levels at 6 um per pixel) for R,G,B at 17 even output levels.
 // Derived from spektrafilm by Andrea Volpato (github.com/andreavolpato/spektrafilm), CC BY-SA 4.0, modified.
 const SPEKTRA_STOCKS={
-"spektra_fuji_c200_ca":{"w":[0.849,0.839,0.822],"h":[0.08,0.02,0.0],"u":65.0,"g":[0.44,0.35,0.31,3.18,0.57,0.31,6.56,3.67,5.45,8.87,6.61,10.24,10.24,8.51,13.63,11.11,9.75,15.83,11.36,10.14,16.0,11.05,10.02,15.66,10.62,9.37,14.66,9.8,8.71,13.03,9.46,8.2,11.85,8.81,7.66,10.4,7.4,5.98,8.49,4.99,3.53,5.1,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01]},
-"spektra_fuji_pro_400h_ca":{"w":[0.834,0.825,0.805],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.44,0.35,0.3,3.35,0.55,0.3,6.78,2.86,4.58,8.83,4.75,7.95,10.04,6.14,10.02,10.38,6.97,11.01,10.27,7.28,11.21,9.75,7.17,10.8,8.99,6.9,10.05,8.65,6.51,9.16,8.1,6.27,8.31,7.44,5.6,7.71,6.16,4.4,6.45,3.97,2.52,3.89,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01]},
-"spektra_fuji_xtra_400_ca":{"w":[0.853,0.842,0.833],"h":[0.08,0.02,0.0],"u":65.0,"g":[0.44,0.35,0.32,4.35,0.58,0.32,8.67,3.97,5.52,11.42,7.14,10.5,12.92,9.51,13.79,13.71,10.97,16.04,14.02,11.27,16.68,13.64,11.35,16.42,13.09,10.71,15.08,12.15,10.16,13.88,11.49,9.27,12.62,10.31,8.3,11.07,8.7,6.67,9.04,5.83,3.81,5.59,0.07,0.01,0.01,0.07,0.01,0.01,0.07,0.01,0.01]},
-"spektra_kodak_ektar_100_endura":{"w":[0.811,0.819,0.824],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.45,0.37,0.3,0.45,0.42,0.3,4.34,2.5,4.09,7.0,4.25,6.79,8.46,5.37,8.51,9.34,5.93,9.69,9.52,6.14,10.74,9.53,6.29,11.27,8.79,6.29,11.28,8.43,6.12,11.13,7.58,5.71,10.42,6.68,5.1,9.39,5.2,3.8,7.2,2.77,1.88,4.06,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01]},
-"spektra_kodak_gold_200_endura":{"w":[0.815,0.819,0.816],"h":[0.08,0.02,0.0],"u":65.0,"g":[0.41,0.36,0.3,0.97,0.5,0.3,4.26,2.27,3.53,6.47,3.85,6.19,7.88,4.72,7.85,8.5,5.36,8.93,8.92,5.79,9.6,9.13,5.98,9.84,8.71,5.93,9.62,8.49,5.75,9.29,7.81,5.41,8.57,6.81,4.76,7.6,5.29,3.6,5.91,3.01,1.81,3.24,0.04,0.02,0.05,0.04,0.02,0.05,0.04,0.02,0.05]},
-"spektra_kodak_portra_160_endura":{"w":[0.809,0.822,0.823],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.43,0.39,0.31,0.96,0.5,0.31,4.41,2.48,3.72,6.42,3.89,5.95,7.35,4.82,7.48,7.92,5.32,8.85,8.18,5.69,10.03,8.32,6.04,10.67,8.15,6.02,10.74,7.78,5.9,10.54,7.12,5.71,9.83,6.31,5.08,8.63,4.71,3.8,6.77,2.41,1.88,3.69,0.03,0.01,0.03,0.03,0.01,0.03,0.03,0.01,0.03]},
-"spektra_kodak_portra_400_endura":{"w":[0.817,0.821,0.82],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.42,0.37,0.3,1.07,0.55,0.3,4.98,2.59,4.0,7.45,4.22,6.86,8.76,5.2,8.51,9.33,5.74,9.38,9.52,6.05,10.08,9.34,6.32,10.59,9.31,6.36,10.99,9.03,6.24,10.56,8.44,5.83,10.06,7.59,5.19,8.87,5.85,3.92,7.04,3.33,1.95,3.74,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01]},
-"spektra_kodak_portra_800_endura":{"w":[0.808,0.815,0.813],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.41,0.37,0.3,1.11,0.56,0.3,4.6,2.46,3.91,6.95,4.01,6.98,8.29,5.13,8.89,9.13,5.79,10.03,9.27,6.14,10.56,9.29,6.35,10.81,9.06,6.34,10.69,8.76,6.1,10.31,8.15,5.63,9.75,7.13,4.94,8.69,5.66,3.71,6.88,3.06,1.86,3.83,0.02,0.01,0.01,0.02,0.01,0.01,0.02,0.01,0.01]},
-"spektra_kodak_portra_800_push1_endura":{"w":[0.827,0.83,0.833],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.42,0.38,0.32,1.32,0.6,0.32,5.58,2.89,4.48,8.64,4.89,8.17,10.41,6.21,10.6,11.54,6.98,12.17,12.1,7.57,12.95,11.61,7.64,13.0,11.6,7.63,12.62,10.39,7.27,12.12,9.69,6.61,11.04,8.52,5.8,9.62,6.64,4.3,7.78,3.89,2.23,4.54,0.01,0.01,0.05,0.01,0.01,0.05,0.01,0.01,0.05]},
-"spektra_kodak_portra_800_push2_endura":{"w":[0.836,0.838,0.841],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.43,0.38,0.32,1.43,0.61,0.32,6.27,3.05,4.83,9.63,5.31,9.08,12.02,6.92,12.01,13.39,7.99,13.87,13.93,8.6,14.98,13.91,8.86,15.55,13.32,8.63,15.03,12.29,8.1,14.4,11.16,7.47,13.05,9.65,6.36,11.4,7.47,4.77,8.97,4.29,2.46,5.32,0.01,0.01,0.02,0.01,0.01,0.02,0.01,0.01,0.02]},
-"spektra_kodak_ultramax_400_endura":{"w":[0.81,0.816,0.815],"h":[0.08,0.02,0.0],"u":65.0,"g":[0.43,0.38,0.31,1.09,0.58,0.31,4.5,2.39,4.06,6.89,3.95,7.03,8.16,4.94,8.85,8.99,5.57,9.94,9.28,6.07,10.57,9.34,6.33,10.96,8.96,6.4,10.85,8.7,6.13,10.47,8.07,5.63,9.82,7.07,4.98,8.69,5.4,3.61,6.92,2.95,1.85,3.88,0.02,0.01,0.01,0.02,0.01,0.01,0.02,0.01,0.01]},
-"spektra_kodak_verita_200d_2383":{"w":[0.81,0.794,0.763],"h":[0.015,0.005,0.0],"u":50.0,"g":[0.44,0.44,0.44,5.5,2.68,4.72,7.92,4.28,7.2,9.13,5.11,8.62,9.78,5.59,9.52,10.06,5.9,9.71,9.92,5.88,9.51,9.6,5.8,9.38,9.31,5.76,9.03,8.76,5.55,8.51,8.09,5.31,7.76,7.03,4.64,6.71,5.66,3.56,4.88,3.7,1.97,1.4,0.76,0.04,0.12,0.08,0.04,0.12,0.08,0.04,0.12]},
-"spektra_kodak_vision3_200t_2383":{"w":[0.817,0.804,0.76],"h":[0.015,0.005,0.0],"u":50.0,"g":[0.44,0.44,0.44,5.18,2.79,4.95,7.61,4.24,7.57,8.86,5.19,9.04,9.64,5.73,9.84,9.96,6.03,9.98,9.91,6.16,9.79,9.73,6.23,9.58,9.26,6.3,9.01,8.81,6.07,8.4,7.91,5.72,7.64,7.04,5.04,6.53,5.5,3.9,4.83,3.62,2.14,1.33,0.67,0.03,0.14,0.11,0.03,0.14,0.11,0.03,0.14]},
-"spektra_kodak_vision3_250d_2383":{"w":[0.816,0.801,0.759],"h":[0.015,0.005,0.0],"u":50.0,"g":[0.44,0.44,0.44,5.34,3.07,5.27,8.08,4.89,8.4,9.83,6.12,10.17,10.85,6.79,11.28,11.22,7.11,11.41,11.23,7.23,11.36,10.77,7.3,10.78,10.38,7.18,10.19,9.46,6.87,9.51,8.88,6.38,8.6,7.6,5.63,7.16,6.09,4.37,5.39,4.13,2.55,1.52,0.77,0.03,0.17,0.12,0.03,0.17,0.12,0.03,0.17]},
-"spektra_kodak_vision3_500t_2383":{"w":[0.818,0.802,0.759],"h":[0.015,0.005,0.0],"u":50.0,"g":[0.44,0.44,0.44,5.29,2.99,5.36,8.11,4.68,8.54,9.75,5.85,10.36,10.63,6.54,11.28,11.04,6.91,11.87,11.19,7.09,11.69,10.89,6.96,11.15,10.49,6.96,10.49,9.65,6.6,9.54,8.81,6.25,8.52,7.74,5.6,7.37,6.21,4.25,5.45,4.19,2.44,1.56,0.8,0.03,0.16,0.12,0.03,0.16,0.12,0.03,0.16]},
-"spektra_kodak_vision3_50d_2383":{"w":[0.824,0.81,0.771],"h":[0.015,0.005,0.0],"u":50.0,"g":[0.44,0.44,0.45,4.96,2.75,4.74,6.99,4.13,7.2,8.04,4.86,8.43,8.86,5.33,9.19,9.28,5.69,9.42,9.11,5.89,9.44,9.07,5.98,9.22,8.84,6.03,8.74,8.27,5.98,8.32,7.49,5.55,7.79,6.65,4.91,6.58,5.21,3.73,4.77,3.42,2.07,1.4,0.63,0.02,0.08,0.08,0.02,0.08,0.08,0.02,0.08]},
-"spektra_fuji_provia_100f":{"w":[0.836,0.836,0.835],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.13,0.05,0.12,1.85,1.42,1.71,2.63,2.2,2.53,3.16,2.68,3.13,3.44,2.96,3.48,3.78,3.05,3.85,4.0,3.21,4.06,4.24,3.44,4.38,4.48,3.67,4.78,4.73,3.9,5.07,4.86,4.04,5.34,4.94,4.06,5.4,4.62,3.66,5.19,3.82,2.75,4.63,2.8,1.89,3.81,2.8,1.89,3.81,2.8,1.89,3.81]},
-"spektra_fuji_velvia_100":{"w":[0.824,0.827,0.822],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.08,0.03,0.11,2.51,1.74,2.03,3.39,2.53,3.1,3.86,2.95,3.93,4.04,3.15,4.51,4.16,3.38,5.02,4.28,3.69,5.42,4.45,4.05,5.73,4.68,4.48,6.15,4.83,4.72,6.35,5.0,4.97,6.64,4.88,4.89,6.65,4.48,4.26,6.24,3.6,3.25,5.3,2.97,2.5,4.49,2.97,2.5,4.49,2.97,2.5,4.49]},
-"spektra_kodak_ektachrome_100":{"w":[0.821,0.813,0.809],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.1,0.03,0.06,2.19,1.66,2.47,3.14,2.46,3.66,3.79,3.07,4.52,4.16,3.39,5.03,4.33,3.61,5.34,4.55,3.88,5.63,4.63,3.94,5.91,4.75,4.24,6.23,4.89,4.36,6.37,4.96,4.44,6.7,4.99,4.42,6.73,4.57,3.89,6.35,3.95,2.93,5.68,2.84,2.07,4.52,2.84,2.07,4.52,2.84,2.07,4.52]},
-"spektra_kodak_kodachrome_64":{"w":[0.787,0.78,0.751],"h":[0.08,0.02,0.0],"u":65.0,"g":[0.15,0.08,0.09,1.25,1.4,2.18,2.12,2.32,3.17,2.74,3.06,3.76,3.2,3.44,4.13,3.54,3.7,4.44,3.83,3.89,4.67,3.96,4.02,4.82,4.19,4.13,5.05,4.43,4.21,5.27,4.49,4.25,5.31,4.5,4.07,4.92,3.97,3.46,4.27,3.0,2.27,3.64,2.91,2.14,3.64,2.91,2.14,3.64,2.91,2.14,3.64]}
+"spektra_fuji_c200_ca":{"w":[0.849,0.839,0.822],"h":[0.08,0.02,0.0],"u":65.0,"g":[0.44,0.35,0.31,3.18,0.57,0.31,6.56,3.67,5.45,8.87,6.61,10.24,10.24,8.51,13.63,11.11,9.75,15.83,11.36,10.14,16.0,11.05,10.02,15.66,10.62,9.37,14.66,9.8,8.71,13.03,9.46,8.2,11.85,8.81,7.66,10.4,7.4,5.98,8.49,4.99,3.53,5.1,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.01,0.0,0.0,0.04,0.0,0.0,0.13,0.03,0.01,0.31,0.13,0.06,0.54,0.33,0.23,0.77,0.6,0.53,1.03,0.85,0.87,1.3,1.11,1.19],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_fuji_pro_400h_ca":{"w":[0.834,0.825,0.805],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.44,0.35,0.3,3.35,0.55,0.3,6.78,2.86,4.58,8.83,4.75,7.95,10.04,6.14,10.02,10.38,6.97,11.01,10.27,7.28,11.21,9.75,7.17,10.8,8.99,6.9,10.05,8.65,6.51,9.16,8.1,6.27,8.31,7.44,5.6,7.71,6.16,4.4,6.45,3.97,2.52,3.89,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.04,0.04,0.03,0.17,0.17,0.17,0.39,0.39,0.44,0.61,0.62,0.73,0.84,0.83,0.99,1.07,1.05,1.27],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_fuji_xtra_400_ca":{"w":[0.853,0.842,0.833],"h":[0.08,0.02,0.0],"u":65.0,"g":[0.44,0.35,0.32,4.35,0.58,0.32,8.67,3.97,5.52,11.42,7.14,10.5,12.92,9.51,13.79,13.71,10.97,16.04,14.02,11.27,16.68,13.64,11.35,16.42,13.09,10.71,15.08,12.15,10.16,13.88,11.49,9.27,12.62,10.31,8.3,11.07,8.7,6.67,9.04,5.83,3.81,5.59,0.07,0.01,0.01,0.07,0.01,0.01,0.07,0.01,0.01],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.02,0.0,0.0,0.09,0.02,0.01,0.26,0.11,0.05,0.51,0.31,0.21,0.77,0.59,0.51,1.04,0.86,0.88,1.33,1.13,1.24],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_kodak_ektar_100_endura":{"w":[0.811,0.819,0.824],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.45,0.37,0.3,0.45,0.42,0.3,4.34,2.5,4.09,7.0,4.25,6.79,8.46,5.37,8.51,9.34,5.93,9.69,9.52,6.14,10.74,9.53,6.29,11.27,8.79,6.29,11.28,8.43,6.12,11.13,7.58,5.71,10.42,6.68,5.1,9.39,5.2,3.8,7.2,2.77,1.88,4.06,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.05,0.05,0.1,0.24,0.23,0.32,0.55,0.52,0.59,0.82,0.8,0.83,1.1,1.08,1.07,1.38],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_kodak_gold_200_endura":{"w":[0.815,0.819,0.816],"h":[0.08,0.02,0.0],"u":65.0,"g":[0.41,0.36,0.3,0.97,0.5,0.3,4.26,2.27,3.53,6.47,3.85,6.19,7.88,4.72,7.85,8.5,5.36,8.93,8.92,5.79,9.6,9.13,5.98,9.84,8.71,5.93,9.62,8.49,5.75,9.29,7.81,5.41,8.57,6.81,4.76,7.6,5.29,3.6,5.91,3.01,1.81,3.24,0.04,0.02,0.05,0.04,0.02,0.05,0.04,0.02,0.05],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.0,0.0,0.02,0.03,0.03,0.12,0.17,0.16,0.35,0.4,0.42,0.61,0.64,0.7,0.86,0.86,0.96,1.12,1.11,1.23],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_kodak_portra_160_endura":{"w":[0.809,0.822,0.823],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.43,0.39,0.31,0.96,0.5,0.31,4.41,2.48,3.72,6.42,3.89,5.95,7.35,4.82,7.48,7.92,5.32,8.85,8.18,5.69,10.03,8.32,6.04,10.67,8.15,6.02,10.74,7.78,5.9,10.54,7.12,5.71,9.83,6.31,5.08,8.63,4.71,3.8,6.77,2.41,1.88,3.69,0.03,0.01,0.03,0.03,0.01,0.03,0.03,0.01,0.03],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.01,0.01,0.02,0.06,0.11,0.13,0.27,0.35,0.37,0.54,0.6,0.6,0.77,0.85,0.82,1.04,1.11,1.07,1.31],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_kodak_portra_400_endura":{"w":[0.817,0.821,0.82],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.42,0.37,0.3,1.07,0.55,0.3,4.98,2.59,4.0,7.45,4.22,6.86,8.76,5.2,8.51,9.33,5.74,9.38,9.52,6.05,10.08,9.34,6.32,10.59,9.31,6.36,10.99,9.03,6.24,10.56,8.44,5.83,10.06,7.59,5.19,8.87,5.85,3.92,7.04,3.33,1.95,3.74,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01,0.01],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.0,0.01,0.02,0.04,0.1,0.14,0.21,0.33,0.38,0.5,0.59,0.62,0.76,0.82,0.84,1.03,1.09,1.08,1.31],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_kodak_portra_800_endura":{"w":[0.808,0.815,0.813],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.41,0.37,0.3,1.11,0.56,0.3,4.6,2.46,3.91,6.95,4.01,6.98,8.29,5.13,8.89,9.13,5.79,10.03,9.27,6.14,10.56,9.29,6.35,10.81,9.06,6.34,10.69,8.76,6.1,10.31,8.15,5.63,9.75,7.13,4.94,8.69,5.66,3.71,6.88,3.06,1.86,3.83,0.02,0.01,0.01,0.02,0.01,0.01,0.02,0.01,0.01],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.0,0.01,0.0,0.04,0.05,0.03,0.16,0.2,0.16,0.4,0.43,0.4,0.65,0.67,0.65,0.89,0.89,0.89,1.14,1.13,1.16],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_kodak_portra_800_push1_endura":{"w":[0.827,0.83,0.833],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.42,0.38,0.32,1.32,0.6,0.32,5.58,2.89,4.48,8.64,4.89,8.17,10.41,6.21,10.6,11.54,6.98,12.17,12.1,7.57,12.95,11.61,7.64,13.0,11.6,7.63,12.62,10.39,7.27,12.12,9.69,6.61,11.04,8.52,5.8,9.62,6.64,4.3,7.78,3.89,2.23,4.54,0.01,0.01,0.05,0.01,0.01,0.05,0.01,0.01,0.05],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.02,0.01,0.09,0.12,0.09,0.32,0.35,0.32,0.62,0.65,0.62,0.91,0.92,0.92,1.21,1.18,1.24],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_kodak_portra_800_push2_endura":{"w":[0.836,0.838,0.841],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.43,0.38,0.32,1.43,0.61,0.32,6.27,3.05,4.83,9.63,5.31,9.08,12.02,6.92,12.01,13.39,7.99,13.87,13.93,8.6,14.98,13.91,8.86,15.55,13.32,8.63,15.03,12.29,8.1,14.4,11.16,7.47,13.05,9.65,6.36,11.4,7.47,4.77,8.97,4.29,2.46,5.32,0.01,0.01,0.02,0.01,0.01,0.02,0.01,0.01,0.02],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.0,0.01,0.01,0.01,0.07,0.09,0.08,0.28,0.31,0.29,0.6,0.63,0.6,0.93,0.93,0.94,1.26,1.22,1.29],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_kodak_ultramax_400_endura":{"w":[0.81,0.816,0.815],"h":[0.08,0.02,0.0],"u":65.0,"g":[0.43,0.38,0.31,1.09,0.58,0.31,4.5,2.39,4.06,6.89,3.95,7.03,8.16,4.94,8.85,8.99,5.57,9.94,9.28,6.07,10.57,9.34,6.33,10.96,8.96,6.4,10.85,8.7,6.13,10.47,8.07,5.63,9.82,7.07,4.98,8.69,5.4,3.61,6.92,2.95,1.85,3.88,0.02,0.01,0.01,0.02,0.01,0.01,0.02,0.01,0.01],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.01,0.0,0.03,0.05,0.04,0.15,0.21,0.17,0.38,0.44,0.42,0.62,0.67,0.67,0.86,0.9,0.92,1.11,1.13,1.18],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_kodak_verita_200d_2383":{"w":[0.81,0.794,0.763],"h":[0.015,0.005,0.0],"u":50.0,"g":[0.44,0.44,0.44,5.5,2.68,4.72,7.92,4.28,7.2,9.13,5.11,8.62,9.78,5.59,9.52,10.06,5.9,9.71,9.92,5.88,9.51,9.6,5.8,9.38,9.31,5.76,9.03,8.76,5.55,8.51,8.09,5.31,7.76,7.03,4.64,6.71,5.66,3.56,4.88,3.7,1.97,1.4,0.76,0.04,0.12,0.08,0.04,0.12,0.08,0.04,0.12],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.0,0.0,0.03,0.02,0.04,0.15,0.14,0.19,0.41,0.37,0.45,0.66,0.61,0.7,0.87,0.82,0.95,1.08,1.04,1.21],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_kodak_vision3_200t_2383":{"w":[0.817,0.804,0.76],"h":[0.015,0.005,0.0],"u":50.0,"g":[0.44,0.44,0.44,5.18,2.79,4.95,7.61,4.24,7.57,8.86,5.19,9.04,9.64,5.73,9.84,9.96,6.03,9.98,9.91,6.16,9.79,9.73,6.23,9.58,9.26,6.3,9.01,8.81,6.07,8.4,7.91,5.72,7.64,7.04,5.04,6.53,5.5,3.9,4.83,3.62,2.14,1.33,0.67,0.03,0.14,0.11,0.03,0.14,0.11,0.03,0.14],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.01,0.01,0.01,0.05,0.07,0.07,0.19,0.22,0.23,0.42,0.43,0.48,0.64,0.63,0.72,0.86,0.82,0.95,1.08,1.04,1.19],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_kodak_vision3_250d_2383":{"w":[0.816,0.801,0.759],"h":[0.015,0.005,0.0],"u":50.0,"g":[0.44,0.44,0.44,5.34,3.07,5.27,8.08,4.89,8.4,9.83,6.12,10.17,10.85,6.79,11.28,11.22,7.11,11.41,11.23,7.23,11.36,10.77,7.3,10.78,10.38,7.18,10.19,9.46,6.87,9.51,8.88,6.38,8.6,7.6,5.63,7.16,6.09,4.37,5.39,4.13,2.55,1.52,0.77,0.03,0.17,0.12,0.03,0.17,0.12,0.03,0.17],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.01,0.02,0.02,0.06,0.08,0.09,0.19,0.23,0.25,0.39,0.43,0.48,0.61,0.64,0.73,0.82,0.84,0.97,1.04,1.06,1.21],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_kodak_vision3_500t_2383":{"w":[0.818,0.802,0.759],"h":[0.015,0.005,0.0],"u":50.0,"g":[0.44,0.44,0.44,5.29,2.99,5.36,8.11,4.68,8.54,9.75,5.85,10.36,10.63,6.54,11.28,11.04,6.91,11.87,11.19,7.09,11.69,10.89,6.96,11.15,10.49,6.96,10.49,9.65,6.6,9.54,8.81,6.25,8.52,7.74,5.6,7.37,6.21,4.25,5.45,4.19,2.44,1.56,0.8,0.03,0.16,0.12,0.03,0.16,0.12,0.03,0.16],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.02,0.02,0.02,0.08,0.09,0.08,0.23,0.23,0.23,0.44,0.42,0.47,0.66,0.61,0.71,0.88,0.8,0.95,1.1,1.0,1.2],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_kodak_vision3_50d_2383":{"w":[0.824,0.81,0.771],"h":[0.015,0.005,0.0],"u":50.0,"g":[0.44,0.44,0.45,4.96,2.75,4.74,6.99,4.13,7.2,8.04,4.86,8.43,8.86,5.33,9.19,9.28,5.69,9.42,9.11,5.89,9.44,9.07,5.98,9.22,8.84,6.03,8.74,8.27,5.98,8.32,7.49,5.55,7.79,6.65,4.91,6.58,5.21,3.73,4.77,3.42,2.07,1.4,0.63,0.02,0.08,0.08,0.02,0.08,0.08,0.02,0.08],"c":[-0.0,-0.0,-0.0,-0.0,-0.0,-0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.04,0.05,0.05,0.18,0.2,0.22,0.42,0.42,0.48,0.63,0.63,0.72,0.84,0.84,0.96,1.06,1.08,1.23],"m":[0.336,0.353,0.302,0.154,0.319,0.353,0.168,0.226,0.273]},
+"spektra_fuji_provia_100f":{"w":[0.836,0.836,0.835],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.13,0.05,0.12,1.85,1.42,1.71,2.63,2.2,2.53,3.16,2.68,3.13,3.44,2.96,3.48,3.78,3.05,3.85,4.0,3.21,4.06,4.24,3.44,4.38,4.48,3.67,4.78,4.73,3.9,5.07,4.86,4.04,5.34,4.94,4.06,5.4,4.62,3.66,5.19,3.82,2.75,4.63,2.8,1.89,3.81,2.8,1.89,3.81,2.8,1.89,3.81],"c":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.0,0.0,0.08,0.05,0.07,0.44,0.41,0.38,1.14,1.18,0.94,1.79,1.83,1.46,2.3,2.3,1.86,2.52,2.51,2.05],"m":[0.156,0.156,0.078,0.104,0.104,0.078,0.078,0.078,0.078]},
+"spektra_fuji_velvia_100":{"w":[0.824,0.827,0.822],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.08,0.03,0.11,2.51,1.74,2.03,3.39,2.53,3.1,3.86,2.95,3.93,4.04,3.15,4.51,4.16,3.38,5.02,4.28,3.69,5.42,4.45,4.05,5.73,4.68,4.48,6.15,4.83,4.72,6.35,5.0,4.97,6.64,4.88,4.89,6.65,4.48,4.26,6.24,3.6,3.25,5.3,2.97,2.5,4.49,2.97,2.5,4.49,2.97,2.5,4.49],"c":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.03,0.02,0.2,0.45,0.24,1.09,1.79,1.06,1.99,2.77,2.03,2.52,3.35,2.62,2.72,3.56,2.84],"m":[0.108,0.108,0.054,0.072,0.072,0.054,0.054,0.054,0.054]},
+"spektra_kodak_ektachrome_100":{"w":[0.821,0.813,0.809],"h":[0.015,0.005,0.0],"u":65.0,"g":[0.1,0.03,0.06,2.19,1.66,2.47,3.14,2.46,3.66,3.79,3.07,4.52,4.16,3.39,5.03,4.33,3.61,5.34,4.55,3.88,5.63,4.63,3.94,5.91,4.75,4.24,6.23,4.89,4.36,6.37,4.96,4.44,6.7,4.99,4.42,6.73,4.57,3.89,6.35,3.95,2.93,5.68,2.84,2.07,4.52,2.84,2.07,4.52,2.84,2.07,4.52],"c":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.01,0.01,0.07,0.09,0.11,0.45,0.54,0.59,1.18,1.41,1.44,1.82,2.11,2.11,2.24,2.55,2.54,2.45,2.76,2.76],"m":[0.12,0.12,0.06,0.08,0.08,0.06,0.06,0.06,0.06]},
+"spektra_kodak_kodachrome_64":{"w":[0.787,0.78,0.751],"h":[0.08,0.02,0.0],"u":65.0,"g":[0.15,0.08,0.09,1.25,1.4,2.18,2.12,2.32,3.17,2.74,3.06,3.76,3.2,3.44,4.13,3.54,3.7,4.44,3.83,3.89,4.67,3.96,4.02,4.82,4.19,4.13,5.05,4.43,4.21,5.27,4.49,4.25,5.31,4.5,4.07,4.92,3.97,3.46,4.27,3.0,2.27,3.64,2.91,2.14,3.64,2.91,2.14,3.64,2.91,2.14,3.64],"c":[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.01,0.0,0.01,0.08,0.05,0.1,0.48,0.39,0.52,1.33,1.22,1.21,2.12,2.01,1.76,2.63,2.52,2.11,2.86,2.75,2.24],"m":[0.12,0.12,0.06,0.08,0.08,0.06,0.06,0.06,0.06]}
 };
 // ROADMAP.md R4 — the 16 colour-negative Spektrafilm stocks that have a real, extracted
 // per-stock highlight-shoulder texture (vendor/luts/<key>_shoulder.bin, 256x3 uint8 RGB, texel
@@ -7778,7 +7790,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228E';
+const BUILD='1.1228G';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -7786,6 +7798,13 @@ const APP_VERSION='1.2.12';
 // PREPEND a short entry here in any session that ships a user-visible change, same discipline as
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
+  {date:'2026-12-28',items:[
+    'Spektrafilm looks have Film exposure, Development (push or pull) and Paper under the look\u2019s Strength. Left alone, the look is unchanged.',
+    'The Spektra style of Halation has Film sharpness, the crisp edges film gets when it is developed.',
+    'Effects has a Diffusion filter: Glimmerglass, Black Pro-Mist, Pro-Mist and CineBloom, from 1/8 to 2.',
+    'Point Colour has Variance: lower it to even out a colour such as skin or sky, raise it to bring out differences.',
+    'Smart Auto keeps brightening a face in shade when its subject mask holds only something else, such as a dog.'
+  ]},
   {date:'2026-12-27',items:[
     'Auto on RAW photos lifts faces and animals standing in shade more, as a whole, with less coloured noise.',
     'Turning Smart Auto off and on again is instant: it reuses the first analysis of the photo.',
@@ -7981,7 +8000,24 @@ function pcWeight(h,s,pt,v){
 }
 function applyPointColors(r,g,b,points){
   if(!points||!points.length)return[r,g,b];
-  const[h,s,v]=r2hsv(r,g,b);
+  let[h,s,v]=r2hsv(r,g,b);
+  // Variance: pulls the selected colours toward the picked one (negative) or away from it (positive),
+  // hue and saturation only, keeping each pixel's luma so texture survives. Positive stops at half
+  // strength: beyond that the default falloff folds and neighbouring colours would swap order.
+  let vh=0,vs=0;
+  for(const pt of points){
+    if(!pt.variance)continue;
+    const w=pcWeight(h,s,pt,v);if(w<=0)continue;
+    const k=Math.max(-1,Math.min(1,pt.variance/100))*(pt.variance>0?.5:1)*w;
+    let d=h-pt.h;d-=Math.round(d);
+    vh+=k*d;vs+=k*(s-pt.s);
+  }
+  if(vh||vs){
+    const o=hsv2r((h+vh+1)%1,Math.max(0,Math.min(1,s+vs)),v);
+    const l0=0.2126*r+0.7152*g+0.0722*b,l1=0.2126*o[0]+0.7152*o[1]+0.0722*o[2];
+    const f=l1>0?Math.min(l0/l1,1/Math.max(o[0],o[1],o[2])):1;
+    r=o[0]*f;g=o[1]*f;b=o[2]*f;[h,s,v]=r2hsv(r,g,b);
+  }
   let dh=0,ds=0,dv=0;
   for(const pt of points){
     const w=pcWeight(h,s,pt,v);if(w<=0)continue;
@@ -10098,7 +10134,8 @@ vec3 dec(vec3 c){
   if(spkIn>0.5)return mix((c-0.125)/5.6,pow(vec3(10.),(c-0.598206)/0.241514)-0.00873,step(vec3(0.181),c));
   c=max(c,0.);return mix(c/12.92,pow((c+0.055)/1.055,vec3(2.4)),step(vec3(0.04045),c));
 }
-void main(){o=vec4(dec(texture(img,uv).rgb),1.);}`);
+uniform float boost;
+void main(){vec3 c=dec(texture(img,uv).rgb);if(boost>0.){vec3 t=clamp(c*10.-9.,0.,1.);c+=boost*t*t;}o=vec4(c,1.);}`);
     // One separable Gaussian pass, sigma per channel; wt scales the result (added up by blending).
     this.progs.spkBlur=this._prog(VS,`#version 300 es
 precision highp float;
@@ -10130,6 +10167,48 @@ in vec2 uv;out vec4 o;
 uniform sampler2D img,hGlow;uniform vec3 wt;uniform float spkIn;
 void main(){
   vec3 c=max((texture(img,uv).rgb+texture(hGlow,uv).rgb*wt)/(1.+wt),0.);
+  if(spkIn>1.5)c=mix(sqrt(3.*c),0.17883277*log(max(12.*c-0.28466892,1e-6))+0.55991073,step(vec3(1./12.),c));
+  else if(spkIn>0.5)c=mix(5.6*c+0.125,0.241514*log(c+0.00873)/2.302585093+0.598206,step(vec3(0.01),c));
+  else c=mix(c*12.92,1.055*pow(max(c,1e-6),vec3(1./2.4))-0.055,step(vec3(0.0031308),c));
+  o=vec4(c,1.);
+}`);
+    // FILM SHARPNESS (spektrafilm's DIR couplers): development releases inhibitors that diffuse 20 um sideways, so an edge gets
+    // more of them on one side than the other and its contrast rises. devC = density per log exposure, devM = donor x receiver.
+    // The look already holds the inhibition of flat areas; this adds only the difference diffusion makes.
+    const DEV=`uniform vec3 devC[10];uniform mat3 devM;
+vec3 lg(vec3 c){return log(max(c,1e-6)/0.184)/2.302585093;}
+vec3 inh(vec3 l){vec3 x=clamp((l+3.5)*(9./4.25),0.,8.9999),f=fract(x);ivec3 k=ivec3(x);
+  vec3 a=vec3(devC[k.r].r,devC[k.g].g,devC[k.b].b),b=vec3(devC[k.r+1].r,devC[k.g+1].g,devC[k.b+1].b);return devM*mix(a,b,f);}`;
+    this.progs.spkInh=this._prog(VS,`#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 uv;out vec4 o;
+uniform sampler2D img;
+${DEV}
+void main(){o=vec4(inh(lg(texture(img,uv).rgb)),1.);}`);
+    this.progs.spkDev=this._prog(VS,`#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 uv;out vec4 o;
+uniform sampler2D img,hGlow,bGlow;uniform float amt,spkIn;
+${DEV}
+void main(){
+  vec3 c=texture(img,uv).rgb,l=lg(c),q=inh(l),e=(q-0.94*texture(hGlow,uv).rgb-0.06*texture(bGlow,uv).rgb)*amt,h=e;
+  h=e+inh(l+h)-q;h=e+inh(l+h)-q;h=e+inh(l+h)-q;
+  c*=pow(vec3(10.),clamp(h,-1.,1.));
+  if(spkIn>1.5)c=mix(sqrt(3.*c),0.17883277*log(max(12.*c-0.28466892,1e-6))+0.55991073,step(vec3(1./12.),c));
+  else if(spkIn>0.5)c=mix(5.6*c+0.125,0.241514*log(c+0.00873)/2.302585093+0.598206,step(vec3(0.01),c));
+  else c=mix(c*12.92,1.055*pow(max(c,1e-6),vec3(1./2.4))-0.055,step(vec3(0.0031308),c));
+  o=vec4(c,1.);
+}`);
+    // Diffusion filter: sharp light + near scatter (img, hGlow) + the wide scatter of the whole photo (bGlow, global uv).
+    this.progs.difMix=this._prog(VS,`#version 300 es
+precision highp float;
+precision highp sampler2D;
+in vec2 uv;out vec4 o;
+uniform sampler2D img,hGlow,bGlow;uniform float difP,spkIn;uniform vec2 uvOffL,uvScaleL;
+void main(){
+  vec3 c=max(texture(img,uv).rgb+texture(hGlow,uv).rgb+texture(bGlow,uvOffL+uv*uvScaleL).rgb*difP,0.);
   if(spkIn>1.5)c=mix(sqrt(3.*c),0.17883277*log(max(12.*c-0.28466892,1e-6))+0.55991073,step(vec3(1./12.),c));
   else if(spkIn>0.5)c=mix(5.6*c+0.125,0.241514*log(c+0.00873)/2.302585093+0.598206,step(vec3(0.01),c));
   else c=mix(c*12.92,1.055*pow(max(c,1e-6),vec3(1./2.4))-0.055,step(vec3(0.0031308),c));
@@ -10660,7 +10739,8 @@ void main(){
     if(float16)gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,tw,th,0,gl.RGBA,gl.HALF_FLOAT,null);
     else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,tw,th,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    const wrap=/^dif[ABC]/.test(n)?gl.MIRRORED_REPEAT:gl.CLAMP_TO_EDGE; // the wide scatter reaches past the frame: mirror it, as spektrafilm does
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,wrap);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,wrap);
     this.txs[n]=t;const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);this.fbs[n]=f;
     // WebGL must hand out zeroed textures; left to itself ANGLE (WKWebView) zero-fills a new render target
@@ -10696,7 +10776,7 @@ void main(){
     const same=v=>P.halation.white?[v[1],v[1],v[1]]:v,px=v=>same(v).map(x=>x/G.um),one=[1,1,1];
     // A clip filmed sideways is stored unrotated and turned in the lut pass: step in its own axes, or the halo is an oval.
     const side=P.video&&((P.video.rotation||0)/90)%2,ux=1/(side?h:w),uy=1/(side?w:h);
-    this._pass(pr.spkLin,fb.spkLin,{img:0,spkIn},[[0,src,false]]);
+    this._pass(pr.spkLin,fb.spkLin,{img:0,spkIn,boost:0},[[0,src,false]]);
     const parts=[{s:[0,0,0],w:[1-scat,1-scat,1-scat]}],tw=same(S.tailWeight);
     const add=(s,wt)=>{wt=wt.map(v=>v*scat);if(Math.max(...s)<0.25)parts[0].w=parts[0].w.map((v,i)=>v+wt[i]);else parts.push({s,w:wt});};
     add(px(S.core),tw.map(v=>1-v));
@@ -10720,6 +10800,80 @@ void main(){
     this._pass(pr.spkMix,fb.spkTmp,{img:0,hGlow:1,wt:strength,spkIn},[[0,'spkAcc',false],[1,'spkQA',false]]);
     return'spkTmp';
   }
+  // FILM SHARPNESS: see progs.spkInh. 20 um Gaussian plus 6% of an exponential tail (200 um, as two Gaussians).
+  _spektraSharp(P,src,w,h,opts){
+    const amt=(P.halation.sharp||0)/50;if(!(amt>0)||!this._spkFloat())return src; // 50 = the film itself
+    const gl=this.gl,pr=this.progs,fb=this.fbs,G=spkGeom(P,w,h,opts),st=spkStock(P),one=[1,1,1];
+    const spkIn=P.hlg&&P.hlg.enabled?2:P.input==='vlog'?1:0,side=P.video&&((P.video.rotation||0)/90)%2,ux=1/(side?h:w),uy=1/(side?w:h);
+    [pr.spkInh,pr.spkDev].forEach(p=>{gl.useProgram(p);gl.uniform3fv(gl.getUniformLocation(p,'devC[0]'),st.c);gl.uniformMatrix3fv(gl.getUniformLocation(p,'devM'),false,st.m);});
+    this._pass(pr.spkLin,fb.spkLin,{img:0,spkIn,boost:0},[[0,src,false]]);
+    this._pass(pr.spkInh,fb.spkAcc,{img:0},[[0,'spkLin',false]]);
+    const s=20/G.um,sg=[s,s,s],vp=[Math.max(1,Math.ceil(w/G.df)),Math.max(1,Math.ceil(h/G.df))],o=G.df===4?1:0;
+    this._pass(pr.spkBlur,fb.spkTmp,{img:0,dir:[ux,0],sg,wt:one},[[0,'spkAcc',false]]);
+    this._pass(pr.spkBlur,fb.spkB,{img:0,dir:[0,uy],sg,wt:one},[[0,'spkTmp',false]]);
+    this._pass(pr.spkDown,fb.spkQ,{img:0,offs:[o/w,o/h]},[[0,'spkAcc',false]],vp);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,fb.spkQA);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+    [[107,0.1633],[305,0.8367]].forEach(([u,a])=>{const t=u/G.um/G.df,sq=[t,t,t];
+      this._pass(pr.spkBlur,fb.spkQT,{img:0,dir:[ux*G.df,0],sg:sq,wt:one},[[0,'spkQ',false]],vp);
+      gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);this._pass(pr.spkBlur,fb.spkQA,{img:0,dir:[0,uy*G.df],sg:sq,wt:[a,a,a]},[[0,'spkQT',false]],vp);gl.disable(gl.BLEND);});
+    this._pass(pr.spkDev,fb.spkTmp,{img:0,hGlow:1,bGlow:2,amt,spkIn},[[0,'spkLin',false],[1,'spkB',false],[2,'spkQA',false]]);
+    return'spkTmp';
+  }
+  // DIFFUSION FILTER (see FXR.DIF): out = (1-p)*light + p*(kernel * light), in linear light, before the Spektra halation as on a
+  // camera. Near scatter is blurred here; wide scatter (up to a quarter of the frame) comes from a 512px copy of the whole photo:
+  // built from this frame, or for a crop or tile by prepDiffusion beforehand. opts.wideOnly = just build that copy.
+  _diffusion(P,src,w,h,opts){
+    const p=difShare(P);if(!p||!this._spkFloat())return src;
+    const gl=this.gl,pr=this.progs,fb=this.fbs,D=FXR.DIF,W=D.kinds[P.diffusion.type].w.map(v=>v.length?v:[v,v,v]),one=[1,1,1];
+    const spkIn=P.hlg&&P.hlg.enabled?2:P.input==='vlog'?1:0,us=opts&&opts.uvScale||[1,1],part=us[0]<0.999||us[1]<0.999;
+    const side=P.video&&((P.video.rotation||0)/90)%2,step=(a,b)=>side?[1/b,1/a]:[1/a,1/b]; // see _spektraHalation
+    const G=difGeom(w,h,opts),z=(n,d)=>Math.max(1,Math.ceil(n/d)),vq=[z(w,G.df),z(h,G.df)];
+    const clear=f=>{gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);};
+    const add=(f,u,b,vp)=>{gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);this._pass(pr.spkBlur,f,u,b,vp);gl.disable(gl.BLEND);};
+    const blur=(from,tmp,to,s,wt,vp)=>{const[ux,uy]=step(...vp),sg=[s,s,s];
+      this._pass(pr.spkBlur,fb[tmp],{img:0,dir:[ux,0],sg,wt:one},[[0,from,false]],vp);
+      add(fb[to],{img:0,dir:[0,uy],sg,wt},[[0,tmp,false]],vp);};
+    const down=(from,to,a,b)=>this._pass(pr.spkDown,fb[to],{img:0,offs:[b[0]>=a[0]?0:0.25/b[0],b[1]>=a[1]?0:0.25/b[1]]},[[0,from,false]],b);
+    this._pass(pr.spkLin,fb.spkLin,{img:0,spkIn,boost:D.boost-1},[[0,src,false]]);
+    down('spkLin','difQ',[w,h],vq);
+    const kept=part&&this._difKeep&&this._difKeep.type===P.diffusion.type;
+    if(!kept){
+      const full=Math.max(w,h),grid=n=>{const k=Math.min(1,n/full);return[Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k))];};
+      const g=[grid(512),grid(256),grid(128)],um=G.um*full;
+      ['A','B','C'].forEach((n,i)=>{
+        down(i?'dif'+'AB'[i-1]:'difQ','dif'+n,i?g[i-1]:vq,g[i]);clear(fb['dif'+n+'A']);
+        [0,1].forEach(j=>{const k=D.local+i*2+j;if(k<D.sig.length)blur('dif'+n,'dif'+n+'T','dif'+n+'A',D.sig[k]*Math.max(...g[i])/um,W[k],g[i]);});
+      });
+      ['C','B'].forEach((n,i)=>add(fb['dif'+'BA'[i]+'A'],{img:0,dir:[0,0],sg:one,wt:one},[[0,'dif'+n+'A',false]],g[1-i]));
+      if(opts&&opts.wideOnly){
+        if(this._difKeep){gl.deleteFramebuffer(this._difKeep.f);gl.deleteTexture(this._difKeep.t);}
+        this._newTex('difKeep',g[0][0],g[0][1],true);
+        this._pass(pr.spkDown,fb.difKeep,{img:0,offs:[0,0]},[[0,'difAA',false]],g[0]);
+        this._difKeep={t:this.txs.difKeep,f:fb.difKeep,type:P.diffusion.type};delete this.txs.difKeep;delete fb.difKeep;
+        return src;
+      }
+    }
+    const sharp=[1-p,1-p,1-p],near=[];clear(fb.spkAcc);clear(fb.difQA);
+    for(let k=0;k<D.local;k++){const s=D.sig[k]/G.um,wt=W[k].map(v=>v*p);
+      if(s<0.25)wt.forEach((v,c)=>{sharp[c]+=v;});else near.push([s,wt]);}
+    add(fb.spkAcc,{img:0,dir:[0,0],sg:one,wt:sharp},[[0,'spkLin',false]]);
+    near.forEach(([s,wt])=>{if(G.df>1&&s>=6)blur('difQ','difQT','difQA',s/G.df,wt,vq);else blur('spkLin','spkTmp','spkAcc',s,wt,[w,h]);});
+    if(kept)this.txs.difWide=this._difKeep.t;
+    this._pass(pr.difMix,fb.spkTmp,{img:0,hGlow:1,bGlow:2,difP:p,spkIn,uvOffL:kept&&opts.uvOff||[0,0],uvScaleL:kept?us:[1,1]},
+      [[0,'spkAcc',false],[1,'difQA',false],[2,kept?'difWide':'difAA',false]]);
+    delete this.txs.difWide;
+    return'spkTmp';
+  }
+  // Call with the whole photo (iw x ih) as the current image, before rendering crops or tiles of it.
+  prepDiffusion(P,iw,ih){
+    if(!difShare(P)||!this._spkFloat())return;
+    const t=this.imgTx||{};if(!t.__id)t.__id=(FXR._tid=(FXR._tid||0)+1);
+    const key=JSON.stringify([P.diffusion.type,P.input,P.hlg&&P.hlg.enabled,P.lens,t.__id,t.__v||0]);
+    if(this._difKeep&&this._difKeep.key===key)return;
+    const k=Math.min(1,2048/Math.max(iw,ih));
+    this.render({...P,nr:null,deconv:null,masks:[]},Math.max(1,Math.round(iw*k)),Math.max(1,Math.round(ih*k)),{wideOnly:true});
+    if(this._difKeep)this._difKeep.key=key;
+  }
   // glowScale (gs) downsamples ONLY the halation/bloom blur buffers. The blur is
   // low-frequency, so computing it at 1/gs resolution and bilinearly upsampling in the
   // composite is visually identical — but cuts the 6 scratch buffers to 1/gs² of their
@@ -10727,7 +10881,7 @@ void main(){
   // EXPORTED IMAGE stays at native resolution. This is what lets a 24MP photo export on
   // iOS (≈860MB → ≈430MB of GPU memory at gs=2) without the tab being killed.
   _initBufs(w,h,gs,hdrIntermediate,resources){gs=gs||1;hdrIntermediate=!!hdrIntermediate&&this._hdrSupported();resources=resources||{};
-    const resourceKey=[resources.lens?1:0,resources.nr?1:0,resources.deconv?1:0,resources.dof?1:0,resources.glow?1:0,resources.spk||0].join('');
+    const resourceKey=[resources.lens?1:0,resources.nr?1:0,resources.deconv?1:0,resources.dof?1:0,resources.glow?1:0,resources.spk||0,resources.dif||0,resources.spkSharp?1:0].join('');
     // The canvas follows the render size even when the buffers are reused (presentTiles may have
     // resized it for a composite since the last render at this size). An offscreen render
     // (opts.outFb) leaves the on-screen canvas alone.
@@ -10773,11 +10927,16 @@ void main(){
       this._allocTex('hemitF',w,h,hdrIntermediate);                       // FULL-res halation emit (for a sharp high-pass)
       ['bsrc','bglow_h','bglow_v','hsrc','hglow_h','hglow_v'].forEach(n=>this._allocTex(n,w2,h2,hdrIntermediate)); // reduced-res glow
     }
-    // Spektra halation: linear light, so always half-float (see _spkFloat).
+    // Spektra halation and the diffusion filter: linear light, so always half-float (see _spkFloat).
+    if((resources.spk||resources.dif)&&this._spkFloat())['spkLin','spkTmp','spkAcc'].forEach(n=>this._allocTex(n,w,h,true));
+    if(resources.dif&&this._spkFloat()){
+      ['difQ','difQT','difQA'].forEach(n=>this._allocTex(n,Math.max(1,Math.ceil(w/resources.dif)),Math.max(1,Math.ceil(h/resources.dif)),true));
+      [['A',512],['B',256],['C',128]].forEach(([c,n])=>{const k=Math.min(1,n/Math.max(w,h));['','T','A'].forEach(x=>this._allocTex('dif'+c+x,Math.max(1,Math.round(w*k)),Math.max(1,Math.round(h*k)),true));});
+    }
     if(resources.spk&&this._spkFloat()){
-      ['spkLin','spkTmp','spkAcc'].forEach(n=>this._allocTex(n,w,h,true));
       const sw=Math.max(1,Math.ceil(w/resources.spk)),sh=Math.max(1,Math.ceil(h/resources.spk));
       ['spkQ','spkQT','spkQA'].forEach(n=>this._allocTex(n,sw,sh,true));
+      if(resources.spkSharp)this._allocTex('spkB',w,h,true);
     }
     // Quarter-res luminance ping-pong for the skin-tone frequency separation (see progs.lumdown).
     const w4=Math.max(1,Math.ceil(w/4)),h4=Math.max(1,Math.ceil(h/4));
@@ -11246,8 +11405,10 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
       deconv:!!(dc0.amount>0),
       dof:!!((db0&&db0.enabled)||(ts0&&ts0.enabled)),
       spk:P.halation&&P.halation.enabled&&P.halation.spektra?spkGeom(P,w,h,opts).df:0,
+      spkSharp:!!(P.halation&&P.halation.enabled&&P.halation.spektra&&P.halation.sharp>0),
+      dif:difShare(P)?difGeom(w,h,opts).df:0,
       glow:!!((P.halation&&P.halation.enabled&&!P.halation.spektra)||(P.bloom&&P.bloom.enabled)||P.debug),
-      offscreen:!!(opts&&opts.outFb),
+      offscreen:!!(opts&&(opts.outFb||opts.wideOnly)),
       skinGate:anyGate0,
       skinLum:anyGate0&&masks0.some(m=>m.crOn&&m.uL),
     });
@@ -11486,7 +11647,9 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     }
     const devHave=P.devHave!=null?P.devHave:typeof fxDevHave==='function'?fxDevHave(curItem()):0,drcL=fxDrcLeft(A,devHave);
     // After the skin/colour gates, so masks still select on the photo's own colours.
-    if(P.halation.enabled&&P.halation.spektra)lutSrc=this._spektraHalation(P,lutSrc,w,h,opts);
+    if(difShare(P))lutSrc=this._diffusion(P,lutSrc,w,h,opts);
+    if(opts&&opts.wideOnly)return;
+    if(P.halation.enabled&&P.halation.spektra)lutSrc=this._spektraSharp(P,this._spektraHalation(P,lutSrc,w,h,opts),w,h,opts);
     const lutU={img:0,lut3:1,useLut:P.lut?1:0,lutMix:(P.lutMix!=null?P.lutMix:1),useVlog:P.input==='vlog'?1:0,useTonemap:tonemapOn?1:0,
       useHlg:P.hlg&&P.hlg.enabled?1:0,
       hlgLw:(P.hlg&&P.hlg.lw!=null)?P.hlg.lw:400.0,
@@ -11928,6 +12091,29 @@ FXR.SPK={
   bounce:[4/7,2/7,1/7],                                      // three reflections, each half the last
   grainUm:6,minGrainUm:2.5,dye:0.65                          // dye-cloud blur, in export pixels
 };
+// DIFFUSION FILTER in front of the lens: spektrafilm's apply_diffusion_filter_um (same author and licence). Its kernels
+// (core, halo and bloom, nine exponentials) fitted as Gaussians at the sigmas in sig, micrometres on a 35mm frame;
+// weights per sigma, [R,G,B] where the halo is coloured. test/unit/diffusion.test.mjs checks they conserve light.
+FXR.DIF={sig:[8,16,32,64,128,256,512,1024,2048,4096,8192],local:5, // the first five are blurred in place, the rest on a small copy of the whole photo
+  boost:4, // a clipped light was brighter than white: count it as 2 stops over (spektrafilm's highlight boost, only in the top tenth), or lamps turn grey
+  stops:[0,.10,.20,.35,.55,.75],                                    // light scattered at strength 0, 1/8, 1/4, 1/2, 1, 2
+  kinds:{
+    glimmer:{gain:0.65,w:[0.2003,0.2473,0.2191,0.1093,0.1204,0.0736,0.015,0.0089,0.0023,0.0005,0.0033]},
+    blackmist:{gain:0.75,w:[[0.0466,0.0469,0.0472],[0.1397,0.1424,0.1461],[0.1648,0.1795,0.2],[0.1016,0.1636,0.2499],[0.1484,0.1711,0.2026],[0.2691,0.2,0.1038],[0.1205,0.0851,0.0358],[0.003,0.0062,0.0106],[0.0059,0.0049,0.0035],0,[0.0004,0.0005,0.0006]]},
+    mist:{gain:1.05,w:[[0.046,0.046,0.0459],[0.1069,0.1074,0.1081],[0.1042,0.1063,0.1091],[0.0526,0.0688,0.0912],[0.087,0.123,0.173],[0.2046,0.1961,0.1843],[0.2578,0.2186,0.164],[0.0974,0.0897,0.079],[0.0323,0.0333,0.0348],[0.0111,0.0108,0.0103],[0,0,0.0001]]},
+    cine:{gain:1,w:[[0.0133,0.0134,0.0135],0.0594,[0.0928,0.0947,0.0973],[0.0543,0.0636,0.0761],[0.0218,0.0663,0.1265],[0.095,0.119,0.1468],[0.2597,0.2099,0.1435],[0.2301,0.1985,0.1596],[0.1012,0.1036,0.1064],[0.0646,0.0636,0.0624],[0.0077,0.008,0.0084]]}
+  }};
+// 0 = off, else the share of light the filter scatters. Amount 20 = 1/8, 40 = 1/4, 60 = 1/2, 80 = 1, 100 = 2.
+function difShare(P){
+  const d=P&&P.diffusion,k=d&&FXR.DIF.kinds[d.type];if(!k||!(d.amount>0))return 0;
+  const S=FXR.DIF.stops,x=Math.min(100,d.amount)/20,i=Math.min(4,Math.floor(x));
+  return(S[i]+(S[i+1]-S[i])*(x-i))*k.gain;
+}
+// um = micrometres per rendered pixel on a 35mm frame, df = downsample of the wider local blurs.
+function difGeom(w,h,opts){
+  const us=opts&&opts.uvScale||[1,1],um=35000/Math.max(w/us[0],h/us[1]);
+  return{um,df:um<10?4:um<20?2:1};
+}
 function spkStock(P){return SPEKTRA_STOCKS[(P.lutKey||'').replace(/^p:/,'').replace(/_v2$/,'')]||SPEKTRA_STOCKS.spektra_kodak_portra_400_endura;}
 // um = film micrometres per rendered pixel, expUm = per grain cell in the export (small formats scanned finer
 // than a grain would otherwise get noise finer than any film has), df = halation downsample.
@@ -11937,10 +12123,11 @@ function spkGeom(P,w,h,opts){
   const ref=opts&&(opts.truncRefW||opts.expRefW);
   return{fullW,fullH,um,expUm:Math.max(S.minGrainUm,ref>0?um*fullW/ref:um),df:um<10?4:um<20?2:1};
 }
-// Widest Spektra halation sigma in output px for an image iw x ih: tiles must overlap by it.
+// Widest local sigma of the Spektra halation and the diffusion filter in output px for an image iw x ih: tiles must overlap by it.
 function spkReach(P,iw,ih){
-  if(!(P.halation&&P.halation.enabled&&P.halation.spektra))return 0;
-  return spkStock(P).u*Math.sqrt(3)*Math.max(iw,ih||iw)/((FXR.SPK.width[P.grain&&P.grain.format]||35)*1000);
+  const dif=difShare(P)?FXR.DIF.sig[FXR.DIF.local-1]*Math.max(iw,ih||iw)/35000:0;
+  if(!(P.halation&&P.halation.enabled&&P.halation.spektra))return dif;
+  return dif+(spkStock(P).u*Math.sqrt(3)+(P.halation.sharp>0?150:0))*Math.max(iw,ih||iw)/((FXR.SPK.width[P.grain&&P.grain.format]||35)*1000);
 }
 const FX=new FXR();
 FX._previewPool=true; // the on-screen preview renderer: parks its big settle buffers (see _bufPoolBudget)
@@ -12455,7 +12642,7 @@ if(typeof window!=='undefined')window.addEventListener('DOMContentLoaded',()=>{
 });
 let fxWork=null;        // geometry-applied (rotate/flip/straighten/crop) source for preview/export
 // Compare (show original) strips only the LOOK; borders/canvas matte/film frame stay so the photo's size and position never move.
-function fxCompareParams(){return{...getFXParams(),lut:null,adjust:{enabled:false},grain:{enabled:false},halation:{enabled:false},bloom:{enabled:false},masks:[],debug:0};}
+function fxCompareParams(){return{...getFXParams(),lut:null,adjust:{enabled:false},grain:{enabled:false},halation:{enabled:false},bloom:{enabled:false},diffusion:null,masks:[],debug:0};}
 let fxCompare=false;    // true while "hold to compare" shows the untouched original
 let fxComparePreviousSnapshot=null,fxComparePreviousCode=''; // transient CHR-270 history hold; never serialized
 let fxSplit=false, fxSplitPos=0.5, fxSplitAxis='vertical'; // split before/after view
@@ -13366,12 +13553,12 @@ async function refreshLUTSelect(keep){ // without `keep`: the look in use
 function _fxLookPersist(){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=setTimeout(fxHistoryPush,400);}
 // The look asked for last. Loading one takes a moment: one that arrives after another was chosen must not replace it.
 // The menu alone can't tell, it is empty until its list has loaded (a restored look then stayed on every photo opened).
-let _lutWanted='',_lutSeq=0;
+let _lutWanted='',_lutSeq=0,_lutLoaded='';
 // Grain and Halation each have two styles: Classic (this app's own, calibrated against Dehancer) and
 // Spektra (spektrafilm's film model). The styles keep separate values: switching stores one set and
 // brings back the other, so trying Spektra never loses the Classic settings of this photo.
-const _SPK_FIELDS={grain:['sl-grain-a','sl-grain-sz','sel-grain-fmt'],hal:['sl-hal-a']};
-const _SPK_START={grain:{'sl-grain-a':'50','sel-grain-fmt':'35mm'},hal:{'sl-hal-a':'50'}};
+const _SPK_FIELDS={grain:['sl-grain-a','sl-grain-sz','sel-grain-fmt'],hal:['sl-hal-a','sl-hal-sh']};
+const _SPK_START={grain:{'sl-grain-a':'50','sel-grain-fmt':'35mm'},hal:{'sl-hal-a':'50','sl-hal-sh':'50'}};
 let _spkStash={},_fxCurLook='';
 function fxStyleSet(name,spektra,auto){
   const tg=document.getElementById('tg-'+name+'-spk'),sec=document.getElementById('tg-'+name);
@@ -13401,8 +13588,108 @@ function fxStyleForLook(v){
   if(typeof fxUpdate==='function')fxUpdate();
   if(typeof syncAllFxBtn==='function')syncAllFxBtn();
 }
+// ── FILM DEVELOPMENT ── exposure, push/pull and paper for a Spektrafilm look: the film model itself, run over the 33³ look
+// table (never per pixel, so it costs one bake per change). At the default settings the baked look is used, byte for byte.
+// Tables: vendor/film, written by tools/calib/spektrafilm/film.py (spektrafilm, Andrea Volpato, CC BY-SA 4.0).
+function filmTable(buf,paper){
+  const f=(o,n)=>new Float32Array(buf,o*4,n),cube=(o,n)=>{const r=new Float32Array(buf.slice(o,o+8)),d=new Uint16Array(buf.slice(o+8,o+8+n*n*n*6)),q=new Float32Array(d.length),k=(r[1]-r[0])/65535;
+    for(let i=0;i<d.length;i++)q[i]=r[0]+d[i]*k;return{n,d:q};};
+  if(paper){const h=f(0,9),n=h[0];return{le:[h[1],h[2]],lo:h.slice(3,6),hi:h.slice(6,9),d:f(9,n*3),out:cube((9+n*3)*4,33)};}
+  const h=f(0,18),N=17,slide=h[0]>0,o=(18+N*N*9+768)*4,sz=8+N*N*N*6;
+  return{slide,le:[h[1],h[2]],min:h.slice(3,6),lo:[-.03,-.03,-.03],hi:h.slice(6,9),m:h.slice(9,18),raw:f(18,N*N*9),d:f(18+N*N*9,768),
+    out:slide?cube(o,33):null,ink:slide?null:[0,1,2].map(i=>cube(o+i*sz,N))};
+}
+function filmTri(c,lo,hi,a,b,e,out){ // c.d is n³ x 3, first axis = first channel
+  const d=c.d,n=c.n,m=n-1,A=n*n*3,B=n*3;
+  const x=Math.max(0,Math.min(m,(a-lo[0])/(hi[0]-lo[0])*m)),y=Math.max(0,Math.min(m,(b-lo[1])/(hi[1]-lo[1])*m)),z=Math.max(0,Math.min(m,(e-lo[2])/(hi[2]-lo[2])*m));
+  const i=Math.min(m-1,x|0),j=Math.min(m-1,y|0),k=Math.min(m-1,z|0),u=x-i,v=y-j,w=z-k;
+  const p=(1-u)*(1-v),q=(1-u)*v,r=u*(1-v),t=u*v;let o=i*A+j*B+k*3;
+  for(let h=0;h<3;h++,o++)out[h]=(1-w)*(p*d[o]+q*d[o+B]+r*d[o+A]+t*d[o+A+B])+w*(p*d[o+3]+q*d[o+B+3]+r*d[o+A+3]+t*d[o+A+B+3]);
+  return out;
+}
+// One developing recipe as a function sRGB -> sRGB (0..1). ev = film exposure in stops, gamma = development contrast.
+function filmDevelop(F,paper,paperIdx,ev,gamma,raw){
+  const at=(d,n,le,x,k)=>{const y=Math.max(0,Math.min(n-1,(x-le[0])/(le[1]-le[0])*(n-1))),i=Math.min(n-2,y|0),a=d[i*3+k];return a+(d[i*3+3+k]-a)*(y-i);};
+  const D=(l,k)=>at(F.d,256,F.le,l,k),N=256,step=(F.le[1]-F.le[0])/(N-1),d0=new Float32Array(768),m=F.m,shift=ev*Math.log10(2);
+  const sil=(d,k)=>F.slide?F.hi[k]-d:d,cor=(a,b,c,k)=>a*m[k]+b*m[3+k]+c*m[6+k];
+  for(let k=0;k<3;k++){ // the curves before inhibition: a grey ramp must come out as measured
+    const x=[];for(let i=0;i<N;i++)x.push(F.le[0]+i*step-cor(sil(F.d[i*3],0),sil(F.d[i*3+1],1),sil(F.d[i*3+2],2),k));
+    for(let i=0,j=0;i<N;i++){const l=F.le[0]+i*step;while(j<N-2&&x[j+1]<l)j++;
+      const t=Math.max(0,Math.min(1,(l-x[j])/Math.max(1e-6,x[j+1]-x[j])));d0[i*3+k]=F.d[j*3+k]+(F.d[j*3+3+k]-F.d[j*3+k])*t;}
+  }
+  const L=[0,0,0],q=[0,0,0],r=[0,0,0],lin=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4),ink=F.ink&&F.ink[paperIdx];
+  const print=[0,0,0],grey=[0,1,2].map(k=>Math.log10(.184*F.raw[(16*17+16)*3+k]));
+  // Film density for log exposure L, developed to contrast g around the pivot p (inhibition included).
+  const density=(L,s,g,p)=>{
+    for(let k=0;k<3;k++)q[k]=sil(D((L[k]+s-p)*g+p,k),k);
+    for(let k=0;k<3;k++)r[k]=at(d0,N,F.le,(L[k]+s-cor(q[0],q[1],q[2],k)-p)*g+p,k);
+  };
+  // A slide has no print to correct its brightness, so there development turns around mid-grey.
+  const pivot=raw||ink?0:grey[1]-cor(...grey.map((l,k)=>sil(D(l,k),k)),1);
+  if(ink&&raw){const e=grey.map((l,k)=>D((l+shift)*gamma,k)+F.min[k]);filmTri(ink,F.lo,F.hi,e[0],e[1],e[2],r);print.fill(-(r[0]+r[1]+r[2])/3);} // spektrafilm as is
+  else if(ink){ // the printer keeps mid-grey neutral and where it was, as a lab does
+    const e=grey.map((l,k)=>D(l,k)+F.min[k]),was=filmTri(ink,F.lo,F.hi,e[0],e[1],e[2],[0,0,0]),avg=(was[0]+was[1]+was[2])/3;
+    density(grey,0,1,0);const a=filmTri(ink,F.lo,F.hi,r[0],r[1],r[2],[0,0,0]);density(grey,shift,gamma,0);const b=filmTri(ink,F.lo,F.hi,r[0],r[1],r[2],[0,0,0]);
+    for(let k=0;k<3;k++)print[k]=a[k]-b[k]-avg;
+  }
+  return(R,G,B,out)=>{
+    const c=[lin(R),lin(G),lin(B)],mx=Math.max(c[0],c[1],c[2]);
+    if(mx>0){
+      const f=c[0]===mx?0:c[1]===mx?1:2,a=Math.sqrt((f===0?c[1]:c[0])/mx)*16,b=Math.sqrt((f===2?c[1]:c[2])/mx)*16,i=Math.min(15,a|0),j=Math.min(15,b|0),t=a-i,s=b-j;
+      for(let k=0;k<3;k++){const o=((f*17+i)*17+j)*3+k,w=F.raw,x=w[o]+(w[o+3]-w[o])*s,y=w[o+51]+(w[o+54]-w[o+51])*s;L[k]=Math.log10(Math.max(1e-10,(x+(y-x)*t)*mx));}
+    }else L[0]=L[1]=L[2]=-10;
+    density(L,shift,gamma,pivot);
+    if(!ink)return filmTri(F.out,F.lo,F.hi,r[0],r[1],r[2],out);
+    filmTri(ink,F.lo,F.hi,r[0],r[1],r[2],q);
+    for(let k=0;k<3;k++)r[k]=at(paper.d,paper.d.length/3,paper.le,q[k]+print[k],k);
+    return filmTri(paper.out,paper.lo,paper.hi,r[0],r[1],r[2],out);
+  };
+}
+const FILM_PAPERS=['endura','ca','2383'],FILM_GAMMA={'-1':.83,0:1,1:1.21,2:1.34}; // push: spektrafilm's measured Portra 800 profiles; pull: the inverse, assumed
+// Exposure, development and paper of a look as a key ('' = the look as baked). src: a saved edit; without it the controls.
+function filmKey(v,src){
+  const m=/^p:spektra_(.+)_v2$/.exec(v||'');if(!m)return'';
+  const get=(id,map)=>{const el=document.getElementById(id);return src?(src[map]||{})[id.replace(/^sl-/,'')]:el&&el.value;};
+  const slide=!FILM_PAPERS.includes(m[1].split('_').pop()),film=slide?m[1]:m[1].replace(/_[^_]+$/,''),own=slide?'':m[1].split('_').pop();
+  const ev=(+get('sl-film-ev','sliders')||0)/10,dev=+get('sel-film-dev','selects')||0,want=get('sel-film-paper','selects'),paper=!slide&&FILM_PAPERS.includes(want)?want:own;
+  return ev||dev||paper!==own?[film,paper,ev,dev].join('|'):'';
+}
+const _filmFiles=new Map(),_filmLuts=new Map();
+function filmFile(name,paper){
+  if(!_filmFiles.has(name)){const p=fetch('vendor/film/'+name+'.bin',{cache:'force-cache'}).then(r=>{if(!r.ok)throw new Error('Film '+name+' unavailable ('+r.status+')');return r.arrayBuffer();}).then(b=>filmTable(b,paper));
+    p.catch(()=>_filmFiles.delete(name));_filmFiles.set(name,p);}
+  return _filmFiles.get(name);
+}
+async function filmLut(key){
+  const hit=_filmLuts.get(key);if(hit)return hit;
+  const[film,paper,ev,dev]=key.split('|'),[F,P]=await Promise.all([filmFile(film),paper?filmFile('paper_'+paper,true):null]);
+  const f=filmDevelop(F,P,FILM_PAPERS.indexOf(paper),+ev,FILM_GAMMA[dev]||1),lut=new Float32Array(SZ*SZ*SZ*3),o=[0,0,0],n=SZ-1;
+  for(let r=0,i=0;r<SZ;r++)for(let g=0;g<SZ;g++)for(let b=0;b<SZ;b++,i+=3){f(r/n,g/n,b/n,o);lut[i]=o[0];lut[i+1]=o[1];lut[i+2]=o[2];}
+  _filmLuts.set(key,lut);while(_filmLuts.size>8)_filmLuts.delete(_filmLuts.keys().next().value);
+  return lut;
+}
+// A built-in look with its film settings: the live controls' (read again after loading, they may have moved) or a saved edit's.
+async function lookLutNow(v,src){
+  for(;;){const k=filmKey(v,src),lut=k?await filmLut(k):await presetLut(v.slice(2));if(src||filmKey(v)===k)return lut;}
+}
+let _filmShown='',_filmBusy=null;
+function filmRows(v){
+  const box=document.getElementById('film-dev'),paper=document.getElementById('row-film-paper'),on=/^p:spektra_.+_v2$/.test(v||'');
+  if(box)box.style.display=on?'':'none';
+  if(paper)paper.style.display=on&&FILM_PAPERS.includes(v.replace(/_v2$/,'').split('_').pop())?'':'none';
+}
+// The controls moved: rebuild the look, one table at a time and always ending on the last setting.
+function filmSync(){
+  const v=_lutWanted;if(_filmBusy)return _filmBusy;if(!v||v!==_lutLoaded||filmKey(v)===_filmShown)return;
+  return _filmBusy=(async()=>{
+    try{while(v===_lutWanted&&filmKey(v)!==_filmShown){
+      const seq=_lutSeq,lut=await lookLutNow(v);if(seq!==_lutSeq)return;
+      _filmShown=filmKey(v);FX.setLUT(lut);fxState.lut=lut;renderPreview();await new Promise(r=>setTimeout(r));
+    }}catch(e){log('Film error: '+e.message,'err');}finally{_filmBusy=null;}
+  })();
+}
 async function selectLUT(v,skipFxDefaults){
-  const seq=++_lutSeq;_lutWanted=v;
+  const seq=++_lutSeq;_lutWanted=v;filmRows(v);
   setTimeout(()=>{if(typeof fxMobileCaption==='function')fxMobileCaption();},0);
   const del=document.getElementById('btn-lut-del');del.disabled=!v.startsWith('l:');
   if(typeof syncSectionEnabled==='function')syncSectionEnabled();
@@ -13413,10 +13700,10 @@ async function selectLUT(v,skipFxDefaults){
     let lut;
     // presetLut(), not a fresh lutFromBytes(b64ToBytes(...)): the gallery has almost always
     // decoded this look already, and re-decoding it here paid for that twice.
-    if(v.startsWith('p:'))lut=await presetLut(v.slice(2));
+    if(v.startsWith('p:'))lut=await lookLutNow(v);
     else{const rec=await lutLibGet(v.slice(2));if(!rec){log('LUT not found in library','err');return}lut=lutFromBytes(rec.data)}
     if(seq!==_lutSeq)return;
-    FX.setLUT(lut);fxState.lut=lut;
+    FX.setLUT(lut);fxState.lut=lut;_lutLoaded=v;_filmShown=filmKey(v);
     // A Spektrafilm look brings its own grain and halation; any other look goes back to Classic.
     if(!skipFxDefaults)fxStyleForLook(v);_fxCurLook=v;
     // Dehancer-derived looks carry a calibrated Grain/Halation/Bloom starting point (per-film
@@ -16246,8 +16533,8 @@ const _FF_VIEW_ONLY_FN=/^\s*(?:window\.)?(mskSetPreviewMode|mskAddMenu|pcEyedrop
 document.addEventListener('pointerdown',(e)=>{const b=e.target.closest&&e.target.closest('.fx-fields.ff-off button:not(.fx-info-i),.fx-fields.ff-off .fx-toggle');if(!b)return;if(b.matches(_FF_VIEW_ONLY_SEL)||_FF_VIEW_ONLY_FN.test(b.getAttribute('onclick')||''))return;_ffAutoEnable(e);},true);
 function fxUpdate(){
   fxHlLabelSync();
-  ['grain-a','grain-sz','art-du','art-sc','art-lk','hal-a','hal-r','hal-p','bloom-a','bloom-th','bloom-r','b1-t','b2-t','b1-g','b2-g','b1-glow','b2-glow','b1-pos','b2-pos',
-    'adj-exp','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-dehaze','adj-texture','adj-drc-sh','adj-drc-hl','nr-lum','nr-col','nr-det','nr-con','nr-color-detail','nr-smooth','nr-hldesat','fneg-exp','fneg-red','fneg-blue','deconv-amt','deconv-rad','lens-dist','lens-vig','lens-ca','lens-defr','lens-pv','lens-ph','lens-rot','lens-scale','lens-asp','lens-ox','lens-oy','gate-weave','film-breath','vig','lut-mix'].forEach(id=>{
+  ['film-ev','grain-a','grain-sz','art-du','art-sc','art-lk','hal-a','hal-r','hal-p','hal-sh','bloom-a','bloom-th','bloom-r','b1-t','b2-t','b1-g','b2-g','b1-glow','b2-glow','b1-pos','b2-pos',
+    'adj-exp','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-dehaze','adj-texture','adj-drc-sh','adj-drc-hl','nr-lum','nr-col','nr-det','nr-con','nr-color-detail','nr-smooth','nr-hldesat','fneg-exp','fneg-red','fneg-blue','deconv-amt','deconv-rad','lens-dist','lens-vig','lens-ca','lens-defr','lens-pv','lens-ph','lens-rot','lens-scale','lens-asp','lens-ox','lens-oy','gate-weave','film-breath','vig','diffusion-a','lut-mix'].forEach(id=>{
     const sl=document.getElementById('sl-'+id),vl=document.getElementById('vl-'+id);
     if(sl&&vl){const v=parseFloat(sl.value);let txt=v.toString();if(id.endsWith('-t')&&!id.startsWith('adj'))txt=v+'%';
       // Write only what changed, in its final wording: a raw number here made the unit formatter rewrite ~90 readouts per slider event.
@@ -16255,6 +16542,7 @@ function fxUpdate(){
       if(vl.textContent!==txt)vl.textContent=txt}
   });
   {const slLM=document.getElementById('sl-lut-mix');if(slLM)fxState.lutMix=parseFloat(slLM.value)/100;}
+  if(typeof filmSync==='function')filmSync();
   if(typeof nrSyncGate==='function')nrSyncGate();
   if(typeof fnSyncStatus==='function')fnSyncStatus();
   if(typeof autoSync==='function')autoSync();
@@ -17192,7 +17480,7 @@ function pcSyncUI(){
   const ctl=document.getElementById('pc-ctl');if(ctl)ctl.style.display=pt?'flex':'none';
   const hint=document.getElementById('pc-empty-hint');if(hint)hint.style.display=(fxState.pointColors&&fxState.pointColors.length)?'none':'block';
   if(!pt)return;
-  [['hue','h'],['sat','s'],['lum','l'],['range','r'],['smoothness','sm'],['lumLo','llo'],['lumHi','lhi']].forEach(([k,sfx])=>{
+  [['hue','h'],['sat','s'],['lum','l'],['variance','var'],['range','r'],['smoothness','sm'],['lumLo','llo'],['lumHi','lhi']].forEach(([k,sfx])=>{
     const sl=document.getElementById('sl-pc-'+sfx),vl=document.getElementById('vl-pc-'+sfx);
     const v=pt[k]!=null?pt[k]:(k==='smoothness'?50:k==='lumHi'?100:0);
     if(sl)sl.value=v;if(vl)vl.textContent=v;
@@ -17206,7 +17494,7 @@ function pcSlider(key,v){
   pt[key]=parseFloat(v)||0;
   if(key==='lumLo')pt.lumLo=Math.min(pt.lumLo,pt.lumHi==null?100:pt.lumHi);
   if(key==='lumHi')pt.lumHi=Math.max(pt.lumHi,pt.lumLo||0);
-  const sfx={hue:'h',sat:'s',lum:'l',range:'r',smoothness:'sm',lumLo:'llo',lumHi:'lhi'}[key];
+  const sfx={hue:'h',sat:'s',lum:'l',variance:'var',range:'r',smoothness:'sm',lumLo:'llo',lumHi:'lhi'}[key];
   const vl=document.getElementById('vl-pc-'+(sfx||key[0]));if(vl)vl.textContent=pt[key];
   bakeHsl();fxUpdate();
 }
@@ -25083,14 +25371,14 @@ const _FX_SNAP_SLIDERS=['adj-exp','adj-exp-model','adj-exp-dev','adj-drc-model',
   // (Detail panel redesign, D1) so its header Reset button, gated on :has(.fx-row.fx-mod), can
   // ever actually appear; resetDeconv() itself already worked, only the visibility signal didn't.
   'deconv-amt','deconv-rad','upright-amt','heal-feather',
-  'grain-a','grain-sz','art-du','art-sc','art-lk','hal-a','hal-r','hal-p','bloom-a','bloom-th','bloom-r',
-  'b1-t','b2-t','b1-g','b2-g','b1-glow','b2-glow','b1-pos','b2-pos','vig','lut-mix'];
+  'grain-a','grain-sz','art-du','art-sc','art-lk','hal-a','hal-r','hal-p','hal-sh','bloom-a','bloom-th','bloom-r',
+  'b1-t','b2-t','b1-g','b2-g','b1-glow','b2-glow','b1-pos','b2-pos','vig','diffusion-a','lut-mix','film-ev'];
 // nr/deconv added 2026-09-15 (found by the Editor snap-list cross-check hook) — same gap the
 // deconv-amt/deconv-rad sliders comment above describes: Noise Reduction and Deconvolution
 // predate the shared fx-mod/header-reset mechanism, so their toggle state was silently skipped
 // by reset/undo/session persistence.
 const _FX_SNAP_TOGGLES=['adjust','curves','hsl','wheels','pointcolor','local','grain','grain-spk','art','hal','hal-spk','hal-white','hal-noremjet','hal-extreme','bloom','vig','borders','canvas','nr','deconv','filmneg'];
-const _FX_SNAP_SELECTS=['sel-fneg-mode','sel-input','sel-tonemap','sel-lut','sel-print','sel-grain-fmt','sel-debug','sel-b1-type','sel-b2-type','sel-b1-src','sel-b2-src','sel-film-frame'];
+const _FX_SNAP_SELECTS=['sel-fneg-mode','sel-input','sel-tonemap','sel-film-dev','sel-film-paper','sel-lut','sel-print','sel-grain-fmt','sel-debug','sel-b1-type','sel-b2-type','sel-b1-src','sel-b2-src','sel-film-frame','sel-diffusion'];
 const _FX_SNAP_COLORS=['cl-b1','cl-b2'];
 function getUISnapshot(opts){
   const s={sliders:{},toggles:{},selects:{},colors:{}};
@@ -25160,7 +25448,7 @@ window.addEventListener('blur',()=>mskHover(-1));
 // a BASE snapshot (the current live state), so unchecked categories are left exactly as they
 // were instead of being overwritten. Field lists mirror getFXParams'/_FX_SNAP_*'s own grouping.
 const PASTE_CATEGORIES=[
-  {key:'lut',label:'Look (LUT + Print profile)',sliders:['lut-mix'],toggles:[],selects:['sel-lut','sel-print']},
+  {key:'lut',label:'Look (LUT + Print profile)',sliders:['lut-mix','film-ev'],toggles:[],selects:['sel-film-dev','sel-film-paper','sel-lut','sel-print']},
   {key:'curves',label:'Curves + Color Mixer',sliders:[],toggles:['tg-curves','tg-hsl','tg-pointcolor'],selects:[],extra:['curves','curveMode','curveParam','hsl','pointColors']},
   {key:'wheels',label:'Colour Wheels',sliders:[],toggles:['tg-wheels'],selects:[],extra:['wheels']},
   {key:'adjust',label:'Tone',sliders:['adj-exp','adj-exp-model','adj-exp-dev','adj-drc-model','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-dehaze','adj-texture','adj-hl-mode','adj-drc-sh','adj-drc-hl'],toggles:['tg-adjust'],selects:[]},
@@ -25170,11 +25458,11 @@ const PASTE_CATEGORIES=[
   {key:'lens',label:'Lens Corrections',sliders:['lens-dist','lens-vig','lens-ca','lens-defr','lens-pv','lens-ph','lens-rot','lens-scale','lens-asp','lens-ox','lens-oy'],toggles:[],selects:[]},
   {key:'grain',label:'Film Grain',sliders:['grain-a','grain-sz'],toggles:['tg-grain','tg-grain-spk'],selects:['sel-grain-fmt']},
   {key:'artifacts',label:'Film Artifacts',sliders:['art-du','art-sc','art-lk'],toggles:['tg-art'],selects:[],extra:['artSeed','dustMode']},
-  {key:'halation',label:'Halation',sliders:['hal-a','hal-r','hal-p'],toggles:['tg-hal','tg-hal-spk','tg-hal-white','tg-hal-noremjet','tg-hal-extreme'],selects:[]},
+  {key:'halation',label:'Halation',sliders:['hal-a','hal-r','hal-p','hal-sh'],toggles:['tg-hal','tg-hal-spk','tg-hal-white','tg-hal-noremjet','tg-hal-extreme'],selects:[]},
   {key:'bloom',label:'Bloom',sliders:['bloom-a','bloom-th','bloom-r'],toggles:['tg-bloom'],selects:[]},
   {key:'masks',label:'Local Adjustments (masks)',sliders:[],toggles:['tg-local'],selects:[],extra:['masks']},
   {key:'redeye',label:'Red-eye corrections',sliders:[],toggles:[],selects:[],extra:['redeye']},
-  {key:'canvas',label:'Canvas / Borders / Vignette',sliders:['b1-t','b2-t','b1-g','b2-g','b1-glow','b2-glow','b1-pos','b2-pos','vig'],toggles:['tg-vig','tg-borders','tg-canvas'],selects:['sel-b1-type','sel-b2-type','sel-b1-src','sel-b2-src','sel-film-frame'],extra:['canvas','frameShuffle'],colors:['cl-b1','cl-b2']},
+  {key:'canvas',label:'Canvas / Borders / Vignette',sliders:['b1-t','b2-t','b1-g','b2-g','b1-glow','b2-glow','b1-pos','b2-pos','vig','diffusion-a'],toggles:['tg-vig','tg-borders','tg-canvas'],selects:['sel-b1-type','sel-b2-type','sel-b1-src','sel-b2-src','sel-film-frame','sel-diffusion'],extra:['canvas','frameShuffle'],colors:['cl-b1','cl-b2']},
   {key:'geometry',label:'Crop / Geometry',sliders:[],toggles:[],selects:[],extra:['geom']},
   {key:'retouch',label:'Retouch / Healing',sliders:[],toggles:[],selects:[],extra:['heal']},
   {key:'decode',label:'RAW Decode',sliders:[],toggles:[],selects:['sel-input','sel-tonemap'],extra:['rawNr','rawNrHighStrength','nativeNr','demosaicAlgo']},
@@ -25199,10 +25487,16 @@ function _pasteSelectionGet(allowed,fallback){
   return allowed?keys.filter(k=>allowed.includes(k)):keys;
 }
 function _pasteEscapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// Edits saved before Film exposure, Development and Paper existed used the look as baked.
+function filmDefaults(s){
+  if(!s||!s.selects||s.selects['sel-lut']===undefined||(s.sliders&&s.sliders['film-ev']!==undefined))return s;
+  return{...s,sliders:{...s.sliders,'film-ev':'0'},selects:{'sel-film-dev':'0','sel-film-paper':'',...s.selects}};
+}
 function pasteEditSelectiveApply(base,src,checkedKeys){
   const chosen=new Set(checkedKeys||[]);
   // Settings saved before Grain and Halation had a Spektra style are Classic settings.
   if(src&&src.toggles)src={...src,toggles:{...src.toggles,...Object.fromEntries(['grain','hal'].filter(k=>src.toggles[k]!==undefined&&src.toggles[k+'-spk']===undefined).map(k=>[k+'-spk',false]))}};
+  if(src)src=filmDefaults(src);
   PASTE_CATEGORIES.forEach(c=>{
     const has=(kind,id)=>chosen.has(c.key)||chosen.has(kind+':'+id);
     c.sliders.forEach(id=>{if(has('slider',id)&&src.sliders&&src.sliders[id]!==undefined){base.sliders=base.sliders||{};base.sliders[id]=src.sliders[id];}});
@@ -25261,6 +25555,7 @@ window.chromasmithPasteEditSelective=function(recipeB64,onConfirm){
 // depends on that (see its own comment) and must not be made to await anything here.
 function applyUISnapshot(s,opts){
   if(s.sliders&&s.sliders['fneg-br']!==undefined&&s.sliders['fneg-domain']===undefined){s.sliders={...s.sliders,'fneg-domain':0,'fneg-source':0};}
+  s=filmDefaults(s);
   let _inpaintPromise=null;
   const _decodeBefore={nr:window.chromasmithRawNr||'fast',strength:window.chromasmithRawNrHighStrength,demosaic:window.chromasmithDemosaicAlgo||''};
   // Pre-v2 recipes (undo history, XMP sidecar, session save) stored the exposure SLIDER value
@@ -25291,6 +25586,7 @@ function applyUISnapshot(s,opts){
   if(!(opts&&opts.skipRender)&&(typeof _fxPristineDefault==='undefined'||s!==_fxPristineDefault))_bwDetectDone=true;
   let _lutPromise;
   _FX_SNAP_SELECTS.forEach(id=>{const el=document.getElementById(id);if(el&&s.selects[id]!==undefined){const next=String(s.selects[id]??''),changed=el.value!==next||(id==='sel-lut'&&_lutWanted!==next)||(id==='sel-print'&&(fxState.print||'')!==next);el.value=next;el._chipsRender&&el._chipsRender();if(id==='sel-lut'&&changed)_lutPromise=selectLUT(el.value,true);if(id==='sel-print'&&changed)selectPrint(el.value,true);}});
+  if(!_lutPromise)_lutPromise=filmSync();
   _FX_SNAP_COLORS.forEach(id=>{const el=document.getElementById(id);if(el&&s.colors[id]!==undefined)el.value=s.colors[id];});
   if(s.curves){fxState.curves=JSON.parse(JSON.stringify(s.curves));bakeCurves();drawCurveEditor();}
   if(s.curveParam)fxState.curveParam=JSON.parse(JSON.stringify(s.curveParam));
@@ -27629,6 +27925,7 @@ async function autoSmartRasters(item){
   if(window.__TAURI__)try{
     await mskSceneEnsure();
     const sc=_mskSceneOf(item),det=await _mskSubjectFromDetections(item,sc?sc.list:[]);
+    if(!det&&sc&&sc.list.some(c=>c.box&&(c.group==='people'||c.group==='animals')))throw new Error('the mask model was not ready');
     if(det)subj=shown({..._mskFinishAiRaster(det.px,det.w,det.h,{specks:true}),backend:'detect:'+det.backend,label:det.label});
   }catch(e){failed=true;log('Smart Auto: no subject mask — '+(e&&e.message||e),'warn');}
   if(curItem()!==item)return{};
@@ -27655,13 +27952,13 @@ const _smartLutId=l=>{if(!_smartLuts.has(l))_smartLuts.set(l,++_smartLutN);retur
 function _smartKey(it){return JSON.stringify([_fxWorkKey(it),fxState.lut?_smartLutId(fxState.lut):0,fxState.lutMix,fxState.print,localStorage.getItem('rawProfile'),!!window.__TAURI__]);}
 function _smartMemoSet(it,v){_smartMemo.delete(it);_smartMemo.set(it,v);while(_smartMemo.size>4)_smartMemo.delete(_smartMemo.keys().next().value);}
 const _smartCopy=m=>({...m,px:m.px.slice()});
-function _smartFinish(item,P,add,plan){
+function _smartFinish(item,P,add,plan,failed){
   // Keep the user's own masks; replace only what an earlier Smart Auto left behind.
   const keep=fxState.masks.filter(m=>!m.smartAuto),room=Math.max(0,MSK_MAX-keep.length),used=add.slice(0,room);
   _autoApply(P,used);
   _autoSetMasks([...keep,...used],used.length?keep.length:undefined);
   const names=used.map(m=>m.name.replace(/^Auto /,''));
-  toast(names.length?'Smart Auto: Tone + '+names.join(', '):'Smart Auto: Tone only, no area needed its own mask',true);
+  toast(names.length?'Smart Auto: Tone + '+names.join(', '):failed?'Smart Auto: Tone only, the masks could not be made. Click it off and on to try again':'Smart Auto: Tone only, no area needed its own mask',true);
   if(used.length<add.length)toast('Mask limit reached: '+add.slice(room).map(m=>m.name).join(', ')+' not added','warn');
   log('Smart Auto: '+JSON.stringify(plan),'ok');
 }
@@ -27682,11 +27979,13 @@ async function autoSmart(){
     src=await autoPlainSrc(src);if(curItem()!==item)return;
     const still=item.kind!=='video',R=still?await autoSmartRasters(item):{};
     if(curItem()!==item)return;
-    const P=await autoEnhanceFor(src,{subject:R.subj}); // a subject mask does the lifting better than a global change
+    let P=await autoEnhanceFor(src,{subject:R.subj}); // a subject mask does the lifting better than a global change
     if(curItem()!==item)return;
-    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),own=autoOwnPx(src,w,h),px=autoLocalTone(autoDevPx(own,P),w,h,P);
-    const{look,print}=autoLookFns(),graded=look?look(px):px,drawn=autoToneRender(graded,P),o=print?print(drawn):drawn;
-    const at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,plan=autoSmartPlan(o,at(R.subj),at(R.sky),autoBlownFn(own,graded,P));
+    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),own=autoOwnPx(src,w,h),{look,print}=autoLookFns(),at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null;
+    const planFor=P=>{const px=autoLocalTone(autoDevPx(own,P),w,h,P),graded=look?look(px):px,drawn=autoToneRender(graded,P);
+      return autoSmartPlan(print?print(drawn):drawn,at(R.subj),at(R.sky),autoBlownFn(own,graded,P));};
+    let plan=planFor(P);
+    if(R.subj&&!plan.subject){P=await autoEnhanceFor(src);if(curItem()!==item)return;plan=planFor(P);} // the mask lifts nothing, so Auto may lift the face
     const add=[];
     if(plan.subject)add.push(_autoMask(item,'Auto '+(R.subj.label||'Subject'),R.subj,plan.subject,{aiSelectionMode:'matte'}));
     if(plan.sky)add.push(_autoMask(item,'Auto Sky',R.sky,plan.sky,{origin:'sky',ai:undefined}));
@@ -27696,7 +27995,7 @@ async function autoSmart(){
       add.push(_autoMask(item,'Auto Background',{...s,px:b},plan.background,{aiSelectionMode:'matte-bg'}));
     }
     if(!R.failed&&_smartKey(item)===key)_smartMemoSet(item,{key,P,plan,masks:add.map(m=>_smartCopy(m))});
-    _smartFinish(item,P,add,plan);
+    _smartFinish(item,P,add,plan,R.failed);
   }catch(e){log('Smart Auto failed: '+(e&&e.message||e),'error');toast('Smart Auto failed: '+_mskFailReason(e),'warn');}
   finally{autoEnhance._busy=false;if(btn){btn.disabled=false;btn.textContent=label;}done();autoSync();}
 }
@@ -28296,10 +28595,10 @@ const _SESS_SLIDERS=['sl-adj-exp','sl-adj-exp-model','sl-adj-exp-dev','sl-adj-dr
   'sl-adj-temp','sl-adj-tint','sl-adj-vib','sl-adj-sat','sl-adj-clarity','sl-adj-sharp','sl-adj-sharp-radius','sl-adj-sharp-detail','sl-adj-sharp-mask','sl-adj-wavelet-1','sl-adj-wavelet-2','sl-adj-wavelet-3','sl-adj-wavelet-res','sl-adj-mix-rr','sl-adj-mix-rg','sl-adj-mix-rb','sl-adj-mix-gr','sl-adj-mix-gg','sl-adj-mix-gb','sl-adj-mix-br','sl-adj-mix-bg','sl-adj-mix-bb','sl-adj-lab-l','sl-adj-lab-con','sl-adj-lab-chroma','sl-adj-tone-sa','sl-adj-tone-sb','sl-adj-tone-ha','sl-adj-tone-hb','sl-adj-skin','sl-adj-dehaze','sl-adj-texture','sl-adj-hl-mode','sl-adj-drc-sh','sl-adj-drc-hl','sl-fneg-exp','sl-fneg-red','sl-fneg-blue','sl-fneg-br','sl-fneg-bg','sl-fneg-bb','sl-fneg-bx','sl-fneg-by','sl-fneg-domain','sl-fneg-source','sl-nr-lum','sl-nr-col','sl-nr-det','sl-nr-con','sl-nr-color-detail','sl-nr-smooth','sl-nr-hldesat','sl-deconv-amt','sl-deconv-rad',
   'sl-lens-dist','sl-lens-vig','sl-lens-ca','sl-lens-defr','sl-lens-pv','sl-lens-ph','sl-lens-rot','sl-lens-scale','sl-lens-asp','sl-lens-ox','sl-lens-oy',
   'sl-upright-amt','sl-heal-feather',
-  'sl-grain-a','sl-grain-sz','sl-art-du','sl-art-sc','sl-art-lk','sl-hal-a','sl-hal-r','sl-hal-p','sl-bloom-a','sl-bloom-th','sl-bloom-r',
-  'sl-b1-t','sl-b2-t','sl-b1-g','sl-b2-g','sl-b1-glow','sl-b2-glow','sl-b1-pos','sl-b2-pos','sl-canvas-z','sl-vig','sl-exp-q'];
+  'sl-grain-a','sl-grain-sz','sl-art-du','sl-art-sc','sl-art-lk','sl-hal-a','sl-hal-r','sl-hal-p','sl-hal-sh','sl-bloom-a','sl-bloom-th','sl-bloom-r',
+  'sl-b1-t','sl-b2-t','sl-b1-g','sl-b2-g','sl-b1-glow','sl-b2-glow','sl-b1-pos','sl-b2-pos','sl-canvas-z','sl-vig','sl-diffusion-a','sl-film-ev','sl-exp-q'];
 const _SESS_TOGGLES=['tg-filmneg','tg-adjust','tg-curves','tg-hsl','tg-wheels','tg-pointcolor','tg-local','tg-nr','tg-deconv','tg-grain','tg-grain-spk','tg-art','tg-hal','tg-hal-spk','tg-hal-white','tg-hal-noremjet','tg-hal-extreme','tg-bloom','tg-vig','tg-borders','tg-canvas'];
-const _SESS_SELECTS=['sel-fneg-mode','sel-input','sel-tonemap','sel-grain-fmt','sel-lut','sel-print','sel-exp-fmt','sel-exp-size','sel-exp-sharp','sel-b1-type','sel-b2-type','sel-b1-src','sel-b2-src'];
+const _SESS_SELECTS=['sel-fneg-mode','sel-input','sel-tonemap','sel-grain-fmt','sel-film-dev','sel-film-paper','sel-lut','sel-print','sel-exp-fmt','sel-exp-size','sel-exp-sharp','sel-b1-type','sel-b2-type','sel-b1-src','sel-b2-src','sel-diffusion'];
 const _SESS_COLORS=['cl-b1','cl-b2'];
 function saveSession(quiet){
   const s={};
@@ -29139,11 +29438,13 @@ function getFXParams(adjValsOverride,contextOverride){return{
     dust:adjVal('sl-art-du'),scratch:adjVal('sl-art-sc'),leak:adjVal('sl-art-lk'),seed:fxState.artSeed,dustMode:fxState.dustMode||0},
   halation:{enabled:document.getElementById('tg-hal').classList.contains('on'),amount:parseFloat(document.getElementById('sl-hal-a').value),radius:parseFloat(document.getElementById('sl-hal-r').value),
     spektra:!!document.getElementById('tg-hal-spk')?.classList.contains('on'),
+    sharp:adjVal('sl-hal-sh'), // Film sharpness, Spektra only
     white:!!(document.getElementById('tg-hal-white')||{}).classList?.contains('on'), // neutral glow (B&W)
     noRemjet:!!(document.getElementById('tg-hal-noremjet')||{}).classList?.contains('on'), // strong no-backing halation
     extreme:!!(document.getElementById('tg-hal-extreme')||{}).classList?.contains('on'), // ≈×5-6 stylised halation
     protect:parseFloat((document.getElementById('sl-hal-p')||{value:0}).value)/100*0.15}, // slider 0-100 → linear-lum threshold 0..0.15 (eyes ~0.05-0.07)
   bloom:{enabled:document.getElementById('tg-bloom').classList.contains('on'),amount:parseFloat(document.getElementById('sl-bloom-a').value),threshold:parseFloat(document.getElementById('sl-bloom-th').value)/100,radius:parseFloat(document.getElementById('sl-bloom-r').value)},
+  diffusion:{type:document.getElementById('tg-vig').classList.contains('on')?(document.getElementById('sel-diffusion')||{}).value||'off':'off',amount:adjVal('sl-diffusion-a')},
   // ROADMAP R7 — depth-driven lens blur (real depth, needs a computed depth map — see
   // fxDepthMapFor/depthTx) and tilt-shift (a plain vertical focus band, no model needed — see
   // render()'s dof composite for why these two share one compositor with different weight
@@ -29220,12 +29521,13 @@ function renderLoupe(){
   const cropW=Math.max(1,Math.min(Math.round(cw*dpr/z/kF),fw)),cropH=Math.max(1,Math.min(Math.round(ch*dpr/z/kF),fh)); // work px; cw*dpr/z is the crop in full-frame px
   const ox=Math.min(fw-cropW,Math.max(0,Math.round(loupeCX*fw-cropW/2)));
   const oy=Math.min(fh-cropH,Math.max(0,Math.round(loupeCY*fh-cropH/2)));
+  const P=fxCompare?fxCompareParams():getFXParams();
+  FX.prepDiffusion(P,fw,fh);
   if(!FX.pushTempCrop(src,ox,oy,cropW,cropH)){
     const crop=document.createElement('canvas');crop.width=cropW;crop.height=cropH;
     crop.getContext('2d').drawImage(src,ox,oy,cropW,cropH,0,0,cropW,cropH);
     FX.pushTempImage(crop);
   }
-  const P=fxCompare?fxCompareParams():getFXParams();
   const REF=FXR.CAL.refWidth;
   const _zo=fxZoomGlowOpts(fw,outW/cropW);if(_fxPreviewInteracting)_zo.glowScale=Math.max(_zo.glowScale,fxPreviewGlowScale()); // E4: draft glow scale mid-drag
   FX.render(P,outW,outH,mskPreviewRenderOptions({..._zo,seed:fxLoupeSeed,gamutWarn:fxClipCode(),
@@ -29424,6 +29726,7 @@ function _fxRenderTiles(P,src,iw,ih,sx0,sy0,sx1,sy1,sOut,maxRegions,chunk){
   let rendered=0;
   if(regions.length){
     const crop=document.createElement('canvas'),cctx=crop.getContext('2d');
+    FX.prepDiffusion(P,iw,ih);
     for(const r of regions){
       if(rendered>=maxRegions)break;
       const rx0=Math.max(0,r.a*T-hs),ry0=Math.max(0,r.c*T-hs),rx1=Math.min(iw,(r.b+1)*T+hs),ry1=Math.min(ih,(r.d+1)*T+hs);
@@ -29520,6 +29823,7 @@ function renderFullResCrop(P,iw,ih,cw,ch,maxRegions,off,chunk){
   }
   window.__fxCrispView=null;
   const{cropX,cropY,cropW,cropH,outW,outH}=g;
+  FX.prepDiffusion(P,iw,ih);
   if(!FX.pushTempCrop(src,cropX,cropY,cropW,cropH)){
     const crop=document.createElement('canvas');crop.width=cropW;crop.height=cropH;
     crop.getContext('2d').drawImage(src,cropX,cropY,cropW,cropH,0,0,cropW,cropH);
@@ -32813,7 +33117,7 @@ function fxExportTileSize(P,src,halo,renderer){
   // layout. Larger tiles are validated here for point adjustments, grain, glow and skin masks.
   const conservative=P.tonemap||src._sceneLinearPresent
     ||(P.nr&&(P.nr.luma>0||P.nr.color>0||P.nr.hlDesat>0))
-    ||(P.halation&&P.halation.enabled&&P.halation.spektra)
+    ||(P.halation&&P.halation.enabled&&P.halation.spektra)||difShare(P)>0
     ||(P.deconv&&P.deconv.amount>0)||(P.depthBlur&&P.depthBlur.enabled)
     ||(P.lens&&(P.lens.dist||P.lens.vig||P.lens.ca||P.lens.defringe||P.lens.pv||P.lens.ph||P.lens.rot||P.lens.asp||P.lens.ox||P.lens.oy||(P.lens.scale!=null&&P.lens.scale!==1)))
     ||(P.tiltShift&&P.tiltShift.enabled);
@@ -32874,6 +33178,8 @@ async function renderTiled(P,src,iw,ih,onTile,renderer=FX){
   let complete=false;
   try{
   fxSetCapturedExportDepth(renderer,P);
+  if(difShare(P)){const k=Math.min(1,2048/Math.max(iw,ih));tileSrc.width=Math.max(1,Math.round(iw*k));tileSrc.height=Math.max(1,Math.round(ih*k));
+    tileCtx.imageSmoothingQuality='high';tileCtx.drawImage(src,0,0,tileSrc.width,tileSrc.height);renderer.setImage(tileSrc);renderer.prepDiffusion(P,tileSrc.width,tileSrc.height);}
   let tiles=0;const total=Math.ceil(iw/TILE)*Math.ceil(ih/TILE);
   for(let ty=0;ty<ih;ty+=TILE)for(let tx=0;tx<iw;tx+=TILE){
     const tw=Math.min(TILE,iw-tx),th=Math.min(TILE,ih-ty);
@@ -37605,6 +37911,7 @@ function fxDesktopReorderLooksPanel(looksCard,title){
   // grid — not just "near" the presets, between its own two named landmarks.
   if(strengthRow&&catsRow&&grid&&catsRow.parentElement===grid.parentElement){
     catsRow.insertAdjacentElement('afterend',strengthRow);
+    const filmDev=document.getElementById('film-dev');if(filmDev)strengthRow.insertAdjacentElement('afterend',filmDev);
   }
   // 3.4.3: a smaller "apply LUT" cluster — the dropzone plus chart/save/delete/download, grouped
   // together rather than spread across three separate btn-rows with Google Photos/test-chart
@@ -38415,7 +38722,7 @@ csShortcutRegister('library.toggle',()=>window.chromasmithToggleLibrary&&window.
 // render math unchanged. Only controls with physical/percentage units are listed; relative
 // color and film-look controls remain unitless by design.
 const CS_CONTROL_UNIT_SPECS={
-  'cp-str':'%','cp-sh':'%','cp-md':'%','cp-hl':'%','sl-lut-mix':'%',
+  'cp-str':'%','cp-sh':'%','cp-md':'%','cp-hl':'%','sl-lut-mix':'%','sl-film-ev':{unit:' EV',scale:.1,precision:1,sign:true},
   'sl-adj-exp':{unit:' EV',scale:.05,precision:2,sign:true},
   'sl-adj-con':'%','sl-adj-hi':'%','sl-adj-sh':'%','sl-adj-wh':'%','sl-adj-bl':'%',
   'sl-adj-vib':'%','sl-adj-sat':'%','sl-adj-skin':'%','sl-adj-clarity':'%','sl-adj-sharp':'%','sl-adj-sharp-detail':'%','sl-adj-sharp-mask':'%','sl-adj-dehaze':'%','sl-adj-texture':'%','sl-adj-drc-sh':'%','sl-adj-drc-hl':'%',
@@ -38423,13 +38730,13 @@ const CS_CONTROL_UNIT_SPECS={
   'sl-deconv-rad':{unit:' px',map:'deconv-radius',precision:1},
   'sl-crv-s':'%','sl-crv-d':'%','sl-crv-l':'%','sl-crv-h':'%',
   'sl-hsl-h':'%','sl-hsl-s':'%','sl-hsl-l':'%','sl-wheel-lift-l':'%','sl-wheel-gamma-l':'%','sl-wheel-gain-l':'%',
-  'sl-pc-h':'%','sl-pc-s':'%','sl-pc-l':'%','sl-pc-r':'%','sl-pc-sm':'%',
+  'sl-pc-h':'%','sl-pc-s':'%','sl-pc-l':'%','sl-pc-var':'%','sl-pc-r':'%','sl-pc-sm':'%',
   'sl-msk-selview-opacity':'%',
   'sl-lens-dist':'%','sl-lens-vig':'%','sl-lens-ca':'%','sl-lens-pv':'%','sl-lens-ph':'%',
   'sl-lens-rot':{unit:'°',scale:.1,precision:1,sign:true},'sl-lens-scale':'%','sl-lens-asp':'%','sl-lens-ox':'%','sl-lens-oy':'%','sl-lens-defr':'%',
   'sl-straighten':'°',
   'sl-grain-a':'%','sl-grain-motion':'%','sl-gate-weave':'%','sl-film-breath':'%',
-  'sl-art-du':'%','sl-art-sc':'%','sl-art-lk':'%','sl-hal-a':'%','sl-hal-p':'%','sl-bloom-a':'%','sl-bloom-th':'%','sl-vig':'%',
+  'sl-art-du':'%','sl-art-sc':'%','sl-art-lk':'%','sl-hal-a':'%','sl-hal-p':'%','sl-hal-sh':'%','sl-bloom-a':'%','sl-bloom-th':'%','sl-vig':'%','sl-diffusion-a':'%',
   'sl-hal-r':' px','sl-bloom-r':' px',
   'sl-b1-t':'%','sl-b1-g':'%','sl-b1-pos':'%','sl-b1-glow':'%','sl-b2-t':'%','sl-b2-g':'%','sl-b2-pos':'%','sl-b2-glow':'%',
   'sl-heal-size':'%','sl-heal-feather':'%','sl-heal-opacity':'%',

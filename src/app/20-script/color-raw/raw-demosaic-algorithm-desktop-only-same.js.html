@@ -24,7 +24,7 @@ if(typeof window!=='undefined')window.addEventListener('DOMContentLoaded',()=>{
 });
 let fxWork=null;        // geometry-applied (rotate/flip/straighten/crop) source for preview/export
 // Compare (show original) strips only the LOOK; borders/canvas matte/film frame stay so the photo's size and position never move.
-function fxCompareParams(){return{...getFXParams(),lut:null,adjust:{enabled:false},grain:{enabled:false},halation:{enabled:false},bloom:{enabled:false},masks:[],debug:0};}
+function fxCompareParams(){return{...getFXParams(),lut:null,adjust:{enabled:false},grain:{enabled:false},halation:{enabled:false},bloom:{enabled:false},diffusion:null,masks:[],debug:0};}
 let fxCompare=false;    // true while "hold to compare" shows the untouched original
 let fxComparePreviousSnapshot=null,fxComparePreviousCode=''; // transient CHR-270 history hold; never serialized
 let fxSplit=false, fxSplitPos=0.5, fxSplitAxis='vertical'; // split before/after view

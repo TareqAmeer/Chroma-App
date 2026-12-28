@@ -192,3 +192,4 @@ washed out dark fur. Rasters are mapped through crop/rotation before use (`autoS
 Smart Auto used to leave out Auto's face lift whenever it had a subject mask. On a new test photo (a person holding a dog against a bright
 sky) the mask held only the dog, so the person came out darker than with plain Auto. `autoFacesIn` now checks that the mask covers the
 faces found (faces under half the height of the largest don't count). If it misses one, Auto's own lift stays and the mask adds to it.
+The same lift is used when the mask covers the face but the subject as a whole isn't dark enough to need one.
