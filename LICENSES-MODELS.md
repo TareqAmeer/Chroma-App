@@ -46,6 +46,10 @@ The first bake (`<key>.bin`, 16 negatives) used the `spektrafilm-lut` CLI's "aut
 1.5 stops over. Those files are kept only so that edits saved with them keep their look. The first
 bake of the 4 slide films was a negative picture and has been removed; their old keys load `_v2`.
 
+**Film exposure, development and paper.** `vendor/film/*.bin` hold the measured curves, inhibitor matrices and colour
+tables of the same films and papers, written by `tools/calib/spektrafilm/film.py`, under the same CC BY-SA 4.0 terms and
+attribution. The JavaScript that uses them (`filmDevelop`) is this app's own, checked against spektrafilm's output.
+
 **Grain and halation.** The "Spektra" style of Grain and Halation is a GLSL rewrite of spektrafilm's
 own model (`model/diffusion.py`, `model/grain.py`; GPL-3.0, like this app): `progs.spk*`,
 `_spektraHalation`, `FXR.SPK`. Per-stock numbers (`SPEKTRA_STOCKS`,

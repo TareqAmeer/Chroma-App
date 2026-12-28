@@ -65,7 +65,24 @@ function pcWeight(h,s,pt,v){
 }
 function applyPointColors(r,g,b,points){
   if(!points||!points.length)return[r,g,b];
-  const[h,s,v]=r2hsv(r,g,b);
+  let[h,s,v]=r2hsv(r,g,b);
+  // Variance: pulls the selected colours toward the picked one (negative) or away from it (positive),
+  // hue and saturation only, keeping each pixel's luma so texture survives. Positive stops at half
+  // strength: beyond that the default falloff folds and neighbouring colours would swap order.
+  let vh=0,vs=0;
+  for(const pt of points){
+    if(!pt.variance)continue;
+    const w=pcWeight(h,s,pt,v);if(w<=0)continue;
+    const k=Math.max(-1,Math.min(1,pt.variance/100))*(pt.variance>0?.5:1)*w;
+    let d=h-pt.h;d-=Math.round(d);
+    vh+=k*d;vs+=k*(s-pt.s);
+  }
+  if(vh||vs){
+    const o=hsv2r((h+vh+1)%1,Math.max(0,Math.min(1,s+vs)),v);
+    const l0=0.2126*r+0.7152*g+0.0722*b,l1=0.2126*o[0]+0.7152*o[1]+0.0722*o[2];
+    const f=l1>0?Math.min(l0/l1,1/Math.max(o[0],o[1],o[2])):1;
+    r=o[0]*f;g=o[1]*f;b=o[2]*f;[h,s,v]=r2hsv(r,g,b);
+  }
   let dh=0,ds=0,dv=0;
   for(const pt of points){
     const w=pcWeight(h,s,pt,v);if(w<=0)continue;

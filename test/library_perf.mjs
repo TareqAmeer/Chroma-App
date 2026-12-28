@@ -33,7 +33,9 @@ let failures=[];
 // is +43 / +43 nodes. Virtualisation still holds (n=1000 == n=5000), so the ceilings track that floor plus headroom.
 // Re-baselined 2026-11-29: deferring the Guide and Collage panels (<template data-lazy>, stamped on first switchTab) saved ~537
 // nodes; the remaining non-Library cost is the Editor .fx-panel (~2.2k). Measured 8375 / 6292 / 6292, budgets are x1.01 rounded up to 10.
-const BUDGET={200:{dom:8460},1000:{dom:6360},5000:{dom:6360,ms:20000}};
+// Re-baselined 2026-12-28: the Editor's new controls (film exposure, development, paper, film sharpness, diffusion filter, Point
+// Color variance) add 56 nodes outside the Library; the grid is unchanged. Measured 8481 / 6398 / 6398, same x1.01 rule.
+const BUDGET={200:{dom:8570},1000:{dom:6470},5000:{dom:6470,ms:20000}};
 console.log('kind        n      budget        actual   status');
 console.log('-'.repeat(58));
 for (const [label, saved, activeSelector] of [

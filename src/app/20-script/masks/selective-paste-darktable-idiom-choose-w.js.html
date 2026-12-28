@@ -3,7 +3,7 @@
 // a BASE snapshot (the current live state), so unchecked categories are left exactly as they
 // were instead of being overwritten. Field lists mirror getFXParams'/_FX_SNAP_*'s own grouping.
 const PASTE_CATEGORIES=[
-  {key:'lut',label:'Look (LUT + Print profile)',sliders:['lut-mix'],toggles:[],selects:['sel-lut','sel-print']},
+  {key:'lut',label:'Look (LUT + Print profile)',sliders:['lut-mix','film-ev'],toggles:[],selects:['sel-film-dev','sel-film-paper','sel-lut','sel-print']},
   {key:'curves',label:'Curves + Color Mixer',sliders:[],toggles:['tg-curves','tg-hsl','tg-pointcolor'],selects:[],extra:['curves','curveMode','curveParam','hsl','pointColors']},
   {key:'wheels',label:'Colour Wheels',sliders:[],toggles:['tg-wheels'],selects:[],extra:['wheels']},
   {key:'adjust',label:'Tone',sliders:['adj-exp','adj-exp-model','adj-exp-dev','adj-drc-model','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-dehaze','adj-texture','adj-hl-mode','adj-drc-sh','adj-drc-hl'],toggles:['tg-adjust'],selects:[]},
@@ -13,11 +13,11 @@ const PASTE_CATEGORIES=[
   {key:'lens',label:'Lens Corrections',sliders:['lens-dist','lens-vig','lens-ca','lens-defr','lens-pv','lens-ph','lens-rot','lens-scale','lens-asp','lens-ox','lens-oy'],toggles:[],selects:[]},
   {key:'grain',label:'Film Grain',sliders:['grain-a','grain-sz'],toggles:['tg-grain','tg-grain-spk'],selects:['sel-grain-fmt']},
   {key:'artifacts',label:'Film Artifacts',sliders:['art-du','art-sc','art-lk'],toggles:['tg-art'],selects:[],extra:['artSeed','dustMode']},
-  {key:'halation',label:'Halation',sliders:['hal-a','hal-r','hal-p'],toggles:['tg-hal','tg-hal-spk','tg-hal-white','tg-hal-noremjet','tg-hal-extreme'],selects:[]},
+  {key:'halation',label:'Halation',sliders:['hal-a','hal-r','hal-p','hal-sh'],toggles:['tg-hal','tg-hal-spk','tg-hal-white','tg-hal-noremjet','tg-hal-extreme'],selects:[]},
   {key:'bloom',label:'Bloom',sliders:['bloom-a','bloom-th','bloom-r'],toggles:['tg-bloom'],selects:[]},
   {key:'masks',label:'Local Adjustments (masks)',sliders:[],toggles:['tg-local'],selects:[],extra:['masks']},
   {key:'redeye',label:'Red-eye corrections',sliders:[],toggles:[],selects:[],extra:['redeye']},
-  {key:'canvas',label:'Canvas / Borders / Vignette',sliders:['b1-t','b2-t','b1-g','b2-g','b1-glow','b2-glow','b1-pos','b2-pos','vig'],toggles:['tg-vig','tg-borders','tg-canvas'],selects:['sel-b1-type','sel-b2-type','sel-b1-src','sel-b2-src','sel-film-frame'],extra:['canvas','frameShuffle'],colors:['cl-b1','cl-b2']},
+  {key:'canvas',label:'Canvas / Borders / Vignette',sliders:['b1-t','b2-t','b1-g','b2-g','b1-glow','b2-glow','b1-pos','b2-pos','vig','diffusion-a'],toggles:['tg-vig','tg-borders','tg-canvas'],selects:['sel-b1-type','sel-b2-type','sel-b1-src','sel-b2-src','sel-film-frame','sel-diffusion'],extra:['canvas','frameShuffle'],colors:['cl-b1','cl-b2']},
   {key:'geometry',label:'Crop / Geometry',sliders:[],toggles:[],selects:[],extra:['geom']},
   {key:'retouch',label:'Retouch / Healing',sliders:[],toggles:[],selects:[],extra:['heal']},
   {key:'decode',label:'RAW Decode',sliders:[],toggles:[],selects:['sel-input','sel-tonemap'],extra:['rawNr','rawNrHighStrength','nativeNr','demosaicAlgo','photoNr']},
@@ -42,10 +42,16 @@ function _pasteSelectionGet(allowed,fallback){
   return allowed?keys.filter(k=>allowed.includes(k)):keys;
 }
 function _pasteEscapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// Edits saved before Film exposure, Development and Paper existed used the look as baked.
+function filmDefaults(s){
+  if(!s||!s.selects||s.selects['sel-lut']===undefined||(s.sliders&&s.sliders['film-ev']!==undefined))return s;
+  return{...s,sliders:{...s.sliders,'film-ev':'0'},selects:{'sel-film-dev':'0','sel-film-paper':'',...s.selects}};
+}
 function pasteEditSelectiveApply(base,src,checkedKeys){
   const chosen=new Set(checkedKeys||[]);
   // Settings saved before Grain and Halation had a Spektra style are Classic settings.
   if(src&&src.toggles)src={...src,toggles:{...src.toggles,...Object.fromEntries(['grain','hal'].filter(k=>src.toggles[k]!==undefined&&src.toggles[k+'-spk']===undefined).map(k=>[k+'-spk',false]))}};
+  if(src)src=filmDefaults(src);
   PASTE_CATEGORIES.forEach(c=>{
     const has=(kind,id)=>chosen.has(c.key)||chosen.has(kind+':'+id);
     c.sliders.forEach(id=>{if(has('slider',id)&&src.sliders&&src.sliders[id]!==undefined){base.sliders=base.sliders||{};base.sliders[id]=src.sliders[id];}});
@@ -104,6 +110,7 @@ window.chromasmithPasteEditSelective=function(recipeB64,onConfirm){
 // depends on that (see its own comment) and must not be made to await anything here.
 function applyUISnapshot(s,opts){
   if(s.sliders&&s.sliders['fneg-br']!==undefined&&s.sliders['fneg-domain']===undefined){s.sliders={...s.sliders,'fneg-domain':0,'fneg-source':0};}
+  s=filmDefaults(s);
   let _inpaintPromise=null;
   const _decodeBefore={nr:window.chromasmithRawNr||'fast',strength:window.chromasmithRawNrHighStrength,demosaic:window.chromasmithDemosaicAlgo||'',highApplied:!!(curItem()&&curItem()._nrHighApplied)};
   // Pre-v2 recipes (undo history, XMP sidecar, session save) stored the exposure SLIDER value
@@ -134,6 +141,7 @@ function applyUISnapshot(s,opts){
   if(!(opts&&opts.skipRender)&&(typeof _fxPristineDefault==='undefined'||s!==_fxPristineDefault))_bwDetectDone=true;
   let _lutPromise;
   _FX_SNAP_SELECTS.forEach(id=>{const el=document.getElementById(id);if(el&&s.selects[id]!==undefined){const next=String(s.selects[id]??''),changed=el.value!==next||(id==='sel-lut'&&_lutWanted!==next)||(id==='sel-print'&&(fxState.print||'')!==next);el.value=next;el._chipsRender&&el._chipsRender();if(id==='sel-lut'&&changed)_lutPromise=selectLUT(el.value,true);if(id==='sel-print'&&changed)selectPrint(el.value,true);}});
+  if(!_lutPromise)_lutPromise=filmSync();
   _FX_SNAP_COLORS.forEach(id=>{const el=document.getElementById(id);if(el&&s.colors[id]!==undefined)el.value=s.colors[id];});
   if(s.curves){fxState.curves=JSON.parse(JSON.stringify(s.curves));bakeCurves();drawCurveEditor();}
   if(s.curveParam)fxState.curveParam=JSON.parse(JSON.stringify(s.curveParam));
