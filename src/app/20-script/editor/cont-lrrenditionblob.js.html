@@ -167,6 +167,7 @@ async function hf(file,type){
       lut=chartToLUT(cv);name=file.name.replace(/\.[^.]+$/,'');
       log('LUT chart read — preset captured as a 33³ LUT (global color/tone only; re-add grain via FX)','ok');
     }
+    _lutSeq++;_lutWanted=''; // a look still loading must not replace it
     FX.setLUT(lut);fxState.lut=lut;setDZ('dz-fx-lut','fn-fx-lut',file.name);
     lastUploadedLUT={name,lut};
     const sv=document.getElementById('btn-lut-save');if(sv)sv.disabled=false;

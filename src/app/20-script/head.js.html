@@ -1,7 +1,7 @@
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228B';
+const BUILD='1.1228E';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -10,6 +10,8 @@ const APP_VERSION='1.2.12';
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
   {date:'2026-12-27',items:[
+    'Auto on RAW photos lifts faces and animals standing in shade more, as a whole, with less coloured noise.',
+    'Turning Smart Auto off and on again is instant: it reuses the first analysis of the photo.',
     'The Spektrafilm looks are rebuilt: slide films no longer come out as negatives, and the negative films keep their highlights. Edits you already saved with a negative film look the same.',
     'Grain and Halation have a Spektra style that follows the real film. It turns on with a Spektrafilm look, and your own settings come back with any other look.',
     'The FP-100C and Instax Color looks no longer come out as negatives.',

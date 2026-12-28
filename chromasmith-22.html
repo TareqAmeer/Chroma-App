@@ -3704,13 +3704,14 @@ ready(function(){
   // restores the chosen one, a click or Enter commits. Only the renderer's LUT is swapped
   // (FX.setLUT + fxState.lut) — no history entry, no film defaults, nothing saved.
   var host=document.getElementById('fx-looks');if(!host)return;
-  var timer=0,peek=null,saved,seq=0;
+  var timer=0,peek=null,saved,savedFor=0,seq=0;
   function end(commit){clearTimeout(timer);seq++;if(!peek)return;peek.classList.remove('sk2-peek');peek=null;
-    if(commit)return;try{fxState.lut=saved;if(saved)FX.setLUT(saved);renderPreview();}catch(e){}}
+    if(commit||savedFor!==_lutSeq)return; // another photo or look came in meanwhile and brought its own
+    try{fxState.lut=saved;if(saved)FX.setLUT(saved);renderPreview();}catch(e){}}
   async function show(c){var v=c._lookJob&&c._lookJob.val;if(c.classList.contains('sel')){end();return;}
     var my=++seq,lut=null;
     try{if(v&&v.startsWith('p:')&&typeof presetLut==='function')lut=await presetLut(v.slice(2));else if(v!=='')return;}catch(e){return}
-    if(my!==seq)return;if(!peek)saved=fxState.lut;else peek.classList.remove('sk2-peek');
+    if(my!==seq)return;if(!peek){saved=fxState.lut;savedFor=_lutSeq;}else peek.classList.remove('sk2-peek');
     peek=c;c.classList.add('sk2-peek');try{fxState.lut=lut;if(lut)FX.setLUT(lut);renderPreview();}catch(e){}}
   window.sk2PeekLook=function(c){clearTimeout(timer);show(c)};
   window.sk2PeekEnd=end;
@@ -4421,7 +4422,7 @@ if(!(window.Capacitor&&window.Capacitor.getPlatform&&window.Capacitor.getPlatfor
             <button class="btn bgh" onclick="autoSmart()" title="Auto-enhance plus editable masks where an area needs its own fix: a shaded person or pet, the sky, a distracting background. Subject and Background need the desktop app. Click again to undo.">Smart Auto</button>
           </div>
           <div class="fx-row" id="row-auto-amt" style="display:none" title="How much of Auto-enhance to apply. Sliders you changed yourself stay as they are."><div class="fx-label">Auto amount</div><input class="fx-slider" type="range" min="0" max="150" value="100" id="sl-auto-amt" oninput="autoAmount(this.value)"><div class="fx-val" id="vl-auto-amt">100</div></div>
-          <div class="fx-row"><div class="fx-label">Exposure</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-exp" oninput="expModelTouch();fxUpdate()"><div class="fx-val" id="vl-adj-exp">0</div></div><div hidden><!-- not in the row: code that reads "the slider of this row" must find only Exposure --><input type="range" min="0" max="2" value="0" id="sl-adj-exp-model"><input type="range" min="-100" max="100" value="0" id="sl-adj-exp-dev"></div>
+          <div class="fx-row"><div class="fx-label">Exposure</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-exp" oninput="expModelTouch();fxUpdate()"><div class="fx-val" id="vl-adj-exp">0</div></div><div hidden><!-- not in the row: code that reads "the slider of this row" must find only Exposure --><input type="range" min="0" max="2" value="0" id="sl-adj-exp-model"><input type="range" min="-100" max="100" value="0" id="sl-adj-exp-dev"><input type="range" min="-100" max="100" value="0" id="sl-adj-drc-model"></div>
           <div class="fx-row"><div class="fx-label">Contrast</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-con" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-con">0</div></div>
           <div class="fx-row"><div class="fx-label">Highlights</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-hi" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-hi">0</div></div>
           <div class="fx-row"><div class="fx-label">Shadows</div><input class="fx-slider" type="range" min="-100" max="100" value="0" id="sl-adj-sh" oninput="fxUpdate()"><div class="fx-val" id="vl-adj-sh">0</div></div>
@@ -7781,7 +7782,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228B';
+const BUILD='1.1228E';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -7790,6 +7791,8 @@ const APP_VERSION='1.2.12';
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
   {date:'2026-12-27',items:[
+    'Auto on RAW photos lifts faces and animals standing in shade more, as a whole, with less coloured noise.',
+    'Turning Smart Auto off and on again is instant: it reuses the first analysis of the photo.',
     'The Spektrafilm looks are rebuilt: slide films no longer come out as negatives, and the negative films keep their highlights. Edits you already saved with a negative film look the same.',
     'Grain and Halation have a Spektra style that follows the real film. It turns on with a Spektrafilm look, and your own settings come back with any other look.',
     'The FP-100C and Instax Color looks no longer come out as negatives.',
@@ -9065,7 +9068,7 @@ uniform vec4 mskL[8];     // x: local Sharpen amount (-1..1); y: smooth-area pro
 uniform float mskShowSharpMask; // selected mask edge-protection preview index, -1 when inactive
 uniform vec2 uvOffL,uvScaleL;
 // CHR-289 Retinex DRC: drcMap is a per-photo R16F map of d = (log illumination - log anchor), read in GLOBAL uv so preview, loupe and tiled export agree. drcOn gates everything; shadows/highlights are strengths 0..1.
-uniform sampler2D drcMap;uniform float drcOn,drcSh,drcHl;
+uniform sampler2D drcMap;uniform float drcOn,drcSh,drcHl,drcLim,drcScene;uniform vec4 drcInv[17],drcFwd[17];
 // ROADMAP R7 — Depth Range gate (colRangeWeight's sibling): x: gate on 0/1, y: depLo, z: depHi
 // (0..1, same range-gate convention as mskD's lumLo/lumHi); w: signed local Vibrance (-1..1).
 // depthTx is the per-photo
@@ -9363,6 +9366,22 @@ vec3 expTone(vec3 l,bool pre){
   float hi=max(v.r,max(v.g,v.b)),lo=min(v.r,min(v.g,v.b)),H=expT(hi,pre);
   if(hi-lo<1e-6)return vec3(H);
   float L=expT(lo,pre);v=L+(v-lo)*((H-L)/(hi-lo));
+  return max(vec3(dot(vec3(2.0340758,-0.7273341,-0.3067418),v),dot(vec3(-0.2288131,1.2317301,-0.0029168),v),dot(vec3(-0.0085698,-0.1532866,1.1618564),v)),0.0);
+}
+// Area Shadows/Highlights of map model 3: the gain k acts in front of the camera profile's curve (undo it, multiply, put it back), on the
+// same two channels as expTone. drcInv/drcFwd hold the curve and its inverse as 68 even steps of sqrt. JS mirror: drcSceneTone.
+float drcT(float x,float k){
+  float p=sqrt(clamp(x,0.0,1.0))*67.0;int i=int(min(p,66.0)),j=i+1;
+  float u=mix(drcInv[i>>2][i&3],drcInv[j>>2][j&3],p-float(i));
+  p=min(1.0,u*sqrt(k))*67.0;i=int(min(p,66.0));j=i+1;
+  float y=mix(drcFwd[i>>2][i&3],drcFwd[j>>2][j&3],p-float(i));
+  return y*y;
+}
+vec3 drcTone(vec3 l,float k){
+  vec3 v=max(vec3(dot(vec3(0.529346,0.330073,0.140581),l),dot(vec3(0.098374,0.873461,0.028165),l),dot(vec3(0.016883,0.117672,0.865444),l)),0.0);
+  float hi=max(v.r,max(v.g,v.b)),lo=min(v.r,min(v.g,v.b)),H=drcT(hi,k);
+  if(hi-lo<1e-6)return vec3(H);
+  float L=drcT(lo,k);v=L+(v-lo)*((H-L)/(hi-lo));
   return max(vec3(dot(vec3(2.0340758,-0.7273341,-0.3067418),v),dot(vec3(-0.2288131,1.2317301,-0.0029168),v),dot(vec3(-0.0085698,-0.1532866,1.1618564),v)),0.0);
 }
 vec3 basicAdjust(vec3 c){
@@ -9686,11 +9705,13 @@ if(useHlg>.5)c.rgb=hlg2rec709(c.rgb,hlgLw);
 if(useVlog>.5)c.rgb=vlog2rec709(clamp(c.rgb,0.0,1.0));
 // The part of Exposure that belongs in front of the look but is not in the pixels (see expToneUniforms).
 if(preExpMode>.5){vec3 e=expTone(vec3(s2lp(c.r),s2lp(c.g),s2lp(c.b)),true);c.rgb=vec3(l2sp(e.r),l2sp(e.g),l2sp(e.b));}
-// CHR-289 Retinex DRC: scene-linear gain from the illumination map, after the input transform and before the look LUT and exposure. Gain is applied in linear light (hue preserving); maxGain is 4 (+-2 stops).
+// CHR-289 Retinex DRC: scene-linear gain from the illumination map, after the input transform and before the look LUT and exposure. Gain is applied in linear light (hue preserving); drcLim is the largest log gain: 2 stops, 3 for map model 3.
 if(drcOn>.5){
   float drcD=texture(drcMap,uvOffL+uv*uvScaleL).r;
-  float drcG=exp(clamp(-(drcD<0.0?drcSh:drcHl)*drcD,-1.3862944,1.3862944));
-  c.rgb=vec3(l2sp(s2lp(c.r)*drcG),l2sp(s2lp(c.g)*drcG),l2sp(s2lp(c.b)*drcG));
+  float drcG=exp(clamp(-(drcD<0.0?drcSh:drcHl)*drcD,-drcLim,drcLim));
+  vec3 drcL=vec3(s2lp(c.r),s2lp(c.g),s2lp(c.b));
+  drcL=drcScene>.5?drcTone(drcL,drcG):drcL*drcG;
+  c.rgb=vec3(l2sp(drcL.r),l2sp(drcL.g),l2sp(drcL.b));
 }
 if(useLut>.5){float sc=32./33.,of=.5/33.;vec3 lb=c.rgb;vec3 graded=texture(lut3,c.rgb*sc+of).rgb;
   if(useStockShoulder>.5){
@@ -11467,6 +11488,7 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
           if(typeof renderPreview==='function')renderPreview();}
       }).catch(()=>{if(this._shoulderPending===shoulderRawKey)this._shoulderPending=null;});
     }
+    const devHave=P.devHave!=null?P.devHave:typeof fxDevHave==='function'?fxDevHave(curItem()):0,drcL=fxDrcLeft(A,devHave);
     // After the skin/colour gates, so masks still select on the photo's own colours.
     if(P.halation.enabled&&P.halation.spektra)lutSrc=this._spektraHalation(P,lutSrc,w,h,opts);
     const lutU={img:0,lut3:1,useLut:P.lut?1:0,lutMix:(P.lutMix!=null?P.lutMix:1),useVlog:P.input==='vlog'?1:0,useTonemap:tonemapOn?1:0,
@@ -11504,13 +11526,13 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
        mskShowSelColor:(opts&&opts.previewOnly===MSK_PREVIEW_RENDER_TOKEN&&opts.showSelColor)?opts.showSelColor:[1,.15,.15],
        mskShowSharpMask:(opts&&opts.previewOnly===MSK_PREVIEW_RENDER_TOKEN&&opts.showSharpMask!=null)?opts.showSharpMask:-1,
       uvOffL,uvScaleL,
-      adjOn:A.enabled?1:0,adjExp:A.exposure||0,...expToneUniforms(A,P.devHave!=null?P.devHave:typeof fxDevHave==='function'?fxDevHave(curItem()):0),adjCon:A.contrast||0,adjHi:A.highlights||0,
+      adjOn:A.enabled?1:0,adjExp:A.exposure||0,...expToneUniforms(A,devHave),adjCon:A.contrast||0,adjHi:A.highlights||0,
       adjSh:A.shadows||0,adjWh:A.whites||0,adjBl:A.blacks||0,adjTemp:A.temp||0,
       // saturation/vibrance moved to the comp pass (applied AFTER the print stage, Dehancer
       // grade-after-print order) — zero them here so they aren't applied twice.
       adjTint:A.tint||0,adjVib:0,adjSat:0,
       adjSharp:A.sharpness||0,adjSharpDetail:(A.sharpDetail==null?0.5:A.sharpDetail),adjSharpRadius:(A.sharpRadius==null?1:A.sharpRadius),adjSharpMask:A.sharpMask||0,adjSharpMaskPreview:_adjSharpMaskPreview?1:0,adjClarity:A.clarity||0,adjSkin:A.skin||0,adjDehaze:A.dehaze||0,adjTexture:A.texture||0,
-      drcMap:12,drcOn:(A.enabled&&A.drc&&(A.drc.shadows||A.drc.highlights)&&this.drcTx)?1:0,drcSh:(A.drc&&A.drc.shadows)||0,drcHl:(A.drc&&A.drc.highlights)||0,
+      drcMap:12,drcOn:(drcL.sh||drcL.hl)&&this.drcTx?1:0,drcSh:drcL.sh,drcHl:drcL.hl,...(drcL.model===3?{drcLim:1.6635532,drcScene:1,...drcSceneUniforms()}:{drcLim:1.3862944,drcScene:0}),
       adjWavelet1:(A.wavelet&&A.wavelet.fine)||0,adjWavelet2:(A.wavelet&&A.wavelet.small)||0,
       adjWavelet3:(A.wavelet&&A.wavelet.medium)||0,adjWaveletResidual:(A.wavelet&&A.wavelet.residual)||0,
       ...rtColourUniforms(A.rtColour,A.enabled),
@@ -12710,14 +12732,42 @@ function drcRetinex(Y,w,h,o){
 // one number per photo and tiles/loupe/export cannot disagree about it. Scales are fractions of the
 // image width (the 15/80/250 px defaults of a 6000 px frame), so every resolution gets the same
 // relative reach. Runs in the pixel worker (_cpuFns), so it is self-contained.
-function drcBuildMap(rgba,w,h){
+// Model 2 (set by Auto on RAW; hidden slider sl-adj-drc-model, saved with the edit) uses one wide base that only follows strong edges
+// (5% of the long side, as darktable's tone equalizer defaults to): the finest scale above follows the light on a face, so
+// strong Shadows evened it out and faces went flat. Edits without the value keep the map they were made with.
+// Model 3, for subjects in deep shade: rawAreaMap on the light in front of the camera profile's curve (inv: 8-bit value -> that light). On a
+// RAW the lift itself happens when the photo is developed (rawAreaLift); this map covers what fxDrcLeft says is still missing.
+function drcBuildMap(rgba,w,h,model,inv){
   const n=w*h,lin=new Float32Array(256),Y=new Float32Array(n);
+  if(model===3){for(let i=0;i<n;i++)Y[i]=(inv[rgba[4*i]]+2*inv[rgba[4*i+1]]+inv[rgba[4*i+2]])/4;return{data:rawAreaMap(Y,w,h),w,h};}
   for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
   for(let i=0;i<n;i++)Y[i]=0.2126*lin[rgba[4*i]]+0.7152*lin[rgba[4*i+1]]+0.0722*lin[rgba[4*i+2]];
   const eps=1e-4;let m=0;for(let i=0;i<n;i++)m+=Math.log(Y[i]+eps);m/=n;
-  const L=drcRetinexBase(Y,w,h,{sigmas:[0.0025*w,0.0133*w,0.04*w],eps});
+  const L=drcRetinexBase(Y,w,h,model===2?{sigmas:[0.05*Math.max(w,h)],eps,gfEps:0.25}:{sigmas:[0.0025*w,0.0133*w,0.04*w],eps});
   for(let i=0;i<n;i++)L[i]-=m;
   return{data:L,w,h};
+}
+// Light of each area against mid grey (0.14 in front of the curve), as natural log: one wide base, 5% of the long side, that follows strong edges.
+function rawAreaMap(Y,w,h){
+  const L=drcRetinexBase(Y,w,h,{sigmas:[0.05*Math.max(w,h)],eps:2e-4,gfEps:0.12}),a=Math.log(0.14);
+  for(let i=0;i<L.length;i++)L[i]-=a;return L;
+}
+// Area Shadows/Highlights on the RAW data itself, in place. rgb: rawWideInput's form (sqrt of half the light, 16 bit); area: [shadows, highlights,
+// stops of Exposure baked into the LUT that follows]. At most 2.4 stops. raw_decode.rs has the same (area_lift).
+function rawAreaLift(rgb,w,h,area){
+  const[sh,hl,ev]=area,k=Math.min(1,384/Math.max(w,h)),pw=Math.max(1,Math.round(w*k)),ph=Math.max(1,Math.round(h*k)),Y=new Float32Array(pw*ph),N=new Float32Array(pw*ph),e=Math.pow(2,ev)*2/65535/65535/4;
+  for(let y=0,i=0;y<h;y++){const r=Math.min(ph-1,(y*ph/h)|0)*pw;for(let x=0;x<w;x++,i+=3){const p=r+((x*pw/w)|0);Y[p]+=(rgb[i]*rgb[i]+2*rgb[i+1]*rgb[i+1]+rgb[i+2]*rgb[i+2])*e;N[p]++;}}
+  for(let i=0;i<Y.length;i++)Y[i]/=N[i]||1;
+  const D=rawAreaMap(Y,pw,ph),lim=1.6635532,G=new Float32Array(D.length);
+  for(let i=0;i<D.length;i++)G[i]=0.5*Math.max(-lim,Math.min(lim,-(D[i]<0?sh:hl)*D[i])); // half: the data is a square root
+  const X=new Int32Array(w),F=new Float32Array(w);for(let x=0;x<w;x++){const u=Math.max(0,Math.min(pw-1,(x+0.5)*pw/w-0.5));X[x]=Math.min(Math.max(0,pw-2),u|0);F[x]=u-X[x];}
+  const row=new Float32Array(pw),one=pw>1?1:0;
+  for(let y=0,i=0;y<h;y++){
+    const v=Math.max(0,Math.min(ph-1,(y+0.5)*ph/h-0.5)),a=Math.min(Math.max(0,ph-2),v|0),f=v-a,b=Math.min(ph-1,a+1);
+    for(let x=0;x<pw;x++)row[x]=G[a*pw+x]*(1-f)+G[b*pw+x]*f;
+    for(let x=0;x<w;x++,i+=3){const g=Math.exp(row[X[x]]*(1-F[x])+row[X[x]+one]*F[x]);for(let c=0;c<3;c++)rgb[i+c]=Math.min(65535,rgb[i+c]*g+0.5);}
+  }
+  return rgb;
 }
 // CHR-288 wiring: display-referred highlight reconstruction on an 8-bit sRGB RGBA frame. Evidence (real
 // RAWs in the desktop app): the desktop decode already clips to white before demosaic, so a developed
@@ -13298,7 +13348,7 @@ async function lookLutFor(val){
   const rec=await lutLibGet(val.slice(2));if(!rec)throw new Error('Look not found');
   return lutFromBytes(rec.data);
 }
-async function refreshLUTSelect(keep){
+async function refreshLUTSelect(keep){ // without `keep`: the look in use
   const sel=document.getElementById('sel-lut');if(!sel)return;
   let lib=[];try{lib=await lutLibList()}catch(e){}
   sel.innerHTML='<option value="">None</option>'
@@ -13308,7 +13358,7 @@ async function refreshLUTSelect(keep){
     // Not offered, but a saved edit can still select them.
     +[...LUT_LEGACY].map(k=>`<option value="p:${k}" hidden>${prettyLUT(k)}</option>`).join('')
     +(lib.length?'<optgroup label="My library">'+lib.map(k=>`<option value="l:${k}">${k}</option>`).join('')+'</optgroup>':'');
-  sel.value=keep||'';
+  sel.value=keep===undefined?_lutWanted:keep;if(sel.selectedIndex<0)sel.value='';
   // Saved, renamed, deleted or overwritten under the same name: redraw the gallery, never from an old thumbnail.
   if(lib.length||_lutLibNames.length){
     _lutLibNames=lib;
@@ -13318,6 +13368,9 @@ async function refreshLUTSelect(keep){
 // A look/print pick changes the recipe but (unlike a slider) never went through fxUpdate(), so no history
 // push -> chromasmithOnEdit -> sidecar write ever happened and the look was lost on Editor close.
 function _fxLookPersist(){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=setTimeout(fxHistoryPush,400);}
+// The look asked for last. Loading one takes a moment: one that arrives after another was chosen must not replace it.
+// The menu alone can't tell, it is empty until its list has loaded (a restored look then stayed on every photo opened).
+let _lutWanted='',_lutSeq=0;
 // Grain and Halation each have two styles: Classic (this app's own, calibrated against Dehancer) and
 // Spektra (spektrafilm's film model). The styles keep separate values: switching stores one set and
 // brings back the other, so trying Spektra never loses the Classic settings of this photo.
@@ -13353,6 +13406,7 @@ function fxStyleForLook(v){
   if(typeof syncAllFxBtn==='function')syncAllFxBtn();
 }
 async function selectLUT(v,skipFxDefaults){
+  const seq=++_lutSeq;_lutWanted=v;
   setTimeout(()=>{if(typeof fxMobileCaption==='function')fxMobileCaption();},0);
   const del=document.getElementById('btn-lut-del');del.disabled=!v.startsWith('l:');
   if(typeof syncSectionEnabled==='function')syncSectionEnabled();
@@ -13365,6 +13419,7 @@ async function selectLUT(v,skipFxDefaults){
     // decoded this look already, and re-decoding it here paid for that twice.
     if(v.startsWith('p:'))lut=await presetLut(v.slice(2));
     else{const rec=await lutLibGet(v.slice(2));if(!rec){log('LUT not found in library','err');return}lut=lutFromBytes(rec.data)}
+    if(seq!==_lutSeq)return;
     FX.setLUT(lut);fxState.lut=lut;
     // A Spektrafilm look brings its own grain and halation; any other look goes back to Classic.
     if(!skipFxDefaults)fxStyleForLook(v);_fxCurLook=v;
@@ -13416,7 +13471,7 @@ async function saveLUTToLibrary(){
 async function deleteLUTFromLibrary(){
   const sel=document.getElementById('sel-lut');const v=sel.value;
   if(!v.startsWith('l:'))return;
-  try{await lutLibDel(v.slice(2));await refreshLUTSelect();fxState.lut=null;renderPreview();log(`Deleted "${v.slice(2)}" from library`,'ok')}
+  try{await lutLibDel(v.slice(2));await refreshLUTSelect('');_lutSeq++;_lutWanted='';fxState.lut=null;renderPreview();log(`Deleted "${v.slice(2)}" from library`,'ok')}
   catch(e){log('Could not delete LUT: '+e.message,'err')}
 }
 // TIFF: browsers can't decode TIFF natively — use the embedded UTIF (incl. 16-bit and
@@ -14987,7 +15042,7 @@ function srgbG(x){return x<=0.0031308?12.92*x:1.055*Math.pow(Math.max(x,0),1/2.4
 // after dispatch rejects, and its caller decides.
 let _cpuWorker,_cpuJobSeq=0;
 const _cpuJobs=new Map();
-function _cpuFns(){return{bakeDcpLUT,unsharpRGBA,_mskGuidedFilter,_boxFilterJS,hlClippedMask,hlPushPull,hlLabel,hlReconstruct,hlRGBA,drcBoxMean,drcGuided,drcRetinexBase,drcBuildMap,bakeHslCube,hslExpandCoarse,applyHSL,applyPointColors,pcWeight,r2hsv,hsv2r};} // the only functions the worker exposes
+function _cpuFns(){return{bakeDcpLUT,unsharpRGBA,_mskGuidedFilter,_boxFilterJS,hlClippedMask,hlPushPull,hlLabel,hlReconstruct,hlRGBA,drcBoxMean,drcGuided,drcRetinexBase,rawAreaMap,rawAreaLift,drcBuildMap,bakeHslCube,hslExpandCoarse,applyHSL,applyPointColors,pcWeight,r2hsv,hsv2r};} // the only functions the worker exposes
 function _cpuGetWorker(){
   if(_cpuWorker!==undefined)return _cpuWorker;      // null = permanently unavailable
   _cpuWorker=null;
@@ -15469,7 +15524,7 @@ async function loadRw2(file,opts){
   const half=!!(opts&&opts.half)&&!window.__TAURI__;
   const filmSource=!!(opts&&opts.filmSource);
   const privateEntry=!!(opts&&opts.privateEntry);
-  // opts.devEv: develop with this much Exposure baked in (see fxDevSync). Done only with a camera profile; the canvas says so in _devEv.
+  // opts.devEv: develop state to bake in (fxDevPack: Exposure and the area lift). Done only with a camera profile; the canvas says so in _devEv.
   let dev=opts&&opts.devEv||null;
   const rawDecodeSettings=file&&file.__csRawDecodeSettings||null;
   if(!privateEntry)window.__pm&&window.__pm('loadRw2-enter');
@@ -15646,7 +15701,7 @@ async function loadRw2(file,opts){
       if(!camPrefix)throw new Error(`No bundled colour profile for ${m.make||'this camera'} ${m.model||''} — try "None (LibRaw sRGB)" in RAW profile, or open this photo in the CHRO-MA-SMITH desktop app, which can also use camera profiles you've installed with Adobe Camera Raw.`);
       if(!lut){
         const cm=((m.color_data||{}).cam_mul||[]).slice(0,3),lo=Math.min(...cm);
-        if(dev!=null){if(!(lo>0))throw new Error('no white balance in the file');const wb=cm.map(v=>v/lo);rawWideInput(rgb,Math.max(...wb),wb);devDone=dev;lut=await getDcpLUT(camPrefix,profile,m.iso_speed,undefined,dev);}
+        if(dev!=null){if(!(lo>0))throw new Error('no white balance in the file');const wb=cm.map(v=>v/lo);rawWideInput(rgb,Math.max(...wb),wb);const area=fxDevArea(dev);if(area)rgb=await _cpuRun('rawAreaLift',[rgb,w,h,area],[rgb.buffer]);devDone=dev;lut=await getDcpLUT(camPrefix,profile,m.iso_speed,undefined,fxDevSplit(dev).ev);}
         else lut=await getDcpLUT(camPrefix,profile,m.iso_speed);
       }
       hrOut=new Uint8ClampedArray(w*h);
@@ -15951,7 +16006,8 @@ async function fxStillPixels(file,maxEdge){
 }
 // The photo and, when it is larger than the screen needs, its ~2560px working copy (null otherwise).
 async function fxLoadScreenFirst(file,bytes){
-  const d=fxJpegSize(bytes),small=d&&Math.max(d.width,d.height)<=3000;
+  // WebKit draws a large photo small quickly (about 0.15 s for 24 MP on an Intel Mac, against 0.6 s in the worker), so it needs no worker here.
+  const d=fxJpegSize(bytes),small=/Apple/.test(navigator.vendor||'')||d&&Math.max(d.width,d.height)<=3000;
   const[img,px]=await Promise.all([loadImg(file),small?null:fxStillPixels(file,2560)]);
   const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height;
   if(Math.max(W,H)<=3000)return{img,work:null};
@@ -16283,7 +16339,7 @@ function fxScheduleRender(){
     renderPreview();
   },180);
 }
-const ADJ_RESET_FIELDS=['adj-exp','adj-exp-model','adj-exp-dev','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-hl-mode','adj-drc-sh','adj-drc-hl'];
+const ADJ_RESET_FIELDS=['adj-exp','adj-exp-model','adj-exp-dev','adj-drc-model','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-hl-mode','adj-drc-sh','adj-drc-hl'];
 function resetAdjust(){
   ADJ_RESET_FIELDS.forEach(id=>{const sl=document.getElementById('sl-'+id);if(sl)sl.value=parseFloat(sl.defaultValue||0);});
   fxPaintAllSliders(document.querySelector('.fx-ctrl[data-fxsec="adjust"]'));
@@ -25160,7 +25216,7 @@ function _mskDrawMoved(d,e){const[px,py,W,H]=mskHandlePos(e);return Math.hypot((
 window.addEventListener('resize',()=>{if(typeof mskOverlaySync==='function')mskOverlaySync();if(typeof redeyeOverlaySync==='function')redeyeOverlaySync();});
 
 // ══ UNDO / REDO ═══════════════════════════════════════════════════════════════
-const _FX_SNAP_SLIDERS=['adj-exp','adj-exp-model','adj-exp-dev','adj-con','adj-hi','adj-sh','adj-wh','adj-bl',
+const _FX_SNAP_SLIDERS=['adj-exp','adj-exp-model','adj-exp-dev','adj-drc-model','adj-con','adj-hi','adj-sh','adj-wh','adj-bl',
   // adj-dehaze was missing here (T2, editor_ux_spec.json: a script cross-checking this list
   // against the DOM's real sl- ids found it 2026-09-10) — present in _SESS_SLIDERS (session
   // save/restore) but absent from the undo-history/copy-paste/.fx-mod snapshot, same class of
@@ -25253,7 +25309,7 @@ const PASTE_CATEGORIES=[
   {key:'lut',label:'Look (LUT + Print profile)',sliders:['lut-mix'],toggles:[],selects:['sel-lut','sel-print']},
   {key:'curves',label:'Curves + Color Mixer',sliders:[],toggles:['tg-curves','tg-hsl','tg-pointcolor'],selects:[],extra:['curves','curveMode','curveParam','hsl','pointColors']},
   {key:'wheels',label:'Colour Wheels',sliders:[],toggles:['tg-wheels'],selects:[],extra:['wheels']},
-  {key:'adjust',label:'Tone',sliders:['adj-exp','adj-exp-model','adj-exp-dev','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-dehaze','adj-texture','adj-hl-mode','adj-drc-sh','adj-drc-hl'],toggles:['tg-adjust'],selects:[]},
+  {key:'adjust',label:'Tone',sliders:['adj-exp','adj-exp-model','adj-exp-dev','adj-drc-model','adj-con','adj-hi','adj-sh','adj-wh','adj-bl','adj-temp','adj-tint','adj-vib','adj-sat','adj-clarity','adj-sharp','adj-sharp-radius','adj-sharp-detail','adj-sharp-mask','adj-wavelet-1','adj-wavelet-2','adj-wavelet-3','adj-wavelet-res','adj-mix-rr','adj-mix-rg','adj-mix-rb','adj-mix-gr','adj-mix-gg','adj-mix-gb','adj-mix-br','adj-mix-bg','adj-mix-bb','adj-lab-l','adj-lab-con','adj-lab-chroma','adj-tone-sa','adj-tone-sb','adj-tone-ha','adj-tone-hb','adj-skin','adj-dehaze','adj-texture','adj-hl-mode','adj-drc-sh','adj-drc-hl'],toggles:['tg-adjust'],selects:[]},
   {key:'filmneg',label:'Film Negative',sliders:['fneg-exp','fneg-red','fneg-blue','fneg-br','fneg-bg','fneg-bb','fneg-bx','fneg-by','fneg-domain','fneg-source'],toggles:['tg-filmneg'],selects:['sel-fneg-mode']},
   {key:'nr',label:'Noise Reduction',sliders:['nr-lum','nr-col','nr-det','nr-con','nr-color-detail','nr-smooth','nr-hldesat'],toggles:['tg-nr'],selects:[]},
   {key:'deconv',label:'Deconvolution',sliders:['deconv-amt','deconv-rad'],toggles:['tg-deconv'],selects:[]},
@@ -25361,6 +25417,7 @@ function applyUISnapshot(s,opts){
   }
   // An edit saved before the exposure model existed keeps the plain gain it was made with. Same absent-key rule: only when it sets Exposure.
   if(s.sliders&&s.sliders['adj-exp']!==undefined)for(const k of['adj-exp-model','adj-exp-dev'])if(s.sliders[k]===undefined)s.sliders[k]=0;
+  if(s.sliders&&(s.sliders['adj-drc-sh']!==undefined||s.sliders['adj-drc-hl']!==undefined)&&s.sliders['adj-drc-model']===undefined)s.sliders['adj-drc-model']=0;
   // Retouch. An ABSENT key means "leave alone" (selective paste, same rule as `selects` — see
   // the harness note in CLAUDE.md §2); an explicit null means "this state had no repairs", which
   // is what makes undoing back past the first spot actually clear it.
@@ -25379,7 +25436,7 @@ function applyUISnapshot(s,opts){
   // autoDetectBW from flipping it back (the pristine default and offscreen renders don't count).
   if(!(opts&&opts.skipRender)&&(typeof _fxPristineDefault==='undefined'||s!==_fxPristineDefault))_bwDetectDone=true;
   let _lutPromise;
-  _FX_SNAP_SELECTS.forEach(id=>{const el=document.getElementById(id);if(el&&s.selects[id]!==undefined){const next=String(s.selects[id]??''),changed=el.value!==next;el.value=next;el._chipsRender&&el._chipsRender();if(id==='sel-lut'&&changed)_lutPromise=selectLUT(el.value,true);if(id==='sel-print'&&changed)selectPrint(el.value,true);}});
+  _FX_SNAP_SELECTS.forEach(id=>{const el=document.getElementById(id);if(el&&s.selects[id]!==undefined){const next=String(s.selects[id]??''),changed=el.value!==next||(id==='sel-lut'&&_lutWanted!==next)||(id==='sel-print'&&(fxState.print||'')!==next);el.value=next;el._chipsRender&&el._chipsRender();if(id==='sel-lut'&&changed)_lutPromise=selectLUT(el.value,true);if(id==='sel-print'&&changed)selectPrint(el.value,true);}});
   _FX_SNAP_COLORS.forEach(id=>{const el=document.getElementById(id);if(el&&s.colors[id]!==undefined)el.value=s.colors[id];});
   if(s.curves){fxState.curves=JSON.parse(JSON.stringify(s.curves));bakeCurves();drawCurveEditor();}
   if(s.curveParam)fxState.curveParam=JSON.parse(JSON.stringify(s.curveParam));
@@ -27318,8 +27375,31 @@ function expToneTable(ev,model){
 // have = stops already in the pixels (fxDevHave). The edit wants A.expDev of them there: the difference goes in front of the look (pre), so
 // a picture that was not re-developed, or whose edits are off, still comes out right. The rest of Exposure acts after the look, as always.
 function expToneUniforms(A,have){
-  const dev=A.enabled?A.expDev||0:0,ev=(A.exposure||0)-dev,p=expToneTable(+(dev-(have||0)).toFixed(3),2),t=expToneTable(ev,dev?2:A.expModel);
+  const dev=A.enabled?A.expDev||0:0,ev=(A.exposure||0)-dev,p=expToneTable(+(dev-fxDevSplit(have).ev).toFixed(3),2),t=expToneTable(ev,dev?2:A.expModel);
   return{adjExp:ev,...(t?{adjExpMode:1,'adjExpTb[0]':t}:{adjExpMode:0}),...(p?{preExpMode:1,'preExpTb[0]':p}:{preExpMode:0})};
+}
+// The camera profile's curve and its inverse, as sqrt values at 68 even steps (area Shadows of map model 3 multiply the light between them).
+let _drcScene=null;
+function drcSceneTables(){
+  if(_drcScene)return _drcScene;
+  const C=EXP_RAW_CURVE,N=C.length-1,inv=new Float32Array(68),fwd=new Float32Array(68);
+  for(let i=0;i<68;i++){const y=i/67,p=y*N,a=Math.min(N-1,p|0);fwd[i]=C[a]+(C[a+1]-C[a])*(p-a);let j=0;while(j<N-1&&C[j+1]<y)j++;inv[i]=(j+(y-C[j])/(C[j+1]-C[j]))/N;}
+  return _drcScene={inv,fwd};
+}
+// 8-bit value -> light in front of the curve, for drcBuildMap.
+function drcSceneLight(){
+  const t=drcSceneTables().inv,o=new Float32Array(256);
+  for(let i=0;i<256;i++){const c=i/255,p=Math.sqrt(c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4))*67,j=Math.min(66,p|0),u=t[j]+(t[j+1]-t[j])*(p-j);o[i]=u*u;}
+  return o;
+}
+function drcSceneUniforms(){const t=drcSceneTables();return{'drcInv[0]':t.inv,'drcFwd[0]':t.fwd};}
+// One linear sRGB pixel with k times the light in front of that curve (mirrors drcTone in the lut shader).
+function drcSceneTone(r,g,b,k){
+  const t=drcSceneTables(),at=(a,v)=>{const p=Math.min(1,v)*67,i=Math.min(66,p|0);return a[i]+(a[i+1]-a[i])*(p-i);},q=Math.sqrt(k),T=x=>{const y=at(t.fwd,at(t.inv,Math.sqrt(Math.max(0,x)))*q);return y*y;};
+  const x=0.529346*r+0.330073*g+0.140581*b,y=0.098374*r+0.873461*g+0.028165*b,z=0.016883*r+0.117672*g+0.865444*b;
+  const hi=Math.max(x,y,z),lo=Math.min(x,y,z),H=T(hi);if(hi-lo<1e-6)return[H,H,H];
+  const L=T(lo),s=(H-L)/(hi-lo),X=L+(x-lo)*s,Y=L+(y-lo)*s,Z=L+(z-lo)*s;
+  return[2.0340758*X-0.7273341*Y-0.3067418*Z,-0.2288131*X+1.2317301*Y-0.0029168*Z,-0.0085698*X-0.1532866*Y+1.1618564*Z];
 }
 // 8-bit pixels through that curve (mirrors expTone in the lut shader). Returns d itself when there is nothing to do.
 function expToneApply(d,ev,model){
@@ -27338,8 +27418,22 @@ function expToneApply(d,ev,model){
 // Lightroom applies Exposure to the sensor data, in front of the camera profile. Doing the same keeps colours right and brings back what
 // the sensor recorded above white, which the ordinary develop has to clip. The photo is developed again in the background with that much
 // baked in; until it lands, and wherever it can't be done, the shader makes up the difference.
+// The develop state is one number: the stops of Exposure, plus 1000 x area Shadows and 1000000 x area Highlights when the edit is on area map
+// model 3 (Auto's lift for deep shade). Those multiply the RAW data in front of the profile too (rawAreaLift): lifting the finished picture
+// turned dark skin and hair red and purple, because the profile has already bent and clipped its colours.
+const fxDevPack=(ev,sh,hl)=>+(ev+1000*Math.round(sh||0)+1e6*Math.round(hl||0)).toFixed(3);
+function fxDevSplit(d){const hl=Math.round((d||0)/1e6)+0,r=(d||0)-hl*1e6,sh=Math.round(r/1000)+0;return{ev:+(r-sh*1000).toFixed(3),sh,hl};}
+const fxDevOf=v=>v?fxDevPack((+v['exp-dev']||0)/20,+v['drc-model']===3?+v['drc-sh']||0:0,+v['drc-model']===3?+v['drc-hl']||0:0):0; // from slider values
+const fxDevOfP=P=>{const a=P&&P.adjust||{},d=a.drc||{},on=d.model===3?100:0;return fxDevPack(a.expDev||0,(d.shadows||0)*on,(d.highlights||0)*on);}; // from render parameters
+const fxDevArea=d=>{const s=fxDevSplit(d);return s.sh||s.hl?[s.sh/100,s.hl/100,s.ev]:null;}; // what rawAreaLift takes
 const fxDevHave=it=>it&&it.img&&it.img._devEv||0;
-const fxDevWant=()=>(+(document.getElementById('sl-adj-exp-dev')||{}).value||0)/20;
+const fxDevWant=()=>{const v={};for(const k of['exp-dev','drc-model','drc-sh','drc-hl'])v[k]=(document.getElementById('sl-adj-'+k)||{}).value;return fxDevOf(v);};
+// Area Shadows/Highlights the shader still has to do on a picture developed with `have`: the difference to the edit, on the map of the picture
+// as it is (a lift by k leaves 1-k of the distance to mid grey). Normally nothing; not so while a new develop is running or edits are off.
+function fxDrcLeft(A,have){
+  const d=A&&A.enabled&&A.drc||{},h=fxDevSplit(have),m=d.model||0;if(!h.sh&&!h.hl)return{model:m,sh:d.shadows||0,hl:d.highlights||0};
+  const w=(v,k)=>((m===3?v||0:0)-k/100)/Math.max(0.1,1-k/100);return{model:3,sh:w(d.shadows,h.sh),hl:w(d.highlights,h.hl)};
+}
 const _fxDevCan=it=>!!it&&it.kind!=='video'&&expModelFor(it)===2&&!it._devNo&&!(it._nrHighApplied&&!fxDevHave(it))&&!window.chromasmithHdrPreview&&!(typeof fnNativeRecipe==='function'&&fnNativeRecipe(it));
 // High noise reduction decodes the RAW itself, so it takes the exposure along. Once it is done, a later Auto leaves its result alone (the
 // shader does the exposure); undoing an Auto it was made with develops the photo again without it, and High has to be run again.
@@ -27418,12 +27512,13 @@ function autoToneStats(d,inside){
 // whole areas and keeps the texture inside them. Runs on the photo before the look. Returns px itself when both are 0.
 function autoLocalTone(px,w,h,P,map){
   const s=(P['drc-sh']||0)/100,k=(P['drc-hl']||0)/100;if(!s&&!k)return px;
-  const M=map||drcBuildMap(px,w,h).data,L=new Float32Array(256),o=new Uint8ClampedArray(px.length);
+  const M=map||drcBuildMap(px,w,h,P['drc-model'],drcSceneLight()).data,lim=P['drc-model']===3?1.6635532:1.3862944,L=new Float32Array(256),o=new Uint8ClampedArray(px.length);
   for(let i=0;i<256;i++){const c=i/255;L[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
   const enc=c=>c<=0.0031308?c*12.92:1.055*Math.pow(Math.min(1,c),1/2.4)-0.055;
   for(let i=0,p=0;i<px.length;i+=4,p++){
-    const d=M[p],g=Math.exp(Math.max(-1.3862944,Math.min(1.3862944,-(d<0?s:k)*d)));
-    for(let c=0;c<3;c++)o[i+c]=enc(L[px[i+c]]*g)*255;o[i+3]=255;
+    const d=M[p],g=Math.exp(Math.max(-lim,Math.min(lim,-(d<0?s:k)*d)));
+    const v=P['drc-model']===3?drcSceneTone(L[px[i]],L[px[i+1]],L[px[i+2]],g):[L[px[i]]*g,L[px[i+1]]*g,L[px[i+2]]*g];
+    for(let c=0;c<3;c++)o[i+c]=enc(Math.max(0,v[c]))*255;o[i+3]=255;
   }
   return o;
 }
@@ -27471,7 +27566,9 @@ function autoLikeLightroom(px,model=1,noise=0,lit=0){
     Q.vib=cl(6+0.5*a.V+12*part((0.3-a.ch)/0.1),0,26);
     // Most of the photo still dark under a bright sky or window: brighten while developing and hold the bright part with Highlights.
     // Shadows alone would do it too, but turns grass and skin grey and flat.
-    const dark=part((0.48-a.mid)/0.1)*part((a.gap-3.2)/0.5)*(1-noise)*(1-lit);
+    // A dim scene with nothing really bright (a silhouette at sunset) is meant to be dark.
+    const dark=part((0.48-a.mid)/0.1)*part((a.gap-3.2)/0.5)*part((a.p95-0.76)/0.1)*(1-noise)*(1-lit);
+    Q['drc-model']=2;
     Q.exp=cl(Q.exp+6*dark,-40,40);Q.hi=0-cl(20*dark,0,20);
     return Q;
   }
@@ -27489,14 +27586,28 @@ function autoLikeLightroom(px,model=1,noise=0,lit=0){
 // Pixels of the ordinary develop as they will be with P's develop exposure (close: what was clipped stays clipped here).
 const autoDevPx=(px,P)=>expToneApply(px,(P['exp-dev']||0)/20,2);
 // The photo at a small size, always as the ordinary develop, whatever is on screen.
-const autoOwnPx=(src,w,h)=>expToneApply(resizePx(src,w,h),-fxDevHave(curItem()),2);
+const autoOwnPx=(src,w,h)=>expToneApply(resizePx(src,w,h),-fxDevSplit(fxDevHave(curItem())).ev,2);
+// The picture to analyse. An area lift can't be taken out of finished pixels, so a RAW developed with one is developed again without it.
+async function autoPlainSrc(src){
+  const it=curItem(),d=fxDevSplit(fxDevHave(it));if(!d.sh&&!d.hl)return src;
+  await fxDevelop(it,d.ev);return it===curItem()?fxWork||fxImg:src;
+}
 // local=false (video, which has no per-frame area map): the older model's result with small Shadows/Highlights on the tone curve.
 function autoKeepContrast(px,w,h,P,local=true,model=1,iso=0,boxes=[]){
   const cl=(v,hi)=>Math.round(Math.max(0,Math.min(hi,v))),own=autoToneStats(px);
   if(local){
     // On a RAW, all of Auto's exposure is taken when the photo is developed (exp-dev), in front of the profile's curve and with the
     // highlights the sensor recorded.
-    const raw=model===2,Q=autoLikeLightroom(px,model,Math.max(0,Math.min(1,Math.log2((iso||1)/12800))),raw?autoFaceLit(px,w,h,boxes):0),draw=()=>{if(raw)Q['exp-dev']=Q.exp;return autoToneRender(raw?autoLocalTone(autoDevPx(px,Q),w,h,Q):base,Q);},base=raw?null:autoLocalTone(px,w,h,Q);
+    const raw=model===2,hiIso=Math.max(0,Math.min(1,Math.log2((iso||1)/12800))),faceLit=raw?autoFaceLit(px,w,h,boxes):0,Q=autoLikeLightroom(px,model,hiIso,faceLit),draw=()=>{if(raw)Q['exp-dev']=Q.exp;return autoToneRender(raw?autoLocalTone(autoDevPx(px,Q),w,h,Q):base,Q);},base=raw?null:autoLocalTone(px,w,h,Q);
+    // RAW: a large part still near black next to a large bright area (a dog against the light; not a night scene with a few lights). Lift it as a whole with the area Shadows. When it
+    // is most of the photo, the stronger map (model 3) takes over, with less Exposure so the bright part keeps its colour. Blacks comes down
+    // with it: a multiplied shadow keeps its contrast, and this keeps the deepest tones black. Shadows (additive) would leave a grey veil.
+    if(raw){
+      const d=draw(),n=d.length>>2,H=new Uint32Array(256),part=v=>Math.max(0,Math.min(1,v));for(let i=0;i<d.length;i+=4)H[Math.round(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])]++;
+      const from=f=>{let c=0,v=255;while(v>0&&(c+=H[v])<n*f)v--;return v;},top=from(0.05),wide=part((from(0.15)-110)/30);
+      const deep=H.subarray(0,33).reduce((a,b)=>a+b,0)/n,ok=part((top/255-0.76)/0.1)*wide*(1-hiIso)*(1-faceLit),up=part((deep-0.2)/0.15)*ok,most=part((deep-0.4)/0.15)*ok;
+      Q['drc-sh']=Math.min(80,Math.round(Q['drc-sh']+35*up));if(most>0.3)Object.assign(Q,{'drc-model':3,'drc-sh':Math.round(38+12*most),'drc-hl':20,bl:Math.round(Q.bl-6*most),vib:Math.round(Q.vib*0.4),'nr-col':60,exp:Math.max(0,Math.round(Q.exp-12*most))});
+    }
     // A lit subject in a dark scene must not burn out: near-white areas may grow by 2% of the photo at most.
     const white=d=>{let c=0;for(let i=0;i<d.length;i+=4)if(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]>=235)c++;return c/(d.length>>2);};
     const max=white(px)+0.02;while(white(draw())>max&&Q.exp>0)Q.exp--;
@@ -27543,7 +27654,7 @@ function autoFitLook(px,graded,P,print){
 // percentile halfway to 120/255, with Exposure and Shadows. A face that is not in shade is left alone, whatever its skin tone.
 // boxes: [{x0,y0,x1,y1}] as 0..1 fractions of the photo.
 // regrade (RAW only) = the graded photo again for other slider values: there Exposure does most of it. The
-// area Shadows must not: above about 35 they even out the light on the face, which looks flat.
+// first area map (drc-model 0) must not: above about 35 it evens out the light on the face, which looks flat.
 function autoLiftFaces(graded,w,h,P,boxes,print,regrade){
   if(!boxes||!boxes.length)return P;
   const draw=q=>{const o=autoToneRender(regrade?regrade(q):graded,q);return print?print(o):o;},stats=autoFaceStats(draw(P),w,h,boxes);if(!stats)return P;
@@ -27551,6 +27662,14 @@ function autoLiftFaces(graded,w,h,P,boxes,print,regrade){
   if(f0.p75>=120||f0.p75>=rest.med*(regrade?0.6:1))return P;
   const goal=f0.p75+(120-f0.p75)/2;let Q=P;
   for(let t=1;t<=(regrade?7:6)&&face(Q).p75<goal;t++)Q=regrade?{...P,exp:P.exp+t,'exp-dev':P['exp-dev']+t,sh:Math.min(24,P.sh+2*t)}:{...P,exp:Math.min(60,P.exp+t),sh:Math.min(40,P.sh+4*t)};
+  // Still in deep shade: lift the whole face with the area Shadows, on the wide map that keeps its light and shadow. The stronger one
+  // (model 3) does that on the RAW data, which keeps the full colour of skin and hair, so it needs little Vibrance. Not for the darkest
+  // faces, where it brings out coloured noise. The background stays.
+  if(regrade&&P['drc-model']>=2&&face(Q).p75<Math.min(goal,95)){
+    const strong=P['drc-model']===3||f0.p75>=32,to=Math.min(goal+12,105),max=strong?95:80;
+    if(strong)Q={...Q,'drc-model':3,sh:P.sh,bl:P.bl-3,con:P.con+2,vib:Math.round(P.vib*0.2),'nr-col':90};
+    for(let t=1;t<=(strong?12:8)&&face(Q).p75<to&&Q['drc-sh']+5<=max;t++)Q={...Q,'drc-sh':Q['drc-sh']+5};
+  }
   return Q;
 }
 // Faces in a working image, as 0..1 boxes. Desktop only (SCRFD); elsewhere, or on any failure, none.
@@ -27571,6 +27690,7 @@ function autoLookFns(){
 }
 // Full Auto for a working image: slider values that suit the photo with its current look.
 async function autoEnhanceFor(src,opt={}){
+  src=await autoPlainSrc(src);
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
   const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
   const own=autoOwnPx(src,w,h),it=curItem(),boxes=await autoFaceBoxes(src),iso=+String(it&&it.exif&&it.exif.iso||'').replace(/\D/g,'')||0;
@@ -27578,6 +27698,8 @@ async function autoEnhanceFor(src,opt={}){
   const{look,print}=autoLookFns(),grade=q=>{const px=autoLocalTone(autoDevPx(own,q),w,h,q);return look?look(px):px;},graded=grade(P); // the photo as the sliders see it
   if(look||print)P=autoFitLook(autoLocalTone(autoDevPx(own,P),w,h,P),graded,P,print);
   if(opt.faces!==false)P=autoLiftFaces(graded,w,h,P,boxes,print,P['exp-model']===2?grade:null);
+  // Lifted shadows show their colour noise: more Color noise reduction there. 25 is what every RAW opens with.
+  if(P['drc-model']>=2&&!P['nr-col'])P['nr-col']=Math.round(25+50*Math.max(0,Math.min(1,(P['drc-sh']-35)/25)));
   return P;
 }
 // ── Smart Auto: overall Auto plus editable Subject / Sky / Background masks ──────
@@ -27637,12 +27759,12 @@ function autoCoverAt(px,mw,mh,w,h){
 async function autoSmartRasters(item){
   const cover=r=>{let n=0;for(let i=0;i<r.px.length;i++)if(r.px[i]>127)n++;return n/r.px.length;};
   const shown=r=>{const g=fxDepthForGeom({data:r.px,w:r.w,h:r.h},item.geom);return g?{...r,px:Uint8ClampedArray.from(g.data),w:g.w,h:g.h}:null;};
-  let subj=null,sky=null;
+  let subj=null,sky=null,failed=false;
   if(window.__TAURI__)try{
     await mskSceneEnsure();
     const sc=_mskSceneOf(item),det=await _mskSubjectFromDetections(item,sc?sc.list:[]);
     if(det)subj=shown({..._mskFinishAiRaster(det.px,det.w,det.h,{specks:true}),backend:'detect:'+det.backend,label:det.label});
-  }catch(e){log('Smart Auto: no subject mask — '+(e&&e.message||e),'warn');}
+  }catch(e){failed=true;log('Smart Auto: no subject mask — '+(e&&e.message||e),'warn');}
   if(curItem()!==item)return{};
   try{
     const r=await _skyBuild(item);
@@ -27650,28 +27772,48 @@ async function autoSmartRasters(item){
       const d=mskSourceData(r.w,r.h,item.img);let n=0,b=0;for(let i=0;i<r.px.length;i++)if(r.px[i]>127){n++;if(d[i*4+2]>d[i*4]+20)b++;else r.px[i]=0;}
       if(n&&b/n>0.6)sky=shown(r);
     }else if(r)sky=shown(r);
-  }catch(e){log('Smart Auto: no sky mask — '+(e&&e.message||e),'warn');}
+  }catch(e){failed=true;log('Smart Auto: no sky mask — '+(e&&e.message||e),'warn');}
   if(subj&&(cover(subj)<0.003||cover(subj)>0.9))subj=null;
   if(sky&&cover(sky)<0.04)sky=null;
-  return{subj,sky};
+  return{subj,sky,failed};
 }
 function _autoMask(item,name,r,vals,extra){
   const m={type:'brush',origin:'ai',ai:true,aiPoints:[],px:r.px,mtW:r.w,mtH:r.h,..._mskAdjustDefaults(),..._mskSkinDefaults(),name,...extra,...vals,smartAuto:true};
   m.id=_mskNewId();_mskRecordAIProvenance(m,item,r.backend||null,m.origin==='sky'&&!r.backend);
   return m;
 }
+// Off and on again reuses the analysis while the frame, the look and the RAW profile are what they were. One per photo, for the last
+// four photos. Moved sliders don't count (Auto ignores them), and an analysis with a failed model is not kept, so the next click retries.
+const _smartMemo=new Map(),_smartLuts=new WeakMap();let _smartLutN=0;
+const _smartLutId=l=>{if(!_smartLuts.has(l))_smartLuts.set(l,++_smartLutN);return _smartLuts.get(l);};
+function _smartKey(it){return JSON.stringify([_fxWorkKey(it),fxState.lut?_smartLutId(fxState.lut):0,fxState.lutMix,fxState.print,localStorage.getItem('rawProfile'),!!window.__TAURI__]);}
+function _smartMemoSet(it,v){_smartMemo.delete(it);_smartMemo.set(it,v);while(_smartMemo.size>4)_smartMemo.delete(_smartMemo.keys().next().value);}
+const _smartCopy=m=>({...m,px:m.px.slice()});
+function _smartFinish(item,P,add,plan){
+  // Keep the user's own masks; replace only what an earlier Smart Auto left behind.
+  const keep=fxState.masks.filter(m=>!m.smartAuto),room=Math.max(0,MSK_MAX-keep.length),used=add.slice(0,room);
+  _autoApply(P,used);
+  _autoSetMasks([...keep,...used],used.length?keep.length:undefined);
+  const names=used.map(m=>m.name.replace(/^Auto /,''));
+  toast(names.length?'Smart Auto: Tone + '+names.join(', '):'Smart Auto: Tone only, no area needed its own mask',true);
+  if(used.length<add.length)toast('Mask limit reached: '+add.slice(room).map(m=>m.name).join(', ')+' not added','warn');
+  log('Smart Auto: '+JSON.stringify(plan),'ok');
+}
 async function autoSmart(){
-  const src=fxWork||fxImg,item=curItem();if(!src||!item){log('Load an image first','warn');return;}
+  let src=fxWork||fxImg;const item=curItem();if(!src||!item){log('Load an image first','warn');return;}
   fxHistoryFlush(); // each click is its own undo step
   if(autoEnhance._busy)return;
   if(_autoSmartIsOn()){ // second click: take back exactly what Smart Auto added
-    const ids=new Set(_autoEnh.masks.map(x=>x.id));_autoEnh=null;
+    const ids=new Set(_autoEnh.masks.map(x=>x.id));_autoNr();_autoEnh=null;
     _autoSetMasks(fxState.masks.filter(m=>!ids.has(m.id)));fxResetSection('adjust');return;
   }
   const btn=document.querySelector('[onclick="autoSmart()"]'),label=btn&&btn.textContent;
   autoEnhance._busy=true;if(btn){btn.disabled=true;btn.textContent='Analysing…';}
   const done=fxPhotoActivity(item,'Smart Auto…');
   try{
+    const key=_smartKey(item),memo=_smartMemo.get(item);
+    if(memo&&memo.key===key){_smartFinish(item,memo.P,memo.masks.map(m=>({..._smartCopy(m),id:_mskNewId()})),memo.plan);return;}
+    src=await autoPlainSrc(src);if(curItem()!==item)return;
     const still=item.kind!=='video',R=still?await autoSmartRasters(item):{};
     if(curItem()!==item)return;
     const P=await autoEnhanceFor(src,{faces:!R.subj}); // a subject mask does the lifting better than a global change
@@ -27679,8 +27821,7 @@ async function autoSmart(){
     const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),own=autoOwnPx(src,w,h),px=autoLocalTone(autoDevPx(own,P),w,h,P);
     const{look,print}=autoLookFns(),graded=look?look(px):px,drawn=autoToneRender(graded,P),o=print?print(drawn):drawn;
     const at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,plan=autoSmartPlan(o,at(R.subj),at(R.sky),autoBlownFn(own,graded,P));
-    // Keep the user's own masks; replace only what an earlier Smart Auto left behind.
-    const keep=fxState.masks.filter(m=>!m.smartAuto),add=[];
+    const add=[];
     if(plan.subject)add.push(_autoMask(item,'Auto '+(R.subj.label||'Subject'),R.subj,plan.subject,{aiSelectionMode:'matte'}));
     if(plan.sky)add.push(_autoMask(item,'Auto Sky',R.sky,plan.sky,{origin:'sky',ai:undefined}));
     if(plan.background){
@@ -27688,13 +27829,8 @@ async function autoSmart(){
       for(let i=0;i<b.length;i++)b[i]=255-Math.max(s.px[i],k?k[i]:0);
       add.push(_autoMask(item,'Auto Background',{...s,px:b},plan.background,{aiSelectionMode:'matte-bg'}));
     }
-    const room=Math.max(0,MSK_MAX-keep.length),used=add.slice(0,room);
-    _autoApply(P,used);
-    _autoSetMasks([...keep,...used],used.length?keep.length:undefined);
-    const names=used.map(m=>m.name.replace(/^Auto /,''));
-    toast(names.length?'Smart Auto: Tone + '+names.join(', '):'Smart Auto: Tone only, no area needed its own mask',true);
-    if(used.length<add.length)toast('Mask limit reached: '+add.slice(room).map(m=>m.name).join(', ')+' not added','warn');
-    log('Smart Auto: '+JSON.stringify(plan),'ok');
+    if(!R.failed&&_smartKey(item)===key)_smartMemoSet(item,{key,P,plan,masks:add.map(m=>_smartCopy(m))});
+    _smartFinish(item,P,add,plan);
   }catch(e){log('Smart Auto failed: '+(e&&e.message||e),'error');toast('Smart Auto failed: '+_mskFailReason(e),'warn');}
   finally{autoEnhance._busy=false;if(btn){btn.disabled=false;btn.textContent=label;}done();autoSync();}
 }
@@ -27731,18 +27867,26 @@ function autoAmount(v){
   if(touched)mskAmountSync();
   fxUpdate();
 }
+// Color noise reduction that Auto raised for lifted shadows. Only from the RAW default (25) or from Auto's own earlier value, and back to
+// 25 when Auto is switched off or picks less: a value the user chose stays.
+function _autoNr(v){
+  const el=document.getElementById('sl-nr-col'),own=_autoEnh&&_autoEnh.item===curItem()?_autoEnh.nr:0;if(!el||!(+el.value===25||own&&+el.value===own))return 0;
+  const to=v||25;if(+el.value!==to){el.value=to;const l=document.getElementById('vl-nr-col');if(l)l.textContent=to;if(typeof fxPaintSlider==='function')fxPaintSlider(el);}
+  return to===25?0:to;
+}
 function _autoApply(P,masks){
+  const nr=P['nr-col']||_autoEnh&&_autoEnh.nr?_autoNr(P['nr-col']):0;
   const full=_AE_KEYS.map(k=>P[k]||0);
   _AE_IDS.forEach((id,i)=>{const el=document.getElementById(id);if(el){el.value=full[i];if(typeof fxPaintSlider==='function')fxPaintSlider(el);}});
-  {const m=document.getElementById('sl-adj-exp-model');if(m)m.value=P.exp&&P['exp-model']||0;const d=document.getElementById('sl-adj-exp-dev');if(d)d.value=P.exp&&P['exp-dev']||0;}
+  {const m=document.getElementById('sl-adj-exp-model');if(m)m.value=P.exp&&P['exp-model']||0;const d=document.getElementById('sl-adj-exp-dev');if(d)d.value=P.exp&&P['exp-dev']||0;const a=document.getElementById('sl-adj-drc-model');if(a)a.value=P['drc-model']||0;}
   if(!document.getElementById('tg-adjust').classList.contains('on'))toggleFX('adjust');
-  _autoEnh={item:curItem(),amt:100,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
+  _autoEnh={item:curItem(),amt:100,nr,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
   fxUpdate();
 }
 async function autoEnhance(){
   const src=fxWork||fxImg;if(!src){log('Load an image first','warn');return;}
   fxHistoryFlush(); // each click is its own undo step
-  if(_autoIsOn()){_autoEnh=null;fxResetSection('adjust');return;}
+  if(_autoIsOn()){_autoNr();_autoEnh=null;fxResetSection('adjust');return;}
   if(autoEnhance._busy)return;
   const item=curItem();autoEnhance._busy=true;
   try{
@@ -28282,7 +28426,7 @@ function exportPresetListRefresh(selectName){
 }
 // ── Session save / restore ──────────────────────────────────────────────────────
 const _SESS_KEY='chromasmith-session-v1';
-const _SESS_SLIDERS=['sl-adj-exp','sl-adj-exp-model','sl-adj-exp-dev','sl-adj-con','sl-adj-hi','sl-adj-sh','sl-adj-wh','sl-adj-bl',
+const _SESS_SLIDERS=['sl-adj-exp','sl-adj-exp-model','sl-adj-exp-dev','sl-adj-drc-model','sl-adj-con','sl-adj-hi','sl-adj-sh','sl-adj-wh','sl-adj-bl',
   'sl-adj-temp','sl-adj-tint','sl-adj-vib','sl-adj-sat','sl-adj-clarity','sl-adj-sharp','sl-adj-sharp-radius','sl-adj-sharp-detail','sl-adj-sharp-mask','sl-adj-wavelet-1','sl-adj-wavelet-2','sl-adj-wavelet-3','sl-adj-wavelet-res','sl-adj-mix-rr','sl-adj-mix-rg','sl-adj-mix-rb','sl-adj-mix-gr','sl-adj-mix-gg','sl-adj-mix-gb','sl-adj-mix-br','sl-adj-mix-bg','sl-adj-mix-bb','sl-adj-lab-l','sl-adj-lab-con','sl-adj-lab-chroma','sl-adj-tone-sa','sl-adj-tone-sb','sl-adj-tone-ha','sl-adj-tone-hb','sl-adj-skin','sl-adj-dehaze','sl-adj-texture','sl-adj-hl-mode','sl-adj-drc-sh','sl-adj-drc-hl','sl-fneg-exp','sl-fneg-red','sl-fneg-blue','sl-fneg-br','sl-fneg-bg','sl-fneg-bb','sl-fneg-bx','sl-fneg-by','sl-fneg-domain','sl-fneg-source','sl-nr-lum','sl-nr-col','sl-nr-det','sl-nr-con','sl-nr-color-detail','sl-nr-smooth','sl-nr-hldesat','sl-deconv-amt','sl-deconv-rad',
   'sl-lens-dist','sl-lens-vig','sl-lens-ca','sl-lens-defr','sl-lens-pv','sl-lens-ph','sl-lens-rot','sl-lens-scale','sl-lens-asp','sl-lens-ox','sl-lens-oy',
   'sl-upright-amt','sl-heal-feather',
@@ -28353,6 +28497,7 @@ function loadSession(userTriggered){
     if(s['sl-adj-exp']!=null&&s._ver!==2)s['sl-adj-exp']=Math.max(-100,Math.min(100,parseFloat(s['sl-adj-exp'])*(20/50)));
     if(s['sl-adj-exp']!=null&&s['sl-adj-exp-model']==null)s['sl-adj-exp-model']=0; // saved before the exposure model existed
     if(s['sl-adj-exp']!=null&&s['sl-adj-exp-dev']==null)s['sl-adj-exp-dev']=0;
+    if(s['sl-adj-drc-sh']!=null&&s['sl-adj-drc-model']==null)s['sl-adj-drc-model']=0;
     _SESS_SLIDERS.forEach(id=>{const el=document.getElementById(id);if(el&&s[id]!=null)el.value=s[id];});
     {if(typeof _upAmtLabel==='function')_upAmtLabel();const hf=document.getElementById('sl-heal-feather'),hv=document.getElementById('vl-heal-feather');if(hf&&hv){hv.textContent=hf.value;if(typeof fxPaintSlider==='function')fxPaintSlider(hf);}}
     _SESS_TOGGLES.forEach(id=>{
@@ -28995,7 +29140,7 @@ function matchSeriesClear(){
 }
 let _adjSharpMaskPreview=false;
 let _mskSharpMaskPreview=false;
-const ADJ_FIELDS=['exp','exp-model','exp-dev','con','hi','sh','wh','bl','temp','tint','vib','sat','clarity','sharp','sharp-radius','sharp-detail','sharp-mask','wavelet-1','wavelet-2','wavelet-3','wavelet-res','mix-rr','mix-rg','mix-rb','mix-gr','mix-gg','mix-gb','mix-br','mix-bg','mix-bb','lab-l','lab-con','lab-chroma','tone-sa','tone-sb','tone-ha','tone-hb','skin','dehaze','texture','hl-mode','drc-sh','drc-hl'];
+const ADJ_FIELDS=['exp','exp-model','exp-dev','drc-model','con','hi','sh','wh','bl','temp','tint','vib','sat','clarity','sharp','sharp-radius','sharp-detail','sharp-mask','wavelet-1','wavelet-2','wavelet-3','wavelet-res','mix-rr','mix-rg','mix-rb','mix-gr','mix-gg','mix-gb','mix-br','mix-bg','mix-bb','lab-l','lab-con','lab-chroma','tone-sa','tone-sb','tone-ha','tone-hb','skin','dehaze','texture','hl-mode','drc-sh','drc-hl'];
 function domAdjustVals(){const o={};ADJ_FIELDS.forEach(f=>o[f]=adjVal('sl-adj-'+f));return o;}
 // Non-zero slider defaults; a missing key (older recipes/snapshots) falls back to these.
 const ADJ_DEFAULTS={'sharp-detail':50,'sharp-radius':1,'mix-rr':100,'mix-gg':100,'mix-bb':100};
@@ -29034,7 +29179,7 @@ function computeAdjustBlock(v){
     wavelet:{fine:(v['wavelet-1']||0)/100,small:(v['wavelet-2']||0)/100,medium:(v['wavelet-3']||0)/100,residual:(v['wavelet-res']||0)/100},
     rtColour:rtColourBlock(v),
     hlMode:['clip','blend','propagate','opposed'][Math.max(0,Math.min(3,Math.round(v['hl-mode']||0)))],
-    drc:{shadows:(v['drc-sh']||0)/100,highlights:(v['drc-hl']||0)/100},
+    drc:{shadows:(v['drc-sh']||0)/100,highlights:(v['drc-hl']||0)/100,model:v['drc-model']||0},
     skin:(v.skin||0)/100, dehaze:(v.dehaze||0)/100};
 }
 function getFXParams(adjValsOverride,contextOverride){return{
@@ -31104,7 +31249,7 @@ function fxHlLabelSync(){const sl=document.getElementById('sl-adj-hl-mode'),vl=d
 function fxAdvState(it){
   const ov=it&&it.adjustOverride,g=f=>ov&&ov[f]!=null?(+ov[f]||0):adjVal('sl-adj-'+f);
   const tg=document.getElementById('tg-adjust'),on=!!(tg&&tg.classList.contains('on'));
-  return{on,hl:['clip','blend','propagate','opposed'][Math.max(0,Math.min(3,Math.round(g('hl-mode'))))],sh:g('drc-sh'),hi:g('drc-hl')};
+  return{on,hl:['clip','blend','propagate','opposed'][Math.max(0,Math.min(3,Math.round(g('hl-mode'))))],sh:g('drc-sh'),hi:g('drc-hl'),drcModel:ov&&ov['drc-sh']!=null&&ov['drc-model']==null?0:g('drc-model')};
 }
 function fxHlDesiredMode(it){const a=fxAdvState(it);return a.on&&a.hl!=='clip'?a.hl:null;}
 function fxHlStale(){const it=typeof curItem==='function'?curItem():null;return !!it&&it.kind!=='video'&&fxHlDesiredMode(it)!==_hlShownMode;}
@@ -31143,10 +31288,12 @@ async function fxHlItemFor(it,P){
   const out=await fxHlBuild(it.img,mode);
   return out?{...it,img:out}:it;
 }
-function fxDrcActive(P){const A=P&&P.adjust;return !!(A&&A.enabled&&A.drc&&(A.drc.shadows||A.drc.highlights));}
+const fxDrcLeftP=P=>fxDrcLeft(P&&P.adjust,P&&P.devHave!=null?P.devHave:fxDevHave(curItem()));
+function fxDrcActive(P){const d=fxDrcLeftP(P);return !!(d.sh||d.hl);}
 // Whole-image illumination map of a finished source frame (one per frame, cached on it).
-async function fxDrcMapFor(src){
-  let ent=_drcCache.get(src);if(!ent){ent={};_drcCache.set(src,ent);}
+async function fxDrcMapFor(src,model){
+  model=model===2||model===3?model:1;let both=_drcCache.get(src);if(!both){both={1:{},2:{},3:{}};_drcCache.set(src,both);}
+  const ent=both[model];
   if(ent.map)return ent.map;
   if(ent.pending)return ent.pending;
   ent.pending=(async()=>{
@@ -31155,7 +31302,7 @@ async function fxDrcMapFor(src){
     const c=document.createElement('canvas');c.width=pw;c.height=ph;
     const cx=c.getContext('2d',{willReadFrequently:true});cx.imageSmoothingQuality='high';cx.drawImage(src,0,0,pw,ph);
     const id=cx.getImageData(0,0,pw,ph);c.width=c.height=0;
-    const m=await _cpuRun('drcBuildMap',[id.data,pw,ph],[id.data.buffer]);
+    const m=await _cpuRun('drcBuildMap',[id.data,pw,ph,model,model===3?drcSceneLight():null],[id.data.buffer]);
     ent.map=m;return m;
   })().finally(()=>{ent.pending=null;});
   return ent.pending;
@@ -31163,15 +31310,15 @@ async function fxDrcMapFor(src){
 function fxDrcPreviewSync(){
   const work=fxWork||fxImg,it=typeof curItem==='function'?curItem():null;
   if(!work||!FX.ok)return;
-  const a=fxAdvState(it);
-  if(!(a.on&&(a.sh||a.hi))){if(FX._drcSnapshot)FX.clearDrcTex();return;}
-  const ent=_drcCache.get(work);
+  const s=fxAdvState(it),d=fxDrcLeft({enabled:s.on,drc:{shadows:s.sh/100,highlights:s.hi/100,model:s.drcModel}},fxDevHave(it)),a={sh:d.sh,hi:d.hl,drcModel:d.model};
+  if(!(a.sh||a.hi)){if(FX._drcSnapshot)FX.clearDrcTex();return;}
+  const both=_drcCache.get(work),ent=both&&both[a.drcModel===2||a.drcModel===3?a.drcModel:1];
   if(ent&&ent.map){if(FX._drcIdentity!==ent.map)FX.setDrcTex(ent.map.data,ent.map.w,ent.map.h,ent.map);return;}
   if(FX._drcSnapshot)FX.clearDrcTex(); // never apply another photo's / geometry's map
-  fxDrcMapFor(work).then(()=>{if((fxWork||fxImg)===work)renderPreview();}).catch(e=>log('Dynamic range map failed: '+errStr(e),'warn'));
+  fxDrcMapFor(work,a.drcModel).then(()=>{if((fxWork||fxImg)===work)renderPreview();}).catch(e=>log('Dynamic range map failed: '+errStr(e),'warn'));
 }
 async function fxDrcApplyFor(renderer,P,src){
-  if(fxDrcActive(P)){const m=await fxDrcMapFor(src);if(renderer._drcIdentity!==m)renderer.setDrcTex(m.data,m.w,m.h,m);}
+  if(fxDrcActive(P)){const m=await fxDrcMapFor(src,fxDrcLeftP(P).model);if(renderer._drcIdentity!==m)renderer.setDrcTex(m.data,m.w,m.h,m);}
   else if(renderer._drcSnapshot)renderer.clearDrcTex();
 }
 (function(){ // Advanced folds: open state remembered per card (docs/plans/ux-progressive-disclosure.md P1)
@@ -33315,7 +33462,7 @@ async function _exportFXRun(opts){
         // Auto's exposure on a RAW is taken when it is developed: make sure this photo has it, at full size. Into a copy, so the
         // editor keeps its own picture. High NR takes it in its own decode below, and where this fails the shader makes up the difference.
         // A Library batch reads the photo's own saved edit: its recipe only goes on the controls further down.
-        const dev=filmRecipe?0:typeof sourceItem._applyRecipe==='function'?(+(sourceItem.adjustOverride||{})['exp-dev']||0)/20:_expPs[idx].adjust.expDev||0;
+        const dev=filmRecipe?0:typeof sourceItem._applyRecipe==='function'?fxDevOf(sourceItem.adjustOverride):fxDevOfP(_expPs[idx]);
         {if(dev!==fxDevHave(it)&&!(nrOf(sourceItem)==='high'&&!forceFast)){
             setExportPhotoStatus(idx,'rendering','developing…');
             setProg(idx,`Developing ${idx+1}/${N}: ${it.name}…`);
@@ -35880,6 +36027,7 @@ async function hf(file,type){
       lut=chartToLUT(cv);name=file.name.replace(/\.[^.]+$/,'');
       log('LUT chart read — preset captured as a 33³ LUT (global color/tone only; re-add grain via FX)','ok');
     }
+    _lutSeq++;_lutWanted=''; // a look still loading must not replace it
     FX.setLUT(lut);fxState.lut=lut;setDZ('dz-fx-lut','fn-fx-lut',file.name);
     lastUploadedLUT={name,lut};
     const sv=document.getElementById('btn-lut-save');if(sv)sv.disabled=false;
