@@ -94,6 +94,14 @@ try {
   check(r.S && r.S[0] > 200 && r.S[1] < 40 && r.S[2] > 0, 'Brighten subject covers the subject and brightens it', JSON.stringify(r.S));
   check(r.F && r.F[0] > 200 && r.F[1] < 40 && r.F[2] > 0 && r.again, 'Brighten face covers the face only, and can be found again on another photo', JSON.stringify(r.F));
   check(r.B && r.B[0] < 40 && r.B[1] > 200 && r.B[2] < 0 && r.B[3] < 0, 'Calmer background leaves the subject alone', JSON.stringify(r.B));
+  // The faces reach the subject choice on every route, or a sharper passer-by wins over the person in front (Auto test photos 04 and 07).
+  r = await page.evaluate(async () => {
+    const it = curItem(), old = mskFocusPick, was = __faces; let got; mskFocusPick = (l, sharp, f) => { got = f; return []; };
+    __faces = [{ x0: .3, y0: .3, x1: .4, y1: .5 }];
+    try { await _mskSubjectFromDetections(it, [{ group: 'people', kind: 'person', box: { x0: .2, y0: .2, x1: .6, y1: 1 } }]); } finally { mskFocusPick = old; __faces = was; }
+    return got && got.length === 1 && Math.abs(got[0].x0 - .3) < .01;
+  });
+  check(r === true, 'The subject finder is told where the faces are', JSON.stringify(r));
   r = await page.evaluate(async () => { await mskPresetToggle('face'); __faces = []; const n = fxState.masks.length; await mskPresetToggle('face'); return [n, fxState.masks.length, document.querySelector('[data-preset="face"]').disabled]; });
   check(r.join() === '2,2,false', 'No face: says so and adds nothing', r.join());
   if (process.env.SHOT) { await mkdir(path.dirname(process.env.SHOT), { recursive: true }); await page.evaluate(() => { mskSel = 0; mskRebuild(); }); await page.waitForTimeout(900); await page.screenshot({ path: process.env.SHOT }); }

@@ -434,7 +434,11 @@ function _mskRebuildInner(){
     // any photo loads) fxEnsureDepthMap() resolves null at once and nothing marks an attempt, so
     // this chained mskRebuild() as an endless microtask loop that starved the page parser — the
     // splash froze at 1-2% for a minute+ (test/probe_boot_splash_progress.mjs).
-    if(!hasMap&&attemptedImg&&!alreadyAttempted)fxEnsureDepthMap().then(()=>{if(typeof mskRebuild==='function')mskRebuild();});
+    // One waiting rebuild per picture, however often the panel rebuilds in the meantime.
+    if(!hasMap&&attemptedImg&&!alreadyAttempted&&mskRebuild._depthWait!==attemptedImg){
+      mskRebuild._depthWait=attemptedImg;
+      fxEnsureDepthMap().finally(()=>{if(mskRebuild._depthWait===attemptedImg)mskRebuild._depthWait=null;mskRebuild();});
+    }
   }
   {
     const gate=m.origin==='color'?'cr':m.origin==='lum'?'lum':m.origin==='depth'?'dep':'';

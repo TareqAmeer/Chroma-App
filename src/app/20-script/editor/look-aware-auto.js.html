@@ -377,13 +377,19 @@ function autoFacesIn(r,boxes){
   });
 }
 // Full Auto for a working image: slider values that suit the photo with its current look.
-// opt.subject: a mask that will lift the subject instead; the face lift is then left out if it covers the faces.
-async function autoEnhanceFor(src,opt={}){
+async function autoEnhanceFor(src,opt={}){return autoFitFor(await autoMeasure(src),opt);}
+// What Auto needs to know about the photo itself. It holds for every look, so a new look only needs autoFitFor again.
+async function autoMeasure(src){
   src=await autoPlainSrc(src);
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
   const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
   const own=autoOwnPx(src,w,h),it=curItem(),boxes=await autoFaceBoxes(src),iso=autoIsoOf(it);
-  let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it),iso,boxes);
+  return{own,w,h,boxes,P:autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it),iso,boxes)};
+}
+// Auto's slider values for the current look.
+// opt.subject: a mask that will lift the subject instead; the face lift is then left out if it covers the faces.
+function autoFitFor(A,opt={}){
+  const{own,w,h,boxes}=A;let P={...A.P};
   const{look,print}=autoLookFns(),grade=q=>{const px=autoLocalTone(autoDevPx(own,q),w,h,q);return look?look(px):px;},graded=grade(P); // the photo as the sliders see it
   if(look||print)P=autoFitLook(autoLocalTone(autoDevPx(own,P),w,h,P),graded,P,print);
   if(!opt.subject||!autoFacesIn(opt.subject,boxes))P=autoLiftFaces(graded,w,h,P,boxes,print,P['exp-model']===2?grade:null);

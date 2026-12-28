@@ -7801,7 +7801,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228T';
+const BUILD='1.1228X';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -7810,6 +7810,7 @@ const APP_VERSION='1.2.12';
 // bumping BUILD above — a few bullet points, not a commit-message dump. Newest first.
 const WHATSNEW=[
   {date:'2026-12-28',items:[
+    'Auto and Smart Auto follow the film look: change the look, its Strength or the print profile and they adjust to it, in any order. What you changed yourself stays.',
     'Auto on RAW photos keeps detail in bright skies, windows and lamps, opens black areas, and no longer over-brightens lamp-lit rooms.',
     'Spektrafilm looks have Film exposure, Development (push or pull) and Paper under the look\u2019s Strength. Left alone, the look is unchanged.',
     'The Spektra style of Halation has Film sharpness, the crisp edges film gets when it is developed.',
@@ -13759,7 +13760,7 @@ async function selectLUT(v,skipFxDefaults){
   const rowMix=document.getElementById('row-lut-mix');
   if(rowMix)rowMix.style.display=v?'flex':'none';
   try{
-    if(!v){if(!skipFxDefaults)fxStyleForLook(v);_fxCurLook=v;fxState.lut=null;renderPreview();log('LUT off');if(!skipFxDefaults)_fxLookPersist();return}
+    if(!v){if(!skipFxDefaults)fxStyleForLook(v);_fxCurLook=v;fxState.lut=null;if(!skipFxDefaults)autoFollowLook();renderPreview();log('LUT off');if(!skipFxDefaults)_fxLookPersist();return}
     let lut;
     // presetLut(), not a fresh lutFromBytes(b64ToBytes(...)): the gallery has almost always
     // decoded this look already, and re-decoding it here paid for that twice.
@@ -13769,6 +13770,7 @@ async function selectLUT(v,skipFxDefaults){
     FX.setLUT(lut);fxState.lut=lut;_lutLoaded=v;_filmShown=filmKey(v);
     // A Spektrafilm look brings its own grain and halation; any other look goes back to Classic.
     if(!skipFxDefaults)fxStyleForLook(v);_fxCurLook=v;
+    if(!skipFxDefaults)autoFollowLook();
     // Dehancer-derived looks carry a calibrated Grain/Halation/Bloom starting point (per-film
     // measured against Dehancer, see tools/calib/dehancer/ONE_FILM_GATE.md) -- apply it once, the
     // first time this look is picked. Sliders stay freely adjustable afterward; skipFxDefaults
@@ -13798,9 +13800,9 @@ async function selectLUT(v,skipFxDefaults){
 function selectPrint(v,fromRestore){
   const sel=document.getElementById('sel-print');if(sel&&sel.value!==v){sel.value=v;sel._chipsRender&&sel._chipsRender();}
   try{
-    if(!v||!PRINT_PRESETS[v]){fxState.print=null;FX.setPrintLUT(null);renderPreview();log('Print profile off');if(typeof syncSectionEnabled==='function')syncSectionEnabled();if(!fromRestore)_fxLookPersist();return}
+    if(!v||!PRINT_PRESETS[v]){fxState.print=null;FX.setPrintLUT(null);if(!fromRestore)autoFollowLook();renderPreview();log('Print profile off');if(typeof syncSectionEnabled==='function')syncSectionEnabled();if(!fromRestore)_fxLookPersist();return}
     const lut=lutFromBytes(b64ToBytes(PRINT_PRESETS[v]));
-    FX.setPrintLUT(lut);fxState.print=v;renderPreview();log(`Print profile: ${prettyLUT(v)}`,'ok');if(!fromRestore)_fxLookPersist();
+    FX.setPrintLUT(lut);fxState.print=v;if(!fromRestore)autoFollowLook();renderPreview();log(`Print profile: ${prettyLUT(v)}`,'ok');if(!fromRestore)_fxLookPersist();
   }catch(e){fxState.print=null;FX.setPrintLUT(null);log('Print error: '+e.message,'err')}
   if(typeof syncSectionEnabled==='function')syncSectionEnabled(); // Print on/off lights the rail's edited bar
 }
@@ -19749,7 +19751,7 @@ function mskPresetPlan(kind,d,cov,ev){
   const lin=v=>{const c=v/255;return c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);},r2=v=>Math.round(v*100)/100,g=Math.pow(2,ev||0);
   const N=cov.length,hist=new Uint32Array(256);let n=0,blown=0,warm=0;
   for(let p=0;p<N;p++){if(cov[p]<=127)continue;const r=d[p*4],G=d[p*4+1],b=d[p*4+2],lo=Math.min(r,G,b);n++;hist[Math.round(0.2126*r+0.7152*G+0.0722*b)]++;if(lo>=244||lin(lo)*g>=0.9)blown++;if(r>b+10)warm++;}
-  if(n<N*(kind==='sky'?0.02:kind==='face'?0.0002:0.0005)||(kind!=='sky'&&n>N*0.98))return null;
+  if(n<N*(kind==='sky'?0.02:kind==='face'?0.0002:0.0005)||(kind!=='sky'&&n>N*(kind==='background'?0.995:0.98)))return null; // a small subject still has a background
   if(kind==='subject'||kind==='face'){
     let p95=255,c=0;while(p95>0&&(c+=hist[p95])<n*0.05)p95--;
     const room=Math.log2(lin(245)/Math.max(1e-4,lin(p95)*g)),max=kind==='face'?0.8:1;
@@ -21056,7 +21058,7 @@ async function _faceparseRunLayers(m){
 // to this working size, not the photo's full resolution, then bilinearly upscaled again by the
 // GPU sampler at render time (same "resolution-independent" convention mskTexDims already uses
 // for raster masks).
-let _depthRunning=false;
+let _depthRunning=false,_depthDone=null;   // _depthDone settles when the running estimate ends
 function fxHasDepthMap(){
   const it=(typeof curItem==='function')?curItem():null;
   return !!(it&&it.img&&it.img._depthMap);
@@ -21177,9 +21179,17 @@ async function fxEnsureDepthMap(){
   const img=it&&it.img;
   if(!img)return null;
   if(img._depthMap){if(curItem()===it&&typeof FX!=='undefined')fxSyncDepthTexture(FX,it);return img._depthMap;}
+  // An estimate is still running, for this picture or another one: wait for it, then look again.
+  // Returning null here froze the app: a RAW's full-size picture replaces its quick preview while
+  // the preview's estimate runs, the new picture isn't marked as attempted, and the mask panel's
+  // rebuild-then-ask-again chain became an endless microtask loop, so the estimate could never land.
+  if(_depthRunning){
+    await _depthDone;
+    return curItem()===it?fxEnsureDepthMap():null;
+  }
   if(img._depthMapAttempted)return null;   // already tried (and failed) for this photo — see caller
-  if(_depthRunning)return null;
   _depthRunning=true;
+  let depthSettled;_depthDone=new Promise(res=>{depthSettled=res;});
   img._depthMapAttempted=true;
   const endActivity=fxPhotoActivity(it,'Estimating depth…');
   try{
@@ -21207,7 +21217,7 @@ async function fxEnsureDepthMap(){
   }catch(e){
     log('Depth estimate failed: '+(e&&e.message||e),'error');
     return null;
-  }finally{_depthRunning=false;endActivity();}
+  }finally{_depthRunning=false;depthSettled();endActivity();}
 }
 /// Places one or more of the 4 face-parse layers (union, max not sum) into a full mtW*mtH raster.
 function _facePlace(r,groupIdxs){
@@ -24149,7 +24159,11 @@ function _mskRebuildInner(){
     // any photo loads) fxEnsureDepthMap() resolves null at once and nothing marks an attempt, so
     // this chained mskRebuild() as an endless microtask loop that starved the page parser — the
     // splash froze at 1-2% for a minute+ (test/probe_boot_splash_progress.mjs).
-    if(!hasMap&&attemptedImg&&!alreadyAttempted)fxEnsureDepthMap().then(()=>{if(typeof mskRebuild==='function')mskRebuild();});
+    // One waiting rebuild per picture, however often the panel rebuilds in the meantime.
+    if(!hasMap&&attemptedImg&&!alreadyAttempted&&mskRebuild._depthWait!==attemptedImg){
+      mskRebuild._depthWait=attemptedImg;
+      fxEnsureDepthMap().finally(()=>{if(mskRebuild._depthWait===attemptedImg)mskRebuild._depthWait=null;mskRebuild();});
+    }
   }
   {
     const gate=m.origin==='color'?'cr':m.origin==='lum'?'lum':m.origin==='depth'?'dep':'';
@@ -25119,6 +25133,8 @@ async function _mskSubjectFromDetections(item,list,faces){
   const area=c=>(c.box.x1-c.box.x0)*(c.box.y1-c.box.y0);
   const live=(list||[]).filter(c=>c.box&&(c.group==='people'||c.group==='animals')).sort((a,b)=>area(b)-area(a));
   if(!live.length)return null;
+  if(!faces)faces=live.some(c=>c.group==='people')?await autoFaceBoxes(item.img):[]; // else the sharpest passer-by can win over the person in front
+  if(curItem()!==item)return null;
   // Size alone picked the big out-of-focus dog brushing past the lens over the small sharp one the photo is about:
   // weigh each box by how sharp it is (Laplacian energy inside it) and keep the in-focus ones.
   let sharp=null;try{const W=512,H=Math.max(1,Math.round(512*((item.img&&item.img.height)||1)/((item.img&&item.img.width)||1))),d=mskSourceData(W,H,item.img||fxWork||fxImg);
@@ -25977,6 +25993,7 @@ function snapDiffLabel(prevSnap,nextSnap){
 function fxHistoryPush(opts){
   opts=opts||{};
   if(_fxHistLocked)return;
+  if(!opts.restored&&typeof autoFollowLook==='function')autoFollowLook(); // Strength, film settings, All FX: same undo step as the look
   const snap=getUISnapshot({skipRaster:true});
   const j=JSON.stringify(snap);
   const rasters=fxState.masks.map(m=>(m.px&&m.px.length)?m.px:null);
@@ -26090,6 +26107,7 @@ function _fxFinishGeometryBatchTargets(captured,epoch){
 }
 async function _fxHistoryTransition(from,to){
   await _fxHistoryRestore(to);
+  if(typeof autoAfterUndo==='function')autoAfterUndo();
   if(from===to)return;
   // Undo/redo/jump restore under _fxHistLocked, and the debounced push that follows dedupes against the (already current) head, so nothing ever reached
   // the sidecar: undo then close the Editor reopened the pre-undo state. Persist the restored state explicitly.
@@ -28118,13 +28136,19 @@ function autoFacesIn(r,boxes){
   });
 }
 // Full Auto for a working image: slider values that suit the photo with its current look.
-// opt.subject: a mask that will lift the subject instead; the face lift is then left out if it covers the faces.
-async function autoEnhanceFor(src,opt={}){
+async function autoEnhanceFor(src,opt={}){return autoFitFor(await autoMeasure(src),opt);}
+// What Auto needs to know about the photo itself. It holds for every look, so a new look only needs autoFitFor again.
+async function autoMeasure(src){
   src=await autoPlainSrc(src);
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
   const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
   const own=autoOwnPx(src,w,h),it=curItem(),boxes=await autoFaceBoxes(src),iso=autoIsoOf(it);
-  let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it),iso,boxes);
+  return{own,w,h,boxes,P:autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it),iso,boxes)};
+}
+// Auto's slider values for the current look.
+// opt.subject: a mask that will lift the subject instead; the face lift is then left out if it covers the faces.
+function autoFitFor(A,opt={}){
+  const{own,w,h,boxes}=A;let P={...A.P};
   const{look,print}=autoLookFns(),grade=q=>{const px=autoLocalTone(autoDevPx(own,q),w,h,q);return look?look(px):px;},graded=grade(P); // the photo as the sliders see it
   if(look||print)P=autoFitLook(autoLocalTone(autoDevPx(own,P),w,h,P),graded,P,print);
   if(!opt.subject||!autoFacesIn(opt.subject,boxes))P=autoLiftFaces(graded,w,h,P,boxes,print,P['exp-model']===2?grade:null);
@@ -28192,7 +28216,7 @@ async function autoSmartRasters(item){
   let subj=null,sky=null,failed=false;
   if(window.__TAURI__)try{
     await mskSceneEnsure();
-    const sc=_mskSceneOf(item),list=sc?sc.list:[],faces=list.some(c=>c.group==='people')?await autoFaceBoxes(item.img):[],det=await _mskSubjectFromDetections(item,list,faces);
+    const sc=_mskSceneOf(item),list=sc?sc.list:[],det=await _mskSubjectFromDetections(item,list);
     if(!det&&list.some(c=>c.box&&(c.group==='people'||c.group==='animals')))throw new Error('the mask model was not ready');
     if(det)subj=shown({..._mskFinishAiRaster(det.px,det.w,det.h,{specks:true}),backend:'detect:'+det.backend,label:det.label});
   }catch(e){failed=true;log('Smart Auto: no subject mask — '+(e&&e.message||e),'warn');}
@@ -28213,23 +28237,42 @@ function _autoMask(item,name,r,vals,extra){
   m.id=_mskNewId();_mskRecordAIProvenance(m,item,r.backend||null,m.origin==='sky'&&!r.backend);
   return m;
 }
-// Off and on again reuses the analysis while the frame, the look and the RAW profile are what they were. One per photo, for the last
+// Off and on again reuses the analysis while the frame and the RAW profile are what they were; the look only changes the values. One per photo, for the last
 // four photos. Moved sliders don't count (Auto ignores them), and an analysis with a failed model is not kept, so the next click retries.
 const _smartMemo=new Map(),_smartLuts=new WeakMap();let _smartLutN=0;
 const _smartLutId=l=>{if(!_smartLuts.has(l))_smartLuts.set(l,++_smartLutN);return _smartLuts.get(l);};
-function _smartKey(it){return JSON.stringify([_fxWorkKey(it),fxState.lut?_smartLutId(fxState.lut):0,fxState.lutMix,fxState.print,localStorage.getItem('rawProfile'),!!window.__TAURI__]);}
+const _autoLookKey=()=>JSON.stringify([fxState.lut?_smartLutId(fxState.lut):0,fxState.lut?fxState.lutMix:1,fxState.print||'']);
+const _autoFrameKey=it=>JSON.stringify([_fxWorkKey(it),localStorage.getItem('rawProfile'),!!window.__TAURI__]);
 function _smartMemoSet(it,v){_smartMemo.delete(it);_smartMemo.set(it,v);while(_smartMemo.size>4)_smartMemo.delete(_smartMemo.keys().next().value);}
-const _smartCopy=m=>({...m,px:m.px.slice()});
-function _smartFinish(item,P,add,plan,failed){
+function _smartFinish(item,P,add,plan,failed,from){
   // Keep the user's own masks; replace only what an earlier Smart Auto left behind.
   const keep=fxState.masks.filter(m=>!m.smartAuto),room=Math.max(0,MSK_MAX-keep.length),used=add.slice(0,room);
-  _autoApply(P,used);
+  _autoApply(P,used,from);
   _autoSetMasks([...keep,...used],used.length?keep.length:undefined);
   const names=used.map(m=>m.name.replace(/^Auto /,''));
   if(!autoSmart.quiet)toast(names.length?'Smart Auto: Tone + '+names.join(', '):failed?'Smart Auto: Tone only, the masks could not be made. Click it off and on to try again':'Smart Auto: Tone only, no area needed its own mask',true);
   if(used.length<add.length&&!autoSmart.quiet)toast('Mask limit reached: '+add.slice(room).map(m=>m.name).join(', ')+' not added','warn');
   log('Smart Auto: '+JSON.stringify(plan),'ok');
 }
+// Smart Auto's values for the current look: the whole photo and each area. from: {A: autoMeasure, R: the area masks}.
+const _AUTO_KINDS=['subject','sky','background'];
+function _smartPlan(item,{A,R}){
+  const{own,w,h}=A,{look,print}=autoLookFns(),at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,subj=at(R.subj),sky=at(R.sky);
+  const planFor=P=>{const px=autoLocalTone(autoDevPx(own,P),w,h,P),graded=look?look(px):px,drawn=autoToneRender(graded,P);
+    return autoSmartPlan(print?print(drawn):drawn,subj,sky,autoBlownFn(own,graded,P));};
+  let P=autoFitFor(A,{subject:R.subj}),plan=planFor(P); // a subject mask does the lifting better than a global change
+  if(R.subj&&!plan.subject){P=autoFitFor(A);plan=planFor(P);} // the mask lifts nothing, so Auto may lift the face
+  if(plan.subject){const nr=autoAreaNr(item,P,plan.subject);if(nr)plan.subject.nr=nr;}
+  return{P,plan};
+}
+function _smartMask(item,R,kind,v){
+  if(kind==='subject')return _autoMask(item,'Auto '+(R.subj.label||'Subject'),{...R.subj,px:R.subj.px.slice()},v,{aiSelectionMode:'matte'}); // a copy: painting on the mask must not reach the analysis
+  if(kind==='sky')return _autoMask(item,'Auto Sky',{...R.sky,px:R.sky.px.slice()},v,{origin:'sky',ai:undefined});
+  const s=R.subj,k=R.sky?_skyResample(R.sky.px,R.sky.w,R.sky.h,s.w,s.h):null,b=new Uint8ClampedArray(s.px.length);
+  for(let i=0;i<b.length;i++)b[i]=255-Math.max(s.px[i],k?k[i]:0);
+  return _autoMask(item,'Auto Background',{...s,px:b},v,{aiSelectionMode:'matte-bg'});
+}
+const _autoKindOf=m=>m.origin==='sky'?'sky':m.aiSelectionMode==='matte-bg'?'background':'subject';
 // true once it has been applied in full, masks included. autoSmart.quiet: a Gallery batch reports for all its photos together.
 async function autoSmart(){
   let src=fxWork||fxImg;const item=curItem();if(!src||!item){log('Load an image first','warn');return;}
@@ -28243,31 +28286,17 @@ async function autoSmart(){
   autoEnhance._busy=true;if(btn){btn.disabled=true;btn.textContent='Analysing…';}
   const done=fxPhotoActivity(item,'Smart Auto…');
   try{
-    const key=_smartKey(item),memo=_smartMemo.get(item);
-    if(memo&&memo.key===key){_smartFinish(item,memo.P,memo.masks.map(m=>({..._smartCopy(m),id:_mskNewId()})),memo.plan);return true;}
+    const frame=_autoFrameKey(item),memo=_smartMemo.get(item);
+const finish=(from,failed)=>{const{P,plan}=_smartPlan(item,from);_smartFinish(item,P,_AUTO_KINDS.filter(k=>plan[k]).map(k=>_smartMask(item,from.R,k,plan[k])),plan,failed,from);};
+    if(memo&&memo.frame===frame){finish({...memo,look:_autoLookKey()});return true;}
     src=await autoPlainSrc(src);if(curItem()!==item)return;
     const still=item.kind!=='video',R=still?await autoSmartRasters(item):{};
     if(curItem()!==item)return;
-    let P=await autoEnhanceFor(src,{subject:R.subj}); // a subject mask does the lifting better than a global change
-    if(curItem()!==item)return;
-    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),own=autoOwnPx(src,w,h),{look,print}=autoLookFns(),at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null;
-    const planFor=P=>{const px=autoLocalTone(autoDevPx(own,P),w,h,P),graded=look?look(px):px,drawn=autoToneRender(graded,P);
-      return autoSmartPlan(print?print(drawn):drawn,at(R.subj),at(R.sky),autoBlownFn(own,graded,P));};
-    let plan=planFor(P);
-    if(R.subj&&!plan.subject){P=await autoEnhanceFor(src);if(curItem()!==item)return;plan=planFor(P);} // the mask lifts nothing, so Auto may lift the face
-    if(plan.subject){const nr=autoAreaNr(item,P,plan.subject);if(nr)plan.subject.nr=nr;}
-    const add=[];
-    if(plan.subject)add.push(_autoMask(item,'Auto '+(R.subj.label||'Subject'),R.subj,plan.subject,{aiSelectionMode:'matte'}));
-    if(plan.sky)add.push(_autoMask(item,'Auto Sky',R.sky,plan.sky,{origin:'sky',ai:undefined}));
-    if(plan.background){
-      const s=R.subj,k=R.sky?_skyResample(R.sky.px,R.sky.w,R.sky.h,s.w,s.h):null,b=new Uint8ClampedArray(s.px.length);
-      for(let i=0;i<b.length;i++)b[i]=255-Math.max(s.px[i],k?k[i]:0);
-      add.push(_autoMask(item,'Auto Background',{...s,px:b},plan.background,{aiSelectionMode:'matte-bg'}));
-    }
-    if(!R.failed&&_smartKey(item)===key)_smartMemoSet(item,{key,P,plan,masks:add.map(m=>_smartCopy(m))});
-    _smartFinish(item,P,add,plan,R.failed);return !R.failed;
+    const A=await autoMeasure(src);if(curItem()!==item)return;
+    const from={A,R,frame,look:_autoLookKey()};if(!R.failed&&_autoFrameKey(item)===frame)_smartMemoSet(item,from);
+    finish(from,R.failed);return !R.failed;
   }catch(e){log('Smart Auto failed: '+(e&&e.message||e),'error');toast('Smart Auto failed: '+_mskFailReason(e),'warn');}
-  finally{autoEnhance._busy=false;if(btn){btn.disabled=false;btn.textContent=label;}done();autoSync();}
+  finally{autoEnhance._busy=false;if(btn){btn.disabled=false;btn.textContent=label;}done();autoFollowLook();autoSync();}
 }
 function _autoSetMasks(list,sel){
   fxState.masks=list;if(fxImages[fxCurIdx])fxImages[fxCurIdx].masks=list;
@@ -28334,15 +28363,51 @@ function _autoNrHigh(P){
   if(!want&&own&&tier==='high'&&!it._nrHighApplied)set('fast');
   return want&&own&&tier==='high';
 }
-function _autoApply(P,masks){
+function _autoApply(P,masks,from){
   const nrHigh=_autoNrHigh(P);
   const nr=P['nr-col']||_autoEnh&&_autoEnh.nr?_autoNr(P['nr-col']):0;
   const full=_AE_KEYS.map(k=>P[k]||0);
   _AE_IDS.forEach((id,i)=>{const el=document.getElementById(id);if(el){el.value=full[i];if(typeof fxPaintSlider==='function')fxPaintSlider(el);}});
   {const m=document.getElementById('sl-adj-exp-model');if(m)m.value=P.exp&&P['exp-model']||0;const d=document.getElementById('sl-adj-exp-dev');if(d)d.value=P.exp&&P['exp-dev']||0;const a=document.getElementById('sl-adj-drc-model');if(a)a.value=P['drc-model']||0;}
   if(!document.getElementById('tg-adjust').classList.contains('on'))toggleFX('adjust');
-  _autoEnh={item:curItem(),amt:100,nr,nrHigh,full,set:full.slice(),masks:masks?masks.map(m=>({id:m.id,sig:_autoMaskSig(m),amt:100})):null};
+  _autoEnh={item:curItem(),amt:100,nr,nrHigh,full,set:full.slice(),masks:masks?masks.map(m=>_autoMaskRec(m,100)):null,from};
   fxUpdate();
+}
+const _autoMaskRec=(m,amt)=>({id:m.id,kind:_autoKindOf(m),sig:_autoMaskSig(m),amt});
+// Auto follows the look: while Auto or Smart Auto is on, another look, Strength, film setting or print profile works its values out again,
+// so the order of the clicks doesn't matter. What the user changed since (a slider, a mask, a deleted mask) stays. Called where a look
+// lands and from fxHistoryPush, never for a saved edit or Undo. The photo is not analysed again, so it takes a few milliseconds.
+function autoFollowLook(){
+  const E=_autoEnh,item=curItem();
+  if(!E||!E.from||E.item!==item||autoEnhance._busy||E.from.look===_autoLookKey()||document.querySelector('.sk2-peek'))return;
+  const mine=_AE_IDS.map((id,i)=>E.set[i]!=null&&_aeVal(id)===E.set[i]);if(!mine.some((m,i)=>m&&E.full[i]!==0))return;
+  const from={...E.from,look:_autoLookKey()},R=from.R,{P,plan}=R?_smartPlan(item,from):{P:autoFitFor(from.A)};
+  const nrHigh=_autoNrHigh(P),nr=P['nr-col']||E.nr?_autoNr(P['nr-col']):0,full=_AE_KEYS.map(k=>P[k]||0),set=full.map((v,i)=>mine[i]?Math.max(-100,Math.min(100,Math.round(v*E.amt/100))):null);
+  const put=(id,v)=>{const el=document.getElementById(id);if(el){el.value=v;if(typeof fxPaintSlider==='function')fxPaintSlider(el);}},own=k=>mine[_AE_KEYS.indexOf(k)];
+  _AE_IDS.forEach((id,i)=>{if(mine[i])put(id,set[i]);});
+  if(own('exp')){put('sl-adj-exp-model',P.exp&&P['exp-model']||0);put('sl-adj-exp-dev',P.exp&&P['exp-dev']||0);}
+  if(own('drc-sh')&&own('drc-hl'))put('sl-adj-drc-model',P['drc-model']||0);
+  let masks=E.masks;
+  if(masks&&R){
+    const list=fxState.masks.slice(),amt=Math.min(100,E.amt);let moved=false;masks=[];
+    for(const kind of _AUTO_KINDS){
+      const x=E.masks.find(q=>q.kind===kind),i=x?list.findIndex(m=>m.id===x.id):-1,m=list[i],v=plan[kind];
+      if(x&&(!m||_autoMaskSig(m)!==x.sig||(m.amount==null?100:m.amount)!==x.amt)){masks.push(x);continue;} // the user's now
+      if(m&&v){const d={..._mskAdjustDefaults(),..._mskSkinDefaults()},n={...m};for(const k of _MSK_AMOUNT_KEYS)n[k]=d[k];Object.assign(n,v);list[i]=n;masks.push(_autoMaskRec(n,x.amt));moved=true;}
+      else if(m){list.splice(i,1);moved=true;}
+      else if(v&&list.length<MSK_MAX&&from.frame===_autoFrameKey(item)){const n=_smartMask(item,R,kind,v);if(amt<100)n.amount=amt;list.push(n);masks.push(_autoMaskRec(n,amt));moved=true;}
+    }
+    if(moved)_autoSetMasks(list);
+  }
+  E.after=_autoEnh={...E,nr,nrHigh,full,set,masks,from,before:E,after:null};
+  fxUpdate();
+}
+// Undo and Redo bring back slider values from before or after such a change: pick the Auto that set them.
+function autoAfterUndo(){
+  const now=_autoEnh;if(!now)return;
+  const all=[];for(let e=now;e&&all.length<20;e=e.before)all.push(e);for(let e=now.after;e&&all.length<40;e=e.after)all.push(e);
+  const fits=e=>_AE_IDS.filter((id,i)=>_aeVal(id)===e.set[i]).length;_autoEnh=all.reduce((a,b)=>fits(b)>fits(a)?b:a);
+  autoSync();
 }
 async function autoEnhance(){
   const src=fxWork||fxImg;if(!src){log('Load an image first','warn');return;}
@@ -28351,11 +28416,11 @@ async function autoEnhance(){
   if(autoEnhance._busy)return;
   const item=curItem();autoEnhance._busy=true;
   try{
-    const P=await autoEnhanceFor(src);
+    const A=await autoMeasure(src);
     if(curItem()!==item)return; // photo switched while faces were being found
-    _autoApply(P);
+    const P=autoFitFor(A);_autoApply(P,null,{A,frame:_autoFrameKey(item),look:_autoLookKey()});
     log(`Auto-enhance: exp ${P.exp}, highlights ${P.hi}, shadows ${P.sh}, area shadows ${P['drc-sh']}, area highlights ${P['drc-hl']}, contrast ${P.con}, blacks ${P.bl}, whites ${P.wh}, vibrance ${P.vib}, temp ${P.temp}, tint ${P.tint}`,'ok');
-  }finally{autoEnhance._busy=false;}
+  }finally{autoEnhance._busy=false;autoFollowLook();}
 }
 
 // ── Styles: named, reusable, re-editable recipes (darktable-style "styles") ──────

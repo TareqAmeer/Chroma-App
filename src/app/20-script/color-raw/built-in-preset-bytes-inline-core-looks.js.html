@@ -249,7 +249,7 @@ async function selectLUT(v,skipFxDefaults){
   const rowMix=document.getElementById('row-lut-mix');
   if(rowMix)rowMix.style.display=v?'flex':'none';
   try{
-    if(!v){if(!skipFxDefaults)fxStyleForLook(v);_fxCurLook=v;fxState.lut=null;renderPreview();log('LUT off');if(!skipFxDefaults)_fxLookPersist();return}
+    if(!v){if(!skipFxDefaults)fxStyleForLook(v);_fxCurLook=v;fxState.lut=null;if(!skipFxDefaults)autoFollowLook();renderPreview();log('LUT off');if(!skipFxDefaults)_fxLookPersist();return}
     let lut;
     // presetLut(), not a fresh lutFromBytes(b64ToBytes(...)): the gallery has almost always
     // decoded this look already, and re-decoding it here paid for that twice.
@@ -259,6 +259,7 @@ async function selectLUT(v,skipFxDefaults){
     FX.setLUT(lut);fxState.lut=lut;_lutLoaded=v;_filmShown=filmKey(v);
     // A Spektrafilm look brings its own grain and halation; any other look goes back to Classic.
     if(!skipFxDefaults)fxStyleForLook(v);_fxCurLook=v;
+    if(!skipFxDefaults)autoFollowLook();
     // Dehancer-derived looks carry a calibrated Grain/Halation/Bloom starting point (per-film
     // measured against Dehancer, see tools/calib/dehancer/ONE_FILM_GATE.md) -- apply it once, the
     // first time this look is picked. Sliders stay freely adjustable afterward; skipFxDefaults
@@ -288,9 +289,9 @@ async function selectLUT(v,skipFxDefaults){
 function selectPrint(v,fromRestore){
   const sel=document.getElementById('sel-print');if(sel&&sel.value!==v){sel.value=v;sel._chipsRender&&sel._chipsRender();}
   try{
-    if(!v||!PRINT_PRESETS[v]){fxState.print=null;FX.setPrintLUT(null);renderPreview();log('Print profile off');if(typeof syncSectionEnabled==='function')syncSectionEnabled();if(!fromRestore)_fxLookPersist();return}
+    if(!v||!PRINT_PRESETS[v]){fxState.print=null;FX.setPrintLUT(null);if(!fromRestore)autoFollowLook();renderPreview();log('Print profile off');if(typeof syncSectionEnabled==='function')syncSectionEnabled();if(!fromRestore)_fxLookPersist();return}
     const lut=lutFromBytes(b64ToBytes(PRINT_PRESETS[v]));
-    FX.setPrintLUT(lut);fxState.print=v;renderPreview();log(`Print profile: ${prettyLUT(v)}`,'ok');if(!fromRestore)_fxLookPersist();
+    FX.setPrintLUT(lut);fxState.print=v;if(!fromRestore)autoFollowLook();renderPreview();log(`Print profile: ${prettyLUT(v)}`,'ok');if(!fromRestore)_fxLookPersist();
   }catch(e){fxState.print=null;FX.setPrintLUT(null);log('Print error: '+e.message,'err')}
   if(typeof syncSectionEnabled==='function')syncSectionEnabled(); // Print on/off lights the rail's edited bar
 }
