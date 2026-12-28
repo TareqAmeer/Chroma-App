@@ -32,7 +32,7 @@ async function check(name, browser, asWebKit) {
     }, asWebKit);
     await page.goto(`http://127.0.0.1:${server.address().port}/desktop/dist/index.html?libtest=1&libn=1&deskx=1`, { waitUntil: 'domcontentloaded', timeout: 120000 });
     await page.waitForFunction(() => typeof fxLoadScreenFirst === 'function' && typeof FX !== 'undefined', null, { timeout: 60000 });
-    const rows = await page.evaluate(async () => {
+    const { rows, colour } = await page.evaluate(async () => {
       const widths = [2.3, 3, 4, 8]; // stripe widths in photo pixels
       const make = async (W, H, orientation) => {
         const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
@@ -70,8 +70,28 @@ async function check(name, browser, asWebKit) {
         rows.push({ what: `${W}x${H}${turned ? ' turned' : ''}`, full: [img.naturalWidth || img.width, img.naturalHeight || img.height], work: [work.width, work.height], fullW: work._csFullW,
           want: contrast(reference, false), got: contrast(work, turned), fallback: contrast(fxDisplayTierCanvas(img), turned) });
       }
-      return rows;
+      // A photo with its own colour profile (as iPhone photos have; here Adobe RGB) opens without being converted at full size
+      // on the page, and its colours are right in the copy, and on the graphics chip when the original itself is sent there.
+      const c = document.createElement('canvas'); c.width = 4200; c.height = 2800;
+      const cg = c.getContext('2d'); cg.fillStyle = 'rgb(153 102 77)'; cg.fillRect(0, 0, 4200, 2800);
+      const jpg = new Uint8Array(await (await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.95))).arrayBuffer());
+      const icc = Uint8Array.from(atob(ADOBE_RGB_ICC), (x) => x.charCodeAt(0)), head = new Uint8Array(18), len = 16 + icc.length;
+      head.set([0xff, 0xe2, len >> 8, len & 255]); head.set(new TextEncoder().encode('ICC_PROFILE\0'), 4); head[16] = head[17] = 1;
+      const file = new File([jpg.slice(0, 2), head, icc, jpg.slice(2)], 'profile.jpg', { type: 'image/jpeg' });
+      const profiled = imageCarriesProfile(new Uint8Array(await file.arrayBuffer()));
+      const plain = window.colorPlainCanvas; let converted = 0; window.colorPlainCanvas = (i) => { converted++; return plain(i); };
+      const { img, work } = await fxLoadScreenFirst(file, await file.arrayBuffer()), onOpen = converted;
+      const s = document.createElement('canvas'); s.width = s.height = 1; const sg = s.getContext('2d'); sg.fillStyle = 'color(a98-rgb 0.6 0.4 0.302)'; sg.fillRect(0, 0, 1, 1);
+      const gl = FX.gl, chip = (im) => { FX.setImage(im); const fb = gl.createFramebuffer(), px = new Uint8Array(4); gl.bindFramebuffer(gl.FRAMEBUFFER, fb); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, FX.imgTx, 0);
+        gl.readPixels(100, 100, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(fb); return [...px].slice(0, 3); };
+      const colour = { profiled, onOpen, want: [...sg.getImageData(0, 0, 1, 1).data].slice(0, 3), copy: [...work.getContext('2d').getImageData(100, 100, 1, 1).data].slice(0, 3), chip: chip(img), again: chip(img), times: converted };
+      window.colorPlainCanvas = plain;
+      return { rows, colour };
     });
+    console.log(`${name} colour profile: ${JSON.stringify(colour)}`);
+    assert.ok(colour.profiled);
+    assert.equal(colour.onOpen, 0, 'opening does not convert the full-size photo on the page'); assert.ok(colour.times <= 1, 'it is converted once at most');
+    for (const k of ['copy', 'chip', 'again']) assert.ok(colour[k].every((v, i) => Math.abs(v - colour.want[i]) <= 4), `${name}: wrong colour in the ${k}, ${colour[k]} instead of ${colour.want}`);
     for (const r of rows) {
       console.log(`${name} ${r.what}: contrast ${r.got.join('/')}, fallback ${r.fallback.join('/')}, reference ${r.want.join('/')}`);
       const turned = / turned/.test(r.what), [W, H] = r.what.split(' ')[0].split('x').map(Number);

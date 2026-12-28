@@ -171,9 +171,9 @@ async function fxStillPixels(file,maxEdge,size){
 // The photo and, when it is larger than the screen needs, its ~2560px working copy (null otherwise).
 async function fxLoadScreenFirst(file,bytes){
   const d=fxJpegSize(bytes),small=FX_WEBKIT||d&&Math.max(d.width,d.height)<=3000;
-  const[img,px]=await Promise.all([loadImg(file),small?null:fxStillPixels(file,2560)]);
+  const[img,px]=await Promise.all([loadImg(file,true),small?null:fxStillPixels(file,2560)]);
   const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height;
-  if(Math.max(W,H)<=3000)return{img,work:null};
+  if(Math.max(W,H)<=3000)return{img:img._csToPlain?colorPlainCanvas(img):img,work:null};
   if(px&&px.fullW===W&&px.fullH===H)return{img,work:fxWorkCanvasFromRGBA({width:px.w,height:px.h,data:px.data},W)};
   if(FX_WEBKIT&&img instanceof HTMLImageElement){ // not yet decoded here, and decoding it on the page would freeze the window
     const k=2560/Math.max(W,H),r=await fxStillPixels(file,0,{w:Math.round(W*k),h:Math.round(H*k)});
