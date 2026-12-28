@@ -26,3 +26,10 @@ for (const [name, start, args] of [
   resolved = 'lut'; await run(...args(item()));
   assert.equal(asked[1], 'lut', 'a camera with a profile is developed as before');
 });
+
+test('Rust names the same cameras with a colour profile as the editor', () => {
+  const read = f => readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+  const rust = [...read('desktop/src-tauri/src/library.rs').match(/PROFILED_MODELS: .*= \[(.*)\]/)[1].matchAll(/"([^"]+)"/g)].map(m => m[1]);
+  const editor = [...read('chromasmith-22.html').match(/const CAMERA_DCP_PREFIXES=\[[\s\S]*?\];/)[0].matchAll(/model:\/([^/]+)\//g)].map(m => m[1]);
+  assert.deepEqual(rust, editor);
+});

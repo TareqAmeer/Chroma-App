@@ -1,7 +1,7 @@
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228J';
+const BUILD='1.1228K';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -16,7 +16,8 @@ const WHATSNEW=[
     'Point Colour has Variance: lower it to even out a colour such as skin or sky, raise it to bring out differences.',
     'Smart Auto keeps brightening a face in shade when its subject mask holds only something else, such as a dog.',
     'Smart Auto finds the main person in a selfie, also when they reach the edge of the photo.',
-    'On the Mac, RAW photos from cameras without a colour profile no longer export dark and contrasty.'
+    'On the Mac, RAW photos from cameras without a colour profile no longer export dark and contrasty.',
+    'RAW photos without a colour profile have truer reds and greens on the Mac.'
   ]},
   {date:'2026-12-27',items:[
     'Auto on RAW photos lifts faces and animals standing in shade more, as a whole, with less coloured noise.',
