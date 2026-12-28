@@ -7790,7 +7790,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228H';
+const BUILD='1.1228I';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -16237,9 +16237,18 @@ function installFXImages(entries,loadKey,opts){
 }
 // A ~2560px long-edge copy of a full-resolution canvas for fit-view editing; null if the source is
 // already about that size. naturalWidth/Height are defined so size checks treat it like an image.
+// WebKit decodes a JPEG drawn small at 1/2, 1/4 or 1/8 of its size and rounds that DOWN (BitmapImageDescriptor's
+// subsamplingLevelForScaleFactor): 6000 px drawn at 2560 is decoded at 1500 and enlarged, so visibly soft. Drawing at the smallest
+// of those sizes that is still large enough first keeps the detail.
+const FX_WEBKIT=/Apple/.test(navigator.vendor||'');
 function fxDisplayTierCanvas(full){
   const fw=full.naturalWidth||full.width,fh=full.naturalHeight||full.height;
   if(!fw||!fh||Math.max(fw,fh)<=3000)return null;
+  if(FX_WEBKIT&&full instanceof HTMLImageElement){
+    let n=1;while(n<8&&Math.max(fw,fh)/(n*2)>=2560)n*=2;
+    const s=document.createElement('canvas');s.width=Math.ceil(fw/n);s.height=Math.ceil(fh/n);
+    s.getContext('2d').drawImage(full,0,0,s.width,s.height);full=s;
+  }
   const k=2560/Math.max(fw,fh),c=document.createElement('canvas');
   c.width=Math.round(fw*k);c.height=Math.round(fh*k);
   const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(full,0,0,c.width,c.height);
@@ -16260,14 +16269,20 @@ function fxProbeDims(file){return new Promise(res=>{
 });}
 // Desktop Library stills: decodes the file in a worker, so opening does not freeze the window. Resolves to
 // {w,h,data,fullW,fullH} with a long side of at most maxEdge (0 = full size), or null (the caller decodes it itself).
+// With size ({w,h}, as displayed) it resolves to {w,h,bitmap} instead: scaled while decoding, the quickest way in WebKit.
 let _stillWorker,_stillSeq=0;const _stillJobs=new Map();
-async function fxStillPixels(file,maxEdge){
+async function fxStillPixels(file,maxEdge,size){
   if(_stillWorker===undefined){
     _stillWorker=null;
     try{
       if(typeof OffscreenCanvas==='function'&&typeof createImageBitmap==='function'){
-        const w=new Worker(URL.createObjectURL(new Blob([`onmessage=async e=>{const {id,file,maxEdge}=e.data;let bm=null;
+        const w=new Worker(URL.createObjectURL(new Blob([`onmessage=async e=>{const {id,file,maxEdge,size}=e.data;let bm=null;
           try{
+            if(size){
+              bm=await createImageBitmap(file,{resizeWidth:size.w,resizeHeight:size.h,resizeQuality:'high',imageOrientation:'from-image'});
+              if(bm.width!==size.w||bm.height!==size.h)throw 0;
+              postMessage({id,r:{w:size.w,h:size.h,bitmap:bm}},[bm]);bm=null;return;
+            }
             bm=await createImageBitmap(file,{imageOrientation:'from-image'});
             const fullW=bm.width,fullH=bm.height,k=maxEdge?Math.min(1,maxEdge/Math.max(fullW,fullH)):1,w=Math.round(fullW*k),h=Math.round(fullH*k);
             const x=new OffscreenCanvas(w,h).getContext('2d',{willReadFrequently:true});x.imageSmoothingQuality='high';x.drawImage(bm,0,0,w,h);
@@ -16285,18 +16300,26 @@ async function fxStillPixels(file,maxEdge){
   return new Promise(res=>{
     const t=setTimeout(()=>{_stillJobs.delete(id);res(null);},15000);
     _stillJobs.set(id,r=>{clearTimeout(t);res(r);});
-    try{_stillWorker.postMessage({id,file:src,maxEdge});}catch(_){clearTimeout(t);_stillJobs.delete(id);res(null);}
+    try{_stillWorker.postMessage({id,file:src,maxEdge,size});}catch(_){clearTimeout(t);_stillJobs.delete(id);res(null);}
   });
 }
 // The photo and, when it is larger than the screen needs, its ~2560px working copy (null otherwise).
 async function fxLoadScreenFirst(file,bytes){
-  // WebKit draws a large photo small quickly (about 0.15 s for 24 MP on an Intel Mac, against 0.6 s in the worker), so it needs no worker here.
-  const d=fxJpegSize(bytes),small=/Apple/.test(navigator.vendor||'')||d&&Math.max(d.width,d.height)<=3000;
+  const d=fxJpegSize(bytes),small=FX_WEBKIT||d&&Math.max(d.width,d.height)<=3000;
   const[img,px]=await Promise.all([loadImg(file),small?null:fxStillPixels(file,2560)]);
   const W=img.naturalWidth||img.width,H=img.naturalHeight||img.height;
   if(Math.max(W,H)<=3000)return{img,work:null};
-  const ok=px&&px.fullW===W&&px.fullH===H;
-  return{img,work:ok?fxWorkCanvasFromRGBA({width:px.w,height:px.h,data:px.data},W):fxDisplayTierCanvas(img)};
+  if(px&&px.fullW===W&&px.fullH===H)return{img,work:fxWorkCanvasFromRGBA({width:px.w,height:px.h,data:px.data},W)};
+  if(FX_WEBKIT&&img instanceof HTMLImageElement){ // not yet decoded here, and decoding it on the page would freeze the window
+    const k=2560/Math.max(W,H),r=await fxStillPixels(file,0,{w:Math.round(W*k),h:Math.round(H*k)});
+    if(r&&r.bitmap){
+      const c=document.createElement('canvas');c.width=r.w;c.height=r.h;c.getContext('2d').drawImage(r.bitmap,0,0);r.bitmap.close();
+      Object.defineProperty(c,'naturalWidth',{value:c.width});Object.defineProperty(c,'naturalHeight',{value:c.height});
+      c._csFullW=W;
+      return{img,work:c};
+    }
+  }
+  return{img,work:fxDisplayTierCanvas(img)};
 }
 async function fxWorkCopyFor(file){
   try{
@@ -37564,7 +37587,9 @@ function fxLiveFit(ms){
       // tile inside it. Re-fit the FOOTPRINT (and scale the tile with it until its re-render), then
       // re-anchor the pan so the same part of the photo stays in view.
       const fw=parseFloat(zw.style.width),fh=parseFloat(zw.style.height);
-      const k=Math.min(aw/fw,ah/fh);
+      // Never past the photo's own size, like renderPreview: a small photo was enlarged here, and stayed so when the settle render was skipped.
+      const iw=fxWork&&(fxWork.naturalWidth||fxWork.width)||0;
+      const k=Math.min(aw/fw,ah/fh,iw?iw/fw:Infinity);
       if(fw>0&&fh>0&&Math.abs(k-1)>0.002){
         zw.style.width=(fw*k)+'px';zw.style.height=(fh*k)+'px';
         ['width','height','left','top'].forEach(p=>{const v=parseFloat(cv.style[p]);if(!isNaN(v))cv.style[p]=(v*k)+'px';});
