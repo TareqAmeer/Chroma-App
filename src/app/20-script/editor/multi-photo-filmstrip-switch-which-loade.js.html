@@ -111,22 +111,24 @@ function straightenCanvas(src,deg){
 // Extracted from geomCanvas so video export can apply the SAME rotate/flip/straighten/crop
 // pipeline to a freshly-decoded frame canvas each frame (geomCanvas itself only ever reads
 // item.img, which is a still photo's static source — video has no single source image).
+// The canvases made on the way are emptied at once: WebKit keeps an unreferenced full-size canvas (96 MB at 24MP) until a late cleanup.
 function applyGeomTo(cv,g){
   if(!g)return cv;
+  const src=cv,next=c=>{if(cv!==src)cv.width=cv.height=0;cv=c;};
   if(g.rot||g.flipH||g.flipV){
     const sw=cv.naturalWidth||cv.width,sh=cv.naturalHeight||cv.height;
     const rot=((g.rot%360)+360)%360,swap=rot===90||rot===270;
     const a=document.createElement('canvas');a.width=swap?sh:sw;a.height=swap?sw:sh;
     const x=a.getContext('2d');x.save();x.translate(a.width/2,a.height/2);x.rotate(rot*Math.PI/180);
-    x.scale(g.flipH?-1:1,g.flipV?-1:1);x.drawImage(cv,-sw/2,-sh/2);x.restore();cv=a;
+    x.scale(g.flipH?-1:1,g.flipV?-1:1);x.drawImage(cv,-sw/2,-sh/2);x.restore();next(a);
   }
-  if(g.angle)cv=straightenCanvas(cv,g.angle);
+  if(g.angle)next(straightenCanvas(cv,g.angle));
   if(g.crop){
     const cw=cv.naturalWidth||cv.width,chh=cv.naturalHeight||cv.height;
     const cx=Math.max(0,Math.round(g.crop.x*cw)),cy=Math.max(0,Math.round(g.crop.y*chh));
     const cwp=Math.max(1,Math.round(g.crop.w*cw)),chp=Math.max(1,Math.round(g.crop.h*chh));
     const c=document.createElement('canvas');c.width=cwp;c.height=chp;
-    c.getContext('2d').drawImage(cv,cx,cy,cwp,chp,0,0,cwp,chp);cv=c;
+    c.getContext('2d').drawImage(cv,cx,cy,cwp,chp,0,0,cwp,chp);next(c);
   }
   return cv;
 }
@@ -313,5 +315,10 @@ function geomCanvas(item){
   const healed=healApply(item.img,item.heal);
   const source=patches?window.chromasmithInpaintApply(healed,item):healed;
   const identity=!item.heal&&!patches&&!g.crop&&!g.rot&&!g.flipH&&!g.flipV&&!g.angle;
-  return identity?item.img:applyGeomTo(source,g);
+  if(identity)return item.img;
+  const out=applyGeomTo(source,g);
+  if(!patches&&out!==healed&&healed!==item.img)healed.width=healed.height=0;
+  return out;
 }
+// Did geomCanvas(item) make `out` just for this call (so its user may empty it afterwards)?
+function geomCanvasOwned(item,out){return out!==item.img&&!!out.getContext&&!(item.inpaint||[]).some(p=>p.enabled!==false);}

@@ -192,8 +192,11 @@ async function exportFX(...a){
   const P=capNative()&&window.Capacitor.Plugins||{},t0=Date.now();
   try{if(window.__TAURI__&&typeof window.chromasmithPrepareExportNotification==='function')await window.chromasmithPrepareExportNotification();}catch(e){}
   try{P.KeepAwake&&await P.KeepAwake.keepAwake();}catch(e){}
+  // An export is the app's biggest memory use: have the last edit on disk before it starts.
+  try{if(window.chromasmithFlushPendingSave)await window.chromasmithFlushPendingSave();}catch(e){}
   try{return await _exportFXRun(...a);}
   finally{if(--_fxExportRuns<=0){_fxExportRuns=0;document.body.classList.remove('fx-exporting');
+      try{if(FXExport)FXExport.releaseFrame();}catch(e){console.warn('export renderer release',e);}
       try{P.KeepAwake&&P.KeepAwake.allowSleep();}catch(e){}
       void fxNotifyExportFinished(P,t0);}}
 }
@@ -319,7 +322,7 @@ async function _exportFXRun(opts){
       photoListEl.innerHTML=items.map(it=>`<div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 0">· ${it.name}</div>`).join('');
     }else{photoListEl.style.display='none';photoListEl.innerHTML='';}
   }
-  let failed=0;
+  let failed=0,srcTouched=false; // srcTouched: this export rewrote an open photo's own pixels
   // Lazy batch: the next photo's decode, started while this one renders/encodes (one at most).
   let prefetch=null;
   let activityOutcome='completed';
@@ -383,6 +386,7 @@ async function _exportFXRun(opts){
         // encode and write. Bounded: one decoded frame ahead, never more.
         {const nx=items[idx+1];
           if(nx&&typeof nx._exportLoad==='function'&&!prefetch&&!fxExportCancel){const p=nx._exportLoad({background:true});p.catch(()=>{});prefetch={idx:idx+1,p};}}
+        if(it._srcTier||it._rawHalf)srcTouched=true;
         if(it._srcTier)await fxPromoteSrcTier(it); // phone working copy → full-resolution original for export
         if(it._rawHalf){ // browser RAW proxy → full-resolution decode for export
           setExportPhotoStatus(idx,'rendering','decoding…');
@@ -410,7 +414,7 @@ async function _exportFXRun(opts){
         if(!window.chromasmithRawFullCleanup&&itNr!=='high'&&!it._nrHighApplied&&!it._fullCleanupApplied&&!(window.__chromasmithFullCleanupPaths&&window.__chromasmithFullCleanupPaths.has(srcPathOf(sourceItem)))&&(it.rawFile||srcPathOf(sourceItem))&&typeof window.chromasmithApplyFullCleanup==='function'){
           setExportPhotoStatus(idx,'rendering','cleaning…');
           setProg(idx,`Cleaning ${idx+1}/${N}: ${it.name}…`);
-          const pre=it;useExportCopy();
+          const pre=it;useExportCopy();if(it===sourceItem)srcTouched=true;
           try{
             const r=await window.chromasmithApplyFullCleanup(it,srcPathOf(sourceItem),sourceItem._rawNr?{rawNr:itNr,demosaicAlgo:sourceItem._demosaicAlgo}:undefined);
             if(r&&r.applied)it._fullCleanupApplied=true;
@@ -429,7 +433,7 @@ async function _exportFXRun(opts){
         if(itNr==='high'&&it.rawFile&&!it._nrHighApplied&&typeof window.chromasmithDenoiseHigh==='function'){
           setExportPhotoStatus(idx,'rendering','denoising…');
           setProg(idx,`Denoising ${idx+1}/${N}: ${it.name}…`);
-          const pre=it;useExportCopy();
+          const pre=it;useExportCopy();if(it===sourceItem)srcTouched=true;
           try{
             await window.chromasmithDenoiseHigh(it,
               (done,tot)=>{if(tot>0)setProg(idx+done/tot,`Denoising ${idx+1}/${N}: ${it.name} — ${Math.round(done/tot*100)}%…`);},
@@ -479,7 +483,7 @@ async function _exportFXRun(opts){
         const P=_expPs[idx];P.devHave=fxDevHave(it);
         if(fxNeedsFullAndroidJpeg(it)){setExportPhotoStatus(idx,'rendering','preparing…');setProg(idx,`Preparing ${idx+1}/${N}: ${it.name}…`);decodedJpeg=await fxDecodeFullAndroidJpeg(it);}
         tm.geom0=performance.now();
-        const src=geomCanvas(await fxHlItemFor(decodedJpeg?{...it,img:decodedJpeg}:it,P));
+        const srcItem=await fxHlItemFor(decodedJpeg?{...it,img:decodedJpeg}:it,P),src=geomCanvas(srcItem);
         tm.geom1=performance.now();   // apply this image's rotate/flip/straighten/crop first
         if(decodedJpeg){decodedGeometry=src;src._nativeJpegFull=true;}
         const iw=src.naturalWidth||src.width,ih=src.naturalHeight||src.height;
@@ -493,7 +497,7 @@ async function _exportFXRun(opts){
         let proc;
         try{proc=await processToCanvas(P,src,iw,ih,
           (t,tot)=>setProg(idx+t/tot,`Rendering ${idx+1}/${N}: ${it.name} — tile ${t}/${tot}…`),exportRenderer);}
-        finally{if(decodedJpeg){if(decodedGeometry!==decodedJpeg)decodedGeometry.width=decodedGeometry.height=0;decodedJpeg.width=decodedJpeg.height=0;}}
+        finally{if(!decodedJpeg&&geomCanvasOwned(srcItem,src))src.width=src.height=0;if(decodedJpeg){if(decodedGeometry!==decodedJpeg)decodedGeometry.width=decodedGeometry.height=0;decodedJpeg.width=decodedJpeg.height=0;}}
         const _srScale=parseInt((document.getElementById('sel-exp-sr')||{}).value||'0',10);
         if(_srScale&&window.__TAURI__){
           setProg(idx,`Super Resolution ${_srScale}x ${idx+1}/${N}: ${it.name}…`);
@@ -791,7 +795,8 @@ async function _exportFXRun(opts){
     // Restore the preview's working image after per-image GL churn. Guarded on its own: if this
     // throws (e.g. the currently-previewed photo is the one that just failed above), the files
     // already saved above must NOT be reported as an export error — only the refresh failed.
-    try{updateWork();renderPreview();}catch(e){log('Preview refresh after export failed (exported files are unaffected): '+(e&&e.message||e),'warn');}
+    // The working image is rebuilt only when it changed: for a cropped photo each rebuild is another full-size canvas.
+    try{if(srcTouched||!fxWorkUnchanged())updateWork();renderPreview();}catch(e){log('Preview refresh after export failed (exported files are unaffected): '+(e&&e.message||e),'warn');}
     if(results.length&&!window._expOnlyItems)fxVersion+=.1;document.getElementById('fx-ver').textContent=`v${fxVersion.toFixed(1)}`;
     if(failed&&results.length){activityOutcome='partial';log(`Export finished: ${results.length} saved, ${failed} failed (see log above)`,'warn');}
     if(failed&&results.length)toast(`Exported ${results.length}/${N} — ${failed} failed, see log`,false);
