@@ -186,3 +186,12 @@ gets no mask. Subject and Background need the desktop models; elsewhere only a c
 Tuned by eye on 22 of the training photos. Two rules came from failures seen there: sky that is blown in the
 original is never darkened (it turned flat grey), and a subject is lifted mainly with exposure, since Shadows alone
 washed out dark fur. Rasters are mapped through crop/rotation before use (`autoSmartRasters`).
+
+## Smart Auto: when the subject mask misses the face (2026-12-28)
+
+Smart Auto used to leave out Auto's face lift whenever it had a subject mask. On a new test photo (a person holding a dog against a bright
+sky) the mask held only the dog, so the person came out darker than with plain Auto. `autoFacesIn` now checks that the mask covers the
+faces found (faces under half the height of the largest don't count). If it misses one, Auto's own lift stays and the mask adds to it.
+The same lift is used when the mask covers the face but the subject as a whole isn't dark enough to need one.
+Smart Auto also passes the faces to `mskFocusPick`, so a person with a large face counts as the subject even at the edge of the photo: a selfie
+used to be dropped for the smaller people behind.

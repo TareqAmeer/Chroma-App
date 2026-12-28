@@ -129,3 +129,14 @@ test('Auto Subject keeps a second subject beside the sharpest one', () => {
   const st = [C('Dog 1', 0.15, 0.5, 0.52, 0.7), C('Dog 2', 0.34, 0.27, 0.73, 0.46)];
   assert.deepEqual(S.mskFocusPick(st, [0.85, 0.36]).map(c => c.label), ['Dog 1']);
 });
+test('Smart Auto keeps the person whose face fills the photo, also at the edge', () => {
+  const C = (label, x0, y0, x1, y1) => ({ label, group: /Dog/.test(label) ? 'animals' : 'people', kind: label.split(' ')[0].toLowerCase(), box: { x0, y0, x1, y1 } });
+  // photo 44: a selfie at the right edge, with a couple and a dog behind
+  const live = [C('Person 3', 0.6, 0.15, 0.999, 1), C('Person 2', 0.5, 0.63, 0.62, 0.84), C('Dog 1', 0.59, 0.73, 0.67, 0.84)], sharp = [0.8, 1.2, 1], face = [{ x0: 0.633, y0: 0.213, x1: 0.835, y1: 0.586 }];
+  assert.deepEqual(S.mskFocusPick(live, sharp).map(c => c.label), ['Person 2', 'Dog 1'], 'without faces, as before');
+  assert.deepEqual(S.mskFocusPick(live, sharp, face).map(c => c.label), ['Person 3']);
+  assert.deepEqual(S.mskFocusPick(live, [0.1, 1.2, 1], face).map(c => c.label), ['Person 3'], 'also when something behind is sharper');
+  // a passer-by with a much smaller face at the edge stays out
+  const two = [C('Person 1', 0.3, 0.1, 0.7, 1), C('Person 2', 0.8, 0.2, 1, 0.9)];
+  assert.deepEqual(S.mskFocusPick(two, null, [{ x0: 0.4, y0: 0.15, x1: 0.6, y1: 0.45 }, { x0: 0.87, y0: 0.22, x1: 0.92, y1: 0.3 }]).map(c => c.label), ['Person 1']);
+});

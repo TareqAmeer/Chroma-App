@@ -7790,7 +7790,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228G';
+const BUILD='1.1228K';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -7802,7 +7802,11 @@ const WHATSNEW=[
     'Spektrafilm looks have Film exposure, Development (push or pull) and Paper under the look\u2019s Strength. Left alone, the look is unchanged.',
     'The Spektra style of Halation has Film sharpness, the crisp edges film gets when it is developed.',
     'Effects has a Diffusion filter: Glimmerglass, Black Pro-Mist, Pro-Mist and CineBloom, from 1/8 to 2.',
-    'Point Colour has Variance: lower it to even out a colour such as skin or sky, raise it to bring out differences.'
+    'Point Colour has Variance: lower it to even out a colour such as skin or sky, raise it to bring out differences.',
+    'Smart Auto keeps brightening a face in shade when its subject mask holds only something else, such as a dog.',
+    'Smart Auto finds the main person in a selfie, also when they reach the edge of the photo.',
+    'On the Mac, RAW photos from cameras without a colour profile no longer export dark and contrasty.',
+    'RAW photos without a colour profile have truer reds and greens on the Mac.'
   ]},
   {date:'2026-12-27',items:[
     'Auto on RAW photos lifts faces and animals standing in shade more, as a whole, with less coloured noise.',
@@ -24884,8 +24888,16 @@ function mskBoxSharpness(d,w,h,box){
 }
 // Which detected people/animals make up "the subject": the in-focus ones (>=50% of the sharpest box's focus score),
 // then of those everything at least a quarter the size of the biggest. Without focus scores: size only, as before.
-function mskFocusPick(live,sharp){
+// faces (optional, 0..1 boxes in the same frame): a person whose face is at least half the height of the largest one always counts,
+// also when they reach the edge or something behind them is sharper (a selfie taken at arm's length).
+function mskFocusPick(live,sharp,faces){
   const area=c=>(c.box.x1-c.box.x0)*(c.box.y1-c.box.y0);
+  const seen=new Set(),tall=Math.max(0,...(faces||[]).map(f=>f.y1-f.y0));
+  for(const f of faces||[]){
+    if(f.y1-f.y0<tall/2)continue;
+    const x=(f.x0+f.x1)/2,y=(f.y0+f.y1)/2,who=live.filter(c=>c.group==='people'&&x>c.box.x0&&x<c.box.x1&&y>c.box.y0&&y<c.box.y1).sort((a,b)=>area(a)-area(b))[0];
+    if(who)seen.add(who);
+  }
   let pool=live.slice();
   if(Array.isArray(sharp)&&sharp.length===live.length){const mx=Math.max(...sharp);if(mx>0){
     // A second subject beside the sharpest one (similar size, feet on the same line, so the same distance) stays even
@@ -24893,16 +24905,16 @@ function mskFocusPick(live,sharp){
     // Same kind only: the passer-by at the same distance in 6650 is not part of the subject.
     const top=live[sharp.indexOf(mx)],ta=area(top);
     const beside=c=>{const r=area(c)/ta;return c.kind===top.kind&&r>=0.4&&r<=2.5&&Math.abs(c.box.y1-top.box.y1)<=0.08;};
-    const keep=live.filter((c,i)=>sharp[i]>=mx*0.5||(sharp[i]>=mx*0.3&&beside(c)));if(keep.length)pool=keep;}}
+    const keep=live.filter((c,i)=>seen.has(c)||sharp[i]>=mx*0.5||(sharp[i]>=mx*0.3&&beside(c)));if(keep.length)pool=keep;}}
   // A subject cut off at the top, left or right edge (legs of people out of frame, a dog half outside) is rarely what
   // the photo is about when something else sits fully in frame (October 6712). The bottom edge is not counted:
   // close portraits of people and dogs crop there all the time (6879).
   const cut=c=>c.box.y0<=0.01||c.box.x0<=0.01||c.box.x1>=0.99;
-  if(pool.some(c=>!cut(c)))pool=pool.filter(c=>!cut(c));
+  if(pool.some(c=>!cut(c)))pool=pool.filter(c=>!cut(c)||seen.has(c));
   pool.sort((a,b)=>area(b)-area(a));
   return pool.filter(c=>area(c)>=area(pool[0])*0.25);
 }
-async function _mskSubjectFromDetections(item,list){
+async function _mskSubjectFromDetections(item,list,faces){
   const area=c=>(c.box.x1-c.box.x0)*(c.box.y1-c.box.y0);
   const live=(list||[]).filter(c=>c.box&&(c.group==='people'||c.group==='animals')).sort((a,b)=>area(b)-area(a));
   if(!live.length)return null;
@@ -24910,7 +24922,7 @@ async function _mskSubjectFromDetections(item,list){
   // weigh each box by how sharp it is (Laplacian energy inside it) and keep the in-focus ones.
   let sharp=null;try{const W=512,H=Math.max(1,Math.round(512*((item.img&&item.img.height)||1)/((item.img&&item.img.width)||1))),d=mskSourceData(W,H,item.img||fxWork||fxImg);
     if(d)sharp=live.map(c=>mskBoxSharpness(d,W,H,c.box));}catch(_){sharp=null;}
-  const main=mskFocusPick(live,sharp).slice(0,6);
+  const main=mskFocusPick(live,sharp,faces).slice(0,6);
   await samEnsureEncoded({silent:true});
   for(let i=0;i<50&&!_sam2Token&&(_sam2Encoding||_samEncoding);i++)await new Promise(r=>setTimeout(r,150));
   if(curItem()!==item)return null;
@@ -27860,7 +27872,19 @@ function autoLookFns(){
   const look=lut&&mix>0?d=>{const o=applyLUTtoPx(d,lut);if(mix<1)for(let i=0;i<o.length;i++)o[i]=d[i]+(o[i]-d[i])*mix;return o;}:null;
   return{look,print};
 }
+// True when a coverage raster holds the faces: the middle half of each is mostly covered. Faces under half the height of the
+// largest are passers-by. A subject mask that misses one (a dog in front of its owner) can't stand in for Auto's own face lift.
+function autoFacesIn(r,boxes){
+  const H=Math.max(0,...boxes.map(b=>b.y1-b.y0));
+  return boxes.every(b=>{
+    const bw=b.x1-b.x0,bh=b.y1-b.y0;if(bh<H/2)return true;
+    const x0=Math.max(0,Math.floor((b.x0+bw/4)*r.w)),x1=Math.min(r.w,Math.ceil((b.x1-bw/4)*r.w)),y0=Math.max(0,Math.floor((b.y0+bh/4)*r.h)),y1=Math.min(r.h,Math.ceil((b.y1-bh/4)*r.h));
+    let n=0,on=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){n++;if(r.px[y*r.w+x]>127)on++;}
+    return !n||on>n/2;
+  });
+}
 // Full Auto for a working image: slider values that suit the photo with its current look.
+// opt.subject: a mask that will lift the subject instead; the face lift is then left out if it covers the faces.
 async function autoEnhanceFor(src,opt={}){
   src=await autoPlainSrc(src);
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
@@ -27869,7 +27893,7 @@ async function autoEnhanceFor(src,opt={}){
   let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it),iso,boxes);
   const{look,print}=autoLookFns(),grade=q=>{const px=autoLocalTone(autoDevPx(own,q),w,h,q);return look?look(px):px;},graded=grade(P); // the photo as the sliders see it
   if(look||print)P=autoFitLook(autoLocalTone(autoDevPx(own,P),w,h,P),graded,P,print);
-  if(opt.faces!==false)P=autoLiftFaces(graded,w,h,P,boxes,print,P['exp-model']===2?grade:null);
+  if(!opt.subject||!autoFacesIn(opt.subject,boxes))P=autoLiftFaces(graded,w,h,P,boxes,print,P['exp-model']===2?grade:null);
   // Lifted shadows show their colour noise: more Color noise reduction there. 25 is what every RAW opens with.
   if(P['drc-model']>=2&&!P['nr-col'])P['nr-col']=Math.round(25+50*Math.max(0,Math.min(1,(P['drc-sh']-35)/25)));
   return P;
@@ -27934,7 +27958,8 @@ async function autoSmartRasters(item){
   let subj=null,sky=null,failed=false;
   if(window.__TAURI__)try{
     await mskSceneEnsure();
-    const sc=_mskSceneOf(item),det=await _mskSubjectFromDetections(item,sc?sc.list:[]);
+    const sc=_mskSceneOf(item),list=sc?sc.list:[],faces=list.some(c=>c.group==='people')?await autoFaceBoxes(item.img):[],det=await _mskSubjectFromDetections(item,list,faces);
+    if(!det&&list.some(c=>c.box&&(c.group==='people'||c.group==='animals')))throw new Error('the mask model was not ready');
     if(det)subj=shown({..._mskFinishAiRaster(det.px,det.w,det.h,{specks:true}),backend:'detect:'+det.backend,label:det.label});
   }catch(e){failed=true;log('Smart Auto: no subject mask — '+(e&&e.message||e),'warn');}
   if(curItem()!==item)return{};
@@ -27961,13 +27986,13 @@ const _smartLutId=l=>{if(!_smartLuts.has(l))_smartLuts.set(l,++_smartLutN);retur
 function _smartKey(it){return JSON.stringify([_fxWorkKey(it),fxState.lut?_smartLutId(fxState.lut):0,fxState.lutMix,fxState.print,localStorage.getItem('rawProfile'),!!window.__TAURI__]);}
 function _smartMemoSet(it,v){_smartMemo.delete(it);_smartMemo.set(it,v);while(_smartMemo.size>4)_smartMemo.delete(_smartMemo.keys().next().value);}
 const _smartCopy=m=>({...m,px:m.px.slice()});
-function _smartFinish(item,P,add,plan){
+function _smartFinish(item,P,add,plan,failed){
   // Keep the user's own masks; replace only what an earlier Smart Auto left behind.
   const keep=fxState.masks.filter(m=>!m.smartAuto),room=Math.max(0,MSK_MAX-keep.length),used=add.slice(0,room);
   _autoApply(P,used);
   _autoSetMasks([...keep,...used],used.length?keep.length:undefined);
   const names=used.map(m=>m.name.replace(/^Auto /,''));
-  toast(names.length?'Smart Auto: Tone + '+names.join(', '):'Smart Auto: Tone only, no area needed its own mask',true);
+  toast(names.length?'Smart Auto: Tone + '+names.join(', '):failed?'Smart Auto: Tone only, the masks could not be made. Click it off and on to try again':'Smart Auto: Tone only, no area needed its own mask',true);
   if(used.length<add.length)toast('Mask limit reached: '+add.slice(room).map(m=>m.name).join(', ')+' not added','warn');
   log('Smart Auto: '+JSON.stringify(plan),'ok');
 }
@@ -27988,11 +28013,13 @@ async function autoSmart(){
     src=await autoPlainSrc(src);if(curItem()!==item)return;
     const still=item.kind!=='video',R=still?await autoSmartRasters(item):{};
     if(curItem()!==item)return;
-    const P=await autoEnhanceFor(src,{faces:!R.subj}); // a subject mask does the lifting better than a global change
+    let P=await autoEnhanceFor(src,{subject:R.subj}); // a subject mask does the lifting better than a global change
     if(curItem()!==item)return;
-    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),own=autoOwnPx(src,w,h),px=autoLocalTone(autoDevPx(own,P),w,h,P);
-    const{look,print}=autoLookFns(),graded=look?look(px):px,drawn=autoToneRender(graded,P),o=print?print(drawn):drawn;
-    const at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null,plan=autoSmartPlan(o,at(R.subj),at(R.sky),autoBlownFn(own,graded,P));
+    const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),own=autoOwnPx(src,w,h),{look,print}=autoLookFns(),at=r=>r?autoCoverAt(r.px,r.w,r.h,w,h):null;
+    const planFor=P=>{const px=autoLocalTone(autoDevPx(own,P),w,h,P),graded=look?look(px):px,drawn=autoToneRender(graded,P);
+      return autoSmartPlan(print?print(drawn):drawn,at(R.subj),at(R.sky),autoBlownFn(own,graded,P));};
+    let plan=planFor(P);
+    if(R.subj&&!plan.subject){P=await autoEnhanceFor(src);if(curItem()!==item)return;plan=planFor(P);} // the mask lifts nothing, so Auto may lift the face
     const add=[];
     if(plan.subject)add.push(_autoMask(item,'Auto '+(R.subj.label||'Subject'),R.subj,plan.subject,{aiSelectionMode:'matte'}));
     if(plan.sky)add.push(_autoMask(item,'Auto Sky',R.sky,plan.sky,{origin:'sky',ai:undefined}));
@@ -28002,7 +28029,7 @@ async function autoSmart(){
       add.push(_autoMask(item,'Auto Background',{...s,px:b},plan.background,{aiSelectionMode:'matte-bg'}));
     }
     if(!R.failed&&_smartKey(item)===key)_smartMemoSet(item,{key,P,plan,masks:add.map(m=>_smartCopy(m))});
-    _smartFinish(item,P,add,plan);
+    _smartFinish(item,P,add,plan,R.failed);
   }catch(e){log('Smart Auto failed: '+(e&&e.message||e),'error');toast('Smart Auto failed: '+_mskFailReason(e),'warn');}
   finally{autoEnhance._busy=false;if(btn){btn.disabled=false;btn.textContent=label;}done();autoSync();}
 }
