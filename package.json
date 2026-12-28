@@ -7,7 +7,7 @@
     "postinstall": "patch-package && git config core.hooksPath tools/githooks || true",
     "build:www": "./build-ios.sh",
     "sync": "./build-ios.sh && npx cap sync ios",
-    "export:test": "node test/export_harness.mjs",
+    "export:test": "node test/export_harness.mjs && node test/export_memory_release.mjs",
     "export:golden": "node test/export_harness.mjs --golden",
     "video:test": "node test/video_harness.mjs",
     "second-display:test": "node test/second_display_receiver.mjs",

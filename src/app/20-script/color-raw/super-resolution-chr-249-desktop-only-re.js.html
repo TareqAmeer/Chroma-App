@@ -55,11 +55,16 @@ async function processToCanvas(P,src,iw,ih,onTile,renderer=FX){
     renderer.render(P,iw,ih,{glowScale:fxGlowScale(),...fxStillQualityOpts(iw,ih,false)});T.submit=now()-t;t=now();
     // WebKit (the Mac app): fence-polled readback so the UI stays live while the GPU finishes. Chromium
     // keeps the plain read — its ANGLE pixel-pack path measured ~20% slower per photo there.
-    const{px,w,h}=typeof renderer.getPixelsAsync==='function'&&/Apple/.test(navigator.vendor||'')?await renderer.getPixelsAsync():renderer.getPixels();
-    T.readback=now()-t;if(renderer._lastReadTimes)Object.assign(T,renderer._lastReadTimes);t=now();
-    const c=document.createElement('canvas');c.width=w;c.height=h;
-    // view over the SAME buffer (no full-size copy — getPixels already returns a fresh array)
-    c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer),w,h),0,0);T.put=now()-t;t=now();
+    const c=document.createElement('canvas');
+    if(typeof renderer.drawPixelsTo==='function'&&/Apple/.test(navigator.vendor||'')){
+      c.width=renderer.cv.width;c.height=renderer.cv.height;
+      try{await renderer.drawPixelsTo(c.getContext('2d'));}catch(e){c.width=c.height=0;throw e;}
+      T.readback=now()-t;if(renderer._lastReadTimes)Object.assign(T,renderer._lastReadTimes);t=now();
+    }else{
+      const{px,w,h}=renderer.getPixels();T.readback=now()-t;t=now();c.width=w;c.height=h;
+      // view over the SAME buffer (no full-size copy — getPixels already returns a fresh array)
+      c.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(px.buffer),w,h),0,0);T.put=now()-t;t=now();
+    }
     const out=applyRedEyeCorrections(c,P.redEyeOps);T.redeye=now()-t;
     return out;
   }finally{renderer._maskReferenceSize=previousMaskSize;}
@@ -198,10 +203,10 @@ async function renderTiled(P,src,iw,ih,onTile,renderer=FX){
   // Reuse backing stores for equal-sized tiles, rather than creating and destroying two
   // canvases per tile. Resize only at the image edges; always clear transparent source pixels.
   // WebKit: fence-polled whole-tile readback (same pattern as processToCanvas) keeps the UI live instead of
-  // stalling in a synchronous readPixels per tile; the centre is cropped by drawImage below.
-  const asyncRead=typeof renderer.getPixelsAsync==='function'&&/Apple/.test(navigator.vendor||'');
+  // stalling in a synchronous readPixels per tile.
+  const asyncRead=typeof renderer.drawPixelsTo==='function'&&/Apple/.test(navigator.vendor||'');
   const centerReadback=!asyncRead&&fxCanReadExportTile(renderer);
-  const tileSrc=document.createElement('canvas'),rc=centerReadback?null:document.createElement('canvas');
+  const tileSrc=document.createElement('canvas'),rc=centerReadback||asyncRead?null:document.createElement('canvas');
   const tileCtx=tileSrc.getContext('2d',software?{willReadFrequently:true}:undefined),rcCtx=rc?.getContext('2d');
   const seed=Math.random()*100; // ONE seed for every tile → continuous grain across seams
   let complete=false;
@@ -220,8 +225,9 @@ async function renderTiled(P,src,iw,ih,onTile,renderer=FX){
     renderer.render(P,rw,rh,{glowScale:1,scOverride:sc,seed,...fxStillQualityOpts(iw,ih,true),
       uvOff:[sx/iw,(ih-ey)/ih],uvScale:[rw/iw,rh/ih]});
     if(centerReadback)octx.putImageData(fxReadExportTile(renderer,tx-sx,ty-sy,tw,th),tx,ty);
+    else if(asyncRead)await renderer.drawPixelsTo(octx,tx,ty,tx-sx,ty-sy,tw,th);
     else{
-      const{px}=asyncRead?await renderer.getPixelsAsync():renderer.getPixels();
+      const{px}=renderer.getPixels();
       if(rc.width!==rw)rc.width=rw;if(rc.height!==rh)rc.height=rh;
       rcCtx.putImageData(new ImageData(new Uint8ClampedArray(px.buffer),rw,rh),0,0);
       octx.drawImage(rc,tx-sx,ty-sy,tw,th,tx,ty,tw,th);

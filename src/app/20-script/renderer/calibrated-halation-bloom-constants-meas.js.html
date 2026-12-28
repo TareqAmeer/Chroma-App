@@ -167,6 +167,7 @@ let FXExport=null;
 function fxPrepareExportRenderer(){
   if(!FXExport){FXExport=new FXR(document.createElement('canvas'));if(!FXExport.ok)throw new Error('Could not create the export WebGL renderer');}
   FXExport.resetTextureSnapshotFrom(FX);
+  FX.releaseBufferPool(); // the preview's parked buffers (up to 768 MB) make room for the export; they rebuild on demand
   return FXExport;
 }
 // CHR-181: a third, private renderer feeds the read-only second-display window. It owns an
