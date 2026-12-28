@@ -426,7 +426,7 @@ fn decode_raw_v2_vec(json: &serde_json::Value, payload: &[u8], pre_shared: Optio
             let plain = matches!(src, std::borrow::Cow::Borrowed(_)) && json["filmNegative"].is_null();
             let src = film_negative_input(&src, &json)?;
             // Such a LUT is indexed by the square root, so the shadows get enough of its steps.
-            let src = if wide { std::borrow::Cow::Owned(on_interactive_pool(|| raw_decode::sqrt_rgb16(&src))) } else { src };
+            let src = if wide { std::borrow::Cow::Owned(on_interactive_pool(|| lut_wide_input(&src, &decoded, &json))) } else { src };
             if want_ext {
                 let (rgba, e) = on_interactive_pool(|| raw_decode::apply_lut_rgba_ext(&src, &lut, n))?;
                 ext = Some(e);

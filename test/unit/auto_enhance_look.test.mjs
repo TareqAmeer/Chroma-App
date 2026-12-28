@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { load } from './extract.mjs';
 
 const ae = load(['autoEnhanceRules', 'autoEnhanceFeatures', 'AUTO_FEATURE_NAMES', 'AUTO_MODEL', 'autoEnhanceParams',
-  'EXP_RAW_CURVE','expToneTable','expToneApply','autoDevPx', 'autoToneRender', 'autoToneStats', 'autoLocalTone', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcBuildMap', 'autoLikeLightroom', 'autoKeepContrast', 'autoFitLook', 'autoFaceStats', 'autoFaceLit', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array, Float32Array });
+  'EXP_RAW_CURVE','expToneTable','expToneApply','autoDevPx', 'autoToneRender', 'autoToneStats', 'autoLocalTone', 'drcSceneTables', 'drcSceneLight', 'rawAreaMap', 'drcSceneTone', '_drcScene', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcBuildMap', 'autoLikeLightroom', 'autoKeepContrast', 'autoFitLook', 'autoFaceStats', 'autoFaceLit', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array, Float32Array });
 const W = 100, H = 80, N = W * H;
 const img = f => { const d = new Uint8ClampedArray(N * 4); for (let i = 0; i < N; i++) d.set([...f(i % W, (i / W) | 0), 255], i * 4); return d; };
 const map = (d, f) => { const o = Uint8ClampedArray.from(d); for (let i = 0; i < d.length; i += 4) [o[i], o[i + 1], o[i + 2]] = f(d[i], d[i + 1], d[i + 2]); return o; };
@@ -114,12 +114,17 @@ test('faces: only a face darker than its scene is lifted', () => {
   assert.deepEqual(ae.autoLiftFaces(back, W, H, zero, []), zero, 'no faces, no change');
 });
 
-test('RAW: a backlit face is opened with exposure, never with more area Shadows (they flatten it)', () => {
+test('RAW: a backlit face is opened with exposure; the older area map (it flattens faces) gets no more Shadows, the wide one lifts deep shade', () => {
   const box = [{ x0: 0.4, y0: 0.4, x1: 0.6, y1: 0.8 }], inBox = (x, y) => x >= 40 && x < 60 && y >= 32 && y < 64;
   const back = img((x, y) => inBox(x, y) ? [40, 32, 26] : [190, 190, 190]), P = { ...zero, 'exp-dev': 0, 'exp-model': 2, 'drc-sh': 20 };
   const grade = q => ae.autoLocalTone(ae.expToneApply(back, q['exp-dev'] / 20, 2), W, H, q), Q = ae.autoLiftFaces(grade(P), W, H, P, box, null, grade);
   assert.equal(Q['drc-sh'], P['drc-sh']);
   assert.ok(Q.exp > P.exp && Q.exp === Q['exp-dev'] && Q.exp <= 7 && Q.sh <= 24);
+  const P2 = { ...P, 'drc-model': 2 }, R = ae.autoLiftFaces(grade(P2), W, H, P2, box, null, grade), p75 = q => ae.autoToneStats(ae.autoToneRender(grade(q), q), p => inBox(p % W, (p / W) | 0)).p75;
+  assert.ok(R['drc-sh'] > P2['drc-sh'] && R['drc-sh'] <= 80 && p75(R) > p75({ ...Q, 'drc-model': 2 }), JSON.stringify(R));
+  assert.ok(R['drc-model'] === 3 && R.bl < P.bl && R.con > P.con && R.vib <= P.vib && R['nr-col'] === 90, 'the lift on the RAW data: a little more contrast, no extra Vibrance');
+  const dim = img((x, y) => inBox(x, y) ? [14, 11, 9] : [190, 190, 190]), g3 = q => ae.autoLocalTone(ae.expToneApply(dim, q['exp-dev'] / 20, 2), W, H, q), D = ae.autoLiftFaces(g3(P2), W, H, P2, box, null, g3);
+  assert.ok(D['drc-model'] === 2 && D.con === P.con && D['drc-sh'] <= 80, 'the darkest faces get the gentler lift (noise): ' + JSON.stringify(D));
   const mild = img((x, y) => inBox(x, y) ? [75, 60, 50] : [85, 85, 85]), g2 = () => mild;
   assert.deepEqual(ae.autoLiftFaces(mild, W, H, P, box, null, g2), P, 'a face in the same shade as its scene stays');
 });
@@ -142,6 +147,16 @@ test('RAW: a dark scene under a bright sky is brightened while Highlights hold t
   assert.equal(auto(img((x, y) => sky(y, [205, 208, 212], [38 + x % 12, 46 + x % 12, 30])), 25600).hi, 0, 'not where it would only show noise');
   const vivid = auto(img((x, y) => sky(y, [20, 120, 235], [200, 140, 30])));
   assert.ok(even.vib > 14 && even.vib <= 26 && vivid.vib <= 14, `${even.vib} ${vivid.vib}`);
+});
+
+test('RAW: a large near-black part against a bright area is lifted; night lights, noise and a small dark part are not', () => {
+  const auto = (d, iso = 100) => ae.autoKeepContrast(d, W, H, {}, true, 2, iso, []), v = (x, y) => 6 + (x * 7 + y * 3) % 10;
+  const split = (from, light) => img((x, y) => y < from ? light : [v(x, y), v(x, y), v(x, y)]), day = [190, 205, 235];
+  const dog = auto(split(45, day)), most = auto(split(28, day)), night = auto(split(8, [240, 240, 240])), small = auto(split(72, day)), noisy = auto(split(45, day), 51200);
+  assert.equal(dog['drc-model'], 2);
+  assert.ok(dog['drc-sh'] > small['drc-sh'] + 15 && dog['drc-sh'] <= 80, `${dog['drc-sh']} ${small['drc-sh']}`);
+  assert.ok(dog['drc-model'] === 2 && most['drc-model'] === 3 && most.bl < dog.bl && most.sh === dog.sh && most['drc-hl'] > dog['drc-hl'], 'most of the photo: stronger map, deeper Blacks, no grey veil from Shadows');
+  assert.ok(night['drc-sh'] < dog['drc-sh'] - 15 && noisy['drc-sh'] < dog['drc-sh'] - 15, `${night['drc-sh']} ${noisy['drc-sh']}`);
 });
 
 // Smart Auto: which areas get a mask, and with what.
@@ -193,4 +208,13 @@ test('exposure models: old edits keep the plain gain, new ones keep white white'
   }
   assert.ok(go([150, 200, 235], -1, 1)[2] - go([150, 200, 235], -1, 1)[0] > 85, 'a pale sky gets its colour back');
   const old = ae.autoToneRender(px([128, 128, 128]), { ...zero, exp: 20 }); assert.ok(Math.abs(old[0] - 175) <= 1, `one stop ${old[0]}`);
+});
+
+test('area Shadows of map model 3 lift the light in front of the camera curve', () => {
+  const near = (a, b, e, m) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) <= e, `${m}: ${a} vs ${b}`));
+  for (const c of [[0.01, 0.01, 0.01], [0.3, 0.12, 0.05], [0.02, 0.1, 0.3], [0.9, 0.9, 0.9]]) near([...ae.drcSceneTone(...c, 1)], c, 0.004, 'no gain changes nothing');
+  near([...ae.drcSceneTone(1, 1, 1, 1)], [1, 1, 1], 0.001, 'white stays');
+  const deep = ae.drcSceneTone(0.004, 0.004, 0.004, 3)[0], mid = ae.drcSceneTone(0.2, 0.2, 0.2, 3)[0];
+  assert.ok(deep > 0.004 * 3 && mid < 0.2 * 3, `the deepest tones open more than a plain gain, midtones less: ${deep} ${mid}`);
+  let last = -1; for (let v = 0; v <= 1; v += 0.01) { const y = ae.drcSceneTone(v, v, v, 2)[0]; assert.ok(y >= last); last = y; }
 });

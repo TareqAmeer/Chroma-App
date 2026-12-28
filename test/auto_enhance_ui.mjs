@@ -128,6 +128,21 @@ try {
     } finally { loadRw2 = real; it.ext = ext; delete it.rawFile; delete it._devNo; it.img = fxImg = img; fxResetSection('adjust'); await applyUISnapshot(keep); updateWork(); fxUpdate(); }
     return r;
   });
+  // The area lift of map model 3 is part of the develop too; Auto analyses the photo without it.
+  const lift = await page.evaluate(async () => {
+    const it = curItem(), ext = it.ext, img = it.img, real = loadRw2, asked = [], keep = getUISnapshot(), r = {}, wait = async f => { for (let i = 0; i < 100 && !f(); i++) await new Promise(q => setTimeout(q, 50)); return !!f(); };
+    const copy = d => { const c = document.createElement('canvas'); c.width = img.naturalWidth || img.width; c.height = img.naturalHeight || img.height; c.getContext('2d').drawImage(img, 0, 0); if (d) c._devEv = d; return c; };
+    loadRw2 = async (f, o) => { asked.push(o.devEv || 0); return { canvas: copy(o.devEv) }; };
+    const set = (k, v) => { document.getElementById('sl-adj-' + k).value = v; };
+    try {
+      it.ext = 'rw2'; it.rawFile = new File([], 'x.rw2'); it.img = fxImg = copy(); fxResetSection('adjust'); updateWork();
+      set('exp', 10); set('exp-model', 2); set('exp-dev', 10); set('drc-model', 3); set('drc-sh', 40); if (!document.getElementById('tg-adjust').classList.contains('on')) document.getElementById('tg-adjust').click();
+      r.before = fxDrcActive(getFXParams()); fxUpdate(); r.landed = await wait(() => fxDevHave(it) === fxDevPack(0.5, 40, 0) && !it._devBusy); r.after = fxDrcActive(getFXParams());
+      const n = asked.length, P = await autoEnhanceFor(it.img); r.plain = asked[n]; r.exp = P.exp;
+    } finally { loadRw2 = real; it.ext = ext; delete it.rawFile; delete it._devNo; it.img = fxImg = img; fxResetSection('adjust'); await applyUISnapshot(keep); updateWork(); fxUpdate(); }
+    return r;
+  });
+  check(lift.before && lift.landed && !lift.after && lift.plain === 0.5, 'The area lift moves into the RAW develop, and Auto looks at the photo without it', JSON.stringify(lift));
   check(dev.swapped && dev.back && dev.asked[0] === 1 && dev.asked.at(-1) === 0, 'A RAW is developed again with the exposure in it, and back without it', JSON.stringify(dev));
   check(dev.same < 3 && dev.gaveUp && dev.fallback < 0.5, 'It looks the same before that lands, and when it cannot be done');
   check(dev.baked && dev.stable <= 1, 'Auto gives the same answer on either picture');
@@ -175,6 +190,32 @@ try {
   await page.waitForTimeout(600); await page.evaluate(() => autoSmart()); await page.waitForTimeout(900);
   await page.evaluate(() => fxUndoBtnClick(new MouseEvent('click'))); await page.waitForTimeout(400);
   m = await page.evaluate(() => ({ ...__m(), v: __v() })); check(JSON.stringify(m.names) === '["Mine"]' && m.v.every(v => v === 0) && !m.on, 'One undo takes all of it back', JSON.stringify(m.names));
+  // Off and on again reuses the analysis; a new crop, or an analysis with a failed model, runs it again.
+  const reuse = await page.evaluate(async () => { const real = autoSmartRasters; let n = 0; autoSmartRasters = async it => { n++; return real(it); }; _smartMemo.clear();
+    const snap = () => JSON.stringify([__v(), fxState.masks.map(q => [q.name, q.exp, q.px && q.px.reduce((a, b) => a + b, 0)])]), ids = () => fxState.masks.map(q => q.id).join();
+    await autoSmart(); const a = snap(), ia = ids(); fxState.masks[1].px.fill(0); await autoSmart(); await autoSmart(); const b = snap(), ib = ids(), once = n;
+    await autoSmart(); const it = curItem(); it.geom = { ...(it.geom || defGeom()), crop: { x: .2, y: 0, w: .8, h: 1 } }; updateWork(); await autoSmart(); const cropped = n; await autoSmart(); it.geom = defGeom(); updateWork();
+    const sky = _skyBuild; _smartMemo.clear(); _skyBuild = async () => { throw new Error('down'); }; await autoSmart(); await autoSmart(); _skyBuild = sky; const f = n; await autoSmart(); const retried = n - f; await autoSmart(); autoSmartRasters = real;
+    return { same: a === b, fresh: ia !== ib, once, cropped, retried }; });
+  check(reuse.same && reuse.fresh && reuse.once === 1 && reuse.cropped === 2 && reuse.retried === 1, 'Smart Auto off and on again reuses its analysis', JSON.stringify(reuse));
+  const oldMap = await page.evaluate(async () => { const m = document.getElementById('sl-adj-drc-model'), sh = document.getElementById('sl-adj-drc-sh'), keep = getUISnapshot(), r = []; m.value = 2; sh.value = 60; const now = getUISnapshot();
+    const old = structuredClone(now); delete old.sliders['adj-drc-model']; await applyUISnapshot(old); r.push(sh.value, m.value); await applyUISnapshot(now); r.push(m.value); await applyUISnapshot(keep); return r.join(); });
+  check(oldMap === '60,0,2', 'Saved edits keep the area Shadows they were made with', oldMap);
+  // The shader's area Shadows against the copy Auto measures with (autoLocalTone), on a dark photo.
+  const area = await page.evaluate(async () => {
+    const c = document.createElement('canvas'); c.width = 320; c.height = 240; const x = c.getContext('2d'), d = x.createImageData(320, 240);
+    for (let i = 0; i < 320 * 240; i++) { const X = i % 320, y = (i / 320) | 0, lit = X > 220; d.data.set(lit ? [190, 205, 225] : [18 + X / 6, 14 + X / 9, 10 + y / 12], i * 4); d.data[i * 4 + 3] = 255; } x.putImageData(d, 0, 0);
+    const set = (k, v) => { document.getElementById('sl-adj-' + k).value = v; }, keep = getUISnapshot(), out = {};
+    const shot = async () => { const p = getFXParams(); for (const k of ['grain', 'halation', 'bloom', 'artifacts']) p[k].enabled = false; p.adjust.enabled = true; const o = await processToCanvas(p, c, 320, 240, () => {}); return o.getContext('2d').getImageData(0, 0, 320, 240).data; };
+    const far = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += Math.abs(a[i] - b[i]); return +(s / a.length * 4 / 3).toFixed(2); };
+    fxResetSection('adjust'); const base = await shot();
+    for (const m of [2, 3]) { set('drc-model', m); set('drc-sh', 60); const got = await shot(), js = autoLocalTone(base, 320, 240, { 'drc-sh': 60, 'drc-hl': 0, 'drc-model': m }); out[m] = [far(got, js), far(got, base)]; }
+    fxResetSection('adjust'); await applyUISnapshot(keep); return out;
+  });
+  check([2, 3].every(m => area[m][0] < 1.5 && area[m][1] > 6), 'Area Shadows on screen match what Auto measures, on both maps', JSON.stringify(area));
+  const nr = await page.evaluate(() => { const e = document.getElementById('sl-nr-col'), was = e.value, P = { exp: 5, 'exp-model': 2, 'exp-dev': 0, 'drc-sh': 60, 'drc-model': 2, 'nr-col': 75 }, r = []; _autoEnh = null;
+    e.value = 25; _autoApply(P); r.push(e.value, document.getElementById('sl-adj-drc-model').value); _autoNr(); r.push(e.value); e.value = 40; _autoEnh = null; _autoApply(P); r.push(e.value); _autoNr(); r.push(e.value); e.value = was; _autoEnh = null; fxResetSection('adjust'); r.push(document.getElementById('sl-adj-drc-model').value); return r.join(); });
+  check(nr === '75,2,25,40,40,0', 'Auto raises Color NR only from its default, and puts it back', nr);
   // The photo is cropped to its right half: masks must follow the displayed frame.
   const geo = await page.evaluate(async () => { const it = curItem(); it.geom = { ...(it.geom || defGeom()), crop: { x: .5, y: 0, w: .5, h: 1 } }; updateWork(); await autoSmart(); const i = fxState.masks.findIndex(q => q.name === 'Auto Dog'); const r = [__cov(i, [.25, .55, .75, .95]), __cov(i, [0, .55, .15, .95])]; await autoSmart(); it.geom = defGeom(); updateWork(); return r; });
   check(geo[0] > .95 && geo[1] < .05, 'Masks line up on a cropped photo', geo.map(v => v.toFixed(2)).join(' '));

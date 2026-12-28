@@ -174,7 +174,7 @@
   // unless the tags turn out to sit past it) or { bytes }.
   const _dngLutByFile = new Map(); // path|size -> lutKey ('' = no usable embedded profile)
   const _hashNums = (h, arr) => { for (let i = 0; i < arr.length; i++) { h = Math.imul(h ^ Math.round(arr[i] * 1e6), 16777619) >>> 0; } return h; };
-  // `dev`: stops of Exposure to bake in (see bakeDcpLUT). Such a LUT expects a `wide` decode, is only made for a camera profile,
+  // `dev`: develop state (fxDevPack): stops of Exposure to bake in (see bakeDcpLUT), and the area lift Rust applies (req.area). Such a LUT expects a `wide` decode, is only made for a camera profile,
   // is registered again on every use (Rust keeps a few) and is never tied to the camera maker.
   async function resolveRawLut(ident, profile, src, dev) {
     ident = ident || {};
@@ -183,7 +183,7 @@
     const camPrefix = dcpSource ? dcpSource.prefix : null;
     if (camPrefix) {
       if (dev) {
-        const lut = await getDcpLUT(camPrefix, profile, 200, dcpSource.source, dev), lutKey = 'dcp:' + camPrefix + ':' + profile + '#dev' + dev;
+        const lut = await getDcpLUT(camPrefix, profile, 200, dcpSource.source, fxDevSplit(dev).ev), lutKey = 'dcp:' + camPrefix + ':' + profile + '#dev' + fxDevSplit(dev).ev;
         await framedInvoke('store_dcp_lut', { key: lutKey }, new Uint8Array(lut.data.buffer, lut.data.byteOffset, lut.data.byteLength));
         return { mode: 'lut', lutKey, kind: 'dcp', dev };
       }
@@ -341,7 +341,7 @@
       const lensOverrideFocal = settings && Object.prototype.hasOwnProperty.call(settings, 'lensOverrideFocal')
         ? (settings.lensOverrideFocal || 0) : (window.chromasmithLensOverrideFocal || 0);
       const extra = { autoLens, rawNr, demosaicAlgo, lensOverride, lensOverrideFocal, filmSource: !!settings.filmSource };
-      if (this._devEv) extra.wide = true;
+      if (this._devEv) { extra.wide = true; extra.area = fxDevArea(this._devEv); }
       // Two-phase decode ("RAW load takes 15s"): the FIRST decode always requests `fast:true`
       // — Rust skips the false-color-suppression / hue-defringe / native-NR passes (the serial
       // full-frame CPU work that dominates decode time), so this returns in roughly the time a
@@ -590,7 +590,7 @@
     let buf;
     try {
       const req = mode === 'lut'
-        ? { mode, lutKey, wantExt: !dev, wide: !!dev, autoLens, demosaicAlgo, lensOverride, lensOverrideFocal, highStrength, token }
+        ? { mode, lutKey, wantExt: !dev, wide: !!dev, area: fxDevArea(dev), autoLens, demosaicAlgo, lensOverride, lensOverrideFocal, highStrength, token }
         : { mode, autoLens, demosaicAlgo, lensOverride, lensOverrideFocal, highStrength, token };
       req.filmNegative = typeof fnNativeRecipe === 'function' ? fnNativeRecipe(it) : null;
       req.filmSource = !!req.filmNegative;
@@ -679,7 +679,7 @@
       demosaicAlgo: (opts && typeof opts.demosaicAlgo === 'string') ? opts.demosaicAlgo : (window.chromasmithDemosaicAlgo || ''),
       lensOverride: window.chromasmithLensOverride || '', lensOverrideFocal: window.chromasmithLensOverrideFocal || 0,
     };
-    if (dev) req.wide = true;
+    if (dev) { req.wide = true; req.area = fxDevArea(dev); }
     req.filmNegative = film;
     req.filmSource = !!req.filmNegative;
     if (mode === 'lut') { req.lutKey = lutKey; req.wantExt = !!window.chromasmithHdrPreview; }
