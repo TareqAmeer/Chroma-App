@@ -586,6 +586,7 @@
         } catch (e) { toast(humanizeErr('load selection for Colour Copy', e)); }
       });
     }
+    if ((window.__TAURI__ || LIBTEST) && paths.some((p) => !LIB_VID_RE.test(p))) verMenu.subItem('Smart Auto', () => libSmartAuto(paths));
     const pasteRow = verMenu.subItem('Paste edit', () => libPasteEdit(paths), kbd('shift', 'V'));
     const pasteSelRow = verMenu.subItem('Paste edit (selective)…', async () => {
       if (typeof window.chromasmithPasteEditSelective !== 'function') return;

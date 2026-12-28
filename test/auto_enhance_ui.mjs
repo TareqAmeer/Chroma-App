@@ -213,6 +213,16 @@ try {
     fxResetSection('adjust'); await applyUISnapshot(keep); return out;
   });
   check([2, 3].every(m => area[m][0] < 1.5 && area[m][1] > 6), 'Area Shadows on screen match what Auto measures, on both maps', JSON.stringify(area));
+  // Noise in an area Smart Auto brightens is smoothed there, unless the whole photo gets High anyway.
+  const spot = await page.evaluate(() => {
+    const dn = window.chromasmithDenoiseHigh, raw = window.chromasmithRawNr, P = { exp: 0 }, up = { exp: 0.6, sh: 0.1 }, jpg = iso => ({ exif: { iso: 'ISO ' + iso } }), rw = iso => ({ ...jpg(iso), rawFile: 1 });
+    try {
+      window.chromasmithRawNr = 'fast'; window.chromasmithDenoiseHigh = () => {};
+      return { low: autoAreaNr(jpg(200), P, up), high: autoAreaNr(jpg(3200), P, up), higher: autoAreaNr(jpg(25600), P, up), noIso: autoAreaNr({}, P, up), darker: autoAreaNr(jpg(6400), P, { exp: -0.3 }), raw: autoAreaNr(rw(12800), P, up), rawMid: autoAreaNr(rw(3200), P, up) };
+    } finally { window.chromasmithRawNr = raw; if (dn) window.chromasmithDenoiseHigh = dn; else delete window.chromasmithDenoiseHigh; }
+  });
+  check(spot.low === 0 && spot.high > 40 && spot.higher === 80 && !spot.noIso && !spot.darker && !spot.raw && spot.rawMid === spot.high, 'Smart Auto smooths noise only in areas it brightens', JSON.stringify(spot));
+
   // High noise reduction for noisy or strongly brightened RAWs, chosen for this photo only and run at export.
   const hi = await page.evaluate(async () => {
     const it = curItem(), keep = getUISnapshot(), exif = it.exif, dn = window.chromasmithDenoiseHigh, rl = window.chromasmithReloadCurrentPhoto, ls = localStorage.getItem('chromasmithRawNr');
