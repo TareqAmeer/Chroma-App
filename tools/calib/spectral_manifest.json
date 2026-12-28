@@ -184,18 +184,18 @@
       "file": "kodachrome_64_radiance_iii.cube"
     },
     {
-      "name": "fp100c_fujiflex_new",
+      "name": "fp100c",
       "category": "Instant",
       "negative": "Fuji FP-100C",
-      "print": "Fujiflex Crystal Archive New Version",
-      "file": "fp100c_fujiflex_new.cube"
+      "print": null,
+      "file": "fp100c.cube"
     },
     {
-      "name": "instax_color_fujiflex_new",
+      "name": "instax_color",
       "category": "Instant",
       "negative": "Fuji Instax color",
-      "print": "Fujiflex Crystal Archive New Version",
-      "file": "instax_color_fujiflex_new.cube"
+      "print": null,
+      "file": "instax_color.cube"
     },
     {
       "name": "aerocolor_endura_premier",
