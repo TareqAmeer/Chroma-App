@@ -1,0 +1,399 @@
+// ── Look-aware Auto ─────────────────────────────────────────────────────────────
+// The look (LUT) runs BEFORE the Tone sliders and the print profile after them, but the model above
+// is fitted on photos without either. So Auto first decides what the photo needs on its own, renders
+// that as the reference, then re-fits exposure/highlights/vibrance so the photo WITH its look and print
+// lands at the same brightness. The look keeps its own contrast, black point and colour cast.
+// autoToneRender mirrors basicAdjust() in the lut shader for the sliders Auto sets.
+//
+// Exposure models (slider sl-adj-exp-model, hidden; saved with the edit so an old edit never changes):
+//   0  plain gain in linear light. Every edit made before BUILD 1.1226X.
+//   1  JPEG and other finished pictures: darkening follows the Adobe DNG SDK's exposure curve, which leaves white white instead of
+//      turning it grey. Brightening is the plain gain.
+//   2  RAW: the same, applied to the scene brightness BEHIND the camera profile's tone curve, as Lightroom does. The curve is undone,
+//      exposure applied, the curve put back. One curve stands in for every profile: the Panasonic and Sony ones are all close to it.
+// sqrt(tone(u*u)) for u=0..1 in 40 steps, from "Panasonic DC-S9 Camera Standard".
+const EXP_RAW_CURVE=[0,.0161,.0323,.0484,.0699,.0953,.1365,.1864,.2361,.2877,.3372,.384,.4296,.4714,.5108,.5475,.5816,.6159,.6486,.6793,.7088,.7382,.7648,.7903,.8133,.8335,.8532,.8706,.8879,.9039,.9183,.9322,.9434,.9537,.9628,.9712,.9785,.9861,.9928,.9985,1];
+// The curve for ev stops, as sqrt(T(u*u)) at u=i/67 (68 values = the shader's 17 vec4s). null = the plain gain is right.
+function expToneTable(ev,model){
+  if(!ev||!model||(model<2&&ev>0))return null;
+  const C=EXP_RAW_CURVE,N=C.length-1,raw=model>=2,k=Math.pow(2,ev),a=16/9*(1-k),b=k-0.5*a,out=new Float32Array(68);
+  const fwd=u=>{const p=Math.min(1,Math.max(0,u))*N,i=Math.min(N-1,p|0);return C[i]+(C[i+1]-C[i])*(p-i);};
+  const inv=y=>{let i=0;while(i<N-1&&C[i+1]<y)i++;return(i+(y-C[i])/(C[i+1]-C[i]))/N;};
+  for(let i=0;i<68;i++){
+    const u=raw?inv(i/67):i/67,x=u*u,y=Math.sqrt(Math.max(0,ev>0?Math.min(1,x*k):x<=0.25?x*k:(a*x+b)*x+1-a-b));
+    out[i]=raw?fwd(y):y;
+  }
+  return out;
+}
+// have = stops already in the pixels (fxDevHave). The edit wants A.expDev of them there: the difference goes in front of the look (pre), so
+// a picture that was not re-developed, or whose edits are off, still comes out right. The rest of Exposure acts after the look, as always.
+function expToneUniforms(A,have){
+  const dev=A.enabled?A.expDev||0:0,ev=(A.exposure||0)-dev,p=expToneTable(+(dev-fxDevSplit(have).ev).toFixed(3),2),t=expToneTable(ev,dev?2:A.expModel);
+  return{adjExp:ev,...(t?{adjExpMode:1,'adjExpTb[0]':t}:{adjExpMode:0}),...(p?{preExpMode:1,'preExpTb[0]':p}:{preExpMode:0})};
+}
+// The camera profile's curve and its inverse, as sqrt values at 68 even steps (area Shadows of map model 3 multiply the light between them).
+let _drcScene=null;
+function drcSceneTables(){
+  if(_drcScene)return _drcScene;
+  const C=EXP_RAW_CURVE,N=C.length-1,inv=new Float32Array(68),fwd=new Float32Array(68);
+  for(let i=0;i<68;i++){const y=i/67,p=y*N,a=Math.min(N-1,p|0);fwd[i]=C[a]+(C[a+1]-C[a])*(p-a);let j=0;while(j<N-1&&C[j+1]<y)j++;inv[i]=(j+(y-C[j])/(C[j+1]-C[j]))/N;}
+  return _drcScene={inv,fwd};
+}
+// 8-bit value -> light in front of the curve, for drcBuildMap.
+function drcSceneLight(){
+  const t=drcSceneTables().inv,o=new Float32Array(256);
+  for(let i=0;i<256;i++){const c=i/255,p=Math.sqrt(c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4))*67,j=Math.min(66,p|0),u=t[j]+(t[j+1]-t[j])*(p-j);o[i]=u*u;}
+  return o;
+}
+function drcSceneUniforms(){const t=drcSceneTables();return{'drcInv[0]':t.inv,'drcFwd[0]':t.fwd};}
+// One linear sRGB pixel with k times the light in front of that curve (mirrors drcTone in the lut shader).
+function drcSceneTone(r,g,b,k){
+  const t=drcSceneTables(),at=(a,v)=>{const p=Math.min(1,v)*67,i=Math.min(66,p|0);return a[i]+(a[i+1]-a[i])*(p-i);},q=Math.sqrt(k),T=x=>{const y=at(t.fwd,at(t.inv,Math.sqrt(Math.max(0,x)))*q);return y*y;};
+  const x=0.529346*r+0.330073*g+0.140581*b,y=0.098374*r+0.873461*g+0.028165*b,z=0.016883*r+0.117672*g+0.865444*b;
+  const hi=Math.max(x,y,z),lo=Math.min(x,y,z),H=T(hi);if(hi-lo<1e-6)return[H,H,H];
+  const L=T(lo),s=(H-L)/(hi-lo),X=L+(x-lo)*s,Y=L+(y-lo)*s,Z=L+(z-lo)*s;
+  return[2.0340758*X-0.7273341*Y-0.3067418*Z,-0.2288131*X+1.2317301*Y-0.0029168*Z,-0.0085698*X-0.1532866*Y+1.1618564*Z];
+}
+// 8-bit pixels through that curve (mirrors expTone in the lut shader). Returns d itself when there is nothing to do.
+function expToneApply(d,ev,model){
+  const t=expToneTable(ev,model);if(!t)return d;
+  const S=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;S[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  const T=x=>{const p=Math.sqrt(x<0?0:x>1?1:x)*67,i=Math.min(66,p|0),y=t[i]+(t[i+1]-t[i])*(p-i);return y*y;},enc=c=>255*(c<=0?0:c<=0.0031308?c*12.92:1.055*Math.pow(c<1?c:1,1/2.4)-0.055);
+  const o=new Uint8ClampedArray(d.length);
+  for(let i=0;i<d.length;i+=4){
+    const r=S[d[i]],g=S[d[i+1]],b=S[d[i+2]],x=0.529346*r+0.330073*g+0.140581*b,y=0.098374*r+0.873461*g+0.028165*b,z=0.016883*r+0.117672*g+0.865444*b;
+    const hi=Math.max(x,y,z),lo=Math.min(x,y,z),H=T(hi),L=hi-lo<1e-6?H:T(lo),k=hi-lo<1e-6?0:(H-L)/(hi-lo),X=L+(x-lo)*k,Y=L+(y-lo)*k,Z=L+(z-lo)*k;
+    o[i]=enc(2.0340758*X-0.7273341*Y-0.3067418*Z);o[i+1]=enc(-0.2288131*X+1.2317301*Y-0.0029168*Z);o[i+2]=enc(-0.0085698*X-0.1532866*Y+1.1618564*Z);o[i+3]=255;
+  }
+  return o;
+}
+// ── Exposure taken when a RAW is developed (slider sl-adj-exp-dev, hidden; set by Auto) ──
+// Lightroom applies Exposure to the sensor data, in front of the camera profile. Doing the same keeps colours right and brings back what
+// the sensor recorded above white, which the ordinary develop has to clip. The photo is developed again in the background with that much
+// baked in; until it lands, and wherever it can't be done, the shader makes up the difference.
+// The develop state is one number: the stops of Exposure, plus 1000 x area Shadows and 1000000 x area Highlights when the edit is on area map
+// model 3 (Auto's lift for deep shade). Those multiply the RAW data in front of the profile too (rawAreaLift): lifting the finished picture
+// turned dark skin and hair red and purple, because the profile has already bent and clipped its colours.
+const fxDevPack=(ev,sh,hl)=>+(ev+1000*Math.round(sh||0)+1e6*Math.round(hl||0)).toFixed(3);
+function fxDevSplit(d){const hl=Math.round((d||0)/1e6)+0,r=(d||0)-hl*1e6,sh=Math.round(r/1000)+0;return{ev:+(r-sh*1000).toFixed(3),sh,hl};}
+const fxDevOf=v=>v?fxDevPack((+v['exp-dev']||0)/20,+v['drc-model']===3?+v['drc-sh']||0:0,+v['drc-model']===3?+v['drc-hl']||0:0):0; // from slider values
+const fxDevOfP=P=>{const a=P&&P.adjust||{},d=a.drc||{},on=d.model===3?100:0;return fxDevPack(a.expDev||0,(d.shadows||0)*on,(d.highlights||0)*on);}; // from render parameters
+const fxDevArea=d=>{const s=fxDevSplit(d);return s.sh||s.hl?[s.sh/100,s.hl/100,s.ev]:null;}; // what rawAreaLift takes
+const fxDevHave=it=>it&&it.img&&it.img._devEv||0;
+const fxDevWant=()=>{const v={};for(const k of['exp-dev','drc-model','drc-sh','drc-hl'])v[k]=(document.getElementById('sl-adj-'+k)||{}).value;return fxDevOf(v);};
+// Area Shadows/Highlights the shader still has to do on a picture developed with `have`: the difference to the edit, on the map of the picture
+// as it is (a lift by k leaves 1-k of the distance to mid grey). Normally nothing; not so while a new develop is running or edits are off.
+function fxDrcLeft(A,have){
+  const d=A&&A.enabled&&A.drc||{},h=fxDevSplit(have),m=d.model||0;if(!h.sh&&!h.hl)return{model:m,sh:d.shadows||0,hl:d.highlights||0};
+  const w=(v,k)=>((m===3?v||0:0)-k/100)/Math.max(0.1,1-k/100);return{model:3,sh:w(d.shadows,h.sh),hl:w(d.highlights,h.hl)};
+}
+const _fxDevCan=it=>!!it&&it.kind!=='video'&&expModelFor(it)===2&&!it._devNo&&!(it._nrHighApplied&&!fxDevHave(it))&&!window.chromasmithHdrPreview&&!(typeof fnNativeRecipe==='function'&&fnNativeRecipe(it));
+// High noise reduction decodes the RAW itself, so it takes the exposure along. Once it is done, a later Auto leaves its result alone (the
+// shader does the exposure); undoing an Auto it was made with develops the photo again without it, and High has to be run again.
+const fxDevHigh=(it,ev)=>{const v=ev==null?(it===curItem()?fxDevWant():fxDevHave(it)):ev;return v&&_fxDevCan({...it,_nrHighApplied:false})?v:0;};
+let _fxDevT=0;
+function fxDevQueue(){
+  const it=curItem();if(!_fxDevCan(it)||it._devBusy||it._rawFullP||fxDevWant()===fxDevHave(it))return;
+  clearTimeout(_fxDevT);_fxDevT=setTimeout(()=>{const c=curItem();if(_fxDevCan(c))fxDevelop(c,fxDevWant()).catch(()=>{});},150);
+}
+// Develops it with ev stops baked in and swaps the picture. opts: full = the full frame, path = its file on disk when there is no File.
+async function fxDevelop(it,ev,opts={}){
+  if(it._devBusy)await it._devBusy.catch(()=>{});
+  if(it._rawFullP)await it._rawFullP.catch(()=>{}); // the full-size decode takes the exposure along
+  if(!_fxDevCan(it)||(ev===fxDevHave(it)&&!(opts.full&&it._rawHalf)))return false;
+  let file=it.rawFile;const path=opts.path||(it===curItem()&&window.__TAURI__?window.chromasmithSourcePath:'');
+  if(!file&&path&&window.__TAURI__){file=new File([],it.name);file.__csSourcePath=path;}
+  if(!file){it._devNo=true;return false;}
+  const run=(async()=>{
+    const src=it.img,half=!!it._rawHalf&&!opts.full,{canvas:c}=await loadRw2(file,{half,devEv:ev||undefined,privateEntry:true,fullCleanup:!!opts.full});
+    if((c._devEv||0)!==ev){it._devNo=true;return false;}
+    if(it.img!==src&&fxDevHave(it)===ev)return true; // something else brought the same picture meanwhile
+    const small=!opts.full&&(half||it.fullImg&&it.img!==it.fullImg)?fxDisplayTierCanvas(c):null;
+    if(small)small._devEv=c._devEv;
+    if(half)(small||c)._csFullW=c.width*2;else if(it.fullImg)it.fullImg=c;
+    if(opts.full)delete it._rawHalf;
+    it.img=small||c;
+    if(it._nrHighApplied){it._nrHighApplied=false;if(it===curItem())fxRawNrSyncUI();}
+    if(it===curItem()){fxImg=it.img;updateWork();renderPreview();}
+    return true;
+  })();
+  it._devBusy=run;
+  try{return await run;}
+  catch(e){it._devNo=true;log(`${it.name}: could not develop the RAW again for Exposure, using the picture as opened (${errStr(e)})`,'warn');return false;}
+  finally{delete it._devBusy;if(it===curItem())fxDevQueue();}
+}
+const expModelFor=it=>it&&typeof RAW_FILE_EXT_RE!=='undefined'&&RAW_FILE_EXT_RE.test('.'+(it.ext||''))?2:1;
+// The user moved Exposure. Coming from 0 there is nothing saved to preserve, so it becomes a new-model edit; an older edit keeps its own.
+// The value before the move is read at the start of each gesture, whatever loaded it (saved edit, paste, undo, reset).
+// Back at 0 the model means nothing, so it returns to 0 too and Tone does not count as changed.
+let _expBefore=[0,0]; // [Exposure, model] at the start of the gesture
+const _expEls=()=>['sl-adj-exp','sl-adj-exp-model'].map(id=>document.getElementById(id));
+['pointerdown','keydown','wheel','focusin'].forEach(t=>window.addEventListener(t,()=>{const[e,m]=_expEls();if(e&&m)_expBefore=[+e.value,+m.value];},{capture:true,passive:true}));
+function expModelTouch(){
+  const[e,m]=_expEls();
+  if(e&&m)m.value=!+e.value?0:_expBefore[0]?_expBefore[1]:expModelFor(curItem());
+  const d=document.getElementById('sl-adj-exp-dev');if(e&&d&&!+e.value)d.value=0;
+}
+// d has the exposure of P['exp-dev'] in it already (autoDevPx).
+function autoToneRender(d,P){
+  const E=((P.exp||0)-(P['exp-dev']||0))/20,X=expToneApply(d,E,P['exp-model']),G=X===d?Math.pow(2,E):1;d=X;
+  const cl=v=>v<0?0:v>1?1:v,l2s=c=>c<=0.0031308?c*12.92:1.055*Math.pow(c,1/2.4)-0.055;
+  const S=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;S[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  const T=(P.temp||0)/100,I=(P.tint||0)/100,K=1+(P.con||0)/200;
+  const gr=G*(1+0.22*T)*(1+0.05*I),gg=G*(1-0.14*I),gb=G*(1-0.22*T)*(1+0.05*I);
+  const R=new Float32Array(256),Gn=new Float32Array(256),B=new Float32Array(256),con=v=>cl((v-0.5)*K+0.5);
+  for(let i=0;i<256;i++){R[i]=con(cl(l2s(S[i]*gr)));Gn[i]=con(cl(l2s(S[i]*gg)));B[i]=con(cl(l2s(S[i]*gb)));}
+  const gm=(v,m,s)=>Math.exp(-(v-m)*(v-m)/(2*s*s)),Z=new Float32Array(1025);
+  for(let i=0;i<=1024;i++){const v=i/1024;Z[i]=(P.sh||0)/100*0.30*gm(v,.25,.20)+(P.hi||0)/100*0.30*gm(v,.80,.16)+(P.wh||0)/100*0.18*gm(v,.92,.10)+(P.bl||0)/100*0.22*gm(v,.10,.12);}
+  const o=new Uint8ClampedArray(d.length),vib=(P.vib||0)/100;
+  for(let i=0;i<d.length;i+=4){
+    let r=R[d[i]],g=Gn[d[i+1]],b=B[d[i+2]];
+    const t=Z[Math.round((0.2126*r+0.7152*g+0.0722*b)*1024)];r=cl(r+t);g=cl(g+t);b=cl(b+t);
+    const l=0.2126*r+0.7152*g+0.0722*b,mx=Math.max(r,g,b),mn=Math.min(r,g,b),k=1+vib*(1-(mx>0?(mx-mn)/mx:0));
+    o[i]=(l+(r-l)*k)*255;o[i+1]=(l+(g-l)*k)*255;o[i+2]=(l+(b-l)*k)*255;o[i+3]=255;
+  }
+  return o;
+}
+// key = mean of the quartiles (robust to a bright sky or a dark void), top = p95, clip = share at 250+, chroma = mean max-min; 0-255.
+function autoToneStats(d,inside){
+  const H=new Uint32Array(256);let n=0,ch=0;
+  for(let i=0,p=0;i<d.length;i+=4,p++){if(inside&&!inside(p))continue;const r=d[i],g=d[i+1],b=d[i+2];H[Math.round(0.2126*r+0.7152*g+0.0722*b)]++;ch+=Math.max(r,g,b)-Math.min(r,g,b);n++;}
+  const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i;}return 255;};
+  return{n,key:(q(.25)+q(.5)+q(.75))/3,med:q(.5),p75:q(.75),top:q(.95),clip:n?H.subarray(250).reduce((a,b)=>a+b,0)/n:0,chroma:n?ch/n:0};
+}
+// Auto's Shadows/Highlights: the area-based pair (CHR-289, sliders drc-sh/drc-hl), as the lut shader applies it. It moves
+// whole areas and keeps the texture inside them. Runs on the photo before the look. Returns px itself when both are 0.
+function autoLocalTone(px,w,h,P,map){
+  const s=(P['drc-sh']||0)/100,k=(P['drc-hl']||0)/100;if(!s&&!k)return px;
+  const M=map||drcBuildMap(px,w,h,P['drc-model'],drcSceneLight()).data,lim=P['drc-model']===3?1.6635532:1.3862944,L=new Float32Array(256),o=new Uint8ClampedArray(px.length);
+  for(let i=0;i<256;i++){const c=i/255;L[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  const enc=c=>c<=0.0031308?c*12.92:1.055*Math.pow(Math.min(1,c),1/2.4)-0.055;
+  for(let i=0,p=0;i<px.length;i+=4,p++){
+    const d=M[p],g=Math.exp(Math.max(-lim,Math.min(lim,-(d<0?s:k)*d)));
+    const v=P['drc-model']===3?drcSceneTone(L[px[i]],L[px[i+1]],L[px[i+2]],g):[L[px[i]]*g,L[px[i+1]]*g,L[px[i+2]]*g];
+    for(let c=0;c<3;c++)o[i+c]=enc(Math.max(0,v[c]))*255;o[i+3]=255;
+  }
+  return o;
+}
+// Auto for a photo. The model above learned Lightroom's slider NUMBERS, which on our whole-photo tone curve flatten clouds and
+// skin. This instead estimates what Lightroom's Auto would choose from a few brightness measurements, then converts that into the
+// values that give the same picture with OUR sliders (Shadows/Highlights on the area-based pair). Fitted on 12 of Tareq's photos
+// with their Lightroom Auto exports and checked on 7 others; exposure also uses 68 more photos with Lightroom values.
+// How, and the numbers: docs/auto-enhance-model-decision.md. White balance is not touched, as in Lightroom.
+function autoLikeLightroom(px,model=1,noise=0,lit=0){
+  const lin=new Float32Array(256);for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
+  // Lightroom's likely choice for a picture. Exposure in our units (20 = one stop).
+  const guess=d=>{
+    const H=new Uint32Array(256),n=d.length>>2;let geo=0,ch=0;
+    for(let i=0;i<d.length;i+=4){
+      const r=d[i],g=d[i+1],b=d[i+2];
+      geo+=Math.log2(0.2126*lin[r]+0.7152*lin[g]+0.0722*lin[b]+0.001);
+      ch+=Math.max(r,g,b)-Math.min(r,g,b);H[Math.round(0.2126*r+0.7152*g+0.0722*b)]++;
+    }
+    geo/=n;ch/=n*255;
+    const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i/255;}return 1;},bright=H.subarray(230).reduce((a,b)=>a+b,0)/n,top=q(.98);
+    return{E:0.886-8.148*geo-27.565*top,S:16.1-7.23*geo,Hi:-22.2-89*bright,B:-11.5-24.3*q(.05),V:16-22.3*ch,top,clip:H.subarray(250).reduce((a,b)=>a+b,0)/n,gap:Math.log2((lin[Math.round(255*q(.75))]+0.001)/(lin[Math.round(255*q(.25))]+0.001)),p95:q(.95),peak:q(.995),mid:q(.5),ch};
+  };
+  const cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v))),part=v=>Math.max(0,Math.min(1,v)),g=guess(px),{E,S,Hi,B,V,top}=g;
+  // The same picture with our sliders. The limits are for near-black and near-white photos, where the rule overshoots: a stage
+  // with one spotlit person turned milky, an overexposed beach turned grey.
+  const Q={exp:cl(1+0.87*E,-12,16),con:cl(13.5-1.05*E,0,20),sh:cl(4+0.65*E,-6,20),wh:cl(1-1.45*E,-20,24),bl:cl(-6+0.7*B-0.45*E,-24,0),
+    vib:cl(6+0.5*V,0,14),hi:0,temp:0,tint:0,'drc-sh':cl(-1.5+0.7*S,0,42),'drc-hl':cl(2-0.15*Hi,0,20),'exp-model':model};
+  // Nothing bright in it (often a RAW exposed for the highlights): safe to brighten by up to two stops.
+  const calm=part((0.64-top)/0.08);
+  if(model===2){
+    // RAW: exposure acts behind the tone curve and does nearly all the work, so the other sliders are chosen from the picture AFTER it.
+    // Bright photos have more room to come down, and calm ones to go up, than a finished picture; with bright areas present, go up less.
+    // Without clipped areas a bright photo is bright on purpose (sky over wet sand): it comes down less than half as far.
+    const e=E/20,up=calm*(e+0.5*Math.max(0,e-1))+(1-calm)*(e>0.6?0.6+0.3*(e-0.6):e),down=(e+2*Math.min(0,e+0.6))*(0.4+0.6*part(g.clip/0.08));
+    // Large dark areas next to bright ones (someone against the light): open those areas up instead of the whole photo. Not where that only
+    // shows noise, and not around a subject that is lit already, which would look like a flash.
+    const open=part((g.gap-1.6)/1.2)*(1-noise)*(1-lit),raise=(1+0.2*noise)*(1-0.6*lit),ev=e<0?down:up*raise;
+    Q.exp=cl(20*ev-1.5*open*(1-calm),-40,40);
+    // Two stops up: stop where the brightest details (a pale dog on dark grass) would look overexposed.
+    if(calm)for(let t;Q.exp>20&&(t=guess(expToneApply(px,Q.exp/20,2))).peak>0.88&&t.peak-t.p95>0.2;)Q.exp--;
+    const a=guess(expToneApply(px,Q.exp/20,2)),lift=part(ev-1); // lift: two stops up leaves deep shadows behind
+    Object.assign(Q,{con:cl(14-34*lift*open,-4,20),sh:cl(4+12*Math.max(lift,noise)+26*lift*open,0,40),wh:1,bl:cl(-6+0.7*a.B-4*Math.max(lit,open),-24,0),
+      'drc-sh':cl((-1.5+0.7*a.S+12*lift)*(1-Math.max(0.1*noise,0.5*lit))+8*open,0,60),'drc-hl':cl(2-0.15*a.Hi,0,20)});
+    // Colours come out a little paler than Lightroom's: give some back, but not where the photo is colourful already.
+    Q.vib=cl(6+0.5*a.V+12*part((0.3-a.ch)/0.1),0,26);
+    // Most of the photo still dark under a bright sky or window: brighten while developing and hold the bright part with Highlights.
+    // Shadows alone would do it too, but turns grass and skin grey and flat.
+    // A dim scene with nothing really bright (a silhouette at sunset) is meant to be dark.
+    const dark=part((0.48-a.mid)/0.1)*part((a.gap-3.2)/0.5)*part((a.p95-0.76)/0.1)*(1-noise)*(1-lit);
+    Q['drc-model']=2;
+    Q.exp=cl(Q.exp+6*dark,-40,40);Q.hi=0-cl(20*dark,0,20);
+    return Q;
+  }
+  // Too bright: the white-preserving exposure curve can follow Lightroom all the way down. Middle tones get a little darker and
+  // the colours come back; Shadows and Blacks must not work against it.
+  const over=part((-E-2)/5);
+  if(over){
+    const o=part(-E/20),D={exp:cl(E,-40,0),hi:-20*o,sh:4-24*o,con:14-24*o,wh:1-12*o,vib:cl(6+0.5*V,0,14)+28*o,bl:cl(-6+0.7*B,-24,0)*(1-o),'drc-sh':cl(-1.5+0.7*S,0,42)*(1-o),'drc-hl':cl(2-0.15*Hi,0,20)*(1-o)};
+    for(const k in D)Q[k]=cl(Q[k]+(D[k]-Q[k])*over,-45,45);
+  }
+  const dim=calm*part((E-12)/10);
+  if(dim){Q.exp=cl(Q.exp+24*dim,-12,Math.min(40,1.15*E));Q.wh=cl(Q.wh+20*dim,-20,24);Q.bl=cl(Q.bl+24*dim,-24,0);Q['drc-sh']=cl(Q['drc-sh']+20*dim,0,60);}
+  return Q;
+}
+// Pixels of the ordinary develop as they will be with P's develop exposure (close: what was clipped stays clipped here).
+const autoDevPx=(px,P)=>expToneApply(px,(P['exp-dev']||0)/20,2);
+// The photo at a small size, always as the ordinary develop, whatever is on screen.
+const autoOwnPx=(src,w,h)=>expToneApply(resizePx(src,w,h),-fxDevSplit(fxDevHave(curItem())).ev,2);
+// The picture to analyse. An area lift can't be taken out of finished pixels, so a RAW developed with one is developed again without it.
+async function autoPlainSrc(src){
+  const it=curItem(),d=fxDevSplit(fxDevHave(it));if(!d.sh&&!d.hl)return src;
+  await fxDevelop(it,d.ev);return it===curItem()?fxWork||fxImg:src;
+}
+// local=false (video, which has no per-frame area map): the older model's result with small Shadows/Highlights on the tone curve.
+const AUTO_HL=45,AUTO_DEEP_FACE=50; // model 3's Highlights from here up mean the recovery below; a face's 75th percentile (0-255) that is deep shade
+function autoKeepContrast(px,w,h,P,local=true,model=1,iso=0,boxes=[]){
+  const cl=(v,hi)=>Math.round(Math.max(0,Math.min(hi,v))),own=autoToneStats(px);
+  if(local){
+    // On a RAW, all of Auto's exposure is taken when the photo is developed (exp-dev), in front of the profile's curve and with the
+    // highlights the sensor recorded.
+    const raw=model===2,hiIso=Math.max(0,Math.min(1,Math.log2((iso||1)/12800))),faceLit=raw?autoFaceLit(px,w,h,boxes):0,Q=autoLikeLightroom(px,model,hiIso,faceLit),draw=()=>{if(raw)Q['exp-dev']=Q.exp;return autoToneRender(raw?autoLocalTone(autoDevPx(px,Q),w,h,Q):base,Q);},base=raw?null:autoLocalTone(px,w,h,Q);
+    // RAW: a large part still near black next to a large bright area (a dog against the light; not a night scene with a few lights). Lift it as a whole with the area Shadows. When it
+    // is most of the photo, the stronger map (model 3) takes over, with less Exposure so the bright part keeps its colour. Blacks comes down
+    // with it: a multiplied shadow keeps its contrast, and this keeps the deepest tones black. Shadows (additive) would leave a grey veil.
+    if(raw){
+      const d=draw(),n=d.length>>2,H=new Uint32Array(256),part=v=>Math.max(0,Math.min(1,v));for(let i=0;i<d.length;i+=4)H[Math.round(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])]++;
+      const from=f=>{let c=0,v=255;while(v>0&&(c+=H[v])<n*f)v--;return v;},top=from(0.05),wide=part((from(0.15)-110)/30);
+      const deep=H.subarray(0,33).reduce((a,b)=>a+b,0)/n,ok=part((top/255-0.76)/0.1)*wide*(1-hiIso)*(1-faceLit),up=part((deep-0.2)/0.15)*ok,most=part((deep-0.4)/0.15)*ok;
+      Q['drc-sh']=Math.min(80,Math.round(Q['drc-sh']+35*up));if(most>0.3)Object.assign(Q,{'drc-model':3,'drc-sh':Math.round(38+12*most),'drc-hl':20,bl:Math.round(Q.bl-6*most),vib:Math.round(Q.vib*0.4),'nr-col':60,exp:Math.max(0,Math.round(Q.exp-12*most))});
+    }
+    // RAW whose lights or sky burn out once Auto brightens it (or did already), or with an eighth of it black: map model 3 on the RAW data brings back both, with
+    // Highlights 45 and Shadows 30, both higher when much of it is black, but less so at night with only a few lights, where that shows noise.
+    // Exposure then follows from how much shade Auto found (its area Shadows). Faces come out as in Lightroom, so they get no further lift
+    // (autoLiftFaces); one in very deep shade needs that lift, and keeps the ordinary way.
+    // Blacks opens until the darkest 5% is no longer solid black. Fitted on 29 photos with their Lightroom exports: docs/auto-enhance-model-decision.md.
+    if(raw&&iso<25000&&Q.exp>-10){
+      const lum=d=>{const a=new Float32Array(d.length>>2);for(let i=0;i<a.length;i++)a[i]=0.2126*d[4*i]+0.7152*d[4*i+1]+0.0722*d[4*i+2];return a.sort();},at=(a,f)=>a[Math.min(a.length-1,f*a.length|0)],p=lum(px),d=lum(draw());
+      let black=0;while(black<d.length&&d[black]<10)black++;black/=d.length;
+      const f=autoFaceStats(draw(),w,h,boxes),shaded=f&&f.face.p75<120&&f.face.p75<f.rest.med*0.6; // the face lift would brighten the whole photo
+      if((at(p,0.98)>=220&&(Q.exp>=8||Q.exp<0||shaded)||black>=0.12)&&at(p,0.25)<100){
+        const some=(v,a,b)=>Math.max(0,Math.min(1,(v-a)/(b-a))),most=some(black,0.1,0.4)*(0.3+0.7*some(at(p,0.9),60,110)),was={...Q};
+        Object.assign(Q,{exp:Math.max(-16,Math.round(0.4*Q['drc-sh']-12.5+3*Math.min(0,Q.exp)-5*most)),'drc-model':3,'drc-sh':Math.round(30+15*most),'drc-hl':Math.round(AUTO_HL+20*most),hi:0,sh:6,con:14,bl:-20});
+        while(Q.bl<0&&at(lum(draw()),0.05)<12)Q.bl+=2;
+        if(autoFaceStats(draw(),w,h,boxes)?.face.p75<AUTO_DEEP_FACE)Object.assign(Q,was);
+      }
+    }
+    // The same scene as a finished picture (a street at sunset): nothing above white to bring back, so hold the sky instead of brightening.
+    if(!raw){
+      let dark=0,top=0,n=px.length>>2;for(let i=0;i<px.length;i+=4){const v=0.2126*px[i]+0.7152*px[i+1]+0.0722*px[i+2];if(v<26)dark++;if(v>=225)top++;}
+      const t=Math.max(0,Math.min(1,(dark/n-0.4)/0.15))*Math.max(0,Math.min(1,(top/n-0.01)/0.02));
+      if(t&&Q.exp>0){Q.exp=Math.round(Q.exp*(1-0.8*t));Q.hi=Math.round(Q.hi-40*t);}
+    }
+    // A lit subject in a dark scene must not burn out: near-white areas may grow by 2% of the photo at most.
+    const white=d=>{let c=0;for(let i=0;i<d.length;i+=4)if(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]>=235)c++;return c/(d.length>>2);};
+    const max=white(px)+0.02;while(white(draw())>max&&Q.exp>0)Q.exp--;
+    return Q;
+  }
+  const want=own.key+0.6*(autoToneStats(autoToneRender(px,P)).key-own.key);
+  const Q={exp:0,bl:0,wh:0,temp:0,tint:0,hi:0,sh:0,con:0,vib:cl(P.vib*0.35,10),'drc-sh':0,'drc-hl':0},show=q=>autoToneRender(px,q),S=q=>autoToneStats(show(q));
+  let lo=-20,hi=24;for(let i=0;i<7;i++){const m=(lo+hi)/2;if(S({...Q,exp:m}).key<want)lo=m;else hi=m;}
+  Q.exp=Math.round((lo+hi)/2);if(Math.abs(Q.exp)<2)Q.exp=0;
+  while(Q.exp>0&&S(Q).clip>own.clip+0.008)Q.exp--;
+  const H=new Uint32Array(256),o=show(Q),n=o.length>>2;for(let i=0;i<o.length;i+=4)H[Math.round(0.2126*o[i]+0.7152*o[i+1]+0.0722*o[i+2])]++;
+  const q=f=>{let c=0;for(let i=0;i<256;i++){c+=H[i];if(c>n*f)return i;}return 255;},top=q(.95);
+  Q.con=cl(4+(170-(top-q(.05)))*0.2,20);
+  Q.bl=0-cl((q(.01)-10)*0.6,12);Q.wh=cl((238-q(.99))*0.5,20);
+  Q.sh=cl((H.subarray(0,32).reduce((a,b)=>a+b,0)/n-0.12)*80,26); // only when a real part of the photo is near black
+  Q.hi=0-cl((top-225)*0.4,10);
+  return Q;
+}
+// 0..1: how much a face is already the lit part of the photo (1 = at least twice as bright as the rest).
+function autoFaceLit(px,w,h,boxes){
+  const f=autoFaceStats(px,w,h,boxes);if(!f||f.face.n<0.004*w*h)return 0;
+  const p=v=>Math.max(0,Math.min(1,v));return p((f.face.med/Math.max(1,f.rest.med)-1.3)/0.7)*p((f.face.med-90)/30);
+}
+function autoFaceStats(d,w,h,boxes){
+  if(!boxes||!boxes.length)return null;
+  const inFace=p=>{const x=(p%w+0.5)/w,y=(((p/w)|0)+0.5)/h;return boxes.some(b=>{const mx=(b.x1-b.x0)*0.15,my=(b.y1-b.y0)*0.15;return x>b.x0+mx&&x<b.x1-mx&&y>b.y0+my&&y<b.y1-my;});};
+  const face=autoToneStats(d,inFace);return face.n?{face,rest:autoToneStats(d,p=>!inFace(p))}:null;
+}
+// px = the photo, graded = the photo through its look, print = optional function for the print profile.
+function autoFitLook(px,graded,P,print){
+  const ref=autoToneStats(autoToneRender(px,P)),Q={...P},show=q=>{const o=autoToneRender(graded,q);return autoToneStats(print?print(o):o);};
+  let lo=P.exp-20,hi=P.exp+20;                         // at most one stop either way
+  for(let i=0;i<7;i++){const m=(lo+hi)/2;if(show({...Q,exp:m}).key<ref.key)lo=m;else hi=m;}
+  Q.exp=Math.round(Math.max(-60,Math.min(60,P.exp+0.75*((lo+hi)/2-P.exp)))); // 0.75: keep some of the look's own density
+  // Extra exposure must not cost highlights: hold the top end near the brighter of the reference and the old result.
+  const old=show(P),h0=Q.hi,over=m=>{const s=show(Q);return s.top>Math.max(ref.top,old.top)+m||s.clip>Math.max(ref.clip,old.clip)+0.01;};
+  while(Q.hi>h0-10&&over(4))Q.hi=Math.max(-100,Q.hi-5); // no further: more flattens the photo
+  while(Q.exp>P.exp&&over(12))Q.exp--;       // Highlights alone was not enough: give exposure back
+  // A saturated look needs less added vibrance. Never below zero: that would fight the look itself.
+  while(Q.vib>0&&show(Q).chroma>ref.chroma)Q.vib=Math.max(0,Q.vib-2);
+  return Q;
+}
+// Backlit faces (after CAPE, Kaufman/Lischinski/Werman 2012): when a face is darker than the scene around it, move its 75th
+// percentile halfway to 120/255, with Exposure and Shadows. A face that is not in shade is left alone, whatever its skin tone.
+// boxes: [{x0,y0,x1,y1}] as 0..1 fractions of the photo.
+// regrade (RAW only) = the graded photo again for other slider values: there Exposure does most of it. The
+// first area map (drc-model 0) must not: above about 35 it evens out the light on the face, which looks flat.
+function autoLiftFaces(graded,w,h,P,boxes,print,regrade){
+  if(!boxes||!boxes.length||P['drc-model']===3&&P['drc-hl']>=AUTO_HL)return P;
+  const draw=q=>{const o=autoToneRender(regrade?regrade(q):graded,q);return print?print(o):o;},stats=autoFaceStats(draw(P),w,h,boxes);if(!stats)return P;
+  const face=q=>autoFaceStats(draw(q),w,h,boxes).face,f0=stats.face,rest=stats.rest;
+  if(f0.p75>=120||f0.p75>=rest.med*(regrade?0.6:1))return P;
+  const goal=f0.p75+(120-f0.p75)/2;let Q=P;
+  for(let t=1;t<=(regrade?7:6)&&face(Q).p75<goal;t++)Q=regrade?{...P,exp:P.exp+t,'exp-dev':P['exp-dev']+t,sh:Math.min(24,P.sh+2*t)}:{...P,exp:Math.min(60,P.exp+t),sh:Math.min(40,P.sh+4*t)};
+  // Still in deep shade: lift the whole face with the area Shadows, on the wide map that keeps its light and shadow. The stronger one
+  // (model 3) does that on the RAW data, which keeps the full colour of skin and hair, so it needs little Vibrance. Not for the darkest
+  // faces, where it brings out coloured noise. The background stays.
+  if(regrade&&P['drc-model']>=2&&face(Q).p75<Math.min(goal,95)){
+    const strong=P['drc-model']===3||f0.p75>=32,to=Math.min(goal+12,105),max=strong?95:80;
+    if(strong)Q={...Q,'drc-model':3,sh:P.sh,bl:P.bl-3,con:P.con+2,vib:Math.round(P.vib*0.2),'nr-col':90};
+    for(let t=1;t<=(strong?12:8)&&face(Q).p75<to&&Q['drc-sh']+5<=max;t++)Q={...Q,'drc-sh':Q['drc-sh']+5};
+  }
+  return Q;
+}
+// Faces in a working image, as 0..1 boxes. Desktop only (SCRFD); elsewhere, or on any failure, none.
+async function autoFaceBoxes(src){
+  if(!window.__TAURI__)return[];
+  try{
+    const W=src.naturalWidth||src.width,H=src.naturalHeight||src.height,k=Math.min(1,1280/Math.max(W,H)),w=Math.max(1,Math.round(W*k)),h=Math.max(1,Math.round(H*k));
+    const d=resizePx(src,w,h),rgb=new Uint8Array(w*h*3);for(let i=0,j=0;i<d.length;i+=4){rgb[j++]=d[i];rgb[j++]=d[i+1];rgb[j++]=d[i+2];}
+    return((await _samFramedInvoke('scrfd_detect',{width:w,height:h},rgb))||[]).map(f=>({x0:f.x0/w,y0:f.y0/h,x1:f.x1/w,y1:f.y1/h}));
+  }catch(e){log('Auto-enhance: face detection unavailable, using the whole photo','warn');return[];}
+}
+// The current look and print profile as pixel functions (null when off).
+function autoLookFns(){
+  const lut=fxState.lut,mix=fxState.lutMix!=null?fxState.lutMix:1;
+  let print=null;if(fxState.print){const pl=lutFromBytes(b64ToBytes(PRINT_PRESETS[fxState.print]));print=d=>applyLUTtoPx(d,pl);}
+  const look=lut&&mix>0?d=>{const o=applyLUTtoPx(d,lut);if(mix<1)for(let i=0;i<o.length;i++)o[i]=d[i]+(o[i]-d[i])*mix;return o;}:null;
+  return{look,print};
+}
+const autoIsoOf=it=>+String(it&&it.exif&&it.exif.iso||'').replace(/\D/g,'')||0;
+// True when a coverage raster holds the faces: the middle half of each is mostly covered. Faces under half the height of the
+// largest are passers-by. A subject mask that misses one (a dog in front of its owner) can't stand in for Auto's own face lift.
+function autoFacesIn(r,boxes){
+  const H=Math.max(0,...boxes.map(b=>b.y1-b.y0));
+  return boxes.every(b=>{
+    const bw=b.x1-b.x0,bh=b.y1-b.y0;if(bh<H/2)return true;
+    const x0=Math.max(0,Math.floor((b.x0+bw/4)*r.w)),x1=Math.min(r.w,Math.ceil((b.x1-bw/4)*r.w)),y0=Math.max(0,Math.floor((b.y0+bh/4)*r.h)),y1=Math.min(r.h,Math.ceil((b.y1-bh/4)*r.h));
+    let n=0,on=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){n++;if(r.px[y*r.w+x]>127)on++;}
+    return !n||on>n/2;
+  });
+}
+// Full Auto for a working image: slider values that suit the photo with its current look.
+async function autoEnhanceFor(src,opt={}){return autoFitFor(await autoMeasure(src),opt);}
+// What Auto needs to know about the photo itself. It holds for every look, so a new look only needs autoFitFor again.
+async function autoMeasure(src){
+  src=await autoPlainSrc(src);
+  const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
+  const w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0); // 128 px: the learned model was fitted on 128 px thumbnails
+  const own=autoOwnPx(src,w,h),it=curItem(),boxes=await autoFaceBoxes(src),iso=autoIsoOf(it);
+  return{own,w,h,boxes,P:autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it),iso,boxes)};
+}
+// Auto's slider values for the current look.
+// opt.subject: a mask that will lift the subject instead; the face lift is then left out if it covers the faces.
+function autoFitFor(A,opt={}){
+  const{own,w,h,boxes}=A;let P={...A.P};
+  const{look,print}=autoLookFns(),grade=q=>{const px=autoLocalTone(autoDevPx(own,q),w,h,q);return look?look(px):px;},graded=grade(P); // the photo as the sliders see it
+  if(look||print)P=autoFitLook(autoLocalTone(autoDevPx(own,P),w,h,P),graded,P,print);
+  if(!opt.subject||!autoFacesIn(opt.subject,boxes))P=autoLiftFaces(graded,w,h,P,boxes,print,P['exp-model']===2?grade:null);
+  // Lifted shadows show their colour noise: more Color noise reduction there. 25 is what every RAW opens with.
+  if(P['drc-model']>=2&&!P['nr-col'])P['nr-col']=Math.round(25+50*Math.max(0,Math.min(1,(P['drc-sh']-35)/25)));
+  return P;
+}

@@ -12,3 +12,131 @@ try{window.chromasmithRawNr=localStorage.getItem('chromasmithRawNr')||(localStor
 // 100 — a deliberate compromise chosen after that same review, not the "give the user every
 // knob" default some sliders use.
 try{window.chromasmithRawNrHighStrength=parseInt(localStorage.getItem('chromasmithRawNrHighStrength'),10);if(!(window.chromasmithRawNrHighStrength>=0&&window.chromasmithRawNrHighStrength<=100))window.chromasmithRawNrHighStrength=70;}catch(e){window.chromasmithRawNrHighStrength=70;}
+// ── AI noise reduction for JPEG/HEIC and other developed photos — desktop only (photodenoise.rs). One switch, saved per photo.
+// Like RAW High it takes about a minute, so it runs on export or with "Denoise now", never while editing. The denoised picture keeps
+// the original on it (_nrOf) with the strength used (_nrStrength), so switching off or changing the strength needs no new decode.
+window.chromasmithPhotoNr=false;
+let _photoNrReady=false;
+const fxIsRawItem=it=>!!(it&&(it.rawFile||(it.ext&&RAW_FILE_EXT_RE.test('.'+it.ext))));
+const fxPhotoNrCan=it=>!!(_photoNrReady&&it&&it.img&&it.kind!=='video'&&!fxIsRawItem(it)&&typeof window.chromasmithDenoisePhoto==='function');
+const fxPhotoNrDone=(it,strength)=>!!(it&&it.img&&it.img._nrOf&&it.img._nrStrength===strength);
+function fxPhotoNrShow(it,img){
+  it.img=img;delete it.fullImg;
+  if(it===curItem()){fxImg=img;updateWork();renderPreview();}
+}
+// Puts the original back where the switch is off or the strength is no longer the one used.
+function fxPhotoNrTidy(it){
+  if(it&&it.img&&it.img._nrOf&&!(window.chromasmithPhotoNr&&fxPhotoNrDone(it,window.chromasmithRawNrHighStrength)))fxPhotoNrShow(it,it.img._nrOf);
+}
+function fxPhotoNrToggle(){
+  window.chromasmithPhotoNr=!window.chromasmithPhotoNr;
+  fxPhotoNrTidy(curItem());fxRawNrSyncUI();
+  if(typeof fxHistoryPush==='function')fxHistoryPush();
+}
+async function fxPhotoNrInit(){
+  if(!window.__TAURI__)return;
+  try{_photoNrReady=!!(await window.__TAURI__.core.invoke('photo_denoise_available'));}catch(e){_photoNrReady=false;}
+  fxRawNrSyncUI();
+}
+function fxRawNrSyncUI(){
+  const sel=document.getElementById('sel-raw-nr');
+  if(sel){sel.value=window.chromasmithRawNr;sel._chipsRender&&sel._chipsRender();}
+  const _nrIt=(typeof curItem==='function')?curItem():null;
+  const photoNr=fxPhotoNrCan(_nrIt);
+  const rowPhoto=document.getElementById('row-photo-nr'),tgPhoto=document.getElementById('tg-photo-nr');
+  if(rowPhoto)rowPhoto.style.display=photoNr?'':'none';
+  if(tgPhoto)tgPhoto.classList.toggle('on',!!window.chromasmithPhotoNr);
+  const isHigh=photoNr?!!window.chromasmithPhotoNr:window.chromasmithRawNr==='high'&&!!(_nrIt&&_nrIt.rawFile);
+  const rowHigh=document.getElementById('row-nr-high');
+  if(rowHigh)rowHigh.style.display=isHigh?'':'none';
+  const rowStrength=document.getElementById('row-nr-high-strength');
+  if(rowStrength)rowStrength.style.display=isHigh?'':'none';
+  const slStrength=document.getElementById('sl-nr-high-strength'),vlStrength=document.getElementById('vl-nr-high-strength');
+  if(slStrength)slStrength.value=window.chromasmithRawNrHighStrength;
+  if(vlStrength)vlStrength.textContent=window.chromasmithRawNrHighStrength;
+  const it=(typeof curItem==='function')?curItem():null;
+  const btn=document.getElementById('btn-denoise-now');
+  if(btn){
+    const can=photoNr||!!(it&&it.rawFile),done=photoNr?fxPhotoNrDone(it,window.chromasmithRawNrHighStrength):!!(it&&it._nrHighApplied);
+    btn.disabled=!can||done;
+    btn.textContent=done?'Denoised ✓':'Denoise now';
+    btn.title=can?'':'Noise reduction needs the original photo';
+  }
+}
+function fxRawNrChanged(val){
+  window.chromasmithRawNr=val;
+  // Per-photo, not global: stored in the recipe (getUISnapshot's rawNr field) via the SAME
+  // auto-persist path a slider drag uses — fxHistoryPush schedules the sidecar write library-
+  // ui.js's openInEditorInner later peeks before re-decoding. localStorage is only the starting
+  // DEFAULT for a photo with no saved recipe yet — it doesn't control an already-edited photo.
+  try{localStorage.setItem('chromasmithRawNr',val);}catch(e){}
+  const it=(typeof curItem==='function')?curItem():null;
+  if(it)it._nrHighApplied=false; // tier changed — any previous High result no longer reflects the current selection
+  fxRawNrSyncUI();
+  if(typeof fxHistoryPush==='function')fxHistoryPush();
+  // Off/Fast reload immediately (cheap — a few seconds at most). High deliberately does NOT
+  // auto-reload/auto-run: switching TO High only reveals the button, matching the two-tier
+  // design's whole point (grade fast, opt into the expensive pass explicitly).
+  if(val!=='high'){
+    const reloaded=(typeof window.chromasmithReloadCurrentPhoto==='function')&&window.chromasmithReloadCurrentPhoto();
+    const suffix=reloaded?' — reloading this photo…':' — will apply next time you open a photo';
+    if(window.__TAURI__)toast('RAW noise reduction: '+(val==='off'?'off':'Fast')+suffix,true);
+  }
+}
+function fxRawNrHighStrengthChanged(val){
+  window.chromasmithRawNrHighStrength=parseInt(val,10);
+  const vl=document.getElementById('vl-nr-high-strength');if(vl)vl.textContent=val;
+  try{localStorage.setItem('chromasmithRawNrHighStrength',val);}catch(e){}
+  const it=(typeof curItem==='function')?curItem():null;
+  if(it)it._nrHighApplied=false; // strength changed — any previous High result used the OLD strength, no longer current
+  fxPhotoNrTidy(it);
+  fxRawNrSyncUI();
+  if(typeof fxHistoryPush==='function')fxHistoryPush();
+}
+let _fxDenoiseToken=null;
+async function fxDenoiseNowClicked(){
+  if(typeof window.chromasmithDenoiseHigh!=='function'){toast('Desktop only',false);return;}
+  const it=(typeof curItem==='function')?curItem():null;
+  const photoNr=fxPhotoNrCan(it);
+  if(!photoNr&&(!it||!it.rawFile)){toast('High-tier noise reduction only applies to RAW files',false);return;}
+  const btn=document.getElementById('btn-denoise-now'),cancelBtn=document.getElementById('btn-denoise-cancel');
+  const progRow=document.getElementById('row-nr-high-progress'),bar=document.getElementById('nr-high-progress-bar');
+  const endActivity=fxPhotoActivity(it,photoNr?'Denoising…':'Denoising RAW…');
+  btn.disabled=true;btn.textContent='Denoising…';
+  if(cancelBtn)cancelBtn.style.display='';
+  if(progRow)progRow.style.display='';
+  if(bar)bar.style.width='0%';
+  try{
+    const onProgress=(done,total)=>{if(bar&&total>0)bar.style.width=Math.round(done/total*100)+'%';};
+    const onToken=(token)=>{_fxDenoiseToken=token;};
+    let res;
+    if(photoNr){
+      await fxEnsureFullQuality(); // a photo opens at screen size first
+      const src=it.img,strength=window.chromasmithRawNrHighStrength;
+      const clean=await window.chromasmithDenoisePhoto(src,strength,onProgress,onToken);
+      const same=it===curItem()&&it.img===src&&window.chromasmithPhotoNr&&strength===window.chromasmithRawNrHighStrength;
+      if(same)fxPhotoNrShow(it,clean);
+      res={applied:same};
+    }else res=await window.chromasmithDenoiseHigh(null,onProgress,onToken); // null = the current photo (interactive path)
+    if(res&&res.applied){
+      if(!photoNr)it._nrHighApplied=true;
+      toast(photoNr?'Noise reduction applied':'High-tier noise reduction applied',true);
+    }else{
+      toast('Denoise finished, but the photo changed in the meantime — result discarded',false);
+    }
+  }catch(e){
+    console.error('chromasmithDenoiseHigh',e);
+    const msg=(e&&e.message)||String(e);
+    toast(/cancel/i.test(msg)?'Noise reduction cancelled':('High-tier noise reduction failed: '+msg),false);
+  }finally{
+    _fxDenoiseToken=null;
+    if(cancelBtn)cancelBtn.style.display='none';
+    if(progRow)progRow.style.display='none';
+    fxRawNrSyncUI();
+    endActivity();
+  }
+}
+function fxDenoiseCancelClicked(){
+  if(_fxDenoiseToken&&typeof window.chromasmithCancelDenoiseHigh==='function')window.chromasmithCancelDenoiseHigh(_fxDenoiseToken);
+}
+if(typeof window!=='undefined')window.addEventListener('DOMContentLoaded',()=>{fxRawNrSyncUI();fxPhotoNrInit();});
