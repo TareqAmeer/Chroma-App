@@ -75,7 +75,7 @@
     "editor:session-roundtrip": "node test/editor_session_roundtrip.mjs",
     "editor:fuzz-input": "node test/editor_fuzz_input.mjs",
     "editor:canvas-resize-leak": "node test/editor_canvas_resize_leak.mjs",
-    "sw:test": "node test/sw_launch.mjs",
+    "sw:test": "node test/sw_first_visit.mjs && node test/sw_launch.mjs",
     "editor:offline-check": "node test/editor_offline_check.mjs",
     "editor:crosstab-check": "node test/editor_crosstab_check.mjs",
     "editor:axe-check": "node test/editor_axe_check.mjs",
