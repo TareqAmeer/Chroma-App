@@ -207,11 +207,6 @@ function filmKey(v,src){
   const ev=(+get('sl-film-ev','sliders')||0)/10,dev=+get('sel-film-dev','selects')||0,want=get('sel-film-paper','selects'),paper=!slide&&FILM_PAPERS.includes(want)?want:own;
   return ev||dev||paper!==own?[film,paper,ev,dev].join('|'):'';
 }
-// Edits saved before these controls existed used the look as baked.
-function filmDefaults(s){
-  if(!s||!s.selects||s.selects['sel-lut']===undefined||(s.sliders&&s.sliders['film-ev']!==undefined))return s;
-  return{...s,sliders:{...s.sliders,'film-ev':'0'},selects:{'sel-film-dev':'0','sel-film-paper':'',...s.selects}};
-}
 const _filmFiles=new Map(),_filmLuts=new Map();
 function filmFile(name,paper){
   if(!_filmFiles.has(name)){const p=fetch('vendor/film/'+name+'.bin',{cache:'force-cache'}).then(r=>{if(!r.ok)throw new Error('Film '+name+' unavailable ('+r.status+')');return r.arrayBuffer();}).then(b=>filmTable(b,paper));

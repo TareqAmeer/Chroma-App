@@ -42,6 +42,11 @@ function _pasteSelectionGet(allowed,fallback){
   return allowed?keys.filter(k=>allowed.includes(k)):keys;
 }
 function _pasteEscapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// Edits saved before Film exposure, Development and Paper existed used the look as baked.
+function filmDefaults(s){
+  if(!s||!s.selects||s.selects['sel-lut']===undefined||(s.sliders&&s.sliders['film-ev']!==undefined))return s;
+  return{...s,sliders:{...s.sliders,'film-ev':'0'},selects:{'sel-film-dev':'0','sel-film-paper':'',...s.selects}};
+}
 function pasteEditSelectiveApply(base,src,checkedKeys){
   const chosen=new Set(checkedKeys||[]);
   // Settings saved before Grain and Halation had a Spektra style are Classic settings.

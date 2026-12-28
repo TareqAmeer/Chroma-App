@@ -85,7 +85,6 @@ try {
   const paused = () => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'paused' && a.effect?.target?.closest && (a.effect.target.closest('#fx-reveal') || a.effect.target.id === 'fx-zoom-wrap')).map((a) => a.effect.target.className || a.effect.target.id));
   const seek = (frac) => page.evaluate((f) => document.getAnimations().forEach((a) => { if (a.playState === 'paused' && a.effect?.target?.closest && (a.effect.target.closest('#fx-reveal') || a.effect.target.id === 'fx-zoom-wrap')) a.currentTime = a.effect.getComputedTiming().duration * f; }), frac);
   const finishPaused = () => page.evaluate(() => document.getAnimations().forEach((a) => { if (a.playState === 'paused' && a.effect?.target?.closest && (a.effect.target.closest('#fx-reveal') || a.effect.target.id === 'fx-zoom-wrap')) a.finish(); }));
-  const logHas = (ev) => page.evaluate((e) => (window.__rawPerfLog || []).some((x) => x.event === e), ev);
   await page.waitForTimeout(1600); // library-ui.js treats an open within 1.5s of the previous one as a "flip" and skips the transition on purpose
   await card(2).dblclick();
   await waitPhase('exiting', 5000);
@@ -103,11 +102,26 @@ try {
   await waitPhase('morphing', 3000);
   names = await paused();
   if (names.length === 4 && names.every((n) => /fx-reveal-line/.test(n))) ok('morph: starts only after the exit finished, frame lines animate'); else fail(`morph: expected 4 frame-line animations, got ${names.join(',')}`);
+  // Everything is paused here, so let the photo itself arrive first: a slow machine otherwise shows the preview in the frame and
+  // takes the other path (section 2b).
+  const logged = (ev, timeout = 14000) => page.waitForFunction((e) => window.__rawPerfLog.some((x) => x.event === e), ev, { timeout });
+  await logged('reveal-pixels');
   await seek(0.5);
   g = await geom();
   if (g.frame && g.frame.w < oldR.w && g.frame.h > oldR.h) ok(`morph 50%: frame between shapes ${fmt(g.frame)}`); else fail(`morph 50%: frame should be between landscape and portrait, is ${fmt(g.frame)}`);
   // Advance (finishing any glide) until the fill sweep exists.
-  for (let i = 0; i < 20 && !(await logHas('reveal-fill')); i++) { await finishPaused(); await page.waitForTimeout(100); }
+  // Looking and finishing happen in one step, or the fill could start in between and be finished before it is looked at.
+  const toFill = async () => {
+    for (let i = 0; i < 50; i++) {
+      if (await page.evaluate(() => {
+        if (window.__rawPerfLog.some((x) => x.event === 'reveal-fill')) return true;
+        document.getAnimations().forEach((a) => { if (a.playState === 'paused' && a.effect?.target?.closest?.('#fx-reveal')) a.finish(); });
+        return false;
+      })) return;
+      await page.waitForTimeout(100);
+    }
+  };
+  await toFill();
   await seek(0.5);
   g = await geom(); img = await shot();
   if (rectNear(g.frame, g.zoom)) ok(`fill: frame matches the new canvas ${fmt(g.zoom)}`); else fail(`fill: frame ${fmt(g.frame)} should match canvas ${fmt(g.zoom)}`);
@@ -128,6 +142,25 @@ try {
   else fail(`settled state wrong: ${JSON.stringify(settled)}`);
   img = await shot(); g = await geom();
   if (near(px(img, g.zoom.x + g.zoom.w / 2, g.zoom.y + g.zoom.h * 0.8), BLUE, 60)) ok('settled: portrait fully visible'); else fail('settled: portrait not fully visible');
+
+  console.log('2b. The preview fills the frame before the photo is ready');
+  await page.evaluate(() => {
+    window.__rawPerfLog = []; window.__revealStep = true;
+    const r = window.__chromasmithReveal, pixels = r.pixels; // hold the photo back until the preview is up
+    r.pixels = (path) => { const t = setInterval(() => { if (!window.__rawPerfLog.some((x) => x.event === 'reveal-standin')) return; clearInterval(t); r.pixels = pixels; r.pixels(path); }, 50); };
+  });
+  await page.waitForTimeout(1600);
+  await card(3).dblclick();
+  await toFill();
+  await seek(0.5);
+  g = await geom();
+  if (await page.evaluate(() => window.__rawPerfLog.some((x) => x.event === 'reveal-standin'))) ok('the preview was shown first'); else fail('the preview was never shown');
+  if (g.zoom.w > g.zoom.h && rectNear(g.frame, g.zoom)) ok(`the frame takes the photo's own size ${fmt(g.zoom)}`); else fail(`preview: frame ${fmt(g.frame)} should match canvas ${fmt(g.zoom)}`);
+  await finishPaused(); await waitPhase('settling', 5000).catch(() => {});
+  if ((await phase()) === 'settling') ok('settle: border fades after the preview'); else fail(`expected settling after the preview, got ${await phase()}`);
+  await finishPaused();
+  await page.evaluate(() => { window.__revealStep = false; });
+  await waitPhase('idle', 8000);
 
   console.log('3. Rapid navigation (5 opens in <1s)');
   await page.evaluate(() => { window.__rawPerfLog = []; });

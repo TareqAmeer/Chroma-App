@@ -7790,7 +7790,7 @@ const PRINT_PRESETS={
 <script>
 // BUMP THIS on every edit — shown in the header + startup log so a stale cached copy
 // (GitHub Pages caches ~10 min; iOS Safari longer) is instantly recognisable.
-const BUILD='1.1228C';
+const BUILD='1.1228D';
 // Release number, same as package.json and the app stores' versions (test/unit/version_sync.test.mjs checks they agree).
 const APP_VERSION='1.2.12';
 {const sv=document.getElementById('boot-splash-version');if(sv)sv.textContent='Version '+BUILD;}
@@ -13603,11 +13603,6 @@ function filmKey(v,src){
   const slide=!FILM_PAPERS.includes(m[1].split('_').pop()),film=slide?m[1]:m[1].replace(/_[^_]+$/,''),own=slide?'':m[1].split('_').pop();
   const ev=(+get('sl-film-ev','sliders')||0)/10,dev=+get('sel-film-dev','selects')||0,want=get('sel-film-paper','selects'),paper=!slide&&FILM_PAPERS.includes(want)?want:own;
   return ev||dev||paper!==own?[film,paper,ev,dev].join('|'):'';
-}
-// Edits saved before these controls existed used the look as baked.
-function filmDefaults(s){
-  if(!s||!s.selects||s.selects['sel-lut']===undefined||(s.sliders&&s.sliders['film-ev']!==undefined))return s;
-  return{...s,sliders:{...s.sliders,'film-ev':'0'},selects:{'sel-film-dev':'0','sel-film-paper':'',...s.selects}};
 }
 const _filmFiles=new Map(),_filmLuts=new Map();
 function filmFile(name,paper){
@@ -25442,6 +25437,11 @@ function _pasteSelectionGet(allowed,fallback){
   return allowed?keys.filter(k=>allowed.includes(k)):keys;
 }
 function _pasteEscapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+// Edits saved before Film exposure, Development and Paper existed used the look as baked.
+function filmDefaults(s){
+  if(!s||!s.selects||s.selects['sel-lut']===undefined||(s.sliders&&s.sliders['film-ev']!==undefined))return s;
+  return{...s,sliders:{...s.sliders,'film-ev':'0'},selects:{'sel-film-dev':'0','sel-film-paper':'',...s.selects}};
+}
 function pasteEditSelectiveApply(base,src,checkedKeys){
   const chosen=new Set(checkedKeys||[]);
   // Settings saved before Grain and Halation had a Spektra style are Classic settings.
