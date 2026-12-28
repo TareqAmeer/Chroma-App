@@ -23,11 +23,11 @@ function _fxTileModeOK(P,src){
 // against the WHOLE image's width in the render's own pixels (Fit uses w/REF), so a crop must pass iw*sq, not iw: with iw the halo
 // was sq times too narrow when zoomed past 1:1 (weaker zoomed in than zoomed out) and too wide between Fit and 1:1. Past 1:1 the
 // glow buffers run at working-image density (glowScale=sq), so the blur taps and their 64-tap cap match the export exactly.
-function fxZoomGlowOpts(iw,sq){return{glowScale:Math.max(1,sq),scOverride:iw*sq/FXR.CAL.refWidth};}
+function fxZoomGlowOpts(iw,sq){return{glowScale:Math.max(1,sq),scOverride:iw*sq/FXR.CAL.refWidth,expRefW:iw};}
 // Halo in OUTPUT px — renderTiled's rule (the render blurs in output px at scOverride=iw/REF).
-function _fxTileHaloOut(P,iw){
+function _fxTileHaloOut(P,iw,ih){
   const REF=FXR.CAL.refWidth,sc=iw/REF,H=FXR.CAL.halation,B=FXR.CAL.bloom;
-  let m=Math.max((P.halation&&P.halation.radius||H.sigmaR)*sc,(P.bloom&&P.bloom.radius||B.sigma)*sc);
+  let m=Math.max((P.halation&&P.halation.radius||H.sigmaR)*sc,(P.bloom&&P.bloom.radius||B.sigma)*sc,spkReach(P,iw,ih));
   if((P.masks||[]).some(mk=>mk.crOn&&mk.uL&&mk.crSamples&&mk.crSamples.length))m=Math.max(m,FXR.CAL.skinBlurFrac*REF*sc);
   return Math.ceil(m*3)+16;
 }
@@ -38,7 +38,7 @@ function _fxTileHaloOut(P,iw){
 function _fxRenderTiles(P,src,iw,ih,sx0,sy0,sx1,sy1,sOut,maxRegions,chunk){
   const gl=FX.gl,sq=Math.max(0.125,Math.round(sOut*8)/8);
   const T=Math.max(64,Math.round(FX_TILE_OUT/sq/8)*8);
-  const hs=Math.ceil(_fxTileHaloOut(P,iw*sq)/sq/8)*8;        // source-px halo, multiple of 8 (glow sized at iw*sq output px)
+  const hs=Math.ceil(_fxTileHaloOut(P,iw*sq,ih*sq)/sq/8)*8;        // source-px halo, multiple of 8 (glow sized at iw*sq output px)
   const nI=Math.ceil(iw/T),nJ=Math.ceil(ih/T);
   const i0=Math.max(0,Math.floor(sx0/T)),j0=Math.max(0,Math.floor(sy0/T));
   const i1=Math.min(nI-1,Math.ceil(sx1/T)-1),j1=Math.min(nJ-1,Math.ceil(sy1/T)-1);
