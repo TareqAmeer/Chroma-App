@@ -193,3 +193,5 @@ Smart Auto used to leave out Auto's face lift whenever it had a subject mask. On
 sky) the mask held only the dog, so the person came out darker than with plain Auto. `autoFacesIn` now checks that the mask covers the
 faces found (faces under half the height of the largest don't count). If it misses one, Auto's own lift stays and the mask adds to it.
 The same lift is used when the mask covers the face but the subject as a whole isn't dark enough to need one.
+Smart Auto also passes the faces to `mskFocusPick`, so a person with a large face counts as the subject even at the edge of the photo: a selfie
+used to be dropped for the smaller people behind.

@@ -58,8 +58,8 @@ async function autoSmartRasters(item){
   let subj=null,sky=null,failed=false;
   if(window.__TAURI__)try{
     await mskSceneEnsure();
-    const sc=_mskSceneOf(item),det=await _mskSubjectFromDetections(item,sc?sc.list:[]);
-    if(!det&&sc&&sc.list.some(c=>c.box&&(c.group==='people'||c.group==='animals')))throw new Error('the mask model was not ready');
+    const sc=_mskSceneOf(item),list=sc?sc.list:[],faces=list.some(c=>c.group==='people')?await autoFaceBoxes(item.img):[],det=await _mskSubjectFromDetections(item,list,faces);
+    if(!det&&list.some(c=>c.box&&(c.group==='people'||c.group==='animals')))throw new Error('the mask model was not ready');
     if(det)subj=shown({..._mskFinishAiRaster(det.px,det.w,det.h,{specks:true}),backend:'detect:'+det.backend,label:det.label});
   }catch(e){failed=true;log('Smart Auto: no subject mask — '+(e&&e.message||e),'warn');}
   if(curItem()!==item)return{};
