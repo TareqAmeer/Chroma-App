@@ -171,7 +171,7 @@ async function loadRw2(file,opts){
   const half=!!(opts&&opts.half)&&!window.__TAURI__;
   const filmSource=!!(opts&&opts.filmSource);
   const privateEntry=!!(opts&&opts.privateEntry);
-  // opts.devEv: develop with this much Exposure baked in (see fxDevSync). Done only with a camera profile; the canvas says so in _devEv.
+  // opts.devEv: develop state to bake in (fxDevPack: Exposure and the area lift). Done only with a camera profile; the canvas says so in _devEv.
   let dev=opts&&opts.devEv||null;
   const rawDecodeSettings=file&&file.__csRawDecodeSettings||null;
   if(!privateEntry)window.__pm&&window.__pm('loadRw2-enter');
@@ -348,7 +348,7 @@ async function loadRw2(file,opts){
       if(!camPrefix)throw new Error(`No bundled colour profile for ${m.make||'this camera'} ${m.model||''} — try "None (LibRaw sRGB)" in RAW profile, or open this photo in the CHRO-MA-SMITH desktop app, which can also use camera profiles you've installed with Adobe Camera Raw.`);
       if(!lut){
         const cm=((m.color_data||{}).cam_mul||[]).slice(0,3),lo=Math.min(...cm);
-        if(dev!=null){if(!(lo>0))throw new Error('no white balance in the file');const wb=cm.map(v=>v/lo);rawWideInput(rgb,Math.max(...wb),wb);devDone=dev;lut=await getDcpLUT(camPrefix,profile,m.iso_speed,undefined,dev);}
+        if(dev!=null){if(!(lo>0))throw new Error('no white balance in the file');const wb=cm.map(v=>v/lo);rawWideInput(rgb,Math.max(...wb),wb);const area=fxDevArea(dev);if(area)rgb=await _cpuRun('rawAreaLift',[rgb,w,h,area],[rgb.buffer]);devDone=dev;lut=await getDcpLUT(camPrefix,profile,m.iso_speed,undefined,fxDevSplit(dev).ev);}
         else lut=await getDcpLUT(camPrefix,profile,m.iso_speed);
       }
       hrOut=new Uint8ClampedArray(w*h);
