@@ -23,6 +23,17 @@ static DCP_LUTS: Mutex<Option<HashMap<String, std::sync::Arc<Vec<f32>>>>> = Mute
 // map's input weights need. Presence means "apply the file's gain map before this LUT".
 static DNG_GAIN_M: Mutex<Option<HashMap<String, [f32; 9]>>> = Mutex::new(None);
 
+/// Input of a LUT that has Exposure baked in: the square root of the light, with Auto's area lift when the request has one
+/// (`area`: [shadows, highlights, stops], from fxDevArea in chromasmith-22.html).
+fn lut_wide_input(rgb16: &[u16], decoded: &raw_decode::DecodedRaw, json: &serde_json::Value) -> Vec<u16> {
+    let mut v = raw_decode::sqrt_rgb16(rgb16);
+    if let Some([sh, hl, ev]) = json["area"].as_array().map(Vec::as_slice) {
+        let f = |x: &serde_json::Value| x.as_f64().unwrap_or(0.0) as f32;
+        raw_decode::area_lift(&mut v, decoded.width as usize, decoded.height as usize, [f(sh), f(hl), f(ev)]);
+    }
+    v
+}
+
 /// The RGB16 a LUT should be applied to: the decode itself, or — for an embedded-DNG-profile key
 /// registered with a gain matrix — the decode with the file's ProfileGainTableMap applied.
 fn lut_input_rgb16<'a>(lut_key: &str, file: &[u8], decoded: &'a raw_decode::DecodedRaw) -> std::borrow::Cow<'a, [u16]> {

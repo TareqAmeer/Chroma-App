@@ -58,14 +58,42 @@ function drcRetinex(Y,w,h,o){
 // one number per photo and tiles/loupe/export cannot disagree about it. Scales are fractions of the
 // image width (the 15/80/250 px defaults of a 6000 px frame), so every resolution gets the same
 // relative reach. Runs in the pixel worker (_cpuFns), so it is self-contained.
-function drcBuildMap(rgba,w,h){
+// Model 2 (set by Auto on RAW; hidden slider sl-adj-drc-model, saved with the edit) uses one wide base that only follows strong edges
+// (5% of the long side, as darktable's tone equalizer defaults to): the finest scale above follows the light on a face, so
+// strong Shadows evened it out and faces went flat. Edits without the value keep the map they were made with.
+// Model 3, for subjects in deep shade: rawAreaMap on the light in front of the camera profile's curve (inv: 8-bit value -> that light). On a
+// RAW the lift itself happens when the photo is developed (rawAreaLift); this map covers what fxDrcLeft says is still missing.
+function drcBuildMap(rgba,w,h,model,inv){
   const n=w*h,lin=new Float32Array(256),Y=new Float32Array(n);
+  if(model===3){for(let i=0;i<n;i++)Y[i]=(inv[rgba[4*i]]+2*inv[rgba[4*i+1]]+inv[rgba[4*i+2]])/4;return{data:rawAreaMap(Y,w,h),w,h};}
   for(let i=0;i<256;i++){const c=i/255;lin[i]=c<=0.04045?c/12.92:Math.pow((c+0.055)/1.055,2.4);}
   for(let i=0;i<n;i++)Y[i]=0.2126*lin[rgba[4*i]]+0.7152*lin[rgba[4*i+1]]+0.0722*lin[rgba[4*i+2]];
   const eps=1e-4;let m=0;for(let i=0;i<n;i++)m+=Math.log(Y[i]+eps);m/=n;
-  const L=drcRetinexBase(Y,w,h,{sigmas:[0.0025*w,0.0133*w,0.04*w],eps});
+  const L=drcRetinexBase(Y,w,h,model===2?{sigmas:[0.05*Math.max(w,h)],eps,gfEps:0.25}:{sigmas:[0.0025*w,0.0133*w,0.04*w],eps});
   for(let i=0;i<n;i++)L[i]-=m;
   return{data:L,w,h};
+}
+// Light of each area against mid grey (0.14 in front of the curve), as natural log: one wide base, 5% of the long side, that follows strong edges.
+function rawAreaMap(Y,w,h){
+  const L=drcRetinexBase(Y,w,h,{sigmas:[0.05*Math.max(w,h)],eps:2e-4,gfEps:0.12}),a=Math.log(0.14);
+  for(let i=0;i<L.length;i++)L[i]-=a;return L;
+}
+// Area Shadows/Highlights on the RAW data itself, in place. rgb: rawWideInput's form (sqrt of half the light, 16 bit); area: [shadows, highlights,
+// stops of Exposure baked into the LUT that follows]. At most 2.4 stops. raw_decode.rs has the same (area_lift).
+function rawAreaLift(rgb,w,h,area){
+  const[sh,hl,ev]=area,k=Math.min(1,384/Math.max(w,h)),pw=Math.max(1,Math.round(w*k)),ph=Math.max(1,Math.round(h*k)),Y=new Float32Array(pw*ph),N=new Float32Array(pw*ph),e=Math.pow(2,ev)*2/65535/65535/4;
+  for(let y=0,i=0;y<h;y++){const r=Math.min(ph-1,(y*ph/h)|0)*pw;for(let x=0;x<w;x++,i+=3){const p=r+((x*pw/w)|0);Y[p]+=(rgb[i]*rgb[i]+2*rgb[i+1]*rgb[i+1]+rgb[i+2]*rgb[i+2])*e;N[p]++;}}
+  for(let i=0;i<Y.length;i++)Y[i]/=N[i]||1;
+  const D=rawAreaMap(Y,pw,ph),lim=1.6635532,G=new Float32Array(D.length);
+  for(let i=0;i<D.length;i++)G[i]=0.5*Math.max(-lim,Math.min(lim,-(D[i]<0?sh:hl)*D[i])); // half: the data is a square root
+  const X=new Int32Array(w),F=new Float32Array(w);for(let x=0;x<w;x++){const u=Math.max(0,Math.min(pw-1,(x+0.5)*pw/w-0.5));X[x]=Math.min(Math.max(0,pw-2),u|0);F[x]=u-X[x];}
+  const row=new Float32Array(pw),one=pw>1?1:0;
+  for(let y=0,i=0;y<h;y++){
+    const v=Math.max(0,Math.min(ph-1,(y+0.5)*ph/h-0.5)),a=Math.min(Math.max(0,ph-2),v|0),f=v-a,b=Math.min(ph-1,a+1);
+    for(let x=0;x<pw;x++)row[x]=G[a*pw+x]*(1-f)+G[b*pw+x]*f;
+    for(let x=0;x<w;x++,i+=3){const g=Math.exp(row[X[x]]*(1-F[x])+row[X[x]+one]*F[x]);for(let c=0;c<3;c++)rgb[i+c]=Math.min(65535,rgb[i+c]*g+0.5);}
+  }
+  return rgb;
 }
 // CHR-288 wiring: display-referred highlight reconstruction on an 8-bit sRGB RGBA frame. Evidence (real
 // RAWs in the desktop app): the desktop decode already clips to white before demosaic, so a developed

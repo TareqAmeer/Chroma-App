@@ -1208,6 +1208,7 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
           if(typeof renderPreview==='function')renderPreview();}
       }).catch(()=>{if(this._shoulderPending===shoulderRawKey)this._shoulderPending=null;});
     }
+    const devHave=P.devHave!=null?P.devHave:typeof fxDevHave==='function'?fxDevHave(curItem()):0,drcL=fxDrcLeft(A,devHave);
     // After the skin/colour gates, so masks still select on the photo's own colours.
     if(difShare(P))lutSrc=this._diffusion(P,lutSrc,w,h,opts);
     if(opts&&opts.wideOnly)return;
@@ -1247,13 +1248,13 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
        mskShowSelColor:(opts&&opts.previewOnly===MSK_PREVIEW_RENDER_TOKEN&&opts.showSelColor)?opts.showSelColor:[1,.15,.15],
        mskShowSharpMask:(opts&&opts.previewOnly===MSK_PREVIEW_RENDER_TOKEN&&opts.showSharpMask!=null)?opts.showSharpMask:-1,
       uvOffL,uvScaleL,
-      adjOn:A.enabled?1:0,adjExp:A.exposure||0,...expToneUniforms(A,P.devHave!=null?P.devHave:typeof fxDevHave==='function'?fxDevHave(curItem()):0),adjCon:A.contrast||0,adjHi:A.highlights||0,
+      adjOn:A.enabled?1:0,adjExp:A.exposure||0,...expToneUniforms(A,devHave),adjCon:A.contrast||0,adjHi:A.highlights||0,
       adjSh:A.shadows||0,adjWh:A.whites||0,adjBl:A.blacks||0,adjTemp:A.temp||0,
       // saturation/vibrance moved to the comp pass (applied AFTER the print stage, Dehancer
       // grade-after-print order) — zero them here so they aren't applied twice.
       adjTint:A.tint||0,adjVib:0,adjSat:0,
       adjSharp:A.sharpness||0,adjSharpDetail:(A.sharpDetail==null?0.5:A.sharpDetail),adjSharpRadius:(A.sharpRadius==null?1:A.sharpRadius),adjSharpMask:A.sharpMask||0,adjSharpMaskPreview:_adjSharpMaskPreview?1:0,adjClarity:A.clarity||0,adjSkin:A.skin||0,adjDehaze:A.dehaze||0,adjTexture:A.texture||0,
-      drcMap:12,drcOn:(A.enabled&&A.drc&&(A.drc.shadows||A.drc.highlights)&&this.drcTx)?1:0,drcSh:(A.drc&&A.drc.shadows)||0,drcHl:(A.drc&&A.drc.highlights)||0,
+      drcMap:12,drcOn:(drcL.sh||drcL.hl)&&this.drcTx?1:0,drcSh:drcL.sh,drcHl:drcL.hl,...(drcL.model===3?{drcLim:1.6635532,drcScene:1,...drcSceneUniforms()}:{drcLim:1.3862944,drcScene:0}),
       adjWavelet1:(A.wavelet&&A.wavelet.fine)||0,adjWavelet2:(A.wavelet&&A.wavelet.small)||0,
       adjWavelet3:(A.wavelet&&A.wavelet.medium)||0,adjWaveletResidual:(A.wavelet&&A.wavelet.residual)||0,
       ...rtColourUniforms(A.rtColour,A.enabled),
