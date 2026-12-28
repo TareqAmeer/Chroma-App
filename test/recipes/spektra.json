@@ -1,0 +1,7 @@
+{
+  "_desc": "Corrected Spektrafilm look with Spektra grain and Spektra halation (spektrafilm's film model).",
+  "sliders": { "grain-a": "50", "hal-a": "100" },
+  "toggles": { "grain": true, "grain-spk": true, "hal": true, "hal-spk": true },
+  "selects": { "sel-grain-fmt": "35mm", "sel-lut": "p:spektra_fuji_c200_ca_v2" },
+  "colors": {}
+}

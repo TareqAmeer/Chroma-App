@@ -177,10 +177,12 @@ function getFXParams(adjValsOverride,contextOverride){return{
     // Aspect -100..100 -> up to 2x stretch on one axis; X/Y offset -100..100 -> +/-25% of the frame
     // (positive X moves the photo right, positive Y moves it up, as in Lightroom's Transform panel).
     asp:adjVal('sl-lens-asp')/100, ox:adjVal('sl-lens-ox')/400, oy:adjVal('sl-lens-oy')/400},
-  grain:{enabled:document.getElementById('tg-grain').classList.contains('on'),amount:parseFloat(document.getElementById('sl-grain-a').value),size:parseFloat(document.getElementById('sl-grain-sz').value),format:(document.getElementById('sel-grain-fmt')||{}).value||'35mm'},
+  grain:{enabled:document.getElementById('tg-grain').classList.contains('on'),amount:parseFloat(document.getElementById('sl-grain-a').value),size:parseFloat(document.getElementById('sl-grain-sz').value),format:(document.getElementById('sel-grain-fmt')||{}).value||'35mm',
+    spektra:!!document.getElementById('tg-grain-spk')?.classList.contains('on')},
   artifacts:{enabled:!!(document.getElementById('tg-art')||{classList:{contains:()=>false}}).classList.contains('on'),
     dust:adjVal('sl-art-du'),scratch:adjVal('sl-art-sc'),leak:adjVal('sl-art-lk'),seed:fxState.artSeed,dustMode:fxState.dustMode||0},
   halation:{enabled:document.getElementById('tg-hal').classList.contains('on'),amount:parseFloat(document.getElementById('sl-hal-a').value),radius:parseFloat(document.getElementById('sl-hal-r').value),
+    spektra:!!document.getElementById('tg-hal-spk')?.classList.contains('on'),
     white:!!(document.getElementById('tg-hal-white')||{}).classList?.contains('on'), // neutral glow (B&W)
     noRemjet:!!(document.getElementById('tg-hal-noremjet')||{}).classList?.contains('on'), // strong no-backing halation
     extreme:!!(document.getElementById('tg-hal-extreme')||{}).classList?.contains('on'), // ≈×5-6 stylised halation

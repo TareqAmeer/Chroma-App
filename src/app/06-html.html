@@ -3350,6 +3350,8 @@ body.sk2 .msk-viewbar>.fx-row .db-btn{width:30px!important;height:30px!important
 body.sk2 :is(.sk2-more>summary,button.msk-adv-hd[id],.fx-hint-x>summary):not(#bs){min-height:var(--bs-hit);display:flex;align-items:center;color:var(--bs-muted)!important}
 body.sk2 .look-fav{min-width:var(--bs-hit);min-height:var(--bs-hit)}
 /* BUTTON-SYSTEM:END */
+/* Grain/Halation in Spektra style: the film model has no use for these Classic controls */
+.fx-fields:has(.fx-toggle[id$="-spk"].on) .fx-classic-only{display:none!important}
 </style>
 </head>
 <body>
