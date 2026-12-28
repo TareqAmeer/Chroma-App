@@ -177,6 +177,27 @@ Face brightness, median / 75th percentile: 21 28/48 -> 35/70 (Lightroom 31/57). 
 app's quick RAW preview is half size and looks softer than an export.
 Tuned while looking at these 27 photos.
 
+### RAW: bringing back burnt lights and black areas (2026-12-28)
+
+Set 3 (24 new RAWs with Lightroom's Auto, never used before) showed three faults on RAW: skies, windows and lamps burnt out, dark streets
+went black, and lamp-lit rooms with a shaded face came out too bright. Lightroom takes a photo down and opens it on the RAW data; ours
+brightened first and pulled back a finished picture, where the lights were already clipped.
+
+Map model 3 (area Shadows/Highlights in front of the profile's curve) does the same as Lightroom. A search over Exposure, Shadows and Blacks
+per photo showed that one setting, Shadows 30 and Highlights 45, is close to the best for nearly all of them. Only Exposure differs, and it
+follows from the area Shadows that Auto already chose: `exp = 0.4 * drc-sh - 12.5` (leave-one-out: 0.5 above each photo's own best error).
+
+- Used on photos with very bright areas when Auto would brighten them (the photo or a shaded face), or when they are overexposed already; and
+  when an eighth of the photo is black.
+- Not used for very bright photos, ISO 25,600 and up, or a face in very deep shade (21), which needs the face lift.
+- Night with only a few lights (55) gets half the lift: Lightroom's version is noisy, ours was too dark.
+- Faces come out within a few levels of Lightroom's this way, so they get no further lift.
+- 21, 22, 23, 24, 31, 33, 35 and 41, which were approved earlier, get the same values as before.
+- JPEG of the same kind of scene (62): the sky is held with Highlights and Exposure is left almost alone.
+
+Mean colour error against Lightroom at full render, before and after: 62 12.1 to 3.3, 49 18.9 to 7.9, 50 12.4 to 5.3, 43 10.7 to 6.9,
+53 15.5 to 11.9, 56 13.2 to 9.2, 47 11.8 to 9.7. Not solved: 48 (dark dog in front of a sunlit building), 57 (left dark on purpose).
+
 ## Smart Auto (2026-12-25)
 Turning it off and on reuses the first analysis while the photo, crop, retouching and look are unchanged (last four photos, in memory only).
 An analysis in which a model failed is not kept.
