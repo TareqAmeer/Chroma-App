@@ -1456,13 +1456,15 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     for(let y=0;y<H>>1;y++){const y2=H-1-y;tmp.set(px.subarray(y*row,y*row+row));px.copyWithin(y*row,y2*row,y2*row+row);px.set(tmp,y2*row)}
     return{px,w:W,h:H};
   }
-  // Same pixels as getPixels(), but the main thread doesn't sit inside readPixels while the GPU
-  // finishes a full-resolution export render (2-3 s for 24MP on this Mac — the export's longest
-  // "not responding" stretch): read into a pixel-pack buffer behind a fence, poll the fence from
-  // timers, then copy out. Falls back to the synchronous read where fences aren't available.
-  async getPixelsAsync(){const gl=this.gl;
-    if(typeof gl.fenceSync!=='function'||typeof gl.getBufferSubData!=='function')return this.getPixels();
-    const W=this.cv.width,H=this.cv.height;
+  // Copies the finished render (or its sx,sy,w,h part, top-left origin) onto a 2D canvas at dx,dy. Same pixels as
+  // getPixels() + putImageData, but the main thread doesn't sit inside readPixels while the GPU finishes a
+  // full-resolution export render (2-3 s for 24MP on this Mac): read into a pixel-pack buffer behind a fence, poll the
+  // fence from timers, then copy out. The copy goes through ONE small buffer, a strip of rows at a time: a fresh
+  // full-size array per photo (96 MB at 24MP) is garbage WebKit frees late, and it piled up over repeated exports.
+  // Falls back to the synchronous read where fences aren't available.
+  async drawPixelsTo(ctx,dx=0,dy=0,sx=0,sy=0,w=this.cv.width,h=this.cv.height){const gl=this.gl,W=this.cv.width,H=this.cv.height;
+    if(typeof gl.fenceSync!=='function'||typeof gl.getBufferSubData!=='function'){
+      const{px}=this.getPixels();ctx.putImageData(new ImageData(new Uint8ClampedArray(px.buffer),W,H),dx-sx,dy-sy,sx,sy,w,h);return;}
     // Wait (without blocking) for the render itself to finish BEFORE issuing the read: WebKit's
     // readPixels-into-buffer call blocks the main thread until every earlier GPU command is done,
     // so issued straight after the render it sat 2-4 s inside one call (the "readback" time that
@@ -1475,26 +1477,31 @@ gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     const tR=performance.now();await pollFence();const gpuRender=performance.now()-tR;
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     const tI=performance.now();
-    const pbo=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo);gl.bufferData(gl.PIXEL_PACK_BUFFER,W*H*4,gl.STREAM_READ);
-    let sync=null;
+    const pbo=gl.createBuffer();gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo);gl.bufferData(gl.PIXEL_PACK_BUFFER,w*h*4,gl.STREAM_READ);
     try{
-      gl.readPixels(0,0,W,H,gl.RGBA,gl.UNSIGNED_BYTE,0);
-      sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();
+      gl.readPixels(sx,H-sy-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,0);
       gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);
       const t0=performance.now(),issue=t0-tI;
-      for(;;){const s=gl.clientWaitSync(sync,0,0);
-        if(s===gl.ALREADY_SIGNALED||s===gl.CONDITION_SATISFIED)break;
-        if(s===gl.WAIT_FAILED||gl.isContextLost())throw new Error('GPU readback failed');
-        await new Promise(r=>setTimeout(r,8));}
-      const t1=performance.now();
-      const px=new Uint8Array(W*H*4);
-      gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo);gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,0,px);
-      const t2=performance.now();
-      const row=W*4,tmp=new Uint8Array(row);
-      for(let y=0;y<H>>1;y++){const y2=H-1-y;tmp.set(px.subarray(y*row,y*row+row));px.copyWithin(y*row,y2*row,y2*row+row);px.set(tmp,y2*row)}
-      this._lastReadTimes={gpuRender,readIssue:issue,gpuWait:t1-t0,copyOut:t2-t1,flip:performance.now()-t2};
-      return{px,w:W,h:H};
-    }finally{if(sync)gl.deleteSync(sync);gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.deleteBuffer(pbo);}
+      await pollFence();
+      const t1=performance.now(),row=w*4,rows=Math.max(1,Math.min(h,Math.floor(8e6/row)));
+      if(!this._strip||this._strip.width!==w||this._strip.height!==rows)this._strip=new ImageData(w,rows);
+      const id=this._strip,px=new Uint8Array(id.data.buffer),tmp=new Uint8Array(row);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER,pbo);
+      for(let y=0;y<h;y+=rows){const n=Math.min(rows,h-y);
+        // GL rows run bottom-up: image rows y..y+n-1 are buffer rows h-y-n..h-y-1, reversed
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER,(h-y-n)*row,px,0,n*row);
+        for(let a=0;a<n>>1;a++){const b=n-1-a;tmp.set(px.subarray(a*row,a*row+row));px.copyWithin(a*row,b*row,b*row+row);px.set(tmp,b*row);}
+        ctx.putImageData(id,dx,dy+y,0,0,w,n);}
+      this._lastReadTimes={gpuRender,readIssue:issue,gpuWait:t1-t0,copyOut:performance.now()-t1};
+    }finally{gl.bindBuffer(gl.PIXEL_PACK_BUFFER,null);gl.deleteBuffer(pbo);}
+  }
+  // Give back everything sized by the last photo (buffers, source texture, canvas); shaders and look textures stay, so
+  // the next export starts as fast. Without this the export renderer held several hundred MB between exports.
+  releaseFrame(){const gl=this.gl;if(!gl)return;
+    Object.values(this._bufLive||{}).forEach(e=>{if(this._bufPool)this._bufPool.delete(e.key);gl.deleteFramebuffer(e.f);gl.deleteTexture(e.t);});
+    this._bufTrim(0);const keep=this.txs.stockShoulder;this.fbs={};this.txs={};this._bufLive={};if(keep)this.txs.stockShoulder=keep;
+    if(this.imgTx&&this.imgTx!==this.vidTx)gl.deleteTexture(this.imgTx);this.imgTx=null;
+    this.w=this.h=0;this._resourceKey=null;this._strip=null;this.cv.width=this.cv.height=1;gl.flush();
   }
   // ── Offscreen targets + tile presentation (the Full-res 1:1 tile cache, see fxTiles*) ──
   // RGBA8 texture+framebuffer; NEAREST so a blit or a sample never resamples.
