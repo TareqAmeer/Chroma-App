@@ -183,11 +183,13 @@ function getFXParams(adjValsOverride,contextOverride){return{
     dust:adjVal('sl-art-du'),scratch:adjVal('sl-art-sc'),leak:adjVal('sl-art-lk'),seed:fxState.artSeed,dustMode:fxState.dustMode||0},
   halation:{enabled:document.getElementById('tg-hal').classList.contains('on'),amount:parseFloat(document.getElementById('sl-hal-a').value),radius:parseFloat(document.getElementById('sl-hal-r').value),
     spektra:!!document.getElementById('tg-hal-spk')?.classList.contains('on'),
+    sharp:adjVal('sl-hal-sh'), // Film sharpness, Spektra only
     white:!!(document.getElementById('tg-hal-white')||{}).classList?.contains('on'), // neutral glow (B&W)
     noRemjet:!!(document.getElementById('tg-hal-noremjet')||{}).classList?.contains('on'), // strong no-backing halation
     extreme:!!(document.getElementById('tg-hal-extreme')||{}).classList?.contains('on'), // ≈×5-6 stylised halation
     protect:parseFloat((document.getElementById('sl-hal-p')||{value:0}).value)/100*0.15}, // slider 0-100 → linear-lum threshold 0..0.15 (eyes ~0.05-0.07)
   bloom:{enabled:document.getElementById('tg-bloom').classList.contains('on'),amount:parseFloat(document.getElementById('sl-bloom-a').value),threshold:parseFloat(document.getElementById('sl-bloom-th').value)/100,radius:parseFloat(document.getElementById('sl-bloom-r').value)},
+  diffusion:{type:document.getElementById('tg-vig').classList.contains('on')?(document.getElementById('sel-diffusion')||{}).value||'off':'off',amount:adjVal('sl-diffusion-a')},
   // ROADMAP R7 — depth-driven lens blur (real depth, needs a computed depth map — see
   // fxDepthMapFor/depthTx) and tilt-shift (a plain vertical focus band, no model needed — see
   // render()'s dof composite for why these two share one compositor with different weight
@@ -264,12 +266,13 @@ function renderLoupe(){
   const cropW=Math.max(1,Math.min(Math.round(cw*dpr/z/kF),fw)),cropH=Math.max(1,Math.min(Math.round(ch*dpr/z/kF),fh)); // work px; cw*dpr/z is the crop in full-frame px
   const ox=Math.min(fw-cropW,Math.max(0,Math.round(loupeCX*fw-cropW/2)));
   const oy=Math.min(fh-cropH,Math.max(0,Math.round(loupeCY*fh-cropH/2)));
+  const P=fxCompare?fxCompareParams():getFXParams();
+  FX.prepDiffusion(P,fw,fh);
   if(!FX.pushTempCrop(src,ox,oy,cropW,cropH)){
     const crop=document.createElement('canvas');crop.width=cropW;crop.height=cropH;
     crop.getContext('2d').drawImage(src,ox,oy,cropW,cropH,0,0,cropW,cropH);
     FX.pushTempImage(crop);
   }
-  const P=fxCompare?fxCompareParams():getFXParams();
   const REF=FXR.CAL.refWidth;
   const _zo=fxZoomGlowOpts(fw,outW/cropW);if(_fxPreviewInteracting)_zo.glowScale=Math.max(_zo.glowScale,fxPreviewGlowScale()); // E4: draft glow scale mid-drag
   FX.render(P,outW,outH,mskPreviewRenderOptions({..._zo,seed:fxLoupeSeed,gamutWarn:fxClipCode(),

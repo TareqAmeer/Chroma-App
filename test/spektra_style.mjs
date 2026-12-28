@@ -32,7 +32,7 @@ try {
   const state = () => page.evaluate(() => {
     const on = (id) => document.getElementById(id).classList.contains('on'), v = (id) => document.getElementById(id).value;
     return { grain: on('tg-grain'), grainSpk: on('tg-grain-spk'), g: v('sl-grain-a'), sz: v('sl-grain-sz'), fmt: v('sel-grain-fmt'),
-      hal: on('tg-hal'), halSpk: on('tg-hal-spk'), h: v('sl-hal-a'), r: v('sl-hal-r'), bloom: on('tg-bloom'), b: v('sl-bloom-a') };
+      hal: on('tg-hal'), halSpk: on('tg-hal-spk'), h: v('sl-hal-a'), sh: v('sl-hal-sh'), r: v('sl-hal-r'), bloom: on('tg-bloom'), b: v('sl-bloom-a') };
   });
   const pick = (k) => page.evaluate(async (k) => { const s = document.getElementById('sel-lut'); s.value = k; if (s.value !== k) throw new Error('no option ' + k); await selectLUT(k); }, k);
   const SPK = 'p:spektra_kodak_portra_400_endura_v2';
@@ -47,6 +47,7 @@ try {
   await pick(SPK);
   let s = await state();
   assert.deepEqual([s.grain, s.grainSpk, s.g, s.fmt, s.hal, s.halSpk, s.h], [true, true, '50', '35mm', true, true, '50'], 'a Spektrafilm look switches both on');
+  assert.deepEqual([mine.sh, s.sh], ['0', '50'], 'film sharpness comes with the style');
   assert.deepEqual([s.bloom, s.b], [mine.bloom, mine.b], 'bloom untouched');
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('sl-hal-r').closest('.fx-row')).display), 'none', 'Classic-only controls hidden');
   await page.evaluate(() => { document.getElementById('sl-grain-a').value = 70; fxUpdate(); });

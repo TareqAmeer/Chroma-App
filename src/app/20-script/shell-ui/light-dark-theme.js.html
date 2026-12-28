@@ -101,6 +101,7 @@ function fxDesktopReorderLooksPanel(looksCard,title){
   // grid — not just "near" the presets, between its own two named landmarks.
   if(strengthRow&&catsRow&&grid&&catsRow.parentElement===grid.parentElement){
     catsRow.insertAdjacentElement('afterend',strengthRow);
+    const filmDev=document.getElementById('film-dev');if(filmDev)strengthRow.insertAdjacentElement('afterend',filmDev);
   }
   // 3.4.3: a smaller "apply LUT" cluster — the dropzone plus chart/save/delete/download, grouped
   // together rather than spread across three separate btn-rows with Google Photos/test-chart

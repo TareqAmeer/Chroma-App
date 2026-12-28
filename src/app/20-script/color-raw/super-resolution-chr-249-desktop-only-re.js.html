@@ -151,7 +151,7 @@ function fxExportTileSize(P,src,halo,renderer){
   // layout. Larger tiles are validated here for point adjustments, grain, glow and skin masks.
   const conservative=P.tonemap||src._sceneLinearPresent
     ||(P.nr&&(P.nr.luma>0||P.nr.color>0||P.nr.hlDesat>0))
-    ||(P.halation&&P.halation.enabled&&P.halation.spektra)
+    ||(P.halation&&P.halation.enabled&&P.halation.spektra)||difShare(P)>0
     ||(P.deconv&&P.deconv.amount>0)||(P.depthBlur&&P.depthBlur.enabled)
     ||(P.lens&&(P.lens.dist||P.lens.vig||P.lens.ca||P.lens.defringe||P.lens.pv||P.lens.ph||P.lens.rot||P.lens.asp||P.lens.ox||P.lens.oy||(P.lens.scale!=null&&P.lens.scale!==1)))
     ||(P.tiltShift&&P.tiltShift.enabled);
@@ -212,6 +212,8 @@ async function renderTiled(P,src,iw,ih,onTile,renderer=FX){
   let complete=false;
   try{
   fxSetCapturedExportDepth(renderer,P);
+  if(difShare(P)){const k=Math.min(1,2048/Math.max(iw,ih));tileSrc.width=Math.max(1,Math.round(iw*k));tileSrc.height=Math.max(1,Math.round(ih*k));
+    tileCtx.imageSmoothingQuality='high';tileCtx.drawImage(src,0,0,tileSrc.width,tileSrc.height);renderer.setImage(tileSrc);renderer.prepDiffusion(P,tileSrc.width,tileSrc.height);}
   let tiles=0;const total=Math.ceil(iw/TILE)*Math.ceil(ih/TILE);
   for(let ty=0;ty<ih;ty+=TILE)for(let tx=0;tx<iw;tx+=TILE){
     const tw=Math.min(TILE,iw-tx),th=Math.min(TILE,ih-ty);

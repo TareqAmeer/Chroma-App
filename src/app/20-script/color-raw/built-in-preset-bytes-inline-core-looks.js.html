@@ -106,12 +106,12 @@ async function refreshLUTSelect(keep){ // without `keep`: the look in use
 function _fxLookPersist(){clearTimeout(_fxHistPushTimer);_fxHistPushTimer=setTimeout(fxHistoryPush,400);}
 // The look asked for last. Loading one takes a moment: one that arrives after another was chosen must not replace it.
 // The menu alone can't tell, it is empty until its list has loaded (a restored look then stayed on every photo opened).
-let _lutWanted='',_lutSeq=0;
+let _lutWanted='',_lutSeq=0,_lutLoaded='';
 // Grain and Halation each have two styles: Classic (this app's own, calibrated against Dehancer) and
 // Spektra (spektrafilm's film model). The styles keep separate values: switching stores one set and
 // brings back the other, so trying Spektra never loses the Classic settings of this photo.
-const _SPK_FIELDS={grain:['sl-grain-a','sl-grain-sz','sel-grain-fmt'],hal:['sl-hal-a']};
-const _SPK_START={grain:{'sl-grain-a':'50','sel-grain-fmt':'35mm'},hal:{'sl-hal-a':'50'}};
+const _SPK_FIELDS={grain:['sl-grain-a','sl-grain-sz','sel-grain-fmt'],hal:['sl-hal-a','sl-hal-sh']};
+const _SPK_START={grain:{'sl-grain-a':'50','sel-grain-fmt':'35mm'},hal:{'sl-hal-a':'50','sl-hal-sh':'50'}};
 let _spkStash={},_fxCurLook='';
 function fxStyleSet(name,spektra,auto){
   const tg=document.getElementById('tg-'+name+'-spk'),sec=document.getElementById('tg-'+name);
@@ -141,8 +141,108 @@ function fxStyleForLook(v){
   if(typeof fxUpdate==='function')fxUpdate();
   if(typeof syncAllFxBtn==='function')syncAllFxBtn();
 }
+// ── FILM DEVELOPMENT ── exposure, push/pull and paper for a Spektrafilm look: the film model itself, run over the 33³ look
+// table (never per pixel, so it costs one bake per change). At the default settings the baked look is used, byte for byte.
+// Tables: vendor/film, written by tools/calib/spektrafilm/film.py (spektrafilm, Andrea Volpato, CC BY-SA 4.0).
+function filmTable(buf,paper){
+  const f=(o,n)=>new Float32Array(buf,o*4,n),cube=(o,n)=>{const r=new Float32Array(buf.slice(o,o+8)),d=new Uint16Array(buf.slice(o+8,o+8+n*n*n*6)),q=new Float32Array(d.length),k=(r[1]-r[0])/65535;
+    for(let i=0;i<d.length;i++)q[i]=r[0]+d[i]*k;return{n,d:q};};
+  if(paper){const h=f(0,9),n=h[0];return{le:[h[1],h[2]],lo:h.slice(3,6),hi:h.slice(6,9),d:f(9,n*3),out:cube((9+n*3)*4,33)};}
+  const h=f(0,18),N=17,slide=h[0]>0,o=(18+N*N*9+768)*4,sz=8+N*N*N*6;
+  return{slide,le:[h[1],h[2]],min:h.slice(3,6),lo:[-.03,-.03,-.03],hi:h.slice(6,9),m:h.slice(9,18),raw:f(18,N*N*9),d:f(18+N*N*9,768),
+    out:slide?cube(o,33):null,ink:slide?null:[0,1,2].map(i=>cube(o+i*sz,N))};
+}
+function filmTri(c,lo,hi,a,b,e,out){ // c.d is n³ x 3, first axis = first channel
+  const d=c.d,n=c.n,m=n-1,A=n*n*3,B=n*3;
+  const x=Math.max(0,Math.min(m,(a-lo[0])/(hi[0]-lo[0])*m)),y=Math.max(0,Math.min(m,(b-lo[1])/(hi[1]-lo[1])*m)),z=Math.max(0,Math.min(m,(e-lo[2])/(hi[2]-lo[2])*m));
+  const i=Math.min(m-1,x|0),j=Math.min(m-1,y|0),k=Math.min(m-1,z|0),u=x-i,v=y-j,w=z-k;
+  const p=(1-u)*(1-v),q=(1-u)*v,r=u*(1-v),t=u*v;let o=i*A+j*B+k*3;
+  for(let h=0;h<3;h++,o++)out[h]=(1-w)*(p*d[o]+q*d[o+B]+r*d[o+A]+t*d[o+A+B])+w*(p*d[o+3]+q*d[o+B+3]+r*d[o+A+3]+t*d[o+A+B+3]);
+  return out;
+}
+// One developing recipe as a function sRGB -> sRGB (0..1). ev = film exposure in stops, gamma = development contrast.
+function filmDevelop(F,paper,paperIdx,ev,gamma,raw){
+  const at=(d,n,le,x,k)=>{const y=Math.max(0,Math.min(n-1,(x-le[0])/(le[1]-le[0])*(n-1))),i=Math.min(n-2,y|0),a=d[i*3+k];return a+(d[i*3+3+k]-a)*(y-i);};
+  const D=(l,k)=>at(F.d,256,F.le,l,k),N=256,step=(F.le[1]-F.le[0])/(N-1),d0=new Float32Array(768),m=F.m,shift=ev*Math.log10(2);
+  const sil=(d,k)=>F.slide?F.hi[k]-d:d,cor=(a,b,c,k)=>a*m[k]+b*m[3+k]+c*m[6+k];
+  for(let k=0;k<3;k++){ // the curves before inhibition: a grey ramp must come out as measured
+    const x=[];for(let i=0;i<N;i++)x.push(F.le[0]+i*step-cor(sil(F.d[i*3],0),sil(F.d[i*3+1],1),sil(F.d[i*3+2],2),k));
+    for(let i=0,j=0;i<N;i++){const l=F.le[0]+i*step;while(j<N-2&&x[j+1]<l)j++;
+      const t=Math.max(0,Math.min(1,(l-x[j])/Math.max(1e-6,x[j+1]-x[j])));d0[i*3+k]=F.d[j*3+k]+(F.d[j*3+3+k]-F.d[j*3+k])*t;}
+  }
+  const L=[0,0,0],q=[0,0,0],r=[0,0,0],lin=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4),ink=F.ink&&F.ink[paperIdx];
+  const print=[0,0,0],grey=[0,1,2].map(k=>Math.log10(.184*F.raw[(16*17+16)*3+k]));
+  // Film density for log exposure L, developed to contrast g around the pivot p (inhibition included).
+  const density=(L,s,g,p)=>{
+    for(let k=0;k<3;k++)q[k]=sil(D((L[k]+s-p)*g+p,k),k);
+    for(let k=0;k<3;k++)r[k]=at(d0,N,F.le,(L[k]+s-cor(q[0],q[1],q[2],k)-p)*g+p,k);
+  };
+  // A slide has no print to correct its brightness, so there development turns around mid-grey.
+  const pivot=raw||ink?0:grey[1]-cor(...grey.map((l,k)=>sil(D(l,k),k)),1);
+  if(ink&&raw){const e=grey.map((l,k)=>D((l+shift)*gamma,k)+F.min[k]);filmTri(ink,F.lo,F.hi,e[0],e[1],e[2],r);print.fill(-(r[0]+r[1]+r[2])/3);} // spektrafilm as is
+  else if(ink){ // the printer keeps mid-grey neutral and where it was, as a lab does
+    const e=grey.map((l,k)=>D(l,k)+F.min[k]),was=filmTri(ink,F.lo,F.hi,e[0],e[1],e[2],[0,0,0]),avg=(was[0]+was[1]+was[2])/3;
+    density(grey,0,1,0);const a=filmTri(ink,F.lo,F.hi,r[0],r[1],r[2],[0,0,0]);density(grey,shift,gamma,0);const b=filmTri(ink,F.lo,F.hi,r[0],r[1],r[2],[0,0,0]);
+    for(let k=0;k<3;k++)print[k]=a[k]-b[k]-avg;
+  }
+  return(R,G,B,out)=>{
+    const c=[lin(R),lin(G),lin(B)],mx=Math.max(c[0],c[1],c[2]);
+    if(mx>0){
+      const f=c[0]===mx?0:c[1]===mx?1:2,a=Math.sqrt((f===0?c[1]:c[0])/mx)*16,b=Math.sqrt((f===2?c[1]:c[2])/mx)*16,i=Math.min(15,a|0),j=Math.min(15,b|0),t=a-i,s=b-j;
+      for(let k=0;k<3;k++){const o=((f*17+i)*17+j)*3+k,w=F.raw,x=w[o]+(w[o+3]-w[o])*s,y=w[o+51]+(w[o+54]-w[o+51])*s;L[k]=Math.log10(Math.max(1e-10,(x+(y-x)*t)*mx));}
+    }else L[0]=L[1]=L[2]=-10;
+    density(L,shift,gamma,pivot);
+    if(!ink)return filmTri(F.out,F.lo,F.hi,r[0],r[1],r[2],out);
+    filmTri(ink,F.lo,F.hi,r[0],r[1],r[2],q);
+    for(let k=0;k<3;k++)r[k]=at(paper.d,paper.d.length/3,paper.le,q[k]+print[k],k);
+    return filmTri(paper.out,paper.lo,paper.hi,r[0],r[1],r[2],out);
+  };
+}
+const FILM_PAPERS=['endura','ca','2383'],FILM_GAMMA={'-1':.83,0:1,1:1.21,2:1.34}; // push: spektrafilm's measured Portra 800 profiles; pull: the inverse, assumed
+// Exposure, development and paper of a look as a key ('' = the look as baked). src: a saved edit; without it the controls.
+function filmKey(v,src){
+  const m=/^p:spektra_(.+)_v2$/.exec(v||'');if(!m)return'';
+  const get=(id,map)=>{const el=document.getElementById(id);return src?(src[map]||{})[id.replace(/^sl-/,'')]:el&&el.value;};
+  const slide=!FILM_PAPERS.includes(m[1].split('_').pop()),film=slide?m[1]:m[1].replace(/_[^_]+$/,''),own=slide?'':m[1].split('_').pop();
+  const ev=(+get('sl-film-ev','sliders')||0)/10,dev=+get('sel-film-dev','selects')||0,want=get('sel-film-paper','selects'),paper=!slide&&FILM_PAPERS.includes(want)?want:own;
+  return ev||dev||paper!==own?[film,paper,ev,dev].join('|'):'';
+}
+const _filmFiles=new Map(),_filmLuts=new Map();
+function filmFile(name,paper){
+  if(!_filmFiles.has(name)){const p=fetch('vendor/film/'+name+'.bin',{cache:'force-cache'}).then(r=>{if(!r.ok)throw new Error('Film '+name+' unavailable ('+r.status+')');return r.arrayBuffer();}).then(b=>filmTable(b,paper));
+    p.catch(()=>_filmFiles.delete(name));_filmFiles.set(name,p);}
+  return _filmFiles.get(name);
+}
+async function filmLut(key){
+  const hit=_filmLuts.get(key);if(hit)return hit;
+  const[film,paper,ev,dev]=key.split('|'),[F,P]=await Promise.all([filmFile(film),paper?filmFile('paper_'+paper,true):null]);
+  const f=filmDevelop(F,P,FILM_PAPERS.indexOf(paper),+ev,FILM_GAMMA[dev]||1),lut=new Float32Array(SZ*SZ*SZ*3),o=[0,0,0],n=SZ-1;
+  for(let r=0,i=0;r<SZ;r++)for(let g=0;g<SZ;g++)for(let b=0;b<SZ;b++,i+=3){f(r/n,g/n,b/n,o);lut[i]=o[0];lut[i+1]=o[1];lut[i+2]=o[2];}
+  _filmLuts.set(key,lut);while(_filmLuts.size>8)_filmLuts.delete(_filmLuts.keys().next().value);
+  return lut;
+}
+// A built-in look with its film settings: the live controls' (read again after loading, they may have moved) or a saved edit's.
+async function lookLutNow(v,src){
+  for(;;){const k=filmKey(v,src),lut=k?await filmLut(k):await presetLut(v.slice(2));if(src||filmKey(v)===k)return lut;}
+}
+let _filmShown='',_filmBusy=null;
+function filmRows(v){
+  const box=document.getElementById('film-dev'),paper=document.getElementById('row-film-paper'),on=/^p:spektra_.+_v2$/.test(v||'');
+  if(box)box.style.display=on?'':'none';
+  if(paper)paper.style.display=on&&FILM_PAPERS.includes(v.replace(/_v2$/,'').split('_').pop())?'':'none';
+}
+// The controls moved: rebuild the look, one table at a time and always ending on the last setting.
+function filmSync(){
+  const v=_lutWanted;if(_filmBusy)return _filmBusy;if(!v||v!==_lutLoaded||filmKey(v)===_filmShown)return;
+  return _filmBusy=(async()=>{
+    try{while(v===_lutWanted&&filmKey(v)!==_filmShown){
+      const seq=_lutSeq,lut=await lookLutNow(v);if(seq!==_lutSeq)return;
+      _filmShown=filmKey(v);FX.setLUT(lut);fxState.lut=lut;renderPreview();await new Promise(r=>setTimeout(r));
+    }}catch(e){log('Film error: '+e.message,'err');}finally{_filmBusy=null;}
+  })();
+}
 async function selectLUT(v,skipFxDefaults){
-  const seq=++_lutSeq;_lutWanted=v;
+  const seq=++_lutSeq;_lutWanted=v;filmRows(v);
   setTimeout(()=>{if(typeof fxMobileCaption==='function')fxMobileCaption();},0);
   const del=document.getElementById('btn-lut-del');del.disabled=!v.startsWith('l:');
   if(typeof syncSectionEnabled==='function')syncSectionEnabled();
@@ -153,10 +253,10 @@ async function selectLUT(v,skipFxDefaults){
     let lut;
     // presetLut(), not a fresh lutFromBytes(b64ToBytes(...)): the gallery has almost always
     // decoded this look already, and re-decoding it here paid for that twice.
-    if(v.startsWith('p:'))lut=await presetLut(v.slice(2));
+    if(v.startsWith('p:'))lut=await lookLutNow(v);
     else{const rec=await lutLibGet(v.slice(2));if(!rec){log('LUT not found in library','err');return}lut=lutFromBytes(rec.data)}
     if(seq!==_lutSeq)return;
-    FX.setLUT(lut);fxState.lut=lut;
+    FX.setLUT(lut);fxState.lut=lut;_lutLoaded=v;_filmShown=filmKey(v);
     // A Spektrafilm look brings its own grain and halation; any other look goes back to Classic.
     if(!skipFxDefaults)fxStyleForLook(v);_fxCurLook=v;
     // Dehancer-derived looks carry a calibrated Grain/Halation/Bloom starting point (per-film

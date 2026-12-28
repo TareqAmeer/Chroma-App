@@ -69,6 +69,7 @@ function _fxRenderTiles(P,src,iw,ih,sx0,sy0,sx1,sy1,sOut,maxRegions,chunk){
   let rendered=0;
   if(regions.length){
     const crop=document.createElement('canvas'),cctx=crop.getContext('2d');
+    FX.prepDiffusion(P,iw,ih);
     for(const r of regions){
       if(rendered>=maxRegions)break;
       const rx0=Math.max(0,r.a*T-hs),ry0=Math.max(0,r.c*T-hs),rx1=Math.min(iw,(r.b+1)*T+hs),ry1=Math.min(ih,(r.d+1)*T+hs);
@@ -165,6 +166,7 @@ function renderFullResCrop(P,iw,ih,cw,ch,maxRegions,off,chunk){
   }
   window.__fxCrispView=null;
   const{cropX,cropY,cropW,cropH,outW,outH}=g;
+  FX.prepDiffusion(P,iw,ih);
   if(!FX.pushTempCrop(src,cropX,cropY,cropW,cropH)){
     const crop=document.createElement('canvas');crop.width=cropW;crop.height=cropH;
     crop.getContext('2d').drawImage(src,cropX,cropY,cropW,cropH,0,0,cropW,cropH);
