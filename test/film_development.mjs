@@ -57,6 +57,16 @@ try {
     await pick('kodak_portra_400'); out.left = [shown('film-dev'), same(fxState.lut, await base('kodak_portra_400'))];
     return out;
   });
+  // With the Look panel open, the film controls sit in one block with Strength, right under it, and stay in view.
+  await page.evaluate(async () => { document.getElementById('sel-lut').value = 'p:spektra_kodak_portra_400_endura_v2'; await selectLUT('p:spektra_kodak_portra_400_endura_v2'); });
+  const look = page.locator('#fx-toolrail .fx-rail-btn', { hasText: /Look/ }).first();
+  await look.click(); await page.waitForTimeout(600);
+  if (!await page.locator('#row-lut-mix').isVisible()) await look.click(); // the first click closes a panel that was already on Look
+  await page.locator('#row-lut-mix').waitFor({ state: 'visible' });
+  await page.waitForFunction(() => {
+    const a = document.getElementById('row-lut-mix').getBoundingClientRect(), b = document.getElementById('film-dev').getBoundingClientRect();
+    return b.height > 0 && b.top >= a.bottom - 1 && b.top - a.bottom < 24 && b.bottom <= innerHeight + 1;
+  }, null, { timeout: 5000 });
   console.log(JSON.stringify(r));
   assert.deepEqual(errors, []);
   assert.equal(r.otherLook, false); assert.deepEqual(r.neg, [true, true]); assert.deepEqual(r.slide, [true, false]); assert.deepEqual(r.left, [false, true]);
