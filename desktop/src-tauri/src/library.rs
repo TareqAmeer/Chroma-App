@@ -756,6 +756,28 @@ mod collection_count_tests {
 }
 
 #[cfg(test)]
+mod plain_develop_ver_tests {
+    use super::*;
+    #[test]
+    fn only_raws_without_a_colour_profile_get_new_cache_names() {
+        let _g = isolate_cache_dir("plain_develop_ver");
+        let old = |p: &str, k: &str| format!("{:016x}.png", fnv1a(&[p, "5", "7", k, DECODE_RENDER_VER]));
+        for (path, model) in [("/p/s9.rw2", "DC-S9"), ("/p/tz.rw2", "DMC-TZ60"), ("/p/x.dng", "Pixel 9"), ("/p/x.jpg", "DMC-TZ60")] {
+            let m = PhotoMeta { model: Some(model.into()), ..Default::default() };
+            let f = meta_cache_path(path, 5, 7);
+            std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+            std::fs::write(f, serde_json::to_string(&m).unwrap()).unwrap();
+        }
+        let key = "Standard|1||0||0|chroma2";
+        for same in ["/p/s9.rw2", "/p/x.dng", "/p/x.jpg", "/p/unknown.rw2"] {
+            assert_eq!(decode_cache_key(same, 5, 7, key), old(same, key), "{same}");
+        }
+        assert_ne!(decode_cache_key("/p/tz.rw2", 5, 7, key), old("/p/tz.rw2", key));
+        assert_ne!(decode_cache_key("/p/s9.rw2", 5, 7, "|1||0||0|chroma2"), old("/p/s9.rw2", "|1||0||0|chroma2"), "profile None");
+    }
+}
+
+#[cfg(test)]
 mod display_proxies_ready_tests {
     use super::*;
     #[test]
@@ -1007,12 +1029,33 @@ pub(crate) fn decode_cache_dir() -> PathBuf {
     let _ = std::fs::create_dir_all(&dir);
     dir
 }
+/// RAW cameras the app has a colour profile for: CAMERA_DCP_PREFIXES in the editor's dcp-adobe-dng-camera-profile script.
+const PROFILED_MODELS: [&str; 2] = ["dc-s9", "dsc-rx100m5"];
+/// Extra name part for RAWs developed without a colour profile (srgb_rgba), whose colours were corrected in BUILD 1.1228: their older
+/// cache files are left unused, everyone else's keep their names. The camera comes from the metadata cache, never from the photo's
+/// drive. DNGs carry their own profile.
+fn plain_develop_ver(path: &str, mtime: u64, size: u64, recipe_key: &str) -> Option<&'static str> {
+    let ext = ext_lower(Path::new(path));
+    if !is_raw_ext(&ext) || ext == "dng" {
+        return None;
+    }
+    // The recipe starts with the RAW profile; empty = "None".
+    let plain = recipe_key.starts_with('|')
+        || cached_meta(&meta_cache_path(path, mtime, size)).and_then(|m| m.model).is_some_and(|model| {
+            let model = model.to_lowercase();
+            !model.trim().is_empty() && !PROFILED_MODELS.iter().any(|p| model.contains(p))
+        });
+    plain.then_some("srgb-v2")
+}
+
 pub(crate) fn decode_cache_key(path: &str, mtime: u64, size: u64, recipe_key: &str) -> String {
     let mtime_s = mtime.to_string();
     let size_s = size.to_string();
     // recipe_key folds in RAW profile / native-NR / demosaic-algo / auto-lens — anything that
     // changes decoded pixels. DECODE_RENDER_VER is its own tier, independent of the others.
-    format!("{:016x}.png", fnv1a(&[path, &mtime_s, &size_s, recipe_key, DECODE_RENDER_VER]))
+    let mut parts = vec![path, &mtime_s, &size_s, recipe_key, DECODE_RENDER_VER];
+    parts.extend(plain_develop_ver(path, mtime, size, recipe_key));
+    format!("{:016x}.png", fnv1a(&parts))
 }
 
 /// Persistent full-resolution decode cache — the "photos re-decode on every relaunch" fix.
@@ -1073,7 +1116,10 @@ pub fn get_decode_cache_path(path: String, recipe_key: String) -> Result<String,
 }
 
 fn display_cache_path(path: &str, mtime: u64, size: u64, recipe_key: &str, long_edge: u32) -> PathBuf {
-    decode_cache_dir().join(format!("{:016x}.display-{}.jpg", fnv1a(&[path, &mtime.to_string(), &size.to_string(), recipe_key, DISPLAY_PROXY_VER]), long_edge))
+    let (mtime_s, size_s) = (mtime.to_string(), size.to_string());
+    let mut parts = vec![path, &mtime_s, &size_s, recipe_key, DISPLAY_PROXY_VER];
+    parts.extend(plain_develop_ver(path, mtime, size, recipe_key));
+    decode_cache_dir().join(format!("{:016x}.display-{}.jpg", fnv1a(&parts), long_edge))
 }
 
 /// Returns a display-sized JPEG preview through the asset protocol (CHR-120: was lossless WebP —

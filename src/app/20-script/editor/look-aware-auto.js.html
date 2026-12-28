@@ -342,7 +342,19 @@ function autoLookFns(){
   return{look,print};
 }
 const autoIsoOf=it=>+String(it&&it.exif&&it.exif.iso||'').replace(/\D/g,'')||0;
+// True when a coverage raster holds the faces: the middle half of each is mostly covered. Faces under half the height of the
+// largest are passers-by. A subject mask that misses one (a dog in front of its owner) can't stand in for Auto's own face lift.
+function autoFacesIn(r,boxes){
+  const H=Math.max(0,...boxes.map(b=>b.y1-b.y0));
+  return boxes.every(b=>{
+    const bw=b.x1-b.x0,bh=b.y1-b.y0;if(bh<H/2)return true;
+    const x0=Math.max(0,Math.floor((b.x0+bw/4)*r.w)),x1=Math.min(r.w,Math.ceil((b.x1-bw/4)*r.w)),y0=Math.max(0,Math.floor((b.y0+bh/4)*r.h)),y1=Math.min(r.h,Math.ceil((b.y1-bh/4)*r.h));
+    let n=0,on=0;for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){n++;if(r.px[y*r.w+x]>127)on++;}
+    return !n||on>n/2;
+  });
+}
 // Full Auto for a working image: slider values that suit the photo with its current look.
+// opt.subject: a mask that will lift the subject instead; the face lift is then left out if it covers the faces.
 async function autoEnhanceFor(src,opt={}){
   src=await autoPlainSrc(src);
   const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height;
@@ -351,7 +363,7 @@ async function autoEnhanceFor(src,opt={}){
   let P=autoKeepContrast(own,w,h,autoEnhanceParams(own),!(it&&it.kind==='video'),expModelFor(it),iso,boxes);
   const{look,print}=autoLookFns(),grade=q=>{const px=autoLocalTone(autoDevPx(own,q),w,h,q);return look?look(px):px;},graded=grade(P); // the photo as the sliders see it
   if(look||print)P=autoFitLook(autoLocalTone(autoDevPx(own,P),w,h,P),graded,P,print);
-  if(opt.faces!==false)P=autoLiftFaces(graded,w,h,P,boxes,print,P['exp-model']===2?grade:null);
+  if(!opt.subject||!autoFacesIn(opt.subject,boxes))P=autoLiftFaces(graded,w,h,P,boxes,print,P['exp-model']===2?grade:null);
   // Lifted shadows show their colour noise: more Color noise reduction there. 25 is what every RAW opens with.
   if(P['drc-model']>=2&&!P['nr-col'])P['nr-col']=Math.round(25+50*Math.max(0,Math.min(1,(P['drc-sh']-35)/25)));
   return P;

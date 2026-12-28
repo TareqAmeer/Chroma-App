@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { load } from './extract.mjs';
 
 const ae = load(['autoEnhanceRules', 'autoEnhanceFeatures', 'AUTO_FEATURE_NAMES', 'AUTO_MODEL', 'autoEnhanceParams',
-  'EXP_RAW_CURVE','expToneTable','expToneApply','autoDevPx', 'autoToneRender', 'autoToneStats', 'autoLocalTone', 'drcSceneTables', 'drcSceneLight', 'rawAreaMap', 'drcSceneTone', '_drcScene', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcBuildMap', 'autoLikeLightroom', 'autoKeepContrast', 'autoFitLook', 'autoFaceStats', 'autoFaceLit', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array, Float32Array });
+  'EXP_RAW_CURVE','expToneTable','expToneApply','autoDevPx', 'autoToneRender', 'autoToneStats', 'autoLocalTone', 'drcSceneTables', 'drcSceneLight', 'rawAreaMap', 'drcSceneTone', '_drcScene', 'drcBoxMean', 'drcGuided', 'drcRetinexBase', 'drcBuildMap', 'autoLikeLightroom', 'autoFacesIn', 'autoKeepContrast', 'autoFitLook', 'autoFaceStats', 'autoFaceLit', 'autoLiftFaces', 'autoSmartPlan', 'autoCoverAt', 'autoBlownFn'], { Uint8ClampedArray, Uint32Array, Float32Array });
 const W = 100, H = 80, N = W * H;
 const img = f => { const d = new Uint8ClampedArray(N * 4); for (let i = 0; i < N; i++) d.set([...f(i % W, (i / W) | 0), 255], i * 4); return d; };
 const map = (d, f) => { const o = Uint8ClampedArray.from(d); for (let i = 0; i < d.length; i += 4) [o[i], o[i + 1], o[i + 2]] = f(d[i], d[i + 1], d[i + 2]); return o; };
@@ -217,4 +217,14 @@ test('area Shadows of map model 3 lift the light in front of the camera curve', 
   const deep = ae.drcSceneTone(0.004, 0.004, 0.004, 3)[0], mid = ae.drcSceneTone(0.2, 0.2, 0.2, 3)[0];
   assert.ok(deep > 0.004 * 3 && mid < 0.2 * 3, `the deepest tones open more than a plain gain, midtones less: ${deep} ${mid}`);
   let last = -1; for (let v = 0; v <= 1; v += 0.01) { const y = ae.drcSceneTone(v, v, v, 2)[0]; assert.ok(y >= last); last = y; }
+});
+
+test('a subject mask replaces the face lift only when it holds the faces', () => {
+  const mask = (x0, y0, x1, y1) => { const px = new Uint8ClampedArray(100 * 100); for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) px[y * 100 + x] = 255; return { px, w: 100, h: 100 }; };
+  const face = { x0: 0.4, y0: 0.1, x1: 0.6, y1: 0.4 }, other = { x0: 0.7, y0: 0.1, x1: 0.9, y1: 0.35 }, far = { x0: 0.05, y0: 0.1, x1: 0.09, y1: 0.16 };
+  assert.equal(ae.autoFacesIn(mask(30, 5, 70, 100), [face]), true, 'the person is masked');
+  assert.equal(ae.autoFacesIn(mask(30, 60, 70, 100), [face]), false, 'only the dog in front is masked');
+  assert.equal(ae.autoFacesIn(mask(30, 5, 65, 100), [face, other]), false, 'one of two people is masked');
+  assert.equal(ae.autoFacesIn(mask(30, 5, 70, 100), [face, far]), true, 'a small face far away does not count');
+  assert.equal(ae.autoFacesIn(mask(30, 60, 70, 100), []), true, 'no faces, nothing to lift');
 });

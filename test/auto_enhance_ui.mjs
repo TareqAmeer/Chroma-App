@@ -198,6 +198,16 @@ try {
     const sky = _skyBuild; _smartMemo.clear(); _skyBuild = async () => { throw new Error('down'); }; await autoSmart(); await autoSmart(); _skyBuild = sky; const f = n; await autoSmart(); const retried = n - f; await autoSmart(); autoSmartRasters = real;
     return { same: a === b, fresh: ia !== ib, once, cropped, retried }; });
   check(reuse.same && reuse.fresh && reuse.once === 1 && reuse.cropped === 2 && reuse.retried === 1, 'Smart Auto off and on again reuses its analysis', JSON.stringify(reuse));
+  // The face lift stands in for a subject mask that lifts nothing, and a mask model that never ran is reported, not passed off as "nothing to mask".
+  const alone = await page.evaluate(async () => { const plan = autoSmartPlan, auto = autoEnhanceFor, det = _mskSubjectFromDetections, scene = _mskSceneOf, say = toast, runs = [], said = [];
+    autoEnhanceFor = (src, o) => { runs.push(!!(o && o.subject)); return auto(src, o); }; toast = t => { said.push(t); };
+    _smartMemo.clear(); await autoSmart(); await autoSmart(); const withMask = runs.splice(0).join();
+    autoSmartPlan = () => ({}); _smartMemo.clear(); await autoSmart(); const nothing = runs.splice(0).join(), quiet = said.at(-1); await autoSmart();
+    _mskSubjectFromDetections = async () => null; _mskSceneOf = () => ({ state: 'done', list: [{ group: 'people', box: { x0: .1, y0: .1, x1: .5, y1: .9 } }] }); _smartMemo.clear(); await autoSmart(); const down = said.at(-1); await autoSmart();
+    autoSmartPlan = plan; autoEnhanceFor = auto; _mskSubjectFromDetections = det; _mskSceneOf = scene; toast = say; _smartMemo.clear();
+    return { withMask, nothing, quiet, down }; });
+  check(alone.withMask === 'true' && alone.nothing === 'true,false' && /no area needed/.test(alone.quiet), 'Auto lifts the face itself when the subject mask lifts nothing', JSON.stringify(alone));
+  check(/could not be made/.test(alone.down), 'Smart Auto says when its masks could not be made', alone.down);
   const oldMap = await page.evaluate(async () => { const m = document.getElementById('sl-adj-drc-model'), sh = document.getElementById('sl-adj-drc-sh'), keep = getUISnapshot(), r = []; m.value = 2; sh.value = 60; const now = getUISnapshot();
     const old = structuredClone(now); delete old.sliders['adj-drc-model']; await applyUISnapshot(old); r.push(sh.value, m.value); await applyUISnapshot(now); r.push(m.value); await applyUISnapshot(keep); return r.join(); });
   check(oldMap === '60,0,2', 'Saved edits keep the area Shadows they were made with', oldMap);
