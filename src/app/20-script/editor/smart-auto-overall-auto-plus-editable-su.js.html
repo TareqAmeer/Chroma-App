@@ -112,7 +112,7 @@ async function autoSmart(){
     src=await autoPlainSrc(src);if(curItem()!==item)return;
     const still=item.kind!=='video',R=still?await autoSmartRasters(item):{};
     if(curItem()!==item)return;
-    const P=await autoEnhanceFor(src,{faces:!R.subj}); // a subject mask does the lifting better than a global change
+    const P=await autoEnhanceFor(src,{subject:R.subj}); // a subject mask does the lifting better than a global change
     if(curItem()!==item)return;
     const sw=src.naturalWidth||src.width,sh=src.naturalHeight||src.height,w=Math.min(sw,128),h=Math.max(1,(w*sh/sw)|0),own=autoOwnPx(src,w,h),px=autoLocalTone(autoDevPx(own,P),w,h,P);
     const{look,print}=autoLookFns(),graded=look?look(px):px,drawn=autoToneRender(graded,P),o=print?print(drawn):drawn;
