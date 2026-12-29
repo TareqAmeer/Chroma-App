@@ -95,15 +95,16 @@ pub fn phash_batch(paths: Vec<String>) -> Result<Vec<(String, String)>, String> 
 /// instead of appearing twice.
 #[tauri::command(async)]
 pub fn touch_recent(path: String) {
-    let mut list = registry_read("recents");
     let key = crate::canon::canonical_key(&path);
-    list.retain(|p| crate::canon::canonical_key(p) != key);
-    list.push(path);
-    if list.len() > 50 {
-        let drop = list.len() - 50;
-        list.drain(0..drop);
-    }
-    registry_write("recents", &list);
+    registry_update_logged("recents", |list| {
+        list.retain(|p| crate::canon::canonical_key(p) != key);
+        list.push(path);
+        if list.len() > 50 {
+            let drop = list.len() - 50;
+            list.drain(0..drop);
+        }
+        true
+    });
 }
 
 /// Scans ONE folder (non-recursive) for `.xmp` sidecars and registers any edited/favorited/
@@ -166,15 +167,17 @@ pub fn backfill_edited_registry(folders: Vec<String>) -> usize {
     let mut favorites = registry_read("favorites");
     let mut flagged = registry_read("flagged");
     let mut rejected = registry_read("rejected");
+    let known = [edited.len(), favorites.len(), flagged.len(), rejected.len()];
     let mut added = 0usize;
     for folder in folders {
         added += scan_folder_for_registry(&folder, &mut edited, &mut favorites, &mut flagged, &mut rejected);
     }
     if added > 0 {
-        registry_write("edited", &edited);
-        registry_write("favorites", &favorites);
-        registry_write("flagged", &flagged);
-        registry_write("rejected", &rejected);
+        // The scan only appends, so everything past the starting length is new.
+        registry_add_found("edited", edited.split_off(known[0]));
+        registry_add_found("favorites", favorites.split_off(known[1]));
+        registry_add_found("flagged", flagged.split_off(known[2]));
+        registry_add_found("rejected", rejected.split_off(known[3]));
     }
     added
 }
@@ -243,6 +246,7 @@ fn rescan_registries_recursive_inner(
     let mut favorites = registry_read("favorites");
     let mut flagged = registry_read("flagged");
     let mut rejected = registry_read("rejected");
+    let known = [edited.len(), favorites.len(), flagged.len(), rejected.len()];
     let mut added = 0usize;
     let mut folders_scanned = 0usize;
     let mut cancelled = false;
@@ -277,10 +281,11 @@ fn rescan_registries_recursive_inner(
     // correct than the un-rescanned state, and re-running later just picks up where a full scan
     // would have found more, since already-registered entries are skipped as no-ops.
     if added > 0 {
-        registry_write("edited", &edited);
-        registry_write("favorites", &favorites);
-        registry_write("flagged", &flagged);
-        registry_write("rejected", &rejected);
+        // The scan only appends, so everything past the starting length is new.
+        registry_add_found("edited", edited.split_off(known[0]));
+        registry_add_found("favorites", favorites.split_off(known[1]));
+        registry_add_found("flagged", flagged.split_off(known[2]));
+        registry_add_found("rejected", rejected.split_off(known[3]));
     }
 
     on_progress(folders_scanned, added, true, cancelled);

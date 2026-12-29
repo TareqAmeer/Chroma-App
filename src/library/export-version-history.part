@@ -57,15 +57,9 @@ pub fn migrate_case_duplicate_keys() {
         }
     }
     for name in ["edited", "favorites", "flagged", "rejected", "recents", "duplicates", "gphotos"] {
-        if let Ok(text) = std::fs::read_to_string(registry_path(name)) {
-            if let Ok(raw) = serde_json::from_str::<Vec<String>>(&text) {
-                let n = raw.len();
-                let d = crate::canon::dedupe_paths(raw);
-                if d.len() != n {
-                    registry_write(name, &d);
-                }
-            }
-        }
+        let stored = std::fs::read_to_string(registry_path(name)).ok().and_then(|t| serde_json::from_str::<Vec<String>>(&t).ok());
+        let Some(n) = stored.map(|raw| raw.len()) else { continue };
+        registry_update_logged(name, |list| list.len() != n); // loading already merged the duplicates
     }
 }
 fn export_history_write_all(map: &HashMap<String, Vec<ExportHistoryEntry>>) {

@@ -11798,6 +11798,7 @@ mod tests {
     /// writes a real .xmp, and `sidecar_run` must read it back into the catalog row correctly.
     #[test]
     fn sidecar_run_syncs_rating_label_edited_favorite() {
+        let _iso = crate::library::isolate_cache_dir("sidecar_sync"); // never the real Edited/Flagged lists
         let conn = temp_db();
         let dir = scratch_photos_dir("sidecar");
         std::fs::write(dir.join("a.jpg"), b"x").unwrap();
@@ -11837,6 +11838,7 @@ mod tests {
     /// actually reaches the DB row.
     #[test]
     fn sidecar_run_resets_when_the_sidecar_is_deleted() {
+        let _iso = crate::library::isolate_cache_dir("sidecar_deleted"); // never the real Edited/Flagged lists
         let conn = temp_db();
         let dir = scratch_photos_dir("sidecar_reset");
         std::fs::write(dir.join("a.jpg"), b"x").unwrap();
@@ -15128,6 +15130,7 @@ mod tests {
 
     #[test]
     fn apply_anyway_applies_the_queued_edit_despite_the_conflict() {
+        let _iso = crate::library::isolate_cache_dir("queue_apply_anyway"); // never the real Edited/Flagged lists
         let (conn, path, _db) = setup_one_photo("queue_applyanyway");
         queue_offline_edit_run(&conn, &path, "RECIPE_E").unwrap();
         std::fs::write(&path, b"the original changed while this sat queued, but a bigger blob").unwrap();
@@ -15148,6 +15151,7 @@ mod tests {
 
     #[test]
     fn queue_entry_survives_a_simulated_app_restart() {
+        let _iso = crate::library::isolate_cache_dir("queue_restart"); // never the real Edited/Flagged lists
         let (conn, path, db_path) = setup_one_photo("queue_restart");
         queue_offline_edit_run(&conn, &path, "RECIPE_RESTART").unwrap();
         drop(conn); // close the connection — nothing left in memory
