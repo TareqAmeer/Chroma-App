@@ -3255,19 +3255,75 @@ pub fn set_keywords(path: String, keywords: Vec<String>) -> Result<(), String> {
 fn registry_path(name: &str) -> PathBuf {
     cache_dir().join(format!("{name}_registry.json"))
 }
-fn registry_read(name: &str) -> Vec<String> {
-    // Case-duplicate entries (".RW2" + ".rw2") collapse on every read; the next write persists it.
-    crate::canon::dedupe_paths(
-        std::fs::read_to_string(registry_path(name))
-            .ok()
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default(),
-    )
-}
-fn registry_write(name: &str, list: &[String]) {
-    if let Ok(text) = serde_json::to_string(list) {
-        let _ = std::fs::write(registry_path(name), text);
+/// Every read-change-write of a registry holds this. Saves run in parallel, and without it one
+/// save could read the list while another was rewriting it and store a nearly empty one (the
+/// Edited list fell from 2,746 entries to 41 on 2026-12-28).
+static REGISTRY_LOCK: Mutex<()> = Mutex::new(());
+
+/// The stored list. Only a missing file is an empty list; an unreadable one is an error, so a
+/// change is never written on top of a list that could not be read.
+fn registry_load(name: &str) -> Result<Vec<String>, String> {
+    match std::fs::read_to_string(registry_path(name)) {
+        // Case-duplicate entries (".RW2" + ".rw2") collapse on every read; the next write persists it.
+        Ok(text) => serde_json::from_str(&text)
+            .map(crate::canon::dedupe_paths)
+            .map_err(|e| format!("read registry {name}: {e}")),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+        Err(e) => Err(format!("read registry {name}: {e}")),
     }
+}
+/// For showing a list. To change one, use `registry_update`.
+fn registry_read(name: &str) -> Vec<String> {
+    registry_load(name).unwrap_or_default()
+}
+/// Writes a new file and swaps it in, so a reader never sees half a list and a full disk leaves
+/// the old one in place.
+fn registry_write(name: &str, list: &[String]) -> Result<(), String> {
+    use std::io::Write;
+    static WRITE_ID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let text = serde_json::to_string(list).map_err(|e| format!("serialize registry {name}: {e}"))?;
+    let dest = registry_path(name);
+    let serial = WRITE_ID.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = dest.with_extension(format!("json.{}.{}.tmp", std::process::id(), serial));
+    let result = (|| -> std::io::Result<()> {
+        let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        f.write_all(text.as_bytes())?;
+        f.sync_all()?;
+        drop(f);
+        std::fs::rename(&tmp, &dest)
+    })();
+    result.map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        format!("write registry {name}: {e}")
+    })
+}
+/// Changes one registry under the lock; `change` returns whether anything changed.
+fn registry_update(name: &str, change: impl FnOnce(&mut Vec<String>) -> bool) -> Result<bool, String> {
+    let _guard = REGISTRY_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let mut list = registry_load(name)?;
+    let changed = change(&mut list);
+    if changed {
+        registry_write(name, &list)?;
+    }
+    Ok(changed)
+}
+fn registry_update_logged(name: &str, change: impl FnOnce(&mut Vec<String>) -> bool) -> bool {
+    registry_update(name, change).unwrap_or_else(|e| {
+        log::error!("{e}");
+        false
+    })
+}
+/// Adds what a folder scan found to the list as it is now; the scan may have taken minutes.
+fn registry_add_found(name: &str, found: Vec<String>) {
+    if found.is_empty() {
+        return;
+    }
+    registry_update_logged(name, |list| {
+        let mut known: std::collections::HashSet<String> = list.iter().map(|p| crate::canon::canonical_key(p)).collect();
+        let before = list.len();
+        list.extend(found.into_iter().filter(|p| known.insert(crate::canon::canonical_key(p))));
+        list.len() != before
+    });
 }
 /// Rewrites every path-keyed store (registries + albums) from `old` to `new` — used when a file
 /// is physically moved (CHR-303: staged drop copied to the library drive) so edited/flagged/
@@ -3275,14 +3331,14 @@ fn registry_write(name: &str, list: &[String]) {
 pub(crate) fn repoint_path_keyed(old: &str, new: &str) -> usize {
     let mut changed = 0;
     for name in ["edited", "favorites", "flagged", "rejected", "gphotos", "duplicates", "recents"] {
-        let mut list = registry_read(name);
-        if list.iter().any(|p| p == old) {
+        let hit = registry_update_logged(name, |list| {
+            let mut hit = false;
             for p in list.iter_mut() {
-                if p == old { *p = new.to_string(); }
+                if p == old { *p = new.to_string(); hit = true; }
             }
-            registry_write(name, &list);
-            changed += 1;
-        }
+            hit
+        });
+        if hit { changed += 1; }
     }
     let _guard = ALBUMS_MUTATION_LOCK.lock();
     let mut albums = albums_read();
@@ -3296,16 +3352,16 @@ pub(crate) fn repoint_path_keyed(old: &str, new: &str) -> usize {
     changed
 }
 fn registry_set(name: &str, path: &str, present_target: bool) {
-    let mut list = registry_read(name);
     let key = crate::canon::canonical_key(path);
-    let present = list.iter().any(|p| crate::canon::canonical_key(p) == key);
-    if present_target && !present {
-        list.push(path.to_string());
-        registry_write(name, &list);
-    } else if !present_target && present {
-        list.retain(|p| crate::canon::canonical_key(p) != key);
-        registry_write(name, &list);
-    }
+    registry_update_logged(name, |list| {
+        let present = list.iter().any(|p| crate::canon::canonical_key(p) == key);
+        if present_target && !present {
+            list.push(path.to_string());
+        } else if !present_target && present {
+            list.retain(|p| crate::canon::canonical_key(p) != key);
+        }
+        present != present_target
+    });
 }
 
 /// Batched form of `registry_set_cmd` — the whole reason it exists is the O(n²) it replaces.
@@ -3334,61 +3390,65 @@ pub(crate) fn registry_apply_many(
     present: Vec<String>,
     absent: Vec<String>,
 ) -> Result<(), String> {
-    // Durable recipe completion must never treat an unreadable registry as an empty one.
-    if name == "edited" {
-        match std::fs::read_to_string(registry_path(name)) {
-            Ok(text) => {
-                serde_json::from_str::<Vec<String>>(&text)
-                    .map_err(|e| format!("read registry: {e}"))?;
-            }
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-            Err(e) => return Err(format!("read registry: {e}")),
-        }
-    }
     use crate::canon::canonical_key as ck;
-    let mut map: HashMap<String, String> = registry_read(name)
-        .into_iter()
-        .map(|p| (ck(&p), p))
-        .collect();
-    let before: std::collections::HashSet<String> = map.keys().cloned().collect();
-    for p in present {
-        map.entry(ck(&p)).or_insert(p);
-    }
-    for p in &absent {
-        map.remove(&ck(p));
-    }
-    if map.len() == before.len() && map.keys().all(|k| before.contains(k)) {
-        return Ok(()); // membership genuinely unchanged — skip the write, not just the count
-    }
-    let mut list: Vec<String> = map.into_values().collect();
-    list.sort();
-    let text = serde_json::to_string(&list).map_err(|e| format!("serialize registry: {e}"))?;
-    use std::io::Write;
-    let dest = registry_path(name);
-    let tmp = dest.with_extension(format!(
-        "json.{}.{}.tmp",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_nanos()
-    ));
-    let result = (|| -> std::io::Result<()> {
-        let mut f = std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&tmp)?;
-        f.write_all(text.as_bytes())?;
-        f.sync_all()?;
-        drop(f);
-        std::fs::rename(&tmp, &dest)
-    })();
-    if let Err(e) = result {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(format!("write registry: {e}"));
-    }
-    Ok(())
+    registry_update(name, |list| {
+        let mut map: HashMap<String, String> = list.drain(..).map(|p| (ck(&p), p)).collect();
+        let before: std::collections::HashSet<String> = map.keys().cloned().collect();
+        for p in present {
+            map.entry(ck(&p)).or_insert(p);
+        }
+        for p in &absent {
+            map.remove(&ck(p));
+        }
+        let changed = map.len() != before.len() || !map.keys().all(|k| before.contains(k));
+        *list = map.into_values().collect();
+        list.sort();
+        changed // membership genuinely unchanged — skip the write, not just the count
+    })
+    .map(|_| ())
 }
+
+#[cfg(test)]
+mod registry_update_tests {
+    use super::*;
+
+    #[test]
+    fn parallel_changes_keep_every_entry() {
+        let _iso = isolate_cache_dir("registry_parallel");
+        let old: Vec<String> = (0..2000).map(|i| format!("/p/old{i}.rw2")).collect();
+        registry_apply_many("edited", old, vec![]).unwrap();
+        std::thread::scope(|s| {
+            for t in 0..8 {
+                s.spawn(move || for i in 0..25 { registry_set("edited", &format!("/p/new{t}_{i}.rw2"), true); });
+            }
+            s.spawn(|| for _ in 0..200 { assert!(registry_load("edited").unwrap().len() >= 2000); });
+        });
+        assert_eq!(registry_load("edited").unwrap().len(), 2200);
+        std::fs::remove_file(registry_path("edited")).ok();
+    }
+
+    #[test]
+    fn an_unreadable_list_is_never_replaced() {
+        let _iso = isolate_cache_dir("registry_unreadable");
+        std::fs::write(registry_path("edited"), "[\"/p/a.rw2\",\"/p/b").unwrap();
+        registry_set("edited", "/p/c.rw2", true);
+        registry_add_found("edited", vec!["/p/d.rw2".into()]);
+        assert!(registry_apply_many("edited", vec!["/p/e.rw2".into()], vec![]).is_err());
+        assert_eq!(std::fs::read_to_string(registry_path("edited")).unwrap(), "[\"/p/a.rw2\",\"/p/b");
+        std::fs::remove_file(registry_path("edited")).ok();
+    }
+
+    #[test]
+    fn a_scan_keeps_changes_made_while_it_ran() {
+        let _iso = isolate_cache_dir("registry_scan");
+        registry_apply_many("edited", vec!["/p/a.rw2".into(), "/p/b.rw2".into()], vec![]).unwrap();
+        registry_set("edited", "/p/a.rw2", false); // the scan read the list before this
+        registry_add_found("edited", vec!["/p/c.rw2".into(), "/p/b.RW2".into()]);
+        assert_eq!(registry_load("edited").unwrap(), ["/p/b.rw2", "/p/c.rw2"]);
+        std::fs::remove_file(registry_path("edited")).ok();
+    }
+}
+
 
 // ── Export/version history ────────────────────────────────────────────────────────────────
 // Recipe-only, not pixel copies: each successful export appends {ts, version, recipe} for that
@@ -3449,15 +3509,9 @@ pub fn migrate_case_duplicate_keys() {
         }
     }
     for name in ["edited", "favorites", "flagged", "rejected", "recents", "duplicates", "gphotos"] {
-        if let Ok(text) = std::fs::read_to_string(registry_path(name)) {
-            if let Ok(raw) = serde_json::from_str::<Vec<String>>(&text) {
-                let n = raw.len();
-                let d = crate::canon::dedupe_paths(raw);
-                if d.len() != n {
-                    registry_write(name, &d);
-                }
-            }
-        }
+        let stored = std::fs::read_to_string(registry_path(name)).ok().and_then(|t| serde_json::from_str::<Vec<String>>(&t).ok());
+        let Some(n) = stored.map(|raw| raw.len()) else { continue };
+        registry_update_logged(name, |list| list.len() != n); // loading already merged the duplicates
     }
 }
 fn export_history_write_all(map: &HashMap<String, Vec<ExportHistoryEntry>>) {
@@ -3691,15 +3745,16 @@ pub fn phash_batch(paths: Vec<String>) -> Result<Vec<(String, String)>, String> 
 /// instead of appearing twice.
 #[tauri::command(async)]
 pub fn touch_recent(path: String) {
-    let mut list = registry_read("recents");
     let key = crate::canon::canonical_key(&path);
-    list.retain(|p| crate::canon::canonical_key(p) != key);
-    list.push(path);
-    if list.len() > 50 {
-        let drop = list.len() - 50;
-        list.drain(0..drop);
-    }
-    registry_write("recents", &list);
+    registry_update_logged("recents", |list| {
+        list.retain(|p| crate::canon::canonical_key(p) != key);
+        list.push(path);
+        if list.len() > 50 {
+            let drop = list.len() - 50;
+            list.drain(0..drop);
+        }
+        true
+    });
 }
 
 /// Scans ONE folder (non-recursive) for `.xmp` sidecars and registers any edited/favorited/
@@ -3762,15 +3817,17 @@ pub fn backfill_edited_registry(folders: Vec<String>) -> usize {
     let mut favorites = registry_read("favorites");
     let mut flagged = registry_read("flagged");
     let mut rejected = registry_read("rejected");
+    let known = [edited.len(), favorites.len(), flagged.len(), rejected.len()];
     let mut added = 0usize;
     for folder in folders {
         added += scan_folder_for_registry(&folder, &mut edited, &mut favorites, &mut flagged, &mut rejected);
     }
     if added > 0 {
-        registry_write("edited", &edited);
-        registry_write("favorites", &favorites);
-        registry_write("flagged", &flagged);
-        registry_write("rejected", &rejected);
+        // The scan only appends, so everything past the starting length is new.
+        registry_add_found("edited", edited.split_off(known[0]));
+        registry_add_found("favorites", favorites.split_off(known[1]));
+        registry_add_found("flagged", flagged.split_off(known[2]));
+        registry_add_found("rejected", rejected.split_off(known[3]));
     }
     added
 }
@@ -3839,6 +3896,7 @@ fn rescan_registries_recursive_inner(
     let mut favorites = registry_read("favorites");
     let mut flagged = registry_read("flagged");
     let mut rejected = registry_read("rejected");
+    let known = [edited.len(), favorites.len(), flagged.len(), rejected.len()];
     let mut added = 0usize;
     let mut folders_scanned = 0usize;
     let mut cancelled = false;
@@ -3873,10 +3931,11 @@ fn rescan_registries_recursive_inner(
     // correct than the un-rescanned state, and re-running later just picks up where a full scan
     // would have found more, since already-registered entries are skipped as no-ops.
     if added > 0 {
-        registry_write("edited", &edited);
-        registry_write("favorites", &favorites);
-        registry_write("flagged", &flagged);
-        registry_write("rejected", &rejected);
+        // The scan only appends, so everything past the starting length is new.
+        registry_add_found("edited", edited.split_off(known[0]));
+        registry_add_found("favorites", favorites.split_off(known[1]));
+        registry_add_found("flagged", flagged.split_off(known[2]));
+        registry_add_found("rejected", rejected.split_off(known[3]));
     }
 
     on_progress(folders_scanned, added, true, cancelled);

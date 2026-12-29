@@ -31,17 +31,19 @@ try {
     await loadFXImages([new File([b], 'scene.png', { type: 'image/png' })]);
   });
   await page.waitForFunction(() => fxImages.length === 1 && (fxWork || fxImg));
+  const cdp = await page.context().newCDPSession(page); await cdp.send('Debugger.enable');
+  const step = []; page.on('console', m => { if (m.text().startsWith('swap:')) step.push(m.text()); });
   const run = page.evaluate(async () => {
     mskAdd('radial');
     window.__TAURI__ = { core: { invoke: async () => null }, event: { listen: async () => () => {} } };
     let runs = 0, rebuilds = 0;
     _samFramedInvoke = async (cmd, head) => {
       if (cmd !== 'depth_run') throw new Error('not stubbed: ' + cmd);
-      runs++; await new Promise(r => setTimeout(r, 400));
+      runs++; console.log('swap: estimate ' + runs); await new Promise(r => setTimeout(r, 400));
       const j = new TextEncoder().encode(JSON.stringify(head)), n = head.width * head.height, out = new Uint8Array(4 + j.length + n);
       new DataView(out.buffer).setUint32(0, j.length, true); out.set(j, 4); out.fill(128, 4 + j.length); return out.buffer;
     };
-    const real = mskRebuild; mskRebuild = function () { rebuilds++; return real.apply(this, arguments); };
+    const real = mskRebuild; mskRebuild = function () { if (++rebuilds % 50 === 1) console.log('swap: rebuild ' + rebuilds); return real.apply(this, arguments); };
     const it = curItem();
     const first = fxEnsureDepthMap();                 // quick preview's estimate starts
     it.img = await __pic(1200, 800);                  // the full picture takes its place
@@ -53,6 +55,15 @@ try {
   });
   run.catch(() => {});
   const r = await Promise.race([run, new Promise(res => setTimeout(() => res(null), 15000))]);
+  if (!r) { // say where it is stuck: three stack samples of the page
+    for (let i = 0; i < 3; i++) {
+      const paused = new Promise(res => cdp.once('Debugger.paused', res)); cdp.send('Debugger.pause').catch(() => {});
+      const p = await Promise.race([paused, new Promise(res => setTimeout(() => res(null), 2000))]);
+      console.log('  stack ' + i + ': ' + (p ? p.callFrames.slice(0, 12).map(f => (f.functionName || '(anon)') + ':' + (f.location.lineNumber + 1)).join(' < ') : 'page idle or stuck outside script'));
+      if (p) await cdp.send('Debugger.resume').catch(() => {});
+    }
+    console.log('  ' + step.slice(-8).join(' | '));
+  }
   check(!!r, 'The page keeps responding when the picture changes during an estimate');
   if (r) {
     check(r.map && r.onNew, 'The new picture gets its own depth map', JSON.stringify(r));

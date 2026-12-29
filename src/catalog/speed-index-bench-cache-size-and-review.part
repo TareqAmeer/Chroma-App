@@ -461,6 +461,7 @@
 
     #[test]
     fn apply_anyway_applies_the_queued_edit_despite_the_conflict() {
+        let _iso = crate::library::isolate_cache_dir("queue_apply_anyway"); // never the real Edited/Flagged lists
         let (conn, path, _db) = setup_one_photo("queue_applyanyway");
         queue_offline_edit_run(&conn, &path, "RECIPE_E").unwrap();
         std::fs::write(&path, b"the original changed while this sat queued, but a bigger blob").unwrap();
@@ -481,6 +482,7 @@
 
     #[test]
     fn queue_entry_survives_a_simulated_app_restart() {
+        let _iso = crate::library::isolate_cache_dir("queue_restart"); // never the real Edited/Flagged lists
         let (conn, path, db_path) = setup_one_photo("queue_restart");
         queue_offline_edit_run(&conn, &path, "RECIPE_RESTART").unwrap();
         drop(conn); // close the connection — nothing left in memory
